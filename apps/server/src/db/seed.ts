@@ -1,0 +1,37 @@
+import { fileURLToPath } from 'node:url';
+import { prisma } from '../db';
+
+/** Idempotently creates the baseline product taxonomy. */
+export async function runSeed(): Promise<void> {
+  const classification = await prisma.classification.upsert({
+    where: { name: 'Unclassified' },
+    update: {},
+    create: { name: 'Unclassified' },
+  });
+  const product = await prisma.product.upsert({
+    where: { name: 'TestProduct' },
+    update: {},
+    create: { name: 'TestProduct', classificationId: classification.id },
+  });
+  await prisma.component.upsert({
+    where: { productId_name: { productId: product.id, name: 'TestComponent' } },
+    update: {},
+    create: { name: 'TestComponent', productId: product.id, defaultAssignee: 'admin@example.com' },
+  });
+  await prisma.version.upsert({
+    where: { productId_name: { productId: product.id, name: 'unspecified' } },
+    update: {},
+    create: { name: 'unspecified', productId: product.id },
+  });
+}
+
+// `corepack pnpm seed` runs this file directly.
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  runSeed()
+    .then(() => prisma.$disconnect())
+    .catch(async (err) => {
+      console.error(err);
+      await prisma.$disconnect();
+      process.exit(1);
+    });
+}
