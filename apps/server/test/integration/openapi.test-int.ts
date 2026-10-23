@@ -17,6 +17,17 @@ const EXPECTED: Record<string, string[]> = {
   '/rest/attachment/{id}': ['get'],
   '/rest/bug/{id}/flag': ['get', 'post'],
   '/rest/bug/{id}/flag/{flagId}': ['delete'],
+  '/rest/bug/{id}/dependency': ['get', 'post'],
+  '/rest/bug/{id}/dependency/{blockerId}': ['delete'],
+  '/rest/bug/{id}/cc': ['get', 'post'],
+  '/rest/bug/{id}/cc/{email}': ['delete'],
+  '/rest/bug/{id}/history': ['get'],
+  '/rest/saved-search': ['get', 'post'],
+  '/rest/saved-search/{id}/run': ['get'],
+  '/rest/saved-search/{id}': ['delete'],
+  '/rest/user/watch': ['get', 'post'],
+  '/rest/user/watch/{userId}': ['delete'],
+  '/rest/user/preferences': ['get', 'put'],
 };
 
 async function spec() {

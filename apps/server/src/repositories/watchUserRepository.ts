@@ -22,3 +22,8 @@ export async function getWatchers(userId: number): Promise<string[]> {
   });
   return rows.map((r) => r.watcher.email);
 }
+
+export async function getWatching(watcherId: number): Promise<number[]> {
+  const rows = await prisma.watchUser.findMany({ where: { watcherId }, orderBy: { watchedId: 'asc' } });
+  return rows.map((r) => r.watchedId);
+}
