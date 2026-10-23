@@ -37,6 +37,21 @@ async function boot(): Promise<MySQLDB> {
     );
   }
 
+  // Throwaway data: trade durability for speed (fsync on every commit and DDL dominates test time).
+  const tuning = await createConnection({
+    host: '127.0.0.1',
+    port: db.port,
+    user: db.username,
+    password: '',
+  });
+  try {
+    await tuning.query('SET GLOBAL innodb_flush_log_at_trx_commit = 0');
+    await tuning.query('SET GLOBAL sync_binlog = 0');
+    await tuning.query('SET GLOBAL innodb_doublewrite = OFF');
+  } finally {
+    await tuning.end();
+  }
+
   // The server also stops itself on process exit; this is a best-effort early stop.
   process.once('beforeExit', () => {
     void db.stop();
@@ -44,7 +59,11 @@ async function boot(): Promise<MySQLDB> {
   return db;
 }
 
-/** Truncates every application table (everything except `_prisma_migrations`). */
+/**
+ * Resets every application table (everything except `_prisma_migrations`) to empty,
+ * with auto-increment counters back at 1. TRUNCATE costs ~135ms per table on InnoDB,
+ * so this uses DELETE and only resets counters that have advanced.
+ */
 export async function truncateAll(): Promise<void> {
   const db = await startMysqlOnce();
   const conn = await createConnection({
@@ -55,15 +74,20 @@ export async function truncateAll(): Promise<void> {
     database: DB_NAME,
   });
   try {
+    // Statistics are cached by default; a stale AUTO_INCREMENT would skip a needed reset.
+    await conn.query('SET SESSION information_schema_stats_expiry = 0');
     const [rows] = await conn.query(
-      `SELECT TABLE_NAME AS name FROM information_schema.TABLES
+      `SELECT TABLE_NAME AS name, AUTO_INCREMENT AS nextId FROM information_schema.TABLES
        WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME <> '_prisma_migrations'`,
       [DB_NAME],
     );
-    // FK checks off makes truncation order irrelevant.
+    // FK checks off makes deletion order irrelevant.
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');
-    for (const { name } of rows as { name: string }[]) {
-      await conn.query(`TRUNCATE TABLE \`${name}\``);
+    for (const { name, nextId } of rows as { name: string; nextId: number | null }[]) {
+      await conn.query(`DELETE FROM \`${name}\``);
+      if (nextId !== null && Number(nextId) > 1) {
+        await conn.query(`ALTER TABLE \`${name}\` AUTO_INCREMENT = 1`);
+      }
     }
     await conn.query('SET FOREIGN_KEY_CHECKS = 1');
   } finally {

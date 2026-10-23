@@ -4,6 +4,7 @@
  * Contract: see bugRepository.test-int.ts and commentRepository.test-int.ts.
  */
 import { describe, expect, it } from 'vitest';
+import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
 import { runSeed } from '../../src/db/seed';
 import { createBug, listActivity, updateBug } from '../../src/repositories/bugRepository';
@@ -48,5 +49,70 @@ describe('M1 end-to-end: seed, create, comment, update, audit (task 21)', () => 
       ['dev@x.io', 'priority', 'P3', 'P1'],
       ['dev@x.io', 'summary', 'End-to-end bug', 'End-to-end bug (renamed)'],
     ]);
+  });
+});
+
+describe('M2 end-to-end: register, activate, login, api key, group, revoke, logout (task 15)', () => {
+  it('completes the whole identity flow in sequence', async () => {
+    const app = buildApp();
+    const creds = { email: 'e2e@x.io', password: 'password123' };
+
+    const registered = await app.inject({ method: 'POST', url: '/auth/register', payload: creds });
+    expect(registered.statusCode).toBe(201);
+    const { userId, activationToken } = registered.json();
+
+    const activated = await app.inject({
+      method: 'POST',
+      url: '/auth/activate',
+      payload: { token: activationToken },
+    });
+    expect(activated.statusCode).toBe(200);
+
+    const login = await app.inject({ method: 'POST', url: '/auth/login', payload: creds });
+    expect(login.statusCode).toBe(200);
+    const sid = login.cookies.find((c) => c.name === 'sid')?.value;
+    const cookie = `sid=${sid}`;
+
+    const keyRes = await app.inject({
+      method: 'POST',
+      url: '/auth/api-keys',
+      headers: { cookie },
+      payload: { name: 'e2e' },
+    });
+    expect(keyRes.statusCode).toBe(201);
+    const { id: keyId, key } = keyRes.json();
+
+    const apiKeyHeaders = { authorization: `ApiKey ${key}` };
+    const groupRes = await app.inject({
+      method: 'POST',
+      url: '/groups',
+      headers: apiKeyHeaders,
+      payload: { name: 'e2e-group' },
+    });
+    expect(groupRes.statusCode).toBe(201);
+    const groupId = groupRes.json().id;
+
+    const member = await app.inject({
+      method: 'POST',
+      url: `/groups/${groupId}/members`,
+      headers: { cookie },
+      payload: { userId },
+    });
+    expect(member.statusCode).toBe(201);
+
+    const revoked = await app.inject({
+      method: 'DELETE',
+      url: `/auth/api-keys/${keyId}`,
+      headers: { cookie },
+    });
+    expect(revoked.statusCode).toBe(204);
+    const afterRevoke = await app.inject({ method: 'GET', url: '/auth/me', headers: apiKeyHeaders });
+    expect(afterRevoke.statusCode).toBe(401);
+
+    const logout = await app.inject({ method: 'POST', url: '/auth/logout', headers: { cookie } });
+    expect(logout.statusCode).toBe(204);
+    const afterLogout = await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie } });
+    expect(afterLogout.statusCode).toBe(401);
+    await app.close();
   });
 });

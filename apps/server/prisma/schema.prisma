@@ -106,3 +106,57 @@ model BugActivity {
 	createdAt  DateTime @default(now())
 	bug        Bug      @relation(fields: [bugId], references: [id])
 }
+
+model User {
+	id               Int               @id @default(autoincrement())
+	email            String            @unique
+	passwordHash     String
+	isActive         Boolean           @default(false)
+	createdAt        DateTime          @default(now())
+	sessions         Session[]
+	activationTokens ActivationToken[]
+	apiKeys          ApiKey[]
+	groupMembers     GroupMember[]
+}
+
+model Session {
+	id        String   @id
+	userId    Int
+	createdAt DateTime @default(now())
+	expiresAt DateTime
+	user      User     @relation(fields: [userId], references: [id])
+}
+
+model ActivationToken {
+	id        Int       @id @default(autoincrement())
+	token     String    @unique
+	userId    Int
+	expiresAt DateTime
+	usedAt    DateTime?
+	user      User      @relation(fields: [userId], references: [id])
+}
+
+model ApiKey {
+	id        Int       @id @default(autoincrement())
+	keyHash   String    @unique
+	userId    Int
+	name      String
+	createdAt DateTime  @default(now())
+	revokedAt DateTime?
+	user      User      @relation(fields: [userId], references: [id])
+}
+
+model Group {
+	id      Int           @id @default(autoincrement())
+	name    String        @unique
+	members GroupMember[]
+}
+
+model GroupMember {
+	userId  Int
+	groupId Int
+	user    User  @relation(fields: [userId], references: [id])
+	group   Group @relation(fields: [groupId], references: [id])
+
+	@@id([userId, groupId])
+}

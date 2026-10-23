@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    env: { BCRYPT_ROUNDS: '1' },
     include: ['test/integration/**/*.test-int.ts', 'test/integration/**/*.test.ts'],
     setupFiles: ['test/setup/integration.ts'],
     pool: 'forks',
