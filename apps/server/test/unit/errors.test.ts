@@ -31,6 +31,17 @@ describe('error classes', () => {
   });
 });
 
+describe('app not-found handler', () => {
+  it('returns the 404 envelope for an unknown route', async () => {
+    const app = buildApp();
+    const res = await app.inject({ method: 'GET', url: '/no-such-route' });
+    await app.close();
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual({ error: true, code: 404, message: expect.any(String) });
+  });
+});
+
 describe('WatchError', () => {
   it('carries a stable code', () => {
     const err = new WatchError('cannot watch yourself');
@@ -50,19 +61,19 @@ describe('app error handler', () => {
   }
 
   it.each([
-    ['NotFoundError', () => new NotFoundError('missing'), 404, 'NOT_FOUND'],
-    ['UnauthorizedError', () => new UnauthorizedError('nope'), 401, 'UNAUTHORIZED'],
-    ['ConflictError', () => new ConflictError('dup'), 409, 'CONFLICT'],
-    ['ValidationError', () => new ValidationError('bad'), 400, 'VALIDATION_ERROR'],
-    ['ForbiddenError', () => new ForbiddenError('no'), 403, 'FORBIDDEN'],
-    ['WorkflowError', () => new WorkflowError('bad move'), 409, 'WORKFLOW_ERROR'],
-  ])('maps %s to its HTTP status with the error envelope', async (_n, make, status, code) => {
+    ['NotFoundError', () => new NotFoundError('missing'), 404],
+    ['UnauthorizedError', () => new UnauthorizedError('nope'), 401],
+    ['ConflictError', () => new ConflictError('dup'), 409],
+    ['ValidationError', () => new ValidationError('bad'), 400],
+    ['ForbiddenError', () => new ForbiddenError('no'), 403],
+    ['WorkflowError', () => new WorkflowError('bad move'), 409],
+  ])('maps %s to a numeric-code envelope equal to its HTTP status', async (_n, make, status) => {
     const res = await respond(() => {
       throw make();
     });
 
     expect(res.statusCode).toBe(status);
-    expect(res.json()).toEqual({ error: { code, message: expect.any(String) } });
+    expect(res.json()).toEqual({ error: true, code: status, message: expect.any(String) });
   });
 
   it('uses the thrown error message in the envelope', async () => {
@@ -70,16 +81,34 @@ describe('app error handler', () => {
       throw new ConflictError('dup');
     });
 
-    expect(res.json().error.message).toBe('dup');
+    expect(res.json().message).toBe('dup');
   });
 
-  it('maps a Zod error to 400 VALIDATION_ERROR', async () => {
+  it('maps WatchError to a 500 envelope with a numeric code (not its string code)', async () => {
+    const res = await respond(() => {
+      throw new WatchError('secret detail');
+    });
+
+    expect(res.statusCode).toBe(500);
+    expect(res.json()).toEqual({ error: true, code: 500, message: 'internal server error' });
+  });
+
+  it('masks the message of an unknown error as a 500', async () => {
+    const res = await respond(() => {
+      throw new Error('db password is hunter2');
+    });
+
+    expect(res.statusCode).toBe(500);
+    expect(res.json()).toEqual({ error: true, code: 500, message: 'internal server error' });
+  });
+
+  it('maps a Zod error to a 400 envelope', async () => {
     const res = await respond(() => {
       createBugSchema.parse({});
       throw new Error('unreachable');
     });
 
     expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({ error: { code: 'VALIDATION_ERROR', message: expect.any(String) } });
+    expect(res.json()).toEqual({ error: true, code: 400, message: expect.any(String) });
   });
 });

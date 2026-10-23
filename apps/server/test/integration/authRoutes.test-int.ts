@@ -48,7 +48,7 @@ describe('POST /auth/register', () => {
     const res = await post('/auth/register', creds);
 
     expect(res.statusCode).toBe(409);
-    expect(res.json().error.code).toBe('CONFLICT');
+    expect(res.json()).toEqual({ error: true, code: 409, message: expect.any(String) });
   });
 
   it('returns 400 and writes nothing for an invalid body', async () => {
@@ -173,7 +173,7 @@ describe('POST /auth/login', () => {
     }
     expect(unknown.json()).toEqual(wrongPw.json());
     expect(notActive.json()).toEqual(wrongPw.json());
-    expect(wrongPw.json().error.code).toBe('UNAUTHORIZED');
+    expect(wrongPw.json()).toEqual({ error: true, code: 401, message: expect.any(String) });
   });
 
   it('creates no session on a failed login', async () => {

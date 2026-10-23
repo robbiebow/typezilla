@@ -16,7 +16,7 @@ describe('POST /auth/register validation', () => {
     const res = await register({ email: 'bad', password: 'password123' });
 
     expect(res.statusCode).toBe(400);
-    expect(res.json().error.code).toBe('VALIDATION_ERROR');
+    expect(res.json()).toEqual({ error: true, code: 400, message: expect.any(String) });
   });
 
   it('returns 400 for a password shorter than 8 characters', async () => {

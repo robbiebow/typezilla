@@ -101,7 +101,7 @@ describe('POST /groups errors', () => {
     const res = await call('POST', '/groups', cookie, { name: 'dup' });
 
     expect(res.statusCode).toBe(409);
-    expect(res.json().error.code).toBe('CONFLICT');
+    expect(res.json()).toEqual({ error: true, code: 409, message: expect.any(String) });
   });
 });
 

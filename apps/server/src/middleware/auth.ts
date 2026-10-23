@@ -8,7 +8,7 @@ declare module 'fastify' {
   }
 }
 
-async function resolveUser(request: FastifyRequest): Promise<AuthUser | null> {
+export async function resolveUser(request: FastifyRequest): Promise<AuthUser | null> {
   const header = request.headers.authorization;
   if (header !== undefined) {
     const match = /^ApiKey (\S+)$/.exec(header);
@@ -20,7 +20,7 @@ async function resolveUser(request: FastifyRequest): Promise<AuthUser | null> {
 
 /** preHandler: resolves the user from an `ApiKey` header or the `sid` cookie, else throws 401. */
 export async function requireAuth(request: FastifyRequest, _reply: FastifyReply): Promise<void> {
-  const user = await resolveUser(request);
+  const user = request.user ?? (await resolveUser(request));
   if (!user) throw new UnauthorizedError('authentication required');
   request.user = user;
 }

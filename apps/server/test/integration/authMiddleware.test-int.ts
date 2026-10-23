@@ -46,7 +46,7 @@ describe('requireAuth: session cookie', () => {
     const res = await get('/_test/protected', { cookie: `sid=${randomUUID()}` });
 
     expect(res.statusCode).toBe(401);
-    expect(res.json().error.code).toBe('UNAUTHORIZED');
+    expect(res.json()).toEqual({ error: true, code: 401, message: expect.any(String) });
   });
 
   it('returns 401 when the session user is inactive', async () => {
@@ -116,7 +116,7 @@ describe('requireAuth: no credentials and public routes', () => {
     const res = await get('/_test/protected');
 
     expect(res.statusCode).toBe(401);
-    expect(res.json()).toEqual({ error: { code: 'UNAUTHORIZED', message: expect.any(String) } });
+    expect(res.json()).toEqual({ error: true, code: 401, message: expect.any(String) });
   });
 
   it('leaves a route without the preHandler public', async () => {

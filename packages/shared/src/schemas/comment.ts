@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const listCommentsQuerySchema = z.object({
-  limit: z.number().int().min(0).max(100).default(50),
+  limit: z.number().int().min(0).max(250).default(50),
   offset: z.number().int().min(0).default(0),
 });
 
