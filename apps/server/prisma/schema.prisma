@@ -92,6 +92,7 @@ model Bug {
   blockedBy     BugDependency[] @relation("Blocks")
   attachments   Attachment[]
   flags         Flag[]
+  ccs           BugCc[]
 }
 
 model BugDependency {
@@ -135,6 +136,9 @@ model User {
   apiKeys          ApiKey[]
   groupMembers     GroupMember[]
   savedSearches    SavedSearch[]
+  emailPreferences EmailPreference[]
+  watching         WatchUser[]       @relation("Watcher")
+  watchedBy        WatchUser[]       @relation("Watched")
 }
 
 model Session {
@@ -250,4 +254,30 @@ model SavedSearch {
   isShared  Boolean  @default(false)
   createdAt DateTime @default(now())
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model EmailPreference {
+  userId  Int
+  event   String  @db.VarChar(32)
+  enabled Boolean @default(true)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, event])
+}
+
+model WatchUser {
+  watcherId Int
+  watchedId Int
+  watcher   User @relation("Watcher", fields: [watcherId], references: [id], onDelete: Cascade)
+  watched   User @relation("Watched", fields: [watchedId], references: [id], onDelete: Cascade)
+
+  @@id([watcherId, watchedId])
+}
+
+model BugCc {
+  bugId Int
+  email String @db.VarChar(191)
+  bug   Bug    @relation(fields: [bugId], references: [id], onDelete: Cascade)
+
+  @@id([bugId, email])
 }

@@ -19,7 +19,7 @@
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../src/errors';
-import { editComment, listComments } from '../../src/repositories/commentRepository';
+import { addComment, editComment, listComments } from '../../src/repositories/commentRepository';
 import { addToGroup, createGroupRow, createTaxonomy, createUser, insertBug } from '../helpers/fixtures';
 
 function makeBug(suffix: string) {
@@ -242,5 +242,37 @@ describe('editComment empty patch', () => {
     await expect(editComment(comment.id, author.id, {})).rejects.toBeInstanceOf(ValidationError);
 
     expect((await reload(comment.id)).text).toBe(comment.text);
+  });
+});
+
+describe('addComment (M7 task 13)', () => {
+  it('persists the comment and returns it', async () => {
+    const bug = await makeBug('1');
+
+    const c = await addComment(bug.id, 'me@x.io', 'hello');
+
+    expect(c).toMatchObject({ bugId: bug.id, authorEmail: 'me@x.io', text: 'hello', isPrivate: false });
+    expect(await prisma.bugComment.findUnique({ where: { id: c.id } })).not.toBeNull();
+  });
+
+  it('stores the isPrivate flag when given', async () => {
+    const bug = await makeBug('1');
+
+    const c = await addComment(bug.id, 'me@x.io', 'secret', true);
+
+    expect(c.isPrivate).toBe(true);
+  });
+
+  it('throws NotFoundError for a missing bug', async () => {
+    await expect(addComment(9999, 'me@x.io', 'hi')).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('shows the new comment in listComments', async () => {
+    const bug = await makeBug('1');
+
+    await addComment(bug.id, 'me@x.io', 'hello');
+
+    const { comments } = await listComments(bug.id);
+    expect(comments.map((c) => c.text)).toEqual(['hello']);
   });
 });

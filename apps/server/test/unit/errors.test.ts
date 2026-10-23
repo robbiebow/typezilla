@@ -7,6 +7,7 @@ import {
   NotFoundError,
   UnauthorizedError,
   ValidationError,
+  WatchError,
   WorkflowError,
 } from '../../src/errors';
 
@@ -20,12 +21,22 @@ describe('error classes', () => {
     ['ValidationError', ValidationError],
     ['ForbiddenError', ForbiddenError],
     ['WorkflowError', WorkflowError],
+    ['WatchError', WatchError],
   ])('%s carries its class name and message', (name, Cls) => {
     const err = new Cls('boom');
 
     expect(err).toBeInstanceOf(Error);
     expect(err.name).toBe(name);
     expect(err.message).toBe('boom');
+  });
+});
+
+describe('WatchError', () => {
+  it('carries a stable code', () => {
+    const err = new WatchError('cannot watch yourself');
+
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error & { code?: string }).code).toBe('WATCH_ERROR');
   });
 });
 

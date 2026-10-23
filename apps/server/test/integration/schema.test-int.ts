@@ -4,6 +4,7 @@ import { truncateAll } from '../helpers/db';
 import {
   createComponent,
   createProduct,
+  createUser,
   createTaxonomy,
   insertBug,
 } from '../helpers/fixtures';
@@ -433,5 +434,86 @@ describe('schema: FlagType / Flag (task 9)', () => {
     await expect(prisma.flagType.create({ data: { name: 'review' } })).rejects.toMatchObject({
       code: 'P2002',
     });
+  });
+});
+
+describe('schema: EmailPreference (M7 task 3)', () => {
+  it('rejects a second row with the same (userId, event) with P2002', async () => {
+    const u = await createUser();
+    await prisma.emailPreference.create({ data: { userId: u.id, event: 'COMMENT', enabled: false } });
+
+    await expect(
+      prisma.emailPreference.create({ data: { userId: u.id, event: 'COMMENT' } }),
+    ).rejects.toMatchObject({ code: 'P2002' });
+  });
+
+  it('defaults enabled to true', async () => {
+    const u = await createUser();
+
+    const row = await prisma.emailPreference.create({ data: { userId: u.id, event: 'FLAG' } });
+
+    expect(row.enabled).toBe(true);
+  });
+
+  it('deletes the rows when the user is deleted', async () => {
+    const u = await createUser();
+    await prisma.emailPreference.create({ data: { userId: u.id, event: 'COMMENT' } });
+    await prisma.emailPreference.create({ data: { userId: u.id, event: 'FLAG' } });
+
+    await prisma.user.delete({ where: { id: u.id } });
+
+    expect(await prisma.emailPreference.count({ where: { userId: u.id } })).toBe(0);
+  });
+});
+
+describe('schema: WatchUser (M7 task 4)', () => {
+  it('rejects a duplicate (watcherId, watchedId) with P2002', async () => {
+    const a = await createUser();
+    const b = await createUser();
+    await prisma.watchUser.create({ data: { watcherId: a.id, watchedId: b.id } });
+
+    await expect(
+      prisma.watchUser.create({ data: { watcherId: a.id, watchedId: b.id } }),
+    ).rejects.toMatchObject({ code: 'P2002' });
+  });
+
+  it('deletes the watch when the watcher is deleted', async () => {
+    const a = await createUser();
+    const b = await createUser();
+    await prisma.watchUser.create({ data: { watcherId: a.id, watchedId: b.id } });
+
+    await prisma.user.delete({ where: { id: a.id } });
+
+    expect(await prisma.watchUser.count()).toBe(0);
+  });
+
+  it('deletes the watch when the watched user is deleted', async () => {
+    const a = await createUser();
+    const b = await createUser();
+    await prisma.watchUser.create({ data: { watcherId: a.id, watchedId: b.id } });
+
+    await prisma.user.delete({ where: { id: b.id } });
+
+    expect(await prisma.watchUser.count()).toBe(0);
+  });
+});
+
+describe('schema: BugCc (M7 task 5)', () => {
+  it('rejects a duplicate (bugId, email) with P2002', async () => {
+    const { bug } = await makeBug();
+    await prisma.bugCc.create({ data: { bugId: bug.id, email: 'c@x.io' } });
+
+    await expect(
+      prisma.bugCc.create({ data: { bugId: bug.id, email: 'c@x.io' } }),
+    ).rejects.toMatchObject({ code: 'P2002' });
+  });
+
+  it('deletes the CC rows when the bug is deleted', async () => {
+    const { bug } = await makeBug();
+    await prisma.bugCc.create({ data: { bugId: bug.id, email: 'c@x.io' } });
+
+    await prisma.bug.delete({ where: { id: bug.id } });
+
+    expect(await prisma.bugCc.count({ where: { bugId: bug.id } })).toBe(0);
   });
 });

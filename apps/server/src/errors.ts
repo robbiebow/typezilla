@@ -46,3 +46,11 @@ export class WorkflowError extends Error {
     this.name = 'WorkflowError';
   }
 }
+
+export class WatchError extends Error {
+  readonly code = 'WATCH_ERROR';
+  constructor(message: string) {
+    super(message);
+    this.name = 'WatchError';
+  }
+}

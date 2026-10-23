@@ -6,6 +6,7 @@ import {
 } from '@bugzilla/shared';
 import { canSeeComment } from '@bugzilla/shared';
 import { prisma } from '../db';
+import { sendBugMail } from '../notifications/bugmail';
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors';
 import { getInsiderGroupId, getUserGroupIds } from './permissionRepository';
 
@@ -55,4 +56,21 @@ export async function editComment(commentId: number, userId: number, patch: Edit
     }
   }
   return prisma.bugComment.update({ where: { id: commentId }, data });
+}
+
+export async function addComment(
+  bugId: number,
+  authorEmail: string,
+  text: string,
+  isPrivate = false,
+) {
+  const bug = await prisma.bug.findUnique({ where: { id: bugId } });
+  if (!bug) throw new NotFoundError('bug not found');
+  const comment = await prisma.bugComment.create({
+    data: { bugId, authorEmail, text, isPrivate },
+  });
+  if (!isPrivate) await sendBugMail(bugId, authorEmail, [], 'COMMENT', text).catch((err: unknown) => {
+    console.error('[bugmail] failed to send comment notification for bug %d: %s', bugId, err);
+  });
+  return comment;
 }

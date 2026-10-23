@@ -19,6 +19,7 @@ import {
 import type { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
 import { activityEntry } from "./activity";
+import { sendBugMail } from "../notifications/bugmail";
 import {
   ForbiddenError,
   InvalidReferenceError,
@@ -111,7 +112,7 @@ export async function updateBug(
   actorEmail: string,
   actorUserId?: number,
 ) {
-  return prisma.$transaction(async (tx) => {
+  const { bug, activity } = await prisma.$transaction(async (tx) => {
     const current = await tx.bug.findUnique({ where: { id } });
     if (!current) throw new NotFoundError("bug not found");
 
@@ -173,19 +174,28 @@ export async function updateBug(
       (field) => next[field] !== undefined && next[field] !== current[field],
     );
 
+    const activity: { field: string; oldValue: string | null; newValue: string | null }[] = [];
     for (const field of changes) {
-      const oldValue = current[field];
-      const newValue = next[field];
-      await tx.bugActivity.create({
-        data: activityEntry(id, actorEmail, field, oldValue, newValue),
+      const entry = activityEntry(id, actorEmail, field, current[field], next[field]);
+      await tx.bugActivity.create({ data: entry });
+      activity.push({
+        field,
+        oldValue: (entry.oldValue as string | null) ?? null,
+        newValue: (entry.newValue as string | null) ?? null,
       });
     }
 
     const data = Object.fromEntries(
       changes.map((field) => [field, next[field]]),
     );
-    return tx.bug.update({ where: { id }, data });
+    return { bug: await tx.bug.update({ where: { id }, data }), activity };
   });
+  if (activity.length > 0) {
+    await sendBugMail(id, actorEmail, activity, "FIELD_CHANGE").catch((err: unknown) => {
+      console.error('[bugmail] failed to send field-change notification for bug %d: %s', id, err);
+    });
+  }
+  return bug;
 }
 
 export function listActivity(bugId: number) {
