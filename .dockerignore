@@ -1,4 +1,13 @@
 node_modules
 **/node_modules
 .git
-.env
+.github
+apps/web
+apps/server/test
+packages/shared/test
+**/*.test.ts
+**/*.test-int.ts
+**/__snapshots__
+docker-compose.yml
+*.md
+docs/
