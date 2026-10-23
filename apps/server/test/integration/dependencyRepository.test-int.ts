@@ -124,6 +124,31 @@ describe('removeDependency', () => {
   });
 });
 
+  it('prevents a cycle when opposing addDependency calls race', async () => {
+    // Before the serializable-transaction fix this test fails: both calls succeed
+    // and the DB ends up with A->B and B->A (a cycle). After the fix exactly one
+    // call must be rejected and the surviving edge must not form a cycle.
+    const [a, b] = await makeBugs(2);
+
+    const [r1, r2] = await Promise.allSettled([
+      addDependency(a!, b!),
+      addDependency(b!, a!),
+    ]);
+
+    const successes = [r1, r2].filter((r) => r.status === 'fulfilled');
+    const failures  = [r1, r2].filter((r) => r.status === 'rejected');
+    expect(successes, 'exactly one call must succeed').toHaveLength(1);
+    expect(failures,  'exactly one call must fail').toHaveLength(1);
+
+    // Verify no cycle exists: if A->B was inserted then B->A must not exist.
+    const { blocks: blocksA } = await getDependencies(a!);
+    const { blocks: blocksB } = await getDependencies(b!);
+    expect(
+      blocksA.includes(b!) && blocksB.includes(a!),
+      'cycle must not exist in the database',
+    ).toBe(false);
+  });
+
 describe('getDependencies', () => {
   it('returns blocks and dependsOn, each sorted ascending', async () => {
     const [a, b, c, d, e] = await makeBugs(5);

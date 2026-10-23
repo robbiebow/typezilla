@@ -18,11 +18,18 @@ import { createBug, getBug, listBugs, updateBug } from '../repositories/bugRepos
 import { addComment, listComments } from '../repositories/commentRepository';
 import { clearFlag, listFlags, setFlag } from '../repositories/flagRepository';
 import { prisma } from '../db';
+import {
+  attachmentCreatedSchema,
+  attachmentMetaSchema,
+  bugRowSchema,
+  bugSchema,
+  commentSchema,
+  flagSchema,
+  paginatedResponseSchema,
+} from './schemas';
 
 const id = z.string().regex(/^\d+$/, 'id must be a positive integer').transform(Number);
 const idParams = z.object({ id });
-const anything = z.any();
-
 const listBugsQuery = paginationSchema.extend({
   quicksearch: z.string().optional(),
   columns: z.string().optional(),
@@ -74,7 +81,7 @@ export async function restRoutes(fastify: FastifyInstance) {
     return u;
   };
 
-  app.get('/rest/bug', { schema: { tags: ['bugs'], querystring: listBugsQuery, response: { 200: anything } } }, async (request) => {
+  app.get('/rest/bug', { schema: { tags: ['bugs'], querystring: listBugsQuery, response: { 200: paginatedResponseSchema(bugRowSchema) } } }, async (request) => {
     const { quicksearch, columns, chart, limit, offset } = request.query;
     const { bugs, total } = await listBugs(user(request).id, {
       quickSearch: quicksearch,
@@ -86,17 +93,17 @@ export async function restRoutes(fastify: FastifyInstance) {
     return paginated(bugs, total, { limit, offset });
   });
 
-  app.get('/rest/bug/:id', { schema: { tags: ['bugs'], params: idParams, response: { 200: anything } } }, (request) =>
+  app.get('/rest/bug/:id', { schema: { tags: ['bugs'], params: idParams, response: { 200: bugSchema } } }, (request) =>
     getBug(request.params.id, user(request).id),
   );
 
-  app.post('/rest/bug', { schema: { tags: ['bugs'], body: createBugSchema, response: { 201: anything } } }, async (request, reply) =>
+  app.post('/rest/bug', { schema: { tags: ['bugs'], body: createBugSchema, response: { 201: bugSchema } } }, async (request, reply) =>
     reply.code(201).send(await createBug(request.body, user(request).id)),
   );
 
   app.put(
     '/rest/bug/:id',
-    { schema: { tags: ['bugs'], params: idParams, body: updateBugBody, response: { 200: anything } } },
+    { schema: { tags: ['bugs'], params: idParams, body: updateBugBody, response: { 200: bugSchema } } },
     (request) => {
       const u = user(request);
       return updateBug(request.params.id, request.body as Parameters<typeof updateBug>[1], u.email, u.id);
@@ -105,7 +112,7 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.get(
     '/rest/bug/:id/comment',
-    { schema: { tags: ['comments'], params: idParams, querystring: paginationSchema, response: { 200: anything } } },
+    { schema: { tags: ['comments'], params: idParams, querystring: paginationSchema, response: { 200: paginatedResponseSchema(commentSchema) } } },
     async (request) => {
       const u = await authorizeBug(request);
       const { comments, total } = await listComments(request.params.id, request.query, u.id);
@@ -115,7 +122,7 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.post(
     '/rest/bug/:id/comment',
-    { schema: { tags: ['comments'], params: idParams, body: addCommentBody, response: { 201: anything } } },
+    { schema: { tags: ['comments'], params: idParams, body: addCommentBody, response: { 201: commentSchema } } },
     async (request, reply) => {
       const u = await authorizeBug(request);
       const { text, isPrivate } = request.body;
@@ -125,7 +132,7 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.get(
     '/rest/bug/:id/attachment',
-    { schema: { tags: ['attachments'], params: idParams, querystring: paginationSchema, response: { 200: anything } } },
+    { schema: { tags: ['attachments'], params: idParams, querystring: paginationSchema, response: { 200: paginatedResponseSchema(attachmentMetaSchema) } } },
     async (request) => {
       await authorizeBug(request);
       return page(await listAttachments(request.params.id), request.query);
@@ -134,7 +141,7 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.post(
     '/rest/bug/:id/attachment',
-    { schema: { tags: ['attachments'], consumes: ['multipart/form-data'], params: idParams, response: { 201: anything } } },
+    { schema: { tags: ['attachments'], consumes: ['multipart/form-data'], params: idParams, response: { 201: attachmentCreatedSchema } } },
     async (request, reply) => {
       const u = await authorizeBug(request);
       const file = await request.file();
@@ -161,7 +168,7 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.get(
     '/rest/bug/:id/flag',
-    { schema: { tags: ['flags'], params: idParams, querystring: paginationSchema, response: { 200: anything } } },
+    { schema: { tags: ['flags'], params: idParams, querystring: paginationSchema, response: { 200: paginatedResponseSchema(flagSchema) } } },
     async (request) => {
       await authorizeBug(request);
       return page(await listFlags(request.params.id), request.query);
@@ -170,7 +177,7 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.post(
     '/rest/bug/:id/flag',
-    { schema: { tags: ['flags'], params: idParams, body: setFlagBody, response: { 201: anything } } },
+    { schema: { tags: ['flags'], params: idParams, body: setFlagBody, response: { 201: flagSchema } } },
     async (request, reply) => {
       const u = await authorizeBug(request);
       const { attachmentId, flagTypeId, status, requestee } = request.body;
