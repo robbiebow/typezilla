@@ -13,10 +13,12 @@
     "@prisma/adapter-mariadb": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcrypt": "^6.0.0",
-    "fastify": "^5.12.7"
+    "fastify": "^5.12.7",
+    "nodemailer": "^10.2.0"
   },
   "devDependencies": {
     "@types/bcrypt": "^6.0.0",
+    "@types/nodemailer": "^8.0.2",
     "mysql-memory-server": "^1.17.0",
     "mysql2": "^3.24.6",
     "prisma": "^7.10.1",
