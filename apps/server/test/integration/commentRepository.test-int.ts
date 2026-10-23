@@ -108,10 +108,10 @@ describe('listComments pagination (task 17)', () => {
     expect(total).toBe(51);
   });
 
-  it('rejects an invalid query (limit over 100)', async () => {
+  it('rejects an invalid query (limit over 250)', async () => {
     const bug = await makeBug('1');
 
-    await expect(listComments(bug.id, { limit: 101 })).rejects.toThrow();
+    await expect(listComments(bug.id, { limit: 251 })).rejects.toThrow();
   });
 
   it('rejects a negative offset', async () => {

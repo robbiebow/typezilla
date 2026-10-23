@@ -10,3 +10,4 @@ export * from './schemas/flag';
 export * from './schemas/attachment';
 export * from './search';
 export * from './schemas/notification';
+export * from './schemas/pagination';

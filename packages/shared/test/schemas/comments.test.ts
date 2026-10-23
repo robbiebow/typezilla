@@ -31,13 +31,19 @@ describe('listCommentsQuerySchema', () => {
     expect(result.success).toBe(false);
   });
 
-  it('rejects a limit greater than 100', () => {
-    const result = listCommentsQuerySchema.safeParse({ limit: 101 });
+  it('rejects a limit greater than 250', () => {
+    const result = listCommentsQuerySchema.safeParse({ limit: 251 });
 
     expect(result.success).toBe(false);
   });
 
-  it('accepts a limit of 100 (upper boundary)', () => {
+  it('accepts a limit of 250 (upper boundary, shared paginationSchema)', () => {
+    const result = listCommentsQuerySchema.safeParse({ limit: 250 });
+
+    expect(result.success).toBe(true);
+  });
+
+  it('accepts a limit of 100', () => {
     const result = listCommentsQuerySchema.safeParse({ limit: 100 });
 
     expect(result.success).toBe(true);
