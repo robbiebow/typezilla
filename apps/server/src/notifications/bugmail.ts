@@ -1,6 +1,6 @@
 import type { NotificationEvent } from '@bugzilla/shared';
 import { prisma } from '../db';
-import { getPreferences } from '../repositories/emailPreferenceRepository';
+import { getPreferencesForUsers } from '../repositories/emailPreferenceRepository';
 import { getWatchers } from '../repositories/watchUserRepository';
 import { resolveRecipients } from './recipients';
 
@@ -42,10 +42,14 @@ export async function sendBugMail(
 
   const users = await prisma.user.findMany({ where: { email: { in: candidates } } });
   const userByEmail = new Map(users.map((u) => [u.email.toLowerCase(), u]));
+  const optedOut = await getPreferencesForUsers(
+    users.map((u) => u.id),
+    eventType,
+  );
   const recipients: string[] = [];
   for (const email of candidates) {
     const user = userByEmail.get(email.toLowerCase());
-    if (user && !(await getPreferences(user.id))[eventType]) continue;
+    if (user && optedOut.has(user.id)) continue;
     recipients.push(email);
   }
 

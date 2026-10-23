@@ -10,6 +10,7 @@ import {
   NotFoundError,
   ValidationError,
 } from "../errors";
+import { sendBugMail } from "../notifications/bugmail";
 import { activityEntry } from "./activity";
 import { isEditbugsMember } from "./permissionRepository";
 import { prismaCode } from "./prismaErrors";
@@ -68,7 +69,7 @@ export async function setFlag(
   }
 
   // Atomicity-tested via controlled throw of the second write (bugActivity.create).
-  return prisma.$transaction(async (tx) => {
+  const flag = await prisma.$transaction(async (tx) => {
     const existing = flagType.isMultiplicable
       ? null
       : await tx.flag.findFirst({ where: { bugId, attachmentId, flagTypeId } });
@@ -91,6 +92,13 @@ export async function setFlag(
     });
     return flag;
   });
+  await sendBugMail(
+    bugId,
+    setterEmail,
+    [{ field: `flag:${flagType.name}`, oldValue: null, newValue: status }],
+    "FLAG",
+  );
+  return flag;
 }
 
 export async function clearFlag(flagId: number, actorEmail: string) {
@@ -112,6 +120,12 @@ export async function clearFlag(flagId: number, actorEmail: string) {
       ),
     });
   });
+  await sendBugMail(
+    flag.bugId,
+    actorEmail,
+    [{ field: `flag:${flag.flagType.name}`, oldValue: flag.status, newValue: null }],
+    "FLAG",
+  );
 }
 
 export function listFlags(bugId: number) {

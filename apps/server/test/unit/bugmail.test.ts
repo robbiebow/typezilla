@@ -13,13 +13,10 @@ vi.mock('../../src/repositories/watchUserRepository', () => ({
   getWatchers: vi.fn(async () => state.watchers),
 }));
 vi.mock('../../src/repositories/emailPreferenceRepository', () => ({
-  getPreferences: vi.fn(async (userId: number) => ({
-    COMMENT: true,
-    FIELD_CHANGE: true,
-    ATTACHMENT: true,
-    FLAG: true,
-    ...state.prefs[userId],
-  })),
+  getPreferencesForUsers: vi.fn(
+    async (userIds: number[], event: string) =>
+      new Set(userIds.filter((id) => state.prefs[id]?.[event] === false)),
+  ),
 }));
 vi.mock('../../src/db', () => {
   const find = (email: string) =>

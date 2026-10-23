@@ -1,6 +1,7 @@
 import { createAttachmentSchema, type CreateAttachmentInput } from "@bugzilla/shared";
 import { prisma } from "../db";
 import { ForbiddenError, NotFoundError } from "../errors";
+import { sendBugMail } from "../notifications/bugmail";
 import { isEditbugsMember } from "./permissionRepository";
 
 export async function createAttachment(
@@ -15,6 +16,12 @@ export async function createAttachment(
   const row = await prisma.attachment.create({
     data: { bugId, authorEmail, filename, mimeType, size: buf.length, content: buf },
   });
+  await sendBugMail(
+    bugId,
+    authorEmail,
+    [{ field: "attachment", oldValue: null, newValue: filename }],
+    "ATTACHMENT",
+  );
   return row.id;
 }
 

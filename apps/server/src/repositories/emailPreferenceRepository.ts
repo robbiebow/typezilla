@@ -18,3 +18,18 @@ export async function getPreferences(userId: number): Promise<Record<Notificatio
   for (const r of rows) prefs[r.event as NotificationEvent] = r.enabled;
   return prefs;
 }
+
+/**
+ * Returns the set of userIds that have DISABLED the given event type.
+ * Use this instead of per-user getPreferences() calls to avoid N+1 queries.
+ */
+export async function getPreferencesForUsers(
+  userIds: number[],
+  eventType: NotificationEvent,
+): Promise<Set<number>> {
+  if (userIds.length === 0) return new Set();
+  const rows = await prisma.emailPreference.findMany({
+    where: { userId: { in: userIds }, event: eventType, enabled: false },
+  });
+  return new Set(rows.map((r) => r.userId));
+}
