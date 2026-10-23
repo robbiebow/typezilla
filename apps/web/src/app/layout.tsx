@@ -16,6 +16,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {user ? (
             <>
               <Link href="/bugs/new">New bug</Link>
+              <Link href="/profile">Profile</Link>
+              <Link href="/saved-searches">Saved searches</Link>
               <Link href="/admin/products">Products</Link>
               <span className="spacer" />
               <span>{user.email}</span>
