@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
+import { truncateAll } from '../helpers/db';
 import {
   createComponent,
   createProduct,
@@ -200,5 +201,152 @@ describe('schema: bugActivity (task 8)', () => {
       newValue: 'b',
     });
     expect(activity.createdAt).toBeInstanceOf(Date);
+  });
+});
+
+describe('schema: identity tables (M2 task 1)', () => {
+  const future = () => new Date(Date.now() + 3_600_000);
+  const newUser = (email = 'u@x.io') =>
+    prisma.user.create({ data: { email, passwordHash: 'h' } });
+
+  it('persists a user that is inactive by default with a createdAt', async () => {
+    const user = await newUser();
+
+    const found = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+
+    expect(found).toMatchObject({ email: 'u@x.io', passwordHash: 'h', isActive: false });
+    expect(found.createdAt).toBeInstanceOf(Date);
+  });
+
+  it('rejects a second user with the same email', async () => {
+    await newUser('dup@x.io');
+
+    const duplicate = newUser('dup@x.io');
+
+    await expect(duplicate).rejects.toMatchObject({ code: 'P2002' });
+  });
+
+  it('persists a session with a string id linked to its user', async () => {
+    const user = await newUser();
+
+    await prisma.session.create({ data: { id: 'sess-1', userId: user.id, expiresAt: future() } });
+
+    const found = await prisma.session.findUniqueOrThrow({ where: { id: 'sess-1' } });
+    expect(found.userId).toBe(user.id);
+    expect(found.createdAt).toBeInstanceOf(Date);
+  });
+
+  it('rejects a session whose user does not exist', async () => {
+    const orphan = prisma.session.create({
+      data: { id: 's', userId: 999_999, expiresAt: future() },
+    });
+
+    await expect(orphan).rejects.toMatchObject({ code: 'P2003' });
+  });
+
+  it('persists an activation token with null usedAt', async () => {
+    const user = await newUser();
+
+    const row = await prisma.activationToken.create({
+      data: { token: 'tok', userId: user.id, expiresAt: future() },
+    });
+
+    expect(row.usedAt).toBeNull();
+  });
+
+  it('rejects a duplicate activation token value', async () => {
+    const user = await newUser();
+    await prisma.activationToken.create({
+      data: { token: 'tok', userId: user.id, expiresAt: future() },
+    });
+
+    const duplicate = prisma.activationToken.create({
+      data: { token: 'tok', userId: user.id, expiresAt: future() },
+    });
+
+    await expect(duplicate).rejects.toMatchObject({ code: 'P2002' });
+  });
+
+  it('persists an api key with null revokedAt', async () => {
+    const user = await newUser();
+
+    const row = await prisma.apiKey.create({
+      data: { keyHash: 'kh', userId: user.id, name: 'ci' },
+    });
+
+    expect(row).toMatchObject({ keyHash: 'kh', name: 'ci', revokedAt: null });
+    expect(row.createdAt).toBeInstanceOf(Date);
+  });
+
+  it('rejects a duplicate api key hash', async () => {
+    const user = await newUser();
+    await prisma.apiKey.create({ data: { keyHash: 'kh', userId: user.id, name: 'a' } });
+
+    const duplicate = prisma.apiKey.create({
+      data: { keyHash: 'kh', userId: user.id, name: 'b' },
+    });
+
+    await expect(duplicate).rejects.toMatchObject({ code: 'P2002' });
+  });
+
+  it('rejects a duplicate group name', async () => {
+    await prisma.group.create({ data: { name: 'admins' } });
+
+    const duplicate = prisma.group.create({ data: { name: 'admins' } });
+
+    await expect(duplicate).rejects.toMatchObject({ code: 'P2002' });
+  });
+
+  it('persists a group member and rejects the same (userId, groupId) pair twice', async () => {
+    const user = await newUser();
+    const group = await prisma.group.create({ data: { name: 'g' } });
+    await prisma.groupMember.create({ data: { userId: user.id, groupId: group.id } });
+
+    const duplicate = prisma.groupMember.create({ data: { userId: user.id, groupId: group.id } });
+
+    await expect(duplicate).rejects.toMatchObject({ code: 'P2002' });
+  });
+
+  it('looks a group member up by its composite primary key', async () => {
+    const user = await newUser();
+    const group = await prisma.group.create({ data: { name: 'g' } });
+    await prisma.groupMember.create({ data: { userId: user.id, groupId: group.id } });
+
+    const found = await prisma.groupMember.findUnique({
+      where: { userId_groupId: { userId: user.id, groupId: group.id } },
+    });
+
+    expect(found).not.toBeNull();
+  });
+
+  it('rejects a group member whose group does not exist', async () => {
+    const user = await newUser();
+
+    const orphan = prisma.groupMember.create({ data: { userId: user.id, groupId: 999_999 } });
+
+    await expect(orphan).rejects.toMatchObject({ code: 'P2003' });
+  });
+
+  it('truncateAll empties every identity table', async () => {
+    const user = await newUser();
+    const group = await prisma.group.create({ data: { name: 'g' } });
+    await prisma.session.create({ data: { id: 's', userId: user.id, expiresAt: future() } });
+    await prisma.activationToken.create({
+      data: { token: 't', userId: user.id, expiresAt: future() },
+    });
+    await prisma.apiKey.create({ data: { keyHash: 'k', userId: user.id, name: 'n' } });
+    await prisma.groupMember.create({ data: { userId: user.id, groupId: group.id } });
+
+    await truncateAll();
+
+    const counts = await Promise.all([
+      prisma.user.count(),
+      prisma.session.count(),
+      prisma.activationToken.count(),
+      prisma.apiKey.count(),
+      prisma.group.count(),
+      prisma.groupMember.count(),
+    ]);
+    expect(counts).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });

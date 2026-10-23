@@ -2,3 +2,5 @@
 export const VERSION = '0.0.0';
 export * from './schemas/bug';
 export * from './schemas/comment';
+export * from './schemas/auth';
+export * from './schemas/group';
