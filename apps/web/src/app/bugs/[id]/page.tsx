@@ -1,5 +1,11 @@
 import { notFound } from 'next/navigation';
-import { addCommentAction } from '../../../lib/actions';
+import {
+  addCcAction,
+  addCommentAction,
+  addDependencyAction,
+  removeCcAction,
+  removeDependencyAction,
+} from '../../../lib/actions';
 import { apiAuthed, numericIdOrNotFound, errorMessage, type Page } from '../../../lib/api';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { ErrorAlert } from '../../ErrorAlert';
@@ -18,6 +24,14 @@ interface Bug {
 }
 interface Comment { id: number; authorEmail: string; text: string; createdAt: string }
 interface Attachment { id: number; filename: string; mimeType: string; size: number; authorEmail: string }
+interface Activity {
+  id: number;
+  field: string;
+  oldValue: string | null;
+  newValue: string | null;
+  actorEmail: string;
+  createdAt: string;
+}
 interface Flag { id: number; flagTypeId: number; status: string; setterEmail: string; requesteeEmail: string | null }
 
 export default async function BugPage({
@@ -33,11 +47,18 @@ export default async function BugPage({
   if (bugRes.status === 404) notFound();
   if (!bugRes.ok) return <p className="error">{errorMessage(bugRes)}</p>;
   const bug = bugRes.body;
-  const [comments, attachments, flags] = await Promise.all([
+  const [comments, attachments, flags, depsRes, ccRes, historyRes] = await Promise.all([
     apiAuthed<Page<Comment>>(`/rest/bug/${id}/comment`),
     apiAuthed<Page<Attachment>>(`/rest/bug/${id}/attachment`),
     apiAuthed<Page<Flag>>(`/rest/bug/${id}/flag`),
+    apiAuthed<{ blocks: number[]; dependsOn: number[] }>(`/rest/bug/${id}/dependency`),
+    apiAuthed<{ data: string[] }>(`/rest/bug/${id}/cc`),
+    apiAuthed<Page<Activity>>(`/rest/bug/${id}/history`),
   ]);
+  const blocks = depsRes.body.blocks ?? [];
+  const dependsOn = depsRes.body.dependsOn ?? [];
+  const ccList = ccRes.body.data ?? [];
+  const history = historyRes.body.data ?? [];
   const error = await firstParam(searchParams, 'error');
 
   return (
@@ -84,6 +105,69 @@ export default async function BugPage({
         <label>Comment <textarea name="text" rows={4} required /></label>
         <button type="submit">Add comment</button>
       </form>
+
+      <h2>Dependencies</h2>
+      <dl>
+        <dt>Blocks</dt><dd>{blocks.join(', ') || 'none'}</dd>
+        <dt>Depends on</dt><dd>{dependsOn.join(', ') || 'none'}</dd>
+      </dl>
+      <h3>Add dependency (this bug depends on)</h3>
+      <form className="stack" action={addDependencyAction.bind(null, bug.id)}>
+        <label>Blocker bug ID <input name="blockerId" type="number" min="1" required /></label>
+        <button type="submit">Add</button>
+      </form>
+      {dependsOn.length > 0 && (
+        <ul>
+          {dependsOn.map((dep) => (
+            <li key={dep}>
+              Bug {dep}
+              <form style={{ display: 'inline' }} action={removeDependencyAction.bind(null, bug.id, dep)}>
+                <button type="submit">Remove</button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h2>CC</h2>
+      {ccList.length > 0 ? (
+        <ul>
+          {ccList.map((e) => (
+            <li key={e}>
+              {e}
+              <form style={{ display: 'inline' }} action={removeCcAction.bind(null, bug.id, e)}>
+                <button type="submit">Remove</button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>No-one CC&apos;d</p>
+      )}
+      <form className="stack" action={addCcAction.bind(null, bug.id)}>
+        <label>Add CC <input name="email" type="email" /></label>
+        <button type="submit">Add</button>
+      </form>
+
+      <h2>History</h2>
+      {historyRes.body.total === 0 ? (
+        <p>No history</p>
+      ) : (
+        <table>
+          <thead><tr><th>Field</th><th>From</th><th>To</th><th>By</th><th>When</th></tr></thead>
+          <tbody>
+            {history.map((e) => (
+              <tr key={e.id}>
+                <td>{e.field}</td>
+                <td>{e.oldValue ?? ''}</td>
+                <td>{e.newValue ?? ''}</td>
+                <td>{e.actorEmail}</td>
+                <td>{new Date(e.createdAt).toISOString()}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
     </>
   );
 }

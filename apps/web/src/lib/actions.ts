@@ -4,6 +4,7 @@ import {
   createProductSchema,
   GROUP_CONTROLS,
   loginSchema,
+  parseQuickSearch,
   productGroupControlSchema,
   registerSchema,
 } from '@bugzilla/shared';
@@ -95,4 +96,58 @@ export async function saveGroupControlAction(productId: number, groupId: number,
   });
   if (!res.ok) fail(path, errorMessage(res));
   redirect(path);
+}
+
+export async function addDependencyAction(bugId: number, form: FormData) {
+  const blockerId = Number(field(form, 'blockerId'));
+  if (!blockerId || isNaN(blockerId)) fail(`/bugs/${bugId}`, 'Enter a valid bug ID');
+  const res = await apiAuthed(`/rest/bug/${bugId}/dependency`, { method: 'POST', json: { blockerId } });
+  if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
+  redirect(`/bugs/${bugId}`);
+}
+
+export async function removeDependencyAction(bugId: number, blockerId: number) {
+  await apiAuthed(`/rest/bug/${bugId}/dependency/${blockerId}`, { method: 'DELETE' });
+  redirect(`/bugs/${bugId}`);
+}
+
+export async function addCcAction(bugId: number, form: FormData) {
+  const email = field(form, 'email');
+  if (!email) fail(`/bugs/${bugId}`, 'Enter an email address');
+  const res = await apiAuthed(`/rest/bug/${bugId}/cc`, { method: 'POST', json: { email } });
+  if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
+  redirect(`/bugs/${bugId}`);
+}
+
+export async function removeCcAction(bugId: number, email: string) {
+  await apiAuthed(`/rest/bug/${bugId}/cc/${encodeURIComponent(email)}`, { method: 'DELETE' });
+  redirect(`/bugs/${bugId}`);
+}
+
+export async function savePreferenceAction(event: string, enabled: boolean) {
+  await apiAuthed('/rest/user/preferences', { method: 'PUT', json: { event, enabled } });
+  redirect('/profile');
+}
+
+export async function removeWatchAction(userId: number) {
+  await apiAuthed(`/rest/user/watch/${userId}`, { method: 'DELETE' });
+  redirect('/profile');
+}
+
+export async function createSavedSearchAction(form: FormData) {
+  const name = field(form, 'name');
+  const q = field(form, 'q');
+  const isShared = form.get('isShared') === '1';
+  if (!name) fail('/saved-searches', 'Name is required');
+  // Each quicksearch clause becomes its own AND-ed group.
+  const chart = parseQuickSearch(q).map(({ field, value }) => [{ field, operator: 'contains', value }]);
+  const res = await apiAuthed('/rest/saved-search', { method: 'POST', json: { name, chart, isShared } });
+  if (!res.ok) fail('/saved-searches', errorMessage(res));
+  redirect('/saved-searches');
+}
+
+export async function deleteSavedSearchAction(id: number) {
+  const res = await apiAuthed(`/rest/saved-search/${id}`, { method: 'DELETE' });
+  if (!res.ok && res.status !== 403 && res.status !== 404) fail('/saved-searches', errorMessage(res));
+  redirect('/saved-searches');
 }
