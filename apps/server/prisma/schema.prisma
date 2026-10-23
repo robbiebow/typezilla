@@ -1,185 +1,199 @@
 generator client {
-	provider = "prisma-client"
-	output   = "../src/generated/prisma"
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
-	provider = "mysql"
+  provider = "mysql"
 }
 
 model Classification {
-	id       Int       @id @default(autoincrement())
-	name     String    @unique
-	products Product[]
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  products Product[]
 }
 
 model Product {
-	id               Int                   @id @default(autoincrement())
-	name             String                @unique
-	classificationId Int
-	classification   Classification        @relation(fields: [classificationId], references: [id])
-	components       Component[]
-	versions         Version[]
-	milestones       Milestone[]
-	bugs             Bug[]
-	groupControls    ProductGroupControl[]
+  id               Int                   @id @default(autoincrement())
+  name             String                @unique
+  classificationId Int
+  classification   Classification        @relation(fields: [classificationId], references: [id])
+  components       Component[]
+  versions         Version[]
+  milestones       Milestone[]
+  bugs             Bug[]
+  groupControls    ProductGroupControl[]
 }
 
 model Component {
-	id              Int           @id @default(autoincrement())
-	name            String
-	productId       Int
-	defaultAssignee String
-	product         Product       @relation(fields: [productId], references: [id])
-	ccs             ComponentCc[]
-	bugs            Bug[]
+  id              Int           @id @default(autoincrement())
+  name            String
+  productId       Int
+  defaultAssignee String
+  product         Product       @relation(fields: [productId], references: [id])
+  ccs             ComponentCc[]
+  bugs            Bug[]
 
-	@@unique([productId, name])
+  @@unique([productId, name])
 }
 
 model ComponentCc {
-	id          Int       @id @default(autoincrement())
-	componentId Int
-	email       String
-	component   Component @relation(fields: [componentId], references: [id])
+  id          Int       @id @default(autoincrement())
+  componentId Int
+  email       String
+  component   Component @relation(fields: [componentId], references: [id])
 
-	@@unique([componentId, email])
+  @@unique([componentId, email])
 }
 
 model Version {
-	id        Int     @id @default(autoincrement())
-	name      String
-	productId Int
-	product   Product @relation(fields: [productId], references: [id])
-	bugs      Bug[]
+  id        Int     @id @default(autoincrement())
+  name      String
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
+  bugs      Bug[]
 
-	@@unique([productId, name])
+  @@unique([productId, name])
 }
 
 model Milestone {
-	id        Int     @id @default(autoincrement())
-	name      String
-	productId Int
-	product   Product @relation(fields: [productId], references: [id])
+  id        Int     @id @default(autoincrement())
+  name      String
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
 
-	@@unique([productId, name])
+  @@unique([productId, name])
 }
 
 model Bug {
-	id            Int           @id @default(autoincrement())
-	productId     Int
-	componentId   Int
-	versionId     Int
-	summary       String
-	status        String
-	resolution    String?
-	severity      String        @default("normal")
-	priority      String        @default("P3")
-	hardware      String?
-	os            String?
-	reporterEmail String
-	createdAt     DateTime      @default(now())
-	updatedAt     DateTime      @default(now()) @updatedAt
-	product       Product       @relation(fields: [productId], references: [id])
-	component     Component     @relation(fields: [componentId], references: [id])
-	version       Version       @relation(fields: [versionId], references: [id])
-	comments      BugComment[]
-	activity      BugActivity[]
+  id            Int             @id @default(autoincrement())
+  productId     Int
+  componentId   Int
+  versionId     Int
+  summary       String
+  status        String
+  resolution    String?
+  duplicateOfId Int?
+  severity      String          @default("normal")
+  priority      String          @default("P3")
+  hardware      String?
+  os            String?
+  reporterEmail String
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @default(now()) @updatedAt
+  product       Product         @relation(fields: [productId], references: [id])
+  component     Component       @relation(fields: [componentId], references: [id])
+  version       Version         @relation(fields: [versionId], references: [id])
+  comments      BugComment[]
+  activity      BugActivity[]
+  duplicateOf   Bug?            @relation("BugDuplicate", fields: [duplicateOfId], references: [id])
+  duplicates    Bug[]           @relation("BugDuplicate")
+  blocks        BugDependency[] @relation("Blocker")
+  blockedBy     BugDependency[] @relation("Blocks")
+}
+
+model BugDependency {
+  blockerId Int
+  blocksId  Int
+  blocker   Bug @relation("Blocker", fields: [blockerId], references: [id])
+  blocks    Bug @relation("Blocks", fields: [blocksId], references: [id])
+
+  @@id([blockerId, blocksId])
 }
 
 model BugComment {
-	id          Int      @id @default(autoincrement())
-	bugId       Int
-	authorEmail String
-	text        String   @db.Text
-	isPrivate   Boolean  @default(false)
-	createdAt   DateTime @default(now())
-	bug         Bug      @relation(fields: [bugId], references: [id])
+  id          Int      @id @default(autoincrement())
+  bugId       Int
+  authorEmail String
+  text        String   @db.Text
+  isPrivate   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  bug         Bug      @relation(fields: [bugId], references: [id])
 }
 
 model BugActivity {
-	id         Int      @id @default(autoincrement())
-	bugId      Int
-	actorEmail String
-	field      String
-	oldValue   String?  @db.Text
-	newValue   String?  @db.Text
-	createdAt  DateTime @default(now())
-	bug        Bug      @relation(fields: [bugId], references: [id])
+  id         Int      @id @default(autoincrement())
+  bugId      Int
+  actorEmail String
+  field      String
+  oldValue   String?  @db.Text
+  newValue   String?  @db.Text
+  createdAt  DateTime @default(now())
+  bug        Bug      @relation(fields: [bugId], references: [id])
 }
 
 model User {
-	id               Int               @id @default(autoincrement())
-	email            String            @unique
-	passwordHash     String
-	isActive         Boolean           @default(false)
-	createdAt        DateTime          @default(now())
-	sessions         Session[]
-	activationTokens ActivationToken[]
-	apiKeys          ApiKey[]
-	groupMembers     GroupMember[]
+  id               Int               @id @default(autoincrement())
+  email            String            @unique
+  passwordHash     String
+  isActive         Boolean           @default(false)
+  createdAt        DateTime          @default(now())
+  sessions         Session[]
+  activationTokens ActivationToken[]
+  apiKeys          ApiKey[]
+  groupMembers     GroupMember[]
 }
 
 model Session {
-	id        String   @id
-	userId    Int
-	createdAt DateTime @default(now())
-	expiresAt DateTime
-	user      User     @relation(fields: [userId], references: [id])
+  id        String   @id
+  userId    Int
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id])
 }
 
 model ActivationToken {
-	id        Int       @id @default(autoincrement())
-	token     String    @unique
-	userId    Int
-	expiresAt DateTime
-	usedAt    DateTime?
-	user      User      @relation(fields: [userId], references: [id])
+  id        Int       @id @default(autoincrement())
+  token     String    @unique
+  userId    Int
+  expiresAt DateTime
+  usedAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id])
 }
 
 model ApiKey {
-	id        Int       @id @default(autoincrement())
-	keyHash   String    @unique
-	userId    Int
-	name      String
-	createdAt DateTime  @default(now())
-	revokedAt DateTime?
-	user      User      @relation(fields: [userId], references: [id])
+  id        Int       @id @default(autoincrement())
+  keyHash   String    @unique
+  userId    Int
+  name      String
+  createdAt DateTime  @default(now())
+  revokedAt DateTime?
+  user      User      @relation(fields: [userId], references: [id])
 }
 
 model Group {
-	id              Int                   @id @default(autoincrement())
-	name            String                @unique
-	members         GroupMember[]
-	productControls ProductGroupControl[]
+  id              Int                   @id @default(autoincrement())
+  name            String                @unique
+  members         GroupMember[]
+  productControls ProductGroupControl[]
 }
 
 model GroupMember {
-	userId  Int
-	groupId Int
-	user    User  @relation(fields: [userId], references: [id])
-	group   Group @relation(fields: [groupId], references: [id])
+  userId  Int
+  groupId Int
+  user    User  @relation(fields: [userId], references: [id])
+  group   Group @relation(fields: [groupId], references: [id])
 
-	@@id([userId, groupId])
+  @@id([userId, groupId])
 }
 
 enum VisibilityControl {
-	NA
-	Open
-	Shown
-	Mandatory
+  NA
+  Open
+  Shown
+  Mandatory
 }
 
 model ProductGroupControl {
-	productId     Int
-	groupId       Int
-	memberControl VisibilityControl @default(NA)
-	otherControl  VisibilityControl @default(NA)
-	entry         Boolean           @default(false)
-	canConfirm    Boolean           @default(false)
-	editBugs      Boolean           @default(false)
-	product       Product           @relation(fields: [productId], references: [id])
-	group         Group             @relation(fields: [groupId], references: [id])
+  productId     Int
+  groupId       Int
+  memberControl VisibilityControl @default(NA)
+  otherControl  VisibilityControl @default(NA)
+  entry         Boolean           @default(false)
+  canConfirm    Boolean           @default(false)
+  editBugs      Boolean           @default(false)
+  product       Product           @relation(fields: [productId], references: [id])
+  group         Group             @relation(fields: [groupId], references: [id])
 
-	@@id([productId, groupId])
+  @@id([productId, groupId])
 }
