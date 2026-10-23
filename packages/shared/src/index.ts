@@ -5,3 +5,4 @@ export * from './schemas/comment';
 export * from './schemas/auth';
 export * from './schemas/group';
 export * from './permissions';
+export * from './workflow';

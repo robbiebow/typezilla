@@ -5,11 +5,22 @@
  * `query` is `{ limit?, offset? }`, validated with `listCommentsQuerySchema`
  * (defaults limit=50, offset=0). Comments are ordered by id ascending;
  * `total` counts all comments on the bug regardless of paging.
+ *
+ * M4 tasks 13-14: `editComment(commentId, userId, patch: { text?, isPrivate? })` is also exported.
+ * - Patch is validated with `editCommentSchema` (shared): `text` non-empty when present
+ *   (Zod error or `ValidationError` on failure).
+ * - Missing comment -> `NotFoundError`.
+ * - Only the author may edit: the user's email must equal the comment's `authorEmail`,
+ *   otherwise `ForbiddenError`.
+ * - `isPrivate: true` additionally requires `canSeeComment(groupIds, true, insiderId)`
+ *   (membership of the `insider` group), otherwise `ForbiddenError` and the row is unchanged.
+ *   `isPrivate: false` and text-only edits need no insider membership.
  */
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
-import { listComments } from '../../src/repositories/commentRepository';
-import { createTaxonomy, insertBug } from '../helpers/fixtures';
+import { ForbiddenError, NotFoundError, ValidationError } from '../../src/errors';
+import { editComment, listComments } from '../../src/repositories/commentRepository';
+import { addToGroup, createGroupRow, createTaxonomy, createUser, insertBug } from '../helpers/fixtures';
 
 function makeBug(suffix: string) {
   return createTaxonomy(suffix).then(insertBug);
@@ -107,5 +118,129 @@ describe('listComments pagination (task 17)', () => {
     const bug = await makeBug('1');
 
     await expect(listComments(bug.id, { offset: -1 })).rejects.toThrow();
+  });
+});
+
+async function commentBy(email: string, over: { isPrivate?: boolean } = {}) {
+  const bug = await makeBug('1');
+  const comment = await prisma.bugComment.create({
+    data: { bugId: bug.id, authorEmail: email, text: 'original', ...over },
+  });
+  return comment;
+}
+
+const reload = (id: number) => prisma.bugComment.findUniqueOrThrow({ where: { id } });
+
+describe('editComment author check (task 13)', () => {
+  it('lets the author edit the text and persists it', async () => {
+    const author = await createUser();
+    const comment = await commentBy(author.email);
+
+    await editComment(comment.id, author.id, { text: 'edited' });
+
+    expect((await reload(comment.id)).text).toBe('edited');
+  });
+
+  it('throws ForbiddenError for a user who is not the author and leaves the text unchanged', async () => {
+    const author = await createUser();
+    const other = await createUser();
+    const comment = await commentBy(author.email);
+
+    await expect(editComment(comment.id, other.id, { text: 'hijack' })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    expect((await reload(comment.id)).text).toBe('original');
+  });
+
+  it('throws NotFoundError for a missing comment', async () => {
+    const author = await createUser();
+
+    await expect(editComment(999_999, author.id, { text: 'x' })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
+  it('rejects an empty text and leaves the row unchanged', async () => {
+    const author = await createUser();
+    const comment = await commentBy(author.email);
+
+    await expect(editComment(comment.id, author.id, { text: '' })).rejects.toThrow();
+    expect((await reload(comment.id)).text).toBe('original');
+  });
+});
+
+describe('editComment isPrivate permission (task 14)', () => {
+  it('throws ForbiddenError when an author outside the insider group sets isPrivate true; row unchanged', async () => {
+    await createGroupRow('insider');
+    const author = await createUser();
+    const comment = await commentBy(author.email);
+
+    await expect(editComment(comment.id, author.id, { isPrivate: true })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+    expect((await reload(comment.id)).isPrivate).toBe(false);
+  });
+
+  it('throws ForbiddenError for isPrivate true when no insider group exists', async () => {
+    const author = await createUser();
+    const comment = await commentBy(author.email);
+
+    await expect(editComment(comment.id, author.id, { isPrivate: true })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
+  });
+
+  it('lets an insider author set isPrivate true', async () => {
+    const insider = await createGroupRow('insider');
+    const author = await createUser();
+    await addToGroup(author.id, insider.id);
+    const comment = await commentBy(author.email);
+
+    await editComment(comment.id, author.id, { isPrivate: true });
+
+    expect((await reload(comment.id)).isPrivate).toBe(true);
+  });
+
+  it('lets an insider author set isPrivate false', async () => {
+    const insider = await createGroupRow('insider');
+    const author = await createUser();
+    await addToGroup(author.id, insider.id);
+    const comment = await commentBy(author.email, { isPrivate: true });
+
+    await editComment(comment.id, author.id, { isPrivate: false });
+
+    expect((await reload(comment.id)).isPrivate).toBe(false);
+  });
+
+  it('lets a non-insider author edit only the text', async () => {
+    await createGroupRow('insider');
+    const author = await createUser();
+    const comment = await commentBy(author.email);
+
+    await editComment(comment.id, author.id, { text: 'edited' });
+
+    expect((await reload(comment.id)).text).toBe('edited');
+  });
+
+  it('lets an insider author edit text and isPrivate together', async () => {
+    const insider = await createGroupRow('insider');
+    const author = await createUser();
+    await addToGroup(author.id, insider.id);
+    const comment = await commentBy(author.email);
+
+    await editComment(comment.id, author.id, { text: 'edited', isPrivate: true });
+
+    expect(await reload(comment.id)).toMatchObject({ text: 'edited', isPrivate: true });
+  });
+});
+
+describe('editComment empty patch', () => {
+  it('throws ValidationError and leaves the comment unchanged', async () => {
+    const author = await createUser();
+    const comment = await commentBy(author.email);
+
+    await expect(editComment(comment.id, author.id, {})).rejects.toBeInstanceOf(ValidationError);
+
+    expect((await reload(comment.id)).text).toBe(comment.text);
   });
 });

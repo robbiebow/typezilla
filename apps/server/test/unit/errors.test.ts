@@ -7,6 +7,7 @@ import {
   NotFoundError,
   UnauthorizedError,
   ValidationError,
+  WorkflowError,
 } from '../../src/errors';
 
 vi.mock('../../src/db', () => ({ prisma: {} }));
@@ -18,6 +19,7 @@ describe('error classes', () => {
     ['ConflictError', ConflictError],
     ['ValidationError', ValidationError],
     ['ForbiddenError', ForbiddenError],
+    ['WorkflowError', WorkflowError],
   ])('%s carries its class name and message', (name, Cls) => {
     const err = new Cls('boom');
 
@@ -42,6 +44,7 @@ describe('app error handler', () => {
     ['ConflictError', () => new ConflictError('dup'), 409, 'CONFLICT'],
     ['ValidationError', () => new ValidationError('bad'), 400, 'VALIDATION_ERROR'],
     ['ForbiddenError', () => new ForbiddenError('no'), 403, 'FORBIDDEN'],
+    ['WorkflowError', () => new WorkflowError('bad move'), 409, 'WORKFLOW_ERROR'],
   ])('maps %s to its HTTP status with the error envelope', async (_n, make, status, code) => {
     const res = await respond(() => {
       throw make();

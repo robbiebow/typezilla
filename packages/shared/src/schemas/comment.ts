@@ -6,3 +6,10 @@ export const listCommentsQuerySchema = z.object({
 });
 
 export type ListCommentsQuery = z.input<typeof listCommentsQuerySchema>;
+
+export const editCommentSchema = z.object({
+  text: z.string().min(1).optional(),
+  isPrivate: z.boolean().optional(),
+});
+
+export type EditCommentInput = z.input<typeof editCommentSchema>;

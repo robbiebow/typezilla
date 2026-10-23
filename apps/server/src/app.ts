@@ -6,6 +6,7 @@ import {
   NotFoundError,
   UnauthorizedError,
   ValidationError,
+  WorkflowError,
 } from './errors';
 import { authRoutes } from './routes/auth';
 import { groupRoutes } from './routes/groups';
@@ -17,6 +18,7 @@ function toEnvelope(error: Error & { statusCode?: number }): {
   if (error instanceof NotFoundError) return { status: 404, code: 'NOT_FOUND' };
   if (error instanceof UnauthorizedError) return { status: 401, code: 'UNAUTHORIZED' };
   if (error instanceof ForbiddenError) return { status: 403, code: 'FORBIDDEN' };
+  if (error instanceof WorkflowError) return { status: 409, code: 'WORKFLOW_ERROR' };
   if (error instanceof ConflictError) return { status: 409, code: 'CONFLICT' };
   if (error instanceof ValidationError || error.name === 'ZodError' || error.statusCode === 400) {
     return { status: 400, code: 'VALIDATION_ERROR' };

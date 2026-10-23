@@ -4,14 +4,23 @@
  * - `src/repositories/bugRepository.ts` exports:
  *   - `createBug(input)`: parses with `createBugSchema`, returns the created bug row (with `id`).
  *     `input` carries `reporterEmail` and optional `description`.
+ *   - `createBug(input, actorUserId?)` (M4 task 10): when an actor is given, requires `canEnterBug`
+ *     for the product's controls, else `ForbiddenError` (after reference checks, before any write).
  *   - `updateBug(id, patch, actorEmail)`: writes one `BugActivity` row per changed field.
  *   - `listActivity(bugId)`: `BugActivity[]` ordered by id ascending.
  */
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
-import { InvalidReferenceError } from '../../src/errors';
+import { ForbiddenError, InvalidReferenceError } from '../../src/errors';
 import { createBug, listActivity, updateBug } from '../../src/repositories/bugRepository';
-import { createTaxonomy, type Taxonomy } from '../helpers/fixtures';
+import {
+  addToGroup,
+  createGroupRow,
+  createTaxonomy,
+  createUser,
+  setControl,
+  type Taxonomy,
+} from '../helpers/fixtures';
 
 function validInput(t: Taxonomy) {
   return {
@@ -234,5 +243,50 @@ describe('listActivity (task 20)', () => {
     const { bug } = await makeBugViaRepo();
 
     expect(await listActivity(bug.id)).toEqual([]);
+  });
+});
+
+describe('createBug canEnterBug guard (M4 task 10)', () => {
+  async function productWithEntryGroup() {
+    const t = await createTaxonomy();
+    const entryGroup = await createGroupRow('entrants');
+    await setControl(t.product.id, entryGroup.id, { entry: true });
+    return { t, entryGroup };
+  }
+
+  it('throws ForbiddenError for an actor lacking entry and creates no bug or comment', async () => {
+    const { t } = await productWithEntryGroup();
+    const actor = await createUser();
+
+    await expect(createBug(validInput(t), actor.id)).rejects.toBeInstanceOf(ForbiddenError);
+    expect(await prisma.bug.count()).toBe(0);
+    expect(await prisma.bugComment.count()).toBe(0);
+  });
+
+  it('creates the bug for an actor in a group with entry', async () => {
+    const { t, entryGroup } = await productWithEntryGroup();
+    const actor = await createUser();
+    await addToGroup(actor.id, entryGroup.id);
+
+    const bug = await createBug(validInput(t), actor.id);
+
+    expect(await prisma.bug.findUnique({ where: { id: bug.id } })).not.toBeNull();
+  });
+
+  it('skips the check when no actor is given', async () => {
+    const { t } = await productWithEntryGroup();
+
+    const bug = await createBug(validInput(t));
+
+    expect(bug.id).toBeGreaterThan(0);
+  });
+
+  it('reports a missing reference before the permission failure', async () => {
+    const { t } = await productWithEntryGroup();
+    const actor = await createUser();
+
+    await expect(
+      createBug({ ...validInput(t), versionId: 999_999 }, actor.id),
+    ).rejects.toBeInstanceOf(InvalidReferenceError);
   });
 });
