@@ -1,0 +1,79 @@
+import { cookies } from 'next/headers';
+import { notFound, redirect } from 'next/navigation';
+
+export const API_URL = process.env.API_URL ?? 'http://localhost:3001';
+export const SESSION_COOKIE = 'sid';
+
+export interface ApiResult<T = any> {
+  status: number;
+  ok: boolean;
+  body: T;
+  headers: Headers;
+}
+
+export interface Page<T> {
+  data: T[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+/** Cookie header carrying the caller's session, or empty when logged out. */
+export async function sessionHeaders(): Promise<Record<string, string>> {
+  const sid = (await cookies()).get(SESSION_COOKIE)?.value;
+  return sid ? { cookie: `${SESSION_COOKIE}=${encodeURIComponent(sid)}` } : {};
+}
+
+/** Calls apps/server, forwarding the session cookie. Never throws on HTTP errors. */
+export async function api<T = any>(
+  path: string,
+  init: { method?: string; json?: unknown } = {},
+): Promise<ApiResult<T>> {
+  const headers = await sessionHeaders();
+  if (init.json !== undefined) headers['content-type'] = 'application/json';
+  const res = await fetch(`${API_URL}${path}`, {
+    method: init.method ?? 'GET',
+    headers,
+    body: init.json === undefined ? undefined : JSON.stringify(init.json),
+    cache: 'no-store',
+  });
+  const text = await res.text();
+  let body: any = null;
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = text;
+  }
+  return { status: res.status, ok: res.ok, body, headers: res.headers };
+}
+
+/** Like `api`, but sends the user to /login on 401. */
+export async function apiAuthed<T = any>(
+  path: string,
+  init: Parameters<typeof api>[1] = {},
+): Promise<ApiResult<T>> {
+  const res = await api<T>(path, init);
+  if (res.status === 401) redirect('/login');
+  return res;
+}
+
+export interface CurrentUser {
+  id: number;
+  email: string;
+}
+
+export async function currentUser(): Promise<CurrentUser | null> {
+  const res = await api<CurrentUser>('/auth/me');
+  return res.ok ? res.body : null;
+}
+
+export function errorMessage(res: ApiResult): string {
+  if (res.status === 403) return 'Forbidden';
+  return res.body?.message ?? `Request failed (${res.status})`;
+}
+
+/** Parses a numeric route segment, rendering the 404 page when it is not one. */
+export function numericIdOrNotFound(id: string): number {
+  if (!/^\d+$/.test(id)) notFound();
+  return Number(id);
+}

@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest run",
     "test:integration": "corepack pnpm --filter @bugzilla/server test:integration",
-    "seed": "corepack pnpm --filter @bugzilla/server seed"
+    "seed": "corepack pnpm --filter @bugzilla/server seed",
+    "e2e": "corepack pnpm --filter @bugzilla/web exec playwright test"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

@@ -1,0 +1,83 @@
+import { createProductSchema, productGroupControlSchema } from '@bugzilla/shared';
+import type { FastifyInstance } from 'fastify';
+import { prisma } from '../db';
+import { ConflictError, ForbiddenError, NotFoundError } from '../errors';
+import { requireAuth } from '../middleware/auth';
+import { getUserGroupIds, getVisibleProductIds } from '../repositories/permissionRepository';
+import { prismaCode } from '../repositories/prismaErrors';
+import { parseId } from './auth';
+
+/** Admin UI endpoints are kept out of the public OpenAPI document. */
+const HIDDEN = { schema: { hide: true } };
+
+async function requireAdmin(userId: number): Promise<void> {
+  const admin = await prisma.group.findUnique({ where: { name: 'admin' } });
+  if (!admin || !(await getUserGroupIds(userId)).includes(admin.id)) throw new ForbiddenError('admin only');
+}
+
+export async function productRoutes(app: FastifyInstance) {
+  app.addHook('preHandler', requireAuth);
+
+  app.get('/rest/product', HIDDEN, async (request) => {
+    const ids = await getVisibleProductIds(request.user!.id);
+    const data = await prisma.product.findMany({
+      where: { id: { in: ids } },
+      include: { components: { orderBy: { id: 'asc' } }, versions: { orderBy: { id: 'asc' } } },
+      orderBy: { id: 'asc' },
+    });
+    return { data, total: data.length };
+  });
+
+  app.post('/rest/product', HIDDEN, async (request, reply) => {
+    await requireAdmin(request.user!.id);
+    const { name } = createProductSchema.parse(request.body);
+    const classification = await prisma.classification.upsert({
+      where: { name: 'Unclassified' },
+      update: {},
+      create: { name: 'Unclassified' },
+    });
+    try {
+      return reply.code(201).send(await prisma.product.create({ data: { name, classificationId: classification.id } }));
+    } catch (err) {
+      if (prismaCode(err) === 'P2002') throw new ConflictError('product name already exists');
+      throw err;
+    }
+  });
+
+  app.get<{ Params: { id: string } }>('/rest/product/:id/group', HIDDEN, async (request) => {
+    await requireAdmin(request.user!.id);
+    const productId = parseId(request.params.id);
+    if (!(await prisma.product.findUnique({ where: { id: productId } }))) throw new NotFoundError('product not found');
+    const groups = await prisma.group.findMany({
+      include: { productControls: { where: { productId } } },
+      orderBy: { id: 'asc' },
+    });
+    const data = groups.map((g) => {
+      const c = g.productControls[0];
+      return {
+        groupId: g.id,
+        name: g.name,
+        memberControl: c?.memberControl ?? 'NA',
+        otherControl: c?.otherControl ?? 'NA',
+        entry: c?.entry ?? false,
+        canConfirm: c?.canConfirm ?? false,
+        editBugs: c?.editBugs ?? false,
+      };
+    });
+    return { data, total: data.length };
+  });
+
+  app.put<{ Params: { id: string; groupId: string } }>('/rest/product/:id/group/:groupId', HIDDEN, async (request) => {
+    await requireAdmin(request.user!.id);
+    const productId = parseId(request.params.id);
+    const groupId = parseId(request.params.groupId);
+    const data = productGroupControlSchema.parse(request.body);
+    if (!(await prisma.product.findUnique({ where: { id: productId } }))) throw new NotFoundError('product not found');
+    if (!(await prisma.group.findUnique({ where: { id: groupId } }))) throw new NotFoundError('group not found');
+    return prisma.productGroupControl.upsert({
+      where: { productId_groupId: { productId, groupId } },
+      update: data,
+      create: { productId, groupId, ...data },
+    });
+  });
+}
