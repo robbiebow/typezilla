@@ -12,6 +12,7 @@ import {
   type ValidationResult,
 } from "@bugzilla/shared";
 import { prisma } from "../db";
+import { activityEntry } from "./activity";
 import {
   ForbiddenError,
   InvalidReferenceError,
@@ -169,13 +170,7 @@ export async function updateBug(
       const oldValue = current[field];
       const newValue = next[field];
       await tx.bugActivity.create({
-        data: {
-          bugId: id,
-          actorEmail,
-          field,
-          oldValue: oldValue === null ? null : String(oldValue),
-          newValue: newValue === null ? null : String(newValue),
-        },
+        data: activityEntry(id, actorEmail, field, oldValue, newValue),
       });
     }
 

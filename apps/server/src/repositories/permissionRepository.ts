@@ -32,3 +32,10 @@ export async function getVisibleProductIds(userId: number): Promise<number[]> {
     .filter((p) => canSeeProduct(groupIds, p.groupControls))
     .map((p) => p.id);
 }
+
+export async function isEditbugsMember(userId: number): Promise<boolean> {
+  const row = await prisma.groupMember.findFirst({
+    where: { userId, group: { name: "editbugs" } },
+  });
+  return row !== null;
+}

@@ -21,6 +21,7 @@ import {
   getInsiderGroupId,
   getUserGroupIds,
   getVisibleProductIds,
+  isEditbugsMember,
 } from '../../src/repositories/permissionRepository';
 import {
   addToGroup,
@@ -282,5 +283,37 @@ describe('updateBug edit guard', () => {
     await expect(updateBug(999_999, { summary: 'x' }, 'a@x.io', user.id)).rejects.toBeInstanceOf(
       NotFoundError,
     );
+  });
+});
+
+describe('isEditbugsMember (M5 task 6)', () => {
+  it('is true for a member of the editbugs group', async () => {
+    const user = await createUser();
+    const g = await createGroupRow('editbugs');
+    await addToGroup(user.id, g.id);
+
+    expect(await isEditbugsMember(user.id)).toBe(true);
+  });
+
+  it('is false for a user who is not in the editbugs group', async () => {
+    const user = await createUser();
+    await createGroupRow('editbugs');
+
+    expect(await isEditbugsMember(user.id)).toBe(false);
+  });
+
+  it('is false for a member of a different group', async () => {
+    const user = await createUser();
+    const other = await createGroupRow('other');
+    await createGroupRow('editbugs');
+    await addToGroup(user.id, other.id);
+
+    expect(await isEditbugsMember(user.id)).toBe(false);
+  });
+
+  it('is false when the editbugs group does not exist', async () => {
+    const user = await createUser();
+
+    expect(await isEditbugsMember(user.id)).toBe(false);
   });
 });
