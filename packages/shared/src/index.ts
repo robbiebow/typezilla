@@ -11,3 +11,4 @@ export * from './schemas/attachment';
 export * from './search';
 export * from './schemas/notification';
 export * from './schemas/pagination';
+export * from './schemas/product';

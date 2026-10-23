@@ -12,6 +12,7 @@ import { registerErrorEnvelope } from './middleware/errorEnvelope';
 import { resolveUser } from './middleware/auth';
 import { authRoutes } from './routes/auth';
 import { groupRoutes } from './routes/groups';
+import { productRoutes } from './routes/products';
 import { restRoutes } from './routes/rest';
 
 const AUTHED_RATE_LIMIT = 600;
@@ -49,6 +50,7 @@ export function buildApp() {
   app.get('/health', { schema: { hide: true } }, async () => ({ status: 'ok' }));
   app.register(authRoutes);
   app.register(groupRoutes);
+  app.register(productRoutes);
   app.register(restRoutes);
   return app;
 }

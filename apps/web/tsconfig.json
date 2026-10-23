@@ -1,0 +1,6 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": { "moduleResolution": "bundler", "jsx": "preserve", "plugins": [{ "name": "next" }], "allowJs": true, "incremental": true },
+  "include": ["next-env.d.ts", "src", "e2e", "playwright.config.ts", ".next/types/**/*.ts"],
+  "exclude": ["node_modules"]
+}
