@@ -350,3 +350,88 @@ describe('schema: identity tables (M2 task 1)', () => {
     expect(counts).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });
+
+describe('schema: Attachment (task 1)', () => {
+  it('round-trips content bytes as a Buffer and defaults isObsolete to false', async () => {
+    const { bug } = await makeBug();
+    const bytes = Buffer.from([0, 1, 2, 255, 254, 0]);
+
+    const row = await prisma.attachment.create({
+      data: {
+        bugId: bug.id,
+        authorEmail: 'a@x.io',
+        filename: 'f.bin',
+        mimeType: 'application/octet-stream',
+        size: bytes.length,
+        content: bytes,
+      },
+    });
+    const found = await prisma.attachment.findUniqueOrThrow({ where: { id: row.id } });
+
+    expect(Buffer.isBuffer(found.content)).toBe(true);
+    expect(Buffer.compare(Buffer.from(found.content), bytes)).toBe(0);
+    expect(found.isObsolete).toBe(false);
+    expect(found.createdAt).toBeInstanceOf(Date);
+  });
+});
+
+describe('schema: FlagType / Flag (task 9)', () => {
+  async function makeAttachment(bugId: number) {
+    return prisma.attachment.create({
+      data: {
+        bugId,
+        authorEmail: 'a@x.io',
+        filename: 'f',
+        mimeType: 'text/plain',
+        size: 1,
+        content: Buffer.from('x'),
+      },
+    });
+  }
+
+  it('persists a FlagType with its defaults', async () => {
+    const t = await prisma.flagType.create({ data: { name: 'review' } });
+
+    expect(t).toMatchObject({
+      name: 'review',
+      isActive: true,
+      isRequestable: false,
+      isMultiplicable: false,
+      targetBugs: true,
+      targetAttachments: true,
+    });
+  });
+
+  it('persists a Flag with a null attachmentId', async () => {
+    const { bug } = await makeBug();
+    const t = await prisma.flagType.create({ data: { name: 'review' } });
+
+    const flag = await prisma.flag.create({
+      data: { bugId: bug.id, flagTypeId: t.id, status: '+', setterEmail: 's@x.io' },
+    });
+
+    expect(flag.attachmentId).toBeNull();
+    expect(flag.requesteeEmail).toBeNull();
+    expect(flag.status).toBe('+');
+  });
+
+  it('persists a Flag with an attachmentId', async () => {
+    const { bug } = await makeBug();
+    const att = await makeAttachment(bug.id);
+    const t = await prisma.flagType.create({ data: { name: 'review' } });
+
+    const flag = await prisma.flag.create({
+      data: { bugId: bug.id, attachmentId: att.id, flagTypeId: t.id, status: '?', setterEmail: 's@x.io' },
+    });
+
+    expect(flag.attachmentId).toBe(att.id);
+  });
+
+  it('rejects a duplicate FlagType name with P2002', async () => {
+    await prisma.flagType.create({ data: { name: 'review' } });
+
+    await expect(prisma.flagType.create({ data: { name: 'review' } })).rejects.toMatchObject({
+      code: 'P2002',
+    });
+  });
+});

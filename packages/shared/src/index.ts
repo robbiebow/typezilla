@@ -6,3 +6,5 @@ export * from './schemas/auth';
 export * from './schemas/group';
 export * from './permissions';
 export * from './workflow';
+export * from './schemas/flag';
+export * from './schemas/attachment';

@@ -90,6 +90,8 @@ model Bug {
   duplicates    Bug[]           @relation("BugDuplicate")
   blocks        BugDependency[] @relation("Blocker")
   blockedBy     BugDependency[] @relation("Blocks")
+  attachments   Attachment[]
+  flags         Flag[]
 }
 
 model BugDependency {
@@ -196,4 +198,45 @@ model ProductGroupControl {
   group         Group             @relation(fields: [groupId], references: [id])
 
   @@id([productId, groupId])
+}
+
+model Attachment {
+  id          Int      @id @default(autoincrement())
+  bugId       Int
+  authorEmail String
+  filename    String
+  mimeType    String
+  size        Int
+  content     Bytes
+  isObsolete  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  bug         Bug      @relation(fields: [bugId], references: [id])
+  flags       Flag[]
+}
+
+model FlagType {
+  id                Int     @id @default(autoincrement())
+  name              String  @unique
+  description       String  @default("")
+  isActive          Boolean @default(true)
+  isRequestable     Boolean @default(false)
+  isMultiplicable   Boolean @default(false)
+  targetBugs        Boolean @default(true)
+  targetAttachments Boolean @default(true)
+  flags             Flag[]
+}
+
+model Flag {
+  id             Int         @id @default(autoincrement())
+  flagTypeId     Int
+  bugId          Int
+  attachmentId   Int?
+  status         String      @db.VarChar(1)
+  setterEmail    String
+  requesteeEmail String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @default(now()) @updatedAt
+  flagType       FlagType    @relation(fields: [flagTypeId], references: [id])
+  bug            Bug         @relation(fields: [bugId], references: [id])
+  attachment     Attachment? @relation(fields: [attachmentId], references: [id])
 }
