@@ -134,6 +134,7 @@ model User {
   activationTokens ActivationToken[]
   apiKeys          ApiKey[]
   groupMembers     GroupMember[]
+  savedSearches    SavedSearch[]
 }
 
 model Session {
@@ -239,4 +240,14 @@ model Flag {
   flagType       FlagType    @relation(fields: [flagTypeId], references: [id])
   bug            Bug         @relation(fields: [bugId], references: [id])
   attachment     Attachment? @relation(fields: [attachmentId], references: [id])
+}
+
+model SavedSearch {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  name      String
+  chart     Json
+  isShared  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

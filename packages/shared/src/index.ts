@@ -8,3 +8,4 @@ export * from './permissions';
 export * from './workflow';
 export * from './schemas/flag';
 export * from './schemas/attachment';
+export * from './search';

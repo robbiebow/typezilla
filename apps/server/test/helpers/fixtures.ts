@@ -28,7 +28,16 @@ export async function createTaxonomy(suffix = '1') {
 export type Taxonomy = Awaited<ReturnType<typeof createTaxonomy>>;
 
 /** Inserts a bug directly through Prisma, bypassing the repositories. */
-export function insertBug(taxonomy: Taxonomy) {
+export function insertBug(
+  taxonomy: Taxonomy,
+  overrides: {
+    summary?: string;
+    status?: string;
+    severity?: string;
+    priority?: string;
+    resolution?: string | null;
+  } = {},
+) {
   return prisma.bug.create({
     data: {
       productId: taxonomy.product.id,
@@ -37,6 +46,7 @@ export function insertBug(taxonomy: Taxonomy) {
       summary: 's',
       status: 'UNCONFIRMED',
       reporterEmail: 'r@x.io',
+      ...overrides,
     },
   });
 }

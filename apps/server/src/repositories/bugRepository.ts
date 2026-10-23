@@ -1,4 +1,9 @@
 import {
+  compileChart,
+  parseQuickSearch,
+  type BooleanChart,
+  type Condition,
+  type SearchClause,
   canConfirmBug,
   canEditBug,
   BugStatus,
@@ -11,12 +16,14 @@ import {
   type Resolution,
   type ValidationResult,
 } from "@bugzilla/shared";
+import type { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
 import { activityEntry } from "./activity";
 import {
   ForbiddenError,
   InvalidReferenceError,
   NotFoundError,
+  ValidationError,
   WorkflowError,
 } from "../errors";
 import {
@@ -196,19 +203,69 @@ export async function getBug(id: number, viewerUserId: number) {
   return bug;
 }
 
-export async function listBugs(
-  viewerUserId: number,
-  query: { limit?: number; offset?: number } = {},
-) {
-  const where = { productId: { in: await getVisibleProductIds(viewerUserId) } };
-  const [bugs, total] = await prisma.$transaction([
-    prisma.bug.findMany({
-      where,
-      orderBy: { id: "asc" },
-      take: query.limit,
-      skip: query.offset,
-    }),
+const SCALAR_COLUMNS = [
+  "id", "summary", "status", "priority", "severity", "resolution", "createdAt", "updatedAt",
+];
+const COLUMNS = [...SCALAR_COLUMNS, "assignee", "product", "component"];
+const DEFAULT_COLUMNS = ["id", "summary", "status", "priority", "assignee", "product"];
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 250;
+
+export type BugRow = { id: number } & Record<string, any>;
+
+export type BugListQuery = {
+  quickSearch?: string;
+  chart?: BooleanChart;
+  columns?: string[];
+  limit?: number;
+  offset?: number;
+};
+
+/** Maps a quicksearch clause to a chart condition. */
+function clauseToCondition({ field, value }: SearchClause): Condition {
+  return { field, operator: field === "summary" ? "contains" : "equals", value };
+}
+
+export async function listBugs(viewerUserId: number, query: BugListQuery = {}) {
+  const columns = query.columns ?? DEFAULT_COLUMNS;
+  const unknown = columns.find((c) => !COLUMNS.includes(c));
+  if (unknown) throw new ValidationError(`unknown column: ${unknown}`);
+
+  const groups: BooleanChart = [
+    ...parseQuickSearch(query.quickSearch ?? "").map((c) => [clauseToCondition(c)]),
+    ...(query.chart ?? []),
+  ];
+  const where = {
+    AND: [
+      { productId: { in: await getVisibleProductIds(viewerUserId) } },
+      compileChart(groups).where,
+    ],
+  } as Prisma.BugWhereInput;
+
+  const select: Prisma.BugSelect = {};
+  for (const c of columns) {
+    if (SCALAR_COLUMNS.includes(c)) select[c as keyof Prisma.BugSelect] = true;
+  }
+  if (columns.includes("product")) select.product = { select: { name: true } };
+  if (columns.includes("assignee") || columns.includes("component")) {
+    select.component = { select: { name: true, defaultAssignee: true } };
+  }
+
+  const limit = Math.min(query.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
+  const [rows, total] = await prisma.$transaction([
+    prisma.bug.findMany({ where, select, orderBy: { id: "asc" }, take: limit, skip: query.offset }),
     prisma.bug.count({ where }),
   ]);
-  return { bugs, total };
+  const bugs = rows.map((row: any) =>
+    Object.fromEntries(
+      columns.map((c) => [
+        c,
+        c === "assignee" ? row.component.defaultAssignee
+        : c === "component" ? row.component.name
+        : c === "product" ? row.product.name
+        : row[c],
+      ]),
+    ),
+  );
+  return { bugs: bugs as BugRow[], total };
 }
