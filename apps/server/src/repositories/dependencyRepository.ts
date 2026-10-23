@@ -1,16 +1,16 @@
+import { Prisma } from '../generated/prisma/client';
 import { prisma } from '../db';
 import { ConflictError, NotFoundError, WorkflowError } from '../errors';
 import { prismaCode } from './prismaErrors';
 
+/** Minimal duck type for the parts of the transaction client that reaches() uses. */
+type TX = Pick<typeof prisma, 'bugDependency'>;
+
 /**
- * WARNING (TOCTOU): the cycle check here and the later insert are NOT serialized.
- * Two concurrent addDependency calls (A->B and B->A) can both pass the check and
- * both insert, creating a cycle. Fix: wrap check + insert in a serializable
- * transaction, or lock the rows with SELECT ... FOR UPDATE. Deferred to a future
- * M4-concurrency-revision task.
+ * Depth-first search: can `target` be reached from `start` following blocks edges?
+ * Must run inside a transaction so the read is part of the same serializable unit.
  */
-/** Depth-first search: can `target` be reached from `start` following blocks edges? */
-async function reaches(start: number, target: number): Promise<boolean> {
+async function reaches(tx: TX, start: number, target: number): Promise<boolean> {
   const seen = new Set<number>();
   const stack = [start];
   while (stack.length > 0) {
@@ -18,7 +18,7 @@ async function reaches(start: number, target: number): Promise<boolean> {
     if (node === target) return true;
     if (seen.has(node)) continue;
     seen.add(node);
-    const edges = await prisma.bugDependency.findMany({ where: { blockerId: node } });
+    const edges = await tx.bugDependency.findMany({ where: { blockerId: node } });
     for (const e of edges) stack.push(e.blocksId);
   }
   return false;
@@ -28,11 +28,26 @@ export async function addDependency(blockerId: number, blocksId: number) {
   if (blockerId === blocksId) throw new WorkflowError('a bug cannot depend on itself');
   const found = await prisma.bug.count({ where: { id: { in: [blockerId, blocksId] } } });
   if (found !== 2) throw new NotFoundError('bug not found');
-  if (await reaches(blocksId, blockerId)) throw new WorkflowError('dependency would create a cycle');
+
   try {
-    return await prisma.bugDependency.create({ data: { blockerId, blocksId } });
+    return await prisma.$transaction(
+      async (tx) => {
+        // The cycle check and insert run in one SERIALIZABLE transaction.
+        // InnoDB converts all reads to locking reads (LOCK IN SHARE MODE), so two
+        // concurrent opposing transactions (A->B and B->A) will deadlock; MySQL
+        // rolls back one of them and Prisma surfaces error P2034. The caller receives
+        // a ConflictError telling them to retry. This replaces the former TOCTOU gap
+        // documented in M4-concurrency-revision.
+        if (await reaches(tx, blocksId, blockerId))
+          throw new WorkflowError('dependency would create a cycle');
+        return tx.bugDependency.create({ data: { blockerId, blocksId } });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   } catch (err) {
+    if (err instanceof WorkflowError) throw err;
     if (prismaCode(err) === 'P2002') throw new ConflictError('dependency already exists');
+    if (prismaCode(err) === 'P2034') throw new ConflictError('concurrent modification — please retry');
     throw err;
   }
 }

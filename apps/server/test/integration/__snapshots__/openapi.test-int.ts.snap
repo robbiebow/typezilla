@@ -216,7 +216,50 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
           "200": {
             "content": {
               "application/json": {
-                "schema": {},
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "id": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                        },
+                        "required": [
+                          "id",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "limit": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "offset": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "data",
+                    "total",
+                    "limit",
+                    "offset",
+                  ],
+                  "type": "object",
+                },
               },
             },
             "description": "Default Response",
@@ -288,7 +331,90 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
           "201": {
             "content": {
               "application/json": {
-                "schema": {},
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "componentId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "createdAt": {
+                      "format": "date-time",
+                      "type": "string",
+                    },
+                    "duplicateOfId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "nullable": true,
+                      "type": "integer",
+                    },
+                    "hardware": {
+                      "nullable": true,
+                      "type": "string",
+                    },
+                    "id": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "os": {
+                      "nullable": true,
+                      "type": "string",
+                    },
+                    "priority": {
+                      "type": "string",
+                    },
+                    "productId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "reporterEmail": {
+                      "type": "string",
+                    },
+                    "resolution": {
+                      "nullable": true,
+                      "type": "string",
+                    },
+                    "severity": {
+                      "type": "string",
+                    },
+                    "status": {
+                      "type": "string",
+                    },
+                    "summary": {
+                      "type": "string",
+                    },
+                    "updatedAt": {
+                      "format": "date-time",
+                      "type": "string",
+                    },
+                    "versionId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "productId",
+                    "componentId",
+                    "versionId",
+                    "summary",
+                    "status",
+                    "resolution",
+                    "duplicateOfId",
+                    "severity",
+                    "priority",
+                    "hardware",
+                    "os",
+                    "reporterEmail",
+                    "createdAt",
+                    "updatedAt",
+                  ],
+                  "type": "object",
+                },
               },
             },
             "description": "Default Response",
@@ -316,7 +442,90 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
           "200": {
             "content": {
               "application/json": {
-                "schema": {},
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "componentId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "createdAt": {
+                      "format": "date-time",
+                      "type": "string",
+                    },
+                    "duplicateOfId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "nullable": true,
+                      "type": "integer",
+                    },
+                    "hardware": {
+                      "nullable": true,
+                      "type": "string",
+                    },
+                    "id": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "os": {
+                      "nullable": true,
+                      "type": "string",
+                    },
+                    "priority": {
+                      "type": "string",
+                    },
+                    "productId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "reporterEmail": {
+                      "type": "string",
+                    },
+                    "resolution": {
+                      "nullable": true,
+                      "type": "string",
+                    },
+                    "severity": {
+                      "type": "string",
+                    },
+                    "status": {
+                      "type": "string",
+                    },
+                    "summary": {
+                      "type": "string",
+                    },
+                    "updatedAt": {
+                      "format": "date-time",
+                      "type": "string",
+                    },
+                    "versionId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "productId",
+                    "componentId",
+                    "versionId",
+                    "summary",
+                    "status",
+                    "resolution",
+                    "duplicateOfId",
+                    "severity",
+                    "priority",
+                    "hardware",
+                    "os",
+                    "reporterEmail",
+                    "createdAt",
+                    "updatedAt",
+                  ],
+                  "type": "object",
+                },
               },
             },
             "description": "Default Response",
@@ -394,7 +603,90 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
           "200": {
             "content": {
               "application/json": {
-                "schema": {},
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "componentId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "createdAt": {
+                      "format": "date-time",
+                      "type": "string",
+                    },
+                    "duplicateOfId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "nullable": true,
+                      "type": "integer",
+                    },
+                    "hardware": {
+                      "nullable": true,
+                      "type": "string",
+                    },
+                    "id": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "os": {
+                      "nullable": true,
+                      "type": "string",
+                    },
+                    "priority": {
+                      "type": "string",
+                    },
+                    "productId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "reporterEmail": {
+                      "type": "string",
+                    },
+                    "resolution": {
+                      "nullable": true,
+                      "type": "string",
+                    },
+                    "severity": {
+                      "type": "string",
+                    },
+                    "status": {
+                      "type": "string",
+                    },
+                    "summary": {
+                      "type": "string",
+                    },
+                    "updatedAt": {
+                      "format": "date-time",
+                      "type": "string",
+                    },
+                    "versionId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "productId",
+                    "componentId",
+                    "versionId",
+                    "summary",
+                    "status",
+                    "resolution",
+                    "duplicateOfId",
+                    "severity",
+                    "priority",
+                    "hardware",
+                    "os",
+                    "reporterEmail",
+                    "createdAt",
+                    "updatedAt",
+                  ],
+                  "type": "object",
+                },
               },
             },
             "description": "Default Response",
@@ -444,7 +736,83 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
           "200": {
             "content": {
               "application/json": {
-                "schema": {},
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "authorEmail": {
+                            "type": "string",
+                          },
+                          "bugId": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string",
+                          },
+                          "filename": {
+                            "type": "string",
+                          },
+                          "id": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "isObsolete": {
+                            "type": "boolean",
+                          },
+                          "mimeType": {
+                            "type": "string",
+                          },
+                          "size": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                        },
+                        "required": [
+                          "id",
+                          "bugId",
+                          "authorEmail",
+                          "filename",
+                          "mimeType",
+                          "size",
+                          "isObsolete",
+                          "createdAt",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "limit": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "offset": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "data",
+                    "total",
+                    "limit",
+                    "offset",
+                  ],
+                  "type": "object",
+                },
               },
             },
             "description": "Default Response",
@@ -470,7 +838,20 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
           "201": {
             "content": {
               "application/json": {
-                "schema": {},
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "id",
+                  ],
+                  "type": "object",
+                },
               },
             },
             "description": "Default Response",
@@ -520,7 +901,73 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
           "200": {
             "content": {
               "application/json": {
-                "schema": {},
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "authorEmail": {
+                            "type": "string",
+                          },
+                          "bugId": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string",
+                          },
+                          "id": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "isPrivate": {
+                            "type": "boolean",
+                          },
+                          "text": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "id",
+                          "bugId",
+                          "authorEmail",
+                          "text",
+                          "isPrivate",
+                          "createdAt",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "limit": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "offset": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "data",
+                    "total",
+                    "limit",
+                    "offset",
+                  ],
+                  "type": "object",
+                },
               },
             },
             "description": "Default Response",
@@ -568,7 +1015,43 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
           "201": {
             "content": {
               "application/json": {
-                "schema": {},
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "authorEmail": {
+                      "type": "string",
+                    },
+                    "bugId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "createdAt": {
+                      "format": "date-time",
+                      "type": "string",
+                    },
+                    "id": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "isPrivate": {
+                      "type": "boolean",
+                    },
+                    "text": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "bugId",
+                    "authorEmail",
+                    "text",
+                    "isPrivate",
+                    "createdAt",
+                  ],
+                  "type": "object",
+                },
               },
             },
             "description": "Default Response",
@@ -618,7 +1101,105 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
           "200": {
             "content": {
               "application/json": {
-                "schema": {},
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "attachmentId": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "nullable": true,
+                            "type": "integer",
+                          },
+                          "bugId": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string",
+                          },
+                          "flagType": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "name": {
+                                "type": "string",
+                              },
+                            },
+                            "required": [
+                              "name",
+                            ],
+                            "type": "object",
+                          },
+                          "flagTypeId": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "id": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "requesteeEmail": {
+                            "nullable": true,
+                            "type": "string",
+                          },
+                          "setterEmail": {
+                            "type": "string",
+                          },
+                          "status": {
+                            "description": "Flag status: '?' = requested, '+' = granted, '-' = denied",
+                            "type": "string",
+                          },
+                          "updatedAt": {
+                            "format": "date-time",
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "id",
+                          "bugId",
+                          "attachmentId",
+                          "flagTypeId",
+                          "status",
+                          "setterEmail",
+                          "requesteeEmail",
+                          "createdAt",
+                          "updatedAt",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "limit": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "offset": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "data",
+                    "total",
+                    "limit",
+                    "offset",
+                  ],
+                  "type": "object",
+                },
               },
             },
             "description": "Default Response",
@@ -684,7 +1265,75 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
           "201": {
             "content": {
               "application/json": {
-                "schema": {},
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "attachmentId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "nullable": true,
+                      "type": "integer",
+                    },
+                    "bugId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "createdAt": {
+                      "format": "date-time",
+                      "type": "string",
+                    },
+                    "flagType": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "name",
+                      ],
+                      "type": "object",
+                    },
+                    "flagTypeId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "id": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "requesteeEmail": {
+                      "nullable": true,
+                      "type": "string",
+                    },
+                    "setterEmail": {
+                      "type": "string",
+                    },
+                    "status": {
+                      "description": "Flag status: '?' = requested, '+' = granted, '-' = denied",
+                      "type": "string",
+                    },
+                    "updatedAt": {
+                      "format": "date-time",
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "bugId",
+                    "attachmentId",
+                    "flagTypeId",
+                    "status",
+                    "setterEmail",
+                    "requesteeEmail",
+                    "createdAt",
+                    "updatedAt",
+                  ],
+                  "type": "object",
+                },
               },
             },
             "description": "Default Response",

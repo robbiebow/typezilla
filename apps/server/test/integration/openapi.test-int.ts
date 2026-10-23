@@ -59,6 +59,25 @@ describe('OpenAPI document', () => {
     }
   });
 
+  it('documents non-empty response body schemas on key routes', async () => {
+    const doc = await spec();
+
+    // Bug list — must document the paginated envelope
+    const bugList = doc.paths['/rest/bug'].get.responses?.['200']?.content?.['application/json']?.schema;
+    expect(bugList?.properties?.data,  'GET /rest/bug: data').toBeDefined();
+    expect(bugList?.properties?.total, 'GET /rest/bug: total').toBeDefined();
+
+    // Bug get — must document id and summary
+    const bugGet = doc.paths['/rest/bug/{id}'].get.responses?.['200']?.content?.['application/json']?.schema;
+    expect(bugGet?.properties?.id,      'GET /rest/bug/:id: id').toBeDefined();
+    expect(bugGet?.properties?.summary, 'GET /rest/bug/:id: summary').toBeDefined();
+
+    // Comment list — must document paginated envelope
+    const commentList = doc.paths['/rest/bug/{id}/comment'].get.responses?.['200']?.content?.['application/json']?.schema;
+    expect(commentList?.properties?.data,  'GET comments: data').toBeDefined();
+    expect(commentList?.properties?.total, 'GET comments: total').toBeDefined();
+  });
+
   it('matches the committed snapshot (volatile fields stripped)', async () => {
     const { servers: _servers, ...stable } = await spec();
 
