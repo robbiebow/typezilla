@@ -1,6 +1,9 @@
 import {
   BugStatus,
+  booleanChartSchema,
   createBugSchema,
+  NOTIFICATION_EVENTS,
+  type NotificationEvent,
   paginated,
   paginationSchema,
   Resolution,
@@ -14,18 +17,32 @@ import { z } from 'zod';
 import { NotFoundError, ValidationError } from '../errors';
 import { requireAuth } from '../middleware/auth';
 import { createAttachment, getAttachment, listAttachments } from '../repositories/attachmentRepository';
-import { createBug, getBug, listBugs, updateBug } from '../repositories/bugRepository';
+import { createBug, getBug, listActivity, listBugs, updateBug } from '../repositories/bugRepository';
 import { addComment, listComments } from '../repositories/commentRepository';
 import { clearFlag, listFlags, setFlag } from '../repositories/flagRepository';
 import { prisma } from '../db';
+import { addCc, listCc, removeCc } from '../repositories/bugCcRepository';
+import { addDependency, getDependencies, removeDependency } from '../repositories/dependencyRepository';
+import { getPreferences, setPreference } from '../repositories/emailPreferenceRepository';
+import {
+  createSavedSearch,
+  deleteSavedSearch,
+  listSavedSearches,
+  runSavedSearch,
+} from '../repositories/savedSearchRepository';
+import { addWatch, getWatching, removeWatch } from '../repositories/watchUserRepository';
 import {
   attachmentCreatedSchema,
+  activitySchema,
   attachmentMetaSchema,
   bugRowSchema,
   bugSchema,
   commentSchema,
+  dependencySchema,
   flagSchema,
   paginatedResponseSchema,
+  preferencesSchema,
+  savedSearchSchema,
 } from './schemas';
 
 const id = z.string().regex(/^\d+$/, 'id must be a positive integer').transform(Number);
@@ -202,6 +219,214 @@ export async function restRoutes(fastify: FastifyInstance) {
       if (flag?.bugId !== request.params.id) throw new NotFoundError('flag not found');
       await clearFlag(flag.id, u.email);
       return reply.code(204).send(null);
+    },
+  );
+
+  const ccList = z.object({ data: z.array(z.string()) });
+  const idList = z.object({ data: z.array(z.number().int()) });
+
+  app.get(
+    '/rest/bug/:id/dependency',
+    { schema: { tags: ['dependencies'], params: idParams, response: { 200: dependencySchema } } },
+    async (request) => {
+      await authorizeBug(request);
+      return getDependencies(request.params.id);
+    },
+  );
+
+  app.post(
+    '/rest/bug/:id/dependency',
+    {
+      schema: {
+        tags: ['dependencies'],
+        params: idParams,
+        body: z.object({ blockerId: z.number().int().positive() }),
+        response: { 201: dependencySchema },
+      },
+    },
+    async (request, reply) => {
+      const u = await authorizeBug(request);
+      const { blockerId } = request.body;
+      await getBug(blockerId, u.id);
+      await addDependency(blockerId, request.params.id);
+      return reply.code(201).send(await getDependencies(request.params.id));
+    },
+  );
+
+  app.delete(
+    '/rest/bug/:id/dependency/:blockerId',
+    {
+      schema: {
+        tags: ['dependencies'],
+        params: z.object({ id, blockerId: id }),
+        response: { 204: z.null() },
+      },
+    },
+    async (request, reply) => {
+      await authorizeBug(request);
+      await removeDependency(request.params.blockerId, request.params.id);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.get(
+    '/rest/bug/:id/cc',
+    { schema: { tags: ['cc'], params: idParams, response: { 200: ccList } } },
+    async (request) => {
+      await authorizeBug(request);
+      return { data: await listCc(request.params.id) };
+    },
+  );
+
+  app.post(
+    '/rest/bug/:id/cc',
+    {
+      schema: { tags: ['cc'], params: idParams, body: z.object({ email: z.email() }), response: { 201: ccList } },
+    },
+    async (request, reply) => {
+      await authorizeBug(request);
+      await addCc(request.params.id, request.body.email);
+      return reply.code(201).send({ data: await listCc(request.params.id) });
+    },
+  );
+
+  app.delete(
+    '/rest/bug/:id/cc/:email',
+    {
+      schema: { tags: ['cc'], params: z.object({ id, email: z.string() }), response: { 204: z.null() } },
+    },
+    async (request, reply) => {
+      await authorizeBug(request);
+      await removeCc(request.params.id, request.params.email);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.get(
+    '/rest/bug/:id/history',
+    {
+      schema: {
+        tags: ['history'],
+        params: idParams,
+        querystring: paginationSchema,
+        response: { 200: paginatedResponseSchema(activitySchema) },
+      },
+    },
+    async (request) => {
+      await authorizeBug(request);
+      return page(await listActivity(request.params.id), request.query);
+    },
+  );
+
+  app.get(
+    '/rest/saved-search',
+    {
+      schema: {
+        tags: ['saved-search'],
+        querystring: paginationSchema,
+        response: { 200: paginatedResponseSchema(savedSearchSchema) },
+      },
+    },
+    async (request) => page(await listSavedSearches(user(request).id), request.query),
+  );
+
+  app.post(
+    '/rest/saved-search',
+    {
+      schema: {
+        tags: ['saved-search'],
+        body: z.object({
+          name: z.string().min(1),
+          chart: booleanChartSchema,
+          isShared: z.boolean().optional(),
+        }),
+        response: { 201: savedSearchSchema },
+      },
+    },
+    async (request, reply) => {
+      const { name, chart, isShared } = request.body;
+      return reply.code(201).send(await createSavedSearch(user(request).id, name, chart, isShared));
+    },
+  );
+
+  app.get(
+    '/rest/saved-search/:id/run',
+    {
+      schema: {
+        tags: ['saved-search'],
+        params: idParams,
+        querystring: paginationSchema,
+        response: { 200: paginatedResponseSchema(bugRowSchema) },
+      },
+    },
+    async (request) => {
+      const { bugs, total } = await runSavedSearch(request.params.id, user(request).id, request.query);
+      return paginated(bugs, total, request.query);
+    },
+  );
+
+  app.delete(
+    '/rest/saved-search/:id',
+    { schema: { tags: ['saved-search'], params: idParams, response: { 204: z.null() } } },
+    async (request, reply) => {
+      await deleteSavedSearch(request.params.id, user(request).id);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.get('/rest/user/watch', { schema: { tags: ['watch'], response: { 200: idList } } }, async (request) => ({
+    data: await getWatching(user(request).id),
+  }));
+
+  app.post(
+    '/rest/user/watch',
+    {
+      schema: {
+        tags: ['watch'],
+        body: z.object({ userId: z.number().int().positive() }),
+        response: { 201: idList },
+      },
+    },
+    async (request, reply) => {
+      const u = user(request);
+      const { userId } = request.body;
+      if (!(await prisma.user.findUnique({ where: { id: userId } }))) throw new NotFoundError('user not found');
+      await addWatch(u.id, userId);
+      return reply.code(201).send({ data: await getWatching(u.id) });
+    },
+  );
+
+  app.delete(
+    '/rest/user/watch/:userId',
+    { schema: { tags: ['watch'], params: z.object({ userId: id }), response: { 204: z.null() } } },
+    async (request, reply) => {
+      await removeWatch(user(request).id, request.params.userId);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.get(
+    '/rest/user/preferences',
+    { schema: { tags: ['preferences'], response: { 200: preferencesSchema } } },
+    async (request) => getPreferences(user(request).id),
+  );
+
+  app.put(
+    '/rest/user/preferences',
+    {
+      schema: {
+        tags: ['preferences'],
+        body: z.object({
+          event: z.enum(NOTIFICATION_EVENTS as unknown as [NotificationEvent, ...NotificationEvent[]]),
+          enabled: z.boolean(),
+        }),
+        response: { 200: preferencesSchema },
+      },
+    },
+    async (request) => {
+      const u = user(request);
+      await setPreference(u.id, request.body.event, request.body.enabled);
+      return getPreferences(u.id);
     },
   );
 }

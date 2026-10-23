@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
 import { WatchError } from '../../src/errors';
-import { addWatch, getWatchers, removeWatch } from '../../src/repositories/watchUserRepository';
+import { addWatch, getWatching, getWatchers, removeWatch } from '../../src/repositories/watchUserRepository';
 import { createUser } from '../helpers/fixtures';
 
 describe('watchUserRepository', () => {
@@ -45,5 +45,14 @@ describe('watchUserRepository', () => {
     const a = await createUser();
 
     expect(await getWatchers(a.id)).toEqual([]);
+  });
+
+  it('getWatching lists the ids a user watches', async () => {
+    const a = await createUser();
+    const b = await createUser();
+
+    expect(await getWatching(a.id)).toEqual([]);
+    await addWatch(a.id, b.id);
+    expect(await getWatching(a.id)).toEqual([b.id]);
   });
 });

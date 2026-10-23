@@ -716,3 +716,181 @@ describe('session cookie auth on REST routes', () => {
     expect(res.statusCode).toBe(200);
   });
 });
+
+async function visibleBug() {
+  const t = await createTaxonomy(`m12-${Math.random().toString(36).slice(2, 8)}`);
+  return insertBug(t);
+}
+
+describe('GET/POST/DELETE /rest/bug/:id/dependency', () => {
+  it('returns empty arrays for a fresh bug', async () => {
+    const { headers } = await authed();
+    const bug = await visibleBug();
+    const res = await req('GET', `/rest/bug/${bug.id}/dependency`, headers);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ blocks: [], dependsOn: [] });
+  });
+
+  it('adds a dependency via POST', async () => {
+    const { headers } = await authed();
+    const bug = await visibleBug();
+    const blocker = await visibleBug();
+    const res = await req('POST', `/rest/bug/${bug.id}/dependency`, headers, { blockerId: blocker.id });
+    expect(res.statusCode).toBe(201);
+    const get = await req('GET', `/rest/bug/${bug.id}/dependency`, headers);
+    expect(get.json()).toEqual({ blocks: [], dependsOn: [blocker.id] });
+  });
+
+  it('returns 409 for a self-dependency', async () => {
+    const { headers } = await authed();
+    const bug = await visibleBug();
+    const res = await req('POST', `/rest/bug/${bug.id}/dependency`, headers, { blockerId: bug.id });
+    expect(res.statusCode).toBe(409);
+  });
+
+  it('removes a dependency via DELETE', async () => {
+    const { headers } = await authed();
+    const bug = await visibleBug();
+    const blocker = await visibleBug();
+    await req('POST', `/rest/bug/${bug.id}/dependency`, headers, { blockerId: blocker.id });
+    const del = await req('DELETE', `/rest/bug/${bug.id}/dependency/${blocker.id}`, headers);
+    expect(del.statusCode).toBe(204);
+    const get = await req('GET', `/rest/bug/${bug.id}/dependency`, headers);
+    expect(get.json()).toEqual({ blocks: [], dependsOn: [] });
+  });
+
+  it('returns 401 without auth', async () => {
+    const bug = await visibleBug();
+    expect((await req('GET', `/rest/bug/${bug.id}/dependency`)).statusCode).toBe(401);
+  });
+});
+
+describe('GET/POST/DELETE /rest/bug/:id/cc', () => {
+  it('lists, adds idempotently and removes', async () => {
+    const { headers } = await authed();
+    const bug = await visibleBug();
+    expect((await req('GET', `/rest/bug/${bug.id}/cc`, headers)).json()).toEqual({ data: [] });
+
+    const add = await req('POST', `/rest/bug/${bug.id}/cc`, headers, { email: 'x@example.com' });
+    expect(add.statusCode).toBe(201);
+    expect(add.json()).toEqual({ data: ['x@example.com'] });
+    const again = await req('POST', `/rest/bug/${bug.id}/cc`, headers, { email: 'x@example.com' });
+    expect(again.statusCode).toBe(201);
+
+    const del = await req('DELETE', `/rest/bug/${bug.id}/cc/x%40example.com`, headers);
+    expect(del.statusCode).toBe(204);
+    expect((await req('GET', `/rest/bug/${bug.id}/cc`, headers)).json()).toEqual({ data: [] });
+  });
+
+  it('rejects an invalid email with 400', async () => {
+    const { headers } = await authed();
+    const bug = await visibleBug();
+    const res = await req('POST', `/rest/bug/${bug.id}/cc`, headers, { email: 'nope' });
+    expect(res.statusCode).toBe(400);
+  });
+});
+
+describe('GET /rest/bug/:id/history', () => {
+  it('lists activity and paginates', async () => {
+    const { headers } = await authed();
+    const bug = await visibleBug();
+    await req('PUT', `/rest/bug/${bug.id}`, headers, { summary: 'changed' });
+    await req('PUT', `/rest/bug/${bug.id}`, headers, { severity: 'major' });
+
+    const res = await req('GET', `/rest/bug/${bug.id}/history`, headers);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.some((a: { field: string }) => a.field === 'summary')).toBe(true);
+
+    const paged = (await req('GET', `/rest/bug/${bug.id}/history?limit=1&offset=0`, headers)).json();
+    expect(paged.total).toBeGreaterThanOrEqual(1);
+    expect(paged.data).toHaveLength(1);
+  });
+
+  it('returns 401 without auth', async () => {
+    const bug = await visibleBug();
+    expect((await req('GET', `/rest/bug/${bug.id}/history`)).statusCode).toBe(401);
+  });
+});
+
+describe('/rest/saved-search', () => {
+  const chart = [[{ field: 'status', operator: 'equals', value: 'NEW' }]];
+
+  it('creates, lists, runs and deletes', async () => {
+    const { headers } = await authed();
+    const empty = await req('GET', '/rest/saved-search', headers);
+    expect(empty.json()).toMatchObject({ data: [], total: 0 });
+
+    const created = await req('POST', '/rest/saved-search', headers, { name: 'mine', chart, isShared: false });
+    expect(created.statusCode).toBe(201);
+    const saved = created.json();
+    expect(saved).toMatchObject({ name: 'mine', isShared: false, chart });
+
+    const list = (await req('GET', '/rest/saved-search', headers)).json();
+    expect(list.data.map((s: { id: number }) => s.id)).toEqual([saved.id]);
+
+    const run = await req('GET', `/rest/saved-search/${saved.id}/run`, headers);
+    expect(run.statusCode).toBe(200);
+    expect(run.json()).toMatchObject({ data: expect.any(Array), total: expect.any(Number) });
+
+    expect((await req('DELETE', `/rest/saved-search/${saved.id}`, headers)).statusCode).toBe(204);
+    expect((await req('GET', `/rest/saved-search/${saved.id}/run`, headers)).statusCode).toBe(404);
+  });
+
+  it('returns 403 when a non-owner deletes a shared search', async () => {
+    const owner = await authed();
+    const other = await authed();
+    const saved = (
+      await req('POST', '/rest/saved-search', owner.headers, { name: 's', chart, isShared: true })
+    ).json();
+    const res = await req('DELETE', `/rest/saved-search/${saved.id}`, other.headers);
+    expect(res.statusCode).toBe(403);
+  });
+});
+
+describe('/rest/user/watch', () => {
+  it('lists, adds and removes watches', async () => {
+    const { headers } = await authed();
+    const other = await createUser();
+    expect((await req('GET', '/rest/user/watch', headers)).json()).toEqual({ data: [] });
+
+    const add = await req('POST', '/rest/user/watch', headers, { userId: other.id });
+    expect(add.statusCode).toBe(201);
+    expect(add.json()).toEqual({ data: [other.id] });
+
+    expect((await req('DELETE', `/rest/user/watch/${other.id}`, headers)).statusCode).toBe(204);
+    expect((await req('GET', '/rest/user/watch', headers)).json()).toEqual({ data: [] });
+  });
+
+  it('returns 400 when watching yourself', async () => {
+    const { user, headers } = await authed();
+    const res = await req('POST', '/rest/user/watch', headers, { userId: user.id });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ error: true });
+  });
+
+  it('returns 404 for a nonexistent user', async () => {
+    const { headers } = await authed();
+    const res = await req('POST', '/rest/user/watch', headers, { userId: 999_999 });
+    expect(res.statusCode).toBe(404);
+  });
+});
+
+describe('/rest/user/preferences', () => {
+  const defaults = { COMMENT: true, FIELD_CHANGE: true, ATTACHMENT: true, FLAG: true };
+
+  it('returns defaults, updates one event, and persists', async () => {
+    const { headers } = await authed();
+    expect((await req('GET', '/rest/user/preferences', headers)).json()).toEqual(defaults);
+
+    const put = await req('PUT', '/rest/user/preferences', headers, { event: 'COMMENT', enabled: false });
+    expect(put.statusCode).toBe(200);
+    expect(put.json()).toEqual({ ...defaults, COMMENT: false });
+    expect((await req('GET', '/rest/user/preferences', headers)).json()).toEqual({ ...defaults, COMMENT: false });
+  });
+
+  it('rejects an unknown event with 400', async () => {
+    const { headers } = await authed();
+    const res = await req('PUT', '/rest/user/preferences', headers, { event: 'NOPE', enabled: true });
+    expect(res.statusCode).toBe(400);
+  });
+});

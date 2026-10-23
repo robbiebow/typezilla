@@ -5,6 +5,7 @@ import {
   NotFoundError,
   UnauthorizedError,
   ValidationError,
+  WatchError,
   WorkflowError,
 } from '../errors';
 
@@ -19,7 +20,7 @@ export function toStatus(error: HttpError): number {
   if (error instanceof UnauthorizedError) return 401;
   if (error instanceof ForbiddenError) return 403;
   if (error instanceof WorkflowError || error instanceof ConflictError) return 409;
-  if (error instanceof ValidationError || error.name === 'ZodError') return 400;
+  if (error instanceof ValidationError || error instanceof WatchError || error.name === 'ZodError') return 400;
   const status = error.statusCode;
   if (status !== undefined && status >= 400 && status < 500) return status;
   return 500;

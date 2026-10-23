@@ -84,13 +84,13 @@ describe('app error handler', () => {
     expect(res.json().message).toBe('dup');
   });
 
-  it('maps WatchError to a 500 envelope with a numeric code (not its string code)', async () => {
+  it('maps WatchError to a 400 envelope with a numeric code (not its string code)', async () => {
     const res = await respond(() => {
       throw new WatchError('secret detail');
     });
 
-    expect(res.statusCode).toBe(500);
-    expect(res.json()).toEqual({ error: true, code: 500, message: 'internal server error' });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: true, code: 400, message: 'secret detail' });
   });
 
   it('masks the message of an unknown error as a 500', async () => {

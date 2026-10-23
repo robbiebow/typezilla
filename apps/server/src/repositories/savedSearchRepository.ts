@@ -1,6 +1,6 @@
 import { booleanChartSchema, type BooleanChart } from '@bugzilla/shared';
 import { prisma } from '../db';
-import { NotFoundError, ValidationError } from '../errors';
+import { ForbiddenError, NotFoundError, ValidationError } from '../errors';
 import { listBugs } from './bugRepository';
 
 export async function createSavedSearch(
@@ -27,4 +27,17 @@ export async function runSavedSearch(
 ) {
   const search = await getSavedSearch(id, requestingUserId);
   return listBugs(requestingUserId, { chart: search.chart as BooleanChart, ...pagination });
+}
+
+export function listSavedSearches(userId: number) {
+  return prisma.savedSearch.findMany({
+    where: { OR: [{ userId }, { isShared: true }] },
+    orderBy: { id: 'asc' },
+  });
+}
+
+export async function deleteSavedSearch(id: number, userId: number): Promise<void> {
+  const s = await getSavedSearch(id, userId);
+  if (s.userId !== userId) throw new ForbiddenError('only the owner may delete a saved search');
+  await prisma.savedSearch.delete({ where: { id } });
 }

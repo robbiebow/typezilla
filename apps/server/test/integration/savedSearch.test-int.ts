@@ -9,11 +9,13 @@
 import { describe, expect, it } from 'vitest';
 import type { BooleanChart } from '@bugzilla/shared';
 import { prisma } from '../../src/db';
-import { NotFoundError, ValidationError } from '../../src/errors';
+import { ForbiddenError, NotFoundError, ValidationError } from '../../src/errors';
 import { listBugs } from '../../src/repositories/bugRepository';
 import {
   createSavedSearch,
+  deleteSavedSearch,
   getSavedSearch,
+  listSavedSearches,
   runSavedSearch,
 } from '../../src/repositories/savedSearchRepository';
 import {
@@ -133,5 +135,39 @@ describe('runSavedSearch', () => {
     const other = await createUser();
     const s = await createSavedSearch(owner.id, 'n', chart);
     await expect(runSavedSearch(s.id, other.id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+});
+
+describe('listSavedSearches', () => {
+  it("returns the user's own searches plus others' shared ones", async () => {
+    const a = await createUser();
+    const b = await createUser();
+    const aPrivate = await createSavedSearch(a.id, 'ap', chart);
+    const aShared = await createSavedSearch(a.id, 'as', chart, true);
+    const bPrivate = await createSavedSearch(b.id, 'bp', chart);
+
+    expect((await listSavedSearches(a.id)).map((s) => s.id)).toEqual([aPrivate.id, aShared.id]);
+    expect((await listSavedSearches(b.id)).map((s) => s.id)).toEqual([aShared.id, bPrivate.id]);
+  });
+});
+
+describe('deleteSavedSearch', () => {
+  it('lets the owner delete', async () => {
+    const a = await createUser();
+    const s = await createSavedSearch(a.id, 'n', chart);
+    await deleteSavedSearch(s.id, a.id);
+    expect(await prisma.savedSearch.count({ where: { id: s.id } })).toBe(0);
+  });
+
+  it('throws ForbiddenError for a non-owner of a shared search', async () => {
+    const a = await createUser();
+    const b = await createUser();
+    const s = await createSavedSearch(a.id, 'n', chart, true);
+    await expect(deleteSavedSearch(s.id, b.id)).rejects.toBeInstanceOf(ForbiddenError);
+  });
+
+  it('throws NotFoundError for a missing id', async () => {
+    const a = await createUser();
+    await expect(deleteSavedSearch(999_999, a.id)).rejects.toBeInstanceOf(NotFoundError);
   });
 });

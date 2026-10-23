@@ -5,6 +5,7 @@
  * serializerCompiler runs responses through these schemas before serialisation, so
  * schemas must accept the Prisma output types (Date objects, nullable fields, etc.).
  */
+import { NOTIFICATION_EVENTS, type NotificationEvent } from '@bugzilla/shared';
 import { z } from 'zod';
 
 // ── primitives ──────────────────────────────────────────────────────────────
@@ -92,3 +93,34 @@ export function paginatedResponseSchema<T extends z.ZodTypeAny>(itemSchema: T) {
     offset: z.number().int(),
   });
 }
+
+// ── Activity / dependencies / saved searches / preferences ──────────────────
+
+export const activitySchema = z.object({
+  id: z.number().int(),
+  bugId: z.number().int(),
+  actorEmail: z.string(),
+  field: z.string(),
+  oldValue: z.string().nullable(),
+  newValue: z.string().nullable(),
+  createdAt: isoDate,
+});
+
+export const dependencySchema = z.object({
+  blocks: z.array(z.number().int()),
+  dependsOn: z.array(z.number().int()),
+});
+
+export const savedSearchSchema = z.object({
+  id: z.number().int(),
+  userId: z.number().int(),
+  name: z.string(),
+  chart: z.unknown(),
+  isShared: z.boolean(),
+  createdAt: isoDate,
+});
+
+export const preferencesSchema = z.record(
+  z.enum(NOTIFICATION_EVENTS as unknown as [NotificationEvent, ...NotificationEvent[]]),
+  z.boolean(),
+);
