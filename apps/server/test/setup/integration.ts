@@ -10,12 +10,9 @@ beforeEach(async () => {
 
 // With isolate:false this setup file re-runs per test file, so afterAll fires per file.
 // The shared MySQL server must outlive it (stopped on process exit by helpers/db.ts);
-// only the Prisma client is disconnected. src/db.ts is loaded lazily because it may not exist yet.
+// only the Prisma client is disconnected. src/db.ts is imported lazily so that
+// DATABASE_URL is set (above) before the client is instantiated.
 afterAll(async () => {
-  try {
-    const mod = await import('../../src/db');
-    await mod.prisma.$disconnect();
-  } catch {
-    // src/db.ts missing or not yet connected: nothing to disconnect.
-  }
+  const { prisma } = await import('../../src/db');
+  await prisma.$disconnect();
 });

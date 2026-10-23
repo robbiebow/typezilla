@@ -1,10 +1,13 @@
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { createDB, type MySQLDB } from 'mysql-memory-server';
+import { createDB } from 'mysql-memory-server';
 import { createConnection } from 'mysql2/promise';
 
 const SERVER_DIR = fileURLToPath(new URL('../../', import.meta.url));
 const DB_NAME = 'bugzilla_test';
+
+// mysql-memory-server does not export its DB type; infer it from createDB.
+type MySQLDB = Awaited<ReturnType<typeof createDB>>;
 
 let started: Promise<MySQLDB> | undefined;
 
