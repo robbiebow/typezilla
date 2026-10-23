@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/app';
 import {
   ConflictError,
+  ForbiddenError,
   NotFoundError,
   UnauthorizedError,
   ValidationError,
@@ -16,6 +17,7 @@ describe('error classes', () => {
     ['UnauthorizedError', UnauthorizedError],
     ['ConflictError', ConflictError],
     ['ValidationError', ValidationError],
+    ['ForbiddenError', ForbiddenError],
   ])('%s carries its class name and message', (name, Cls) => {
     const err = new Cls('boom');
 
@@ -39,6 +41,7 @@ describe('app error handler', () => {
     ['UnauthorizedError', () => new UnauthorizedError('nope'), 401, 'UNAUTHORIZED'],
     ['ConflictError', () => new ConflictError('dup'), 409, 'CONFLICT'],
     ['ValidationError', () => new ValidationError('bad'), 400, 'VALIDATION_ERROR'],
+    ['ForbiddenError', () => new ForbiddenError('no'), 403, 'FORBIDDEN'],
   ])('maps %s to its HTTP status with the error envelope', async (_n, make, status, code) => {
     const res = await respond(() => {
       throw make();
