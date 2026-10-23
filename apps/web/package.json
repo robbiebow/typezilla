@@ -1,0 +1,5 @@
+{
+  "name": "@bugzilla/web",
+  "private": true,
+  "type": "module"
+}

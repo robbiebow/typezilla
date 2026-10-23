@@ -1,0 +1,24 @@
+{
+  "name": "@bugzilla/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:integration": "vitest run --config vitest.config.integration.ts",
+    "seed": "tsx src/db/seed.ts",
+    "dev": "tsx watch src/server.ts"
+  },
+  "dependencies": {
+    "@bugzilla/shared": "workspace:*",
+    "@prisma/adapter-mariadb": "^7.10.1",
+    "@prisma/client": "^7.10.1",
+    "fastify": "^5.12.7"
+  },
+  "devDependencies": {
+    "mysql-memory-server": "^1.17.0",
+    "mysql2": "^3.24.6",
+    "prisma": "^7.10.1",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.0.5"
+  }
+}

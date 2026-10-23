@@ -1,0 +1,15 @@
+{
+  "name": "bugzilla-ts",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.15.0",
+  "scripts": {
+    "test": "vitest run",
+    "test:integration": "corepack pnpm --filter @bugzilla/server test:integration",
+    "seed": "corepack pnpm --filter @bugzilla/server seed"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^5.0.5"
+  }
+}
