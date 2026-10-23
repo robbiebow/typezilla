@@ -56,3 +56,7 @@ Read alongside `001-bugzilla-ts-rebuild.md` (M2 section) and `002-m0-m1-implemen
 
 Same as M0-M1: `getDatabaseUrl()` from `src/config.ts`, Prisma client from `src/db.ts`.
 Integration tests use `test/helpers/db.ts` `truncateAll()` in `beforeEach` — add the new tables to the truncation list.
+
+## Implementation decisions
+
+- API keys are hashed with SHA-256, not bcrypt: they are random 256-bit tokens, and a deterministic hash enables indexed lookup.

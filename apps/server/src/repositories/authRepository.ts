@@ -15,7 +15,15 @@ const bcryptRounds = () => Number(process.env.BCRYPT_ROUNDS) || DEFAULT_BCRYPT_R
 const ACTIVATION_TTL_MS = 24 * 3_600_000;
 const SESSION_TTL_MS = 7 * 24 * 3_600_000;
 /** Compared against when the user does not exist, so login timing does not reveal account existence. */
-const DUMMY_HASH = '$2b$10$ajEpZ0A4p2XlN.EvHMQlU.bBExkjrNHiJHLwZ6M6jk6Hpofik0bn.';
+let dummyHash: { rounds: number; hash: Promise<string> } | undefined;
+/** Generated lazily at the current bcryptRounds() cost so it matches real hashes; cached per cost. */
+const getDummyHash = (): Promise<string> => {
+  const rounds = bcryptRounds();
+  if (dummyHash?.rounds !== rounds) {
+    dummyHash = { rounds, hash: bcrypt.hash('dummy-password-for-timing', rounds) };
+  }
+  return dummyHash.hash;
+};
 const INVALID_TOKEN = 'invalid or expired activation token';
 
 export interface AuthUser {
@@ -24,7 +32,10 @@ export interface AuthUser {
 }
 
 const hex = () => randomBytes(32).toString('hex');
-/** API keys are 256-bit random, so a fast deterministic hash is safe and allows lookup by hash. */
+/**
+ * SHA-256 rather than bcrypt (deviates from the M2 brief): keys are 256-bit random tokens, so
+ * brute force is infeasible without a slow hash, and a deterministic hash allows indexed lookup.
+ */
 const hashKey = (key: string) => createHash('sha256').update(key).digest('hex');
 
 export async function registerUser(input: unknown): Promise<{ userId: number; activationToken: string }> {
@@ -73,7 +84,7 @@ export async function login(
     where: { email },
     select: { id: true, email: true, isActive: true, passwordHash: true },
   });
-  const matches = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+  const matches = await bcrypt.compare(password, user?.passwordHash ?? (await getDummyHash()));
   if (!user || !user.isActive || !matches) throw new UnauthorizedError('invalid credentials');
 
   const session = { id: hex(), expiresAt: new Date(Date.now() + SESSION_TTL_MS) };
