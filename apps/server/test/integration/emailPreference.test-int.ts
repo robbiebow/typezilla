@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
-import { getPreferences, setPreference } from '../../src/repositories/emailPreferenceRepository';
+import { getPreferences, getPreferencesForUsers, setPreference } from '../../src/repositories/emailPreferenceRepository';
 import { createUser } from '../helpers/fixtures';
 
 describe('emailPreferenceRepository', () => {
@@ -36,5 +36,19 @@ describe('emailPreferenceRepository', () => {
 
     expect((await getPreferences(u.id)).COMMENT).toBe(true);
     expect(await prisma.emailPreference.count({ where: { userId: u.id } })).toBe(1);
+  });
+});
+
+describe('getPreferencesForUsers (M10b)', () => {
+  it('returns only the ids of users who disabled the event', async () => {
+    const a = await createUser();
+    const b = await createUser();
+    const c = await createUser();
+    await setPreference(a.id, 'FLAG', false);
+    await setPreference(b.id, 'COMMENT', false);
+
+    const out = await getPreferencesForUsers([a.id, b.id, c.id], 'FLAG');
+
+    expect([...out]).toEqual([a.id]);
   });
 });

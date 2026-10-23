@@ -30,6 +30,15 @@ describe('canSeeProduct', () => {
       [row({ memberControl: 'Mandatory' })],
       false,
     ],
+    [
+      // Simplified model: non-member is blocked if EITHER control is Mandatory.
+      // Stock Bugzilla would allow this (otherControl=Open governs non-members);
+      // we deliberately use the stricter rule — see permissions/index.ts.
+      'non-member, memberControl Mandatory even though otherControl Open (simplified: blocked)',
+      [2],
+      [row({ memberControl: 'Mandatory', otherControl: 'Open' })],
+      false,
+    ],
     ['empty groups, memberControl Mandatory', [], [row({ memberControl: 'Mandatory' })], false],
     ['empty groups, otherControl Open', [], [row({ otherControl: 'Open' })], true],
     ['empty groups, otherControl Mandatory', [], [row({ otherControl: 'Mandatory' })], false],

@@ -15,6 +15,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
+import { clearSentMails, getSentMails } from '../../src/notifications/transport';
+import { addCc } from '../../src/repositories/bugCcRepository';
 import { ForbiddenError, NotFoundError } from '../../src/errors';
 import {
   createAttachment,
@@ -161,5 +163,21 @@ describe('markObsolete (task 7)', () => {
 
     await expect(markObsolete(id, 999999)).rejects.toBeInstanceOf(ForbiddenError);
     expect((await prisma.attachment.findUniqueOrThrow({ where: { id } })).isObsolete).toBe(false);
+  });
+});
+
+describe('createAttachment notification (M10b)', () => {
+  it('mails CCs with the bug summary and changed subject', async () => {
+    const tax = await createTaxonomy('1');
+    const bug = await insertBug(tax, { summary: 'Attach me' });
+    await addCc(bug.id, 'cc@x.io');
+    clearSentMails();
+
+    await createAttachment(bug.id, 'a@x.io', file());
+
+    const mail = getSentMails().find((m) => String(m.to) === 'cc@x.io');
+    expect(mail?.subject).toContain('Attach me');
+    expect(mail?.subject).toContain('changed');
+    expect(mail?.text).toContain('a.txt');
   });
 });

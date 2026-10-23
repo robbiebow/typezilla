@@ -25,6 +25,8 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { prisma } from '../../src/db';
+import { clearSentMails, getSentMails } from '../../src/notifications/transport';
+import { addCc } from '../../src/repositories/bugCcRepository';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../src/errors';
 import {
   clearFlag,
@@ -429,5 +431,32 @@ describe('listFlags (task 16)', () => {
     const bug = await makeBug();
 
     expect(await listFlags(bug.id)).toEqual([]);
+  });
+});
+
+describe('flag notifications (M10b)', () => {
+  it('setFlag mails CCs mentioning the flag type', async () => {
+    const bug = await makeBug();
+    await addCc(bug.id, 'cc@x.io');
+    const t = await makeType({ name: 'review' });
+    clearSentMails();
+
+    await setFlag(bug.id, null, t.id, '+', 's@x.io');
+
+    const mail = getSentMails().find((m) => String(m.to) === 'cc@x.io');
+    expect(mail?.text).toContain('flag:review');
+  });
+
+  it('clearFlag mails CCs mentioning the flag type', async () => {
+    const bug = await makeBug();
+    await addCc(bug.id, 'cc@x.io');
+    const t = await makeType({ name: 'review' });
+    const flag = await setFlag(bug.id, null, t.id, '+', 's@x.io');
+    clearSentMails();
+
+    await clearFlag(flag.id, 'actor@x.io');
+
+    const mail = getSentMails().find((m) => String(m.to) === 'cc@x.io');
+    expect(mail?.text).toContain('flag:review');
   });
 });

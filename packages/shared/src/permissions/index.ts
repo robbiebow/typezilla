@@ -26,12 +26,11 @@ const isMemberOf = (userGroupIds: GroupIds, groupId: number): boolean =>
 /**
  * A user may see a product unless some group they are NOT in has a Mandatory control.
  *
- * DELIBERATE DEVIATION FROM BUGZILLA (simplified model): Bugzilla applies
- * `memberControl` to members only and `otherControl` to non-members only. Here
- * a non-member is blocked if EITHER `memberControl` or `otherControl` is
- * Mandatory, and members are never blocked. This is stricter than Bugzilla for
- * non-members. Must be revisited in M3-permission-model-revision before M4
- * ships. See "Permission model simplifications" in docs/plans/004-m3-brief.md.
+ * Simplified model (accepted design): a non-member is blocked if EITHER
+ * `memberControl` OR `otherControl` is Mandatory; members are never blocked.
+ * This is stricter than stock Bugzilla for non-members (which checks only
+ * `otherControl` for non-members). The simplification was accepted in favour of
+ * a predictable "if any Mandatory row exists you must be in that group" rule.
  */
 export function canSeeProduct(
   userGroupIds: GroupIds,
