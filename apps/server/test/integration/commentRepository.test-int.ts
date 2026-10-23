@@ -9,28 +9,10 @@
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
 import { listComments } from '../../src/repositories/commentRepository';
+import { createTaxonomy, insertBug } from '../helpers/fixtures';
 
-async function makeBug(suffix: string) {
-  const classification = await prisma.classification.create({ data: { name: `C${suffix}` } });
-  const product = await prisma.product.create({
-    data: { name: `P${suffix}`, classificationId: classification.id },
-  });
-  const component = await prisma.component.create({
-    data: { name: `Comp${suffix}`, productId: product.id, defaultAssignee: 'a@x.io' },
-  });
-  const version = await prisma.version.create({
-    data: { name: `v${suffix}`, productId: product.id },
-  });
-  return prisma.bug.create({
-    data: {
-      productId: product.id,
-      componentId: component.id,
-      versionId: version.id,
-      summary: 's',
-      status: 'UNCONFIRMED',
-      reporterEmail: 'r@x.io',
-    },
-  });
+function makeBug(suffix: string) {
+  return createTaxonomy(suffix).then(insertBug);
 }
 
 async function addComments(bugId: number, texts: string[]) {

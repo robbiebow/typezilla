@@ -1,34 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
-
-async function makeProduct(name = 'P') {
-  const classification = await prisma.classification.create({ data: { name: `C-${name}` } });
-  return prisma.product.create({ data: { name, classificationId: classification.id } });
-}
-
-async function makeComponent(productId: number, name = 'C') {
-  return prisma.component.create({ data: { name, productId, defaultAssignee: 'a@x.io' } });
-}
-
-async function makeVersion(productId: number, name = 'unspecified') {
-  return prisma.version.create({ data: { name, productId } });
-}
+import {
+  createComponent,
+  createProduct,
+  createTaxonomy,
+  insertBug,
+} from '../helpers/fixtures';
 
 async function makeBug() {
-  const product = await makeProduct();
-  const component = await makeComponent(product.id);
-  const version = await makeVersion(product.id);
-  const bug = await prisma.bug.create({
-    data: {
-      productId: product.id,
-      componentId: component.id,
-      versionId: version.id,
-      summary: 's',
-      status: 'UNCONFIRMED',
-      reporterEmail: 'r@x.io',
-    },
-  });
-  return { product, component, version, bug };
+  const taxonomy = await createTaxonomy();
+  const bug = await insertBug(taxonomy);
+  return { ...taxonomy, bug };
 }
 
 describe('schema: classification and product (task 3)', () => {
@@ -54,7 +36,7 @@ describe('schema: classification and product (task 3)', () => {
 
 describe('schema: component and componentCc (task 4)', () => {
   it('persists a component with a default assignee linked to its product', async () => {
-    const product = await makeProduct();
+    const product = await createProduct();
 
     const component = await prisma.component.create({
       data: { name: 'C', productId: product.id, defaultAssignee: 'a@x.io' },
@@ -65,8 +47,8 @@ describe('schema: component and componentCc (task 4)', () => {
   });
 
   it('persists a componentCc row linking a component to an email', async () => {
-    const product = await makeProduct();
-    const component = await makeComponent(product.id);
+    const product = await createProduct();
+    const component = await createComponent(product.id);
 
     const cc = await prisma.componentCc.create({
       data: { componentId: component.id, email: 'cc@x.io' },
@@ -80,7 +62,7 @@ describe('schema: component and componentCc (task 4)', () => {
 
 describe('schema: version and milestone (task 5)', () => {
   it('persists a version linked to a product', async () => {
-    const product = await makeProduct();
+    const product = await createProduct();
 
     const version = await prisma.version.create({ data: { name: '1.0', productId: product.id } });
 
@@ -89,7 +71,7 @@ describe('schema: version and milestone (task 5)', () => {
   });
 
   it('persists a milestone linked to a product', async () => {
-    const product = await makeProduct();
+    const product = await createProduct();
 
     const milestone = await prisma.milestone.create({
       data: { name: '---', productId: product.id },
@@ -100,7 +82,7 @@ describe('schema: version and milestone (task 5)', () => {
   });
 
   it('rejects a duplicate version name within the same product', async () => {
-    const product = await makeProduct();
+    const product = await createProduct();
     await prisma.version.create({ data: { name: '1.0', productId: product.id } });
 
     const duplicate = prisma.version.create({ data: { name: '1.0', productId: product.id } });
@@ -109,8 +91,8 @@ describe('schema: version and milestone (task 5)', () => {
   });
 
   it('allows the same version name in different products', async () => {
-    const p1 = await makeProduct('P1');
-    const p2 = await makeProduct('P2');
+    const p1 = await createProduct('P1');
+    const p2 = await createProduct('P2');
     await prisma.version.create({ data: { name: '1.0', productId: p1.id } });
 
     const other = await prisma.version.create({ data: { name: '1.0', productId: p2.id } });
@@ -119,7 +101,7 @@ describe('schema: version and milestone (task 5)', () => {
   });
 
   it('rejects a duplicate milestone name within the same product', async () => {
-    const product = await makeProduct();
+    const product = await createProduct();
     await prisma.milestone.create({ data: { name: 'M1', productId: product.id } });
 
     const duplicate = prisma.milestone.create({ data: { name: 'M1', productId: product.id } });

@@ -11,22 +11,9 @@ import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
 import { InvalidReferenceError } from '../../src/errors';
 import { createBug, listActivity, updateBug } from '../../src/repositories/bugRepository';
+import { createTaxonomy, type Taxonomy } from '../helpers/fixtures';
 
-async function makeTaxonomy(suffix = '1') {
-  const classification = await prisma.classification.create({ data: { name: `C${suffix}` } });
-  const product = await prisma.product.create({
-    data: { name: `P${suffix}`, classificationId: classification.id },
-  });
-  const component = await prisma.component.create({
-    data: { name: `Comp${suffix}`, productId: product.id, defaultAssignee: 'a@x.io' },
-  });
-  const version = await prisma.version.create({
-    data: { name: `v${suffix}`, productId: product.id },
-  });
-  return { product, component, version };
-}
-
-function validInput(t: Awaited<ReturnType<typeof makeTaxonomy>>) {
+function validInput(t: Taxonomy) {
   return {
     summary: 'Crash on startup',
     description: 'Steps to reproduce',
@@ -38,14 +25,14 @@ function validInput(t: Awaited<ReturnType<typeof makeTaxonomy>>) {
 }
 
 async function makeBugViaRepo() {
-  const t = await makeTaxonomy();
+  const t = await createTaxonomy();
   const bug = await createBug(validInput(t));
   return { t, bug };
 }
 
 describe('createBug reference validation (tasks 12-14)', () => {
   it('rejects with InvalidReferenceError "product not found" when the product does not exist', async () => {
-    const t = await makeTaxonomy();
+    const t = await createTaxonomy();
 
     const result = createBug({ ...validInput(t), productId: 999_999 });
 
@@ -54,7 +41,7 @@ describe('createBug reference validation (tasks 12-14)', () => {
   });
 
   it('rejects with "component not found" when the component does not exist', async () => {
-    const t = await makeTaxonomy();
+    const t = await createTaxonomy();
 
     const result = createBug({ ...validInput(t), componentId: 999_999 });
 
@@ -63,8 +50,8 @@ describe('createBug reference validation (tasks 12-14)', () => {
   });
 
   it('rejects with "component not found" when the component belongs to another product', async () => {
-    const t1 = await makeTaxonomy('1');
-    const t2 = await makeTaxonomy('2');
+    const t1 = await createTaxonomy('1');
+    const t2 = await createTaxonomy('2');
 
     const result = createBug({ ...validInput(t1), componentId: t2.component.id });
 
@@ -73,7 +60,7 @@ describe('createBug reference validation (tasks 12-14)', () => {
   });
 
   it('rejects with "version not found" when the version does not exist', async () => {
-    const t = await makeTaxonomy();
+    const t = await createTaxonomy();
 
     const result = createBug({ ...validInput(t), versionId: 999_999 });
 
@@ -82,8 +69,8 @@ describe('createBug reference validation (tasks 12-14)', () => {
   });
 
   it('rejects with "version not found" when the version belongs to another product', async () => {
-    const t1 = await makeTaxonomy('1');
-    const t2 = await makeTaxonomy('2');
+    const t1 = await createTaxonomy('1');
+    const t2 = await createTaxonomy('2');
 
     const result = createBug({ ...validInput(t1), versionId: t2.version.id });
 
@@ -92,7 +79,7 @@ describe('createBug reference validation (tasks 12-14)', () => {
   });
 
   it('persists no bug or comment when validation fails', async () => {
-    const t = await makeTaxonomy();
+    const t = await createTaxonomy();
 
     await createBug({ ...validInput(t), versionId: 999_999 }).catch(() => undefined);
 
@@ -101,7 +88,7 @@ describe('createBug reference validation (tasks 12-14)', () => {
   });
 
   it('rejects a payload that fails schema validation (missing summary) without touching the DB', async () => {
-    const t = await makeTaxonomy();
+    const t = await createTaxonomy();
     const { summary: _summary, ...invalid } = validInput(t);
 
     const result = createBug(invalid as ReturnType<typeof validInput>);
@@ -113,7 +100,7 @@ describe('createBug reference validation (tasks 12-14)', () => {
 
 describe('createBug persistence (task 15)', () => {
   it('persists the bug with status UNCONFIRMED and the given references', async () => {
-    const t = await makeTaxonomy();
+    const t = await createTaxonomy();
 
     const bug = await createBug(validInput(t));
 
@@ -129,7 +116,7 @@ describe('createBug persistence (task 15)', () => {
   });
 
   it('writes the description as the first public comment authored by the reporter', async () => {
-    const t = await makeTaxonomy();
+    const t = await createTaxonomy();
 
     const bug = await createBug(validInput(t));
 

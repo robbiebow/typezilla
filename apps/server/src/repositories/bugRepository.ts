@@ -2,21 +2,24 @@ import { createBugSchema, type CreateBugInput } from '@bugzilla/shared';
 import { prisma } from '../db';
 import { InvalidReferenceError } from '../errors';
 
+type BugReferences = Pick<CreateBugInput, 'productId' | 'componentId' | 'versionId'>;
+
+/** Ensures the product exists and the component and version both belong to it. */
+async function assertReferencesExist({ productId, componentId, versionId }: BugReferences) {
+  const product = await prisma.product.findUnique({ where: { id: productId } });
+  if (!product) throw new InvalidReferenceError('product not found');
+
+  const component = await prisma.component.findUnique({ where: { id: componentId } });
+  if (component?.productId !== productId) throw new InvalidReferenceError('component not found');
+
+  const version = await prisma.version.findUnique({ where: { id: versionId } });
+  if (version?.productId !== productId) throw new InvalidReferenceError('version not found');
+}
+
 export async function createBug(input: CreateBugInput) {
   const { description, ...data } = createBugSchema.parse(input);
 
-  const product = await prisma.product.findUnique({ where: { id: data.productId } });
-  if (!product) throw new InvalidReferenceError('product not found');
-
-  const component = await prisma.component.findUnique({ where: { id: data.componentId } });
-  if (!component || component.productId !== data.productId) {
-    throw new InvalidReferenceError('component not found');
-  }
-
-  const version = await prisma.version.findUnique({ where: { id: data.versionId } });
-  if (!version || version.productId !== data.productId) {
-    throw new InvalidReferenceError('version not found');
-  }
+  await assertReferencesExist(data);
 
   return prisma.$transaction(async (tx) => {
     const bug = await tx.bug.create({ data });
