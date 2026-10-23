@@ -84,3 +84,27 @@ export function createSessionFor(user: { id: number }, id: string, expiresInMs =
     data: { id, userId: user.id, expiresAt: new Date(Date.now() + expiresInMs) },
   });
 }
+
+/** Inserts a group directly. */
+export function createGroupRow(name: string) {
+  return prisma.group.create({ data: { name } });
+}
+
+export function addToGroup(userId: number, groupId: number) {
+  return prisma.groupMember.create({ data: { userId, groupId } });
+}
+
+/** Inserts a ProductGroupControl row; unspecified fields use schema defaults. */
+export function setControl(
+  productId: number,
+  groupId: number,
+  over: {
+    memberControl?: 'NA' | 'Open' | 'Shown' | 'Mandatory';
+    otherControl?: 'NA' | 'Open' | 'Shown' | 'Mandatory';
+    entry?: boolean;
+    canConfirm?: boolean;
+    editBugs?: boolean;
+  } = {},
+) {
+  return prisma.productGroupControl.create({ data: { productId, groupId, ...over } });
+}

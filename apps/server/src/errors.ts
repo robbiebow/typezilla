@@ -32,3 +32,10 @@ export class ValidationError extends Error {
     this.name = 'ValidationError';
   }
 }
+
+export class ForbiddenError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ForbiddenError';
+  }
+}

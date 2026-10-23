@@ -14,14 +14,15 @@ model Classification {
 }
 
 model Product {
-	id               Int            @id @default(autoincrement())
-	name             String         @unique
+	id               Int                   @id @default(autoincrement())
+	name             String                @unique
 	classificationId Int
-	classification   Classification @relation(fields: [classificationId], references: [id])
+	classification   Classification        @relation(fields: [classificationId], references: [id])
 	components       Component[]
 	versions         Version[]
 	milestones       Milestone[]
 	bugs             Bug[]
+	groupControls    ProductGroupControl[]
 }
 
 model Component {
@@ -147,9 +148,10 @@ model ApiKey {
 }
 
 model Group {
-	id      Int           @id @default(autoincrement())
-	name    String        @unique
-	members GroupMember[]
+	id              Int                   @id @default(autoincrement())
+	name            String                @unique
+	members         GroupMember[]
+	productControls ProductGroupControl[]
 }
 
 model GroupMember {
@@ -159,4 +161,25 @@ model GroupMember {
 	group   Group @relation(fields: [groupId], references: [id])
 
 	@@id([userId, groupId])
+}
+
+enum VisibilityControl {
+	NA
+	Open
+	Shown
+	Mandatory
+}
+
+model ProductGroupControl {
+	productId     Int
+	groupId       Int
+	memberControl VisibilityControl @default(NA)
+	otherControl  VisibilityControl @default(NA)
+	entry         Boolean           @default(false)
+	canConfirm    Boolean           @default(false)
+	editBugs      Boolean           @default(false)
+	product       Product           @relation(fields: [productId], references: [id])
+	group         Group             @relation(fields: [groupId], references: [id])
+
+	@@id([productId, groupId])
 }
