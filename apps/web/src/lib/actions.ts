@@ -151,3 +151,29 @@ export async function deleteSavedSearchAction(id: number) {
   if (!res.ok && res.status !== 403 && res.status !== 404) fail('/saved-searches', errorMessage(res));
   redirect('/saved-searches');
 }
+
+export async function editCommentAction(bugId: number, commentId: number, form: FormData) {
+  const text = field(form, 'text');
+  if (!text) fail(`/bugs/${bugId}`, 'Comment text cannot be empty');
+  const res = await apiAuthed(`/rest/bug/${bugId}/comment/${commentId}`, {
+    method: 'PUT',
+    json: { text },
+  });
+  if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
+  redirect(`/bugs/${bugId}`);
+}
+
+export async function createFlagTypeAction(form: FormData) {
+  const name = field(form, 'name');
+  const description = field(form, 'description');
+  if (!name) fail('/admin/flag-types', 'Name is required');
+  const res = await apiAuthed('/rest/flag-type', { method: 'POST', json: { name, description } });
+  if (!res.ok) fail('/admin/flag-types', errorMessage(res));
+  redirect('/admin/flag-types');
+}
+
+export async function toggleObsoleteAction(bugId: number, attachmentId: number, isObsolete: boolean) {
+  const res = await apiAuthed(`/rest/attachment/${attachmentId}`, { method: 'PUT', json: { isObsolete } });
+  if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
+  redirect(`/bugs/${bugId}`);
+}

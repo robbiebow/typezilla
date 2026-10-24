@@ -894,3 +894,132 @@ describe('/rest/user/preferences', () => {
     expect(res.statusCode).toBe(400);
   });
 });
+
+describe('PUT /rest/bug/:id/comment/:commentId', () => {
+  async function setup() {
+    const t = await createTaxonomy('ce');
+    const bug = await insertBug(t);
+    const author = await authed();
+    const comment = await prisma.bugComment.create({
+      data: { bugId: bug.id, authorEmail: author.user.email, text: 'orig' },
+    });
+    return { bug, author, comment };
+  }
+
+  it('returns 200 and the updated comment when the author edits text', async () => {
+    const { bug, author, comment } = await setup();
+    const res = await req('PUT', `/rest/bug/${bug.id}/comment/${comment.id}`, author.headers, { text: 'new' });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id: comment.id, text: 'new' });
+  });
+
+  it('returns 403 when a different user edits', async () => {
+    const { bug, comment } = await setup();
+    const other = await authed();
+    const res = await req('PUT', `/rest/bug/${bug.id}/comment/${comment.id}`, other.headers, { text: 'x' });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('returns 404 for a nonexistent comment', async () => {
+    const { bug, author } = await setup();
+    const res = await req('PUT', `/rest/bug/${bug.id}/comment/999999`, author.headers, { text: 'x' });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('returns 400 when the body has neither text nor isPrivate', async () => {
+    const { bug, author, comment } = await setup();
+    const res = await req('PUT', `/rest/bug/${bug.id}/comment/${comment.id}`, author.headers, {});
+    expect(res.statusCode).toBe(400);
+  });
+});
+
+describe('GET /rest/flag-type + POST /rest/flag-type', () => {
+  async function editbugsUser() {
+    const a = await authed();
+    const group = await createGroupRow('editbugs');
+    await addToGroup(a.user.id, group.id);
+    return a;
+  }
+
+  it('GET returns an empty paginated envelope', async () => {
+    const { headers } = await authed();
+    const res = await req('GET', '/rest/flag-type', headers);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ data: [], total: 0 });
+  });
+
+  it('POST by an editbugs member returns 201', async () => {
+    const { headers } = await editbugsUser();
+    const res = await req('POST', '/rest/flag-type', headers, { name: 'review' });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ name: 'review' });
+  });
+
+  it('GET lists the created flag type', async () => {
+    const { headers } = await editbugsUser();
+    await req('POST', '/rest/flag-type', headers, { name: 'review' });
+    const res = await req('GET', '/rest/flag-type', headers);
+    expect(res.json().data).toEqual([expect.objectContaining({ name: 'review' })]);
+  });
+
+  it('POST by a non-editbugs user returns 403', async () => {
+    const { headers } = await authed();
+    const res = await req('POST', '/rest/flag-type', headers, { name: 'review' });
+    expect(res.statusCode).toBe(403);
+  });
+});
+
+describe('PUT /rest/attachment/:id', () => {
+  async function setup() {
+    const t = await createTaxonomy('ao');
+    const bug = await insertBug(t);
+    const author = await authed();
+    const att = await prisma.attachment.create({
+      data: { bugId: bug.id, authorEmail: author.user.email, filename: 'a.txt', mimeType: 'text/plain', size: 1, content: Buffer.from('a') },
+    });
+    return { author, att };
+  }
+
+  it('author marks obsolete then restores', async () => {
+    const { author, att } = await setup();
+    const on = await req('PUT', `/rest/attachment/${att.id}`, author.headers, { isObsolete: true });
+    expect(on.statusCode).toBe(200);
+    expect(on.json().isObsolete).toBe(true);
+    const off = await req('PUT', `/rest/attachment/${att.id}`, author.headers, { isObsolete: false });
+    expect(off.statusCode).toBe(200);
+    expect(off.json().isObsolete).toBe(false);
+  });
+
+  it('returns 403 for a different non-editbugs user', async () => {
+    const { att } = await setup();
+    const other = await authed();
+    const res = await req('PUT', `/rest/attachment/${att.id}`, other.headers, { isObsolete: true });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it('returns 404 for an unknown attachment', async () => {
+    const { author } = await setup();
+    const res = await req('PUT', '/rest/attachment/999999', author.headers, { isObsolete: true });
+    expect(res.statusCode).toBe(404);
+  });
+});
+
+describe('GET /rest/user/:email', () => {
+  it('returns the user', async () => {
+    const { headers, user } = await authed('lookup@example.com');
+    const res = await req('GET', '/rest/user/lookup%40example.com', headers);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id: user.id, email: 'lookup@example.com', isActive: true });
+  });
+
+  it('returns 404 for an unknown email', async () => {
+    const { headers } = await authed();
+    const res = await req('GET', '/rest/user/nobody%40example.com', headers);
+    expect(res.statusCode).toBe(404);
+  });
+
+  it('returns 401 without auth', async () => {
+    const res = await req('GET', '/rest/user/lookup%40example.com');
+    expect(res.statusCode).toBe(401);
+  });
+});

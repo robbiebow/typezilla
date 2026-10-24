@@ -59,3 +59,24 @@ export async function markObsolete(id: number, userId: number) {
     omit: { content: true },
   });
 }
+
+/** Reverses markObsolete; same permission rule. */
+export async function unmarkObsolete(id: number, userId: number) {
+  const attachment = await prisma.attachment.findUnique({
+    where: { id },
+    omit: { content: true },
+  });
+  if (!attachment) throw new NotFoundError("attachment not found");
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (
+    !user ||
+    (user.email !== attachment.authorEmail && !(await isEditbugsMember(userId)))
+  ) {
+    throw new ForbiddenError("not allowed to restore this attachment");
+  }
+  return prisma.attachment.update({
+    where: { id },
+    data: { isObsolete: false },
+    omit: { content: true },
+  });
+}

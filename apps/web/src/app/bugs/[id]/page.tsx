@@ -3,10 +3,12 @@ import {
   addCcAction,
   addCommentAction,
   addDependencyAction,
+  editCommentAction,
   removeCcAction,
   removeDependencyAction,
+  toggleObsoleteAction,
 } from '../../../lib/actions';
-import { apiAuthed, numericIdOrNotFound, errorMessage, type Page } from '../../../lib/api';
+import { apiAuthed, currentUser, numericIdOrNotFound, errorMessage, type Page } from '../../../lib/api';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { ErrorAlert } from '../../ErrorAlert';
 
@@ -23,7 +25,7 @@ interface Bug {
   versionId: number;
 }
 interface Comment { id: number; authorEmail: string; text: string; createdAt: string }
-interface Attachment { id: number; filename: string; mimeType: string; size: number; authorEmail: string }
+interface Attachment { id: number; filename: string; mimeType: string; size: number; authorEmail: string; isObsolete: boolean }
 interface Activity {
   id: number;
   field: string;
@@ -60,6 +62,7 @@ export default async function BugPage({
   const ccList = ccRes.body.data ?? [];
   const history = historyRes.body.data ?? [];
   const error = await firstParam(searchParams, 'error');
+  const me = await currentUser();
 
   return (
     <>
@@ -77,6 +80,12 @@ export default async function BugPage({
         <article key={c.id} className="comment">
           <header>Comment {i + 1} by {c.authorEmail} on {new Date(c.createdAt).toISOString()}</header>
           <pre>{c.text}</pre>
+          {me?.email === c.authorEmail && (
+            <form className="stack" action={editCommentAction.bind(null, bug.id, c.id)}>
+              <label>Edit <textarea name="text" defaultValue={c.text} /></label>
+              <button type="submit">Save</button>
+            </form>
+          )}
         </article>
       ))}
 
@@ -85,6 +94,9 @@ export default async function BugPage({
         {attachments.body.data?.map((a) => (
           <li key={a.id}>
             <a href={`/api/attachment/${a.id}`}>{a.filename}</a> ({a.mimeType}, {a.size} bytes)
+            <form style={{ display: 'inline' }} action={toggleObsoleteAction.bind(null, bug.id, a.id, !a.isObsolete)}>
+              <button type="submit">{a.isObsolete ? 'Restore' : 'Obsolete'}</button>
+            </form>
           </li>
         ))}
       </ul>
