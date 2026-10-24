@@ -2,6 +2,8 @@ import {
   BugStatus,
   booleanChartSchema,
   createBugSchema,
+  createFlagTypeSchema,
+  editCommentSchema,
   NOTIFICATION_EVENTS,
   type NotificationEvent,
   paginated,
@@ -16,10 +18,16 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { NotFoundError, ValidationError } from '../errors';
 import { requireAuth } from '../middleware/auth';
-import { createAttachment, getAttachment, listAttachments } from '../repositories/attachmentRepository';
+import {
+  createAttachment,
+  getAttachment,
+  listAttachments,
+  markObsolete,
+  unmarkObsolete,
+} from '../repositories/attachmentRepository';
 import { createBug, getBug, listActivity, listBugs, updateBug } from '../repositories/bugRepository';
-import { addComment, listComments } from '../repositories/commentRepository';
-import { clearFlag, listFlags, setFlag } from '../repositories/flagRepository';
+import { addComment, editComment, listComments } from '../repositories/commentRepository';
+import { clearFlag, createFlagType, listFlags, listFlagTypes, setFlag } from '../repositories/flagRepository';
 import { prisma } from '../db';
 import { addCc, listCc, removeCc } from '../repositories/bugCcRepository';
 import { addDependency, getDependencies, removeDependency } from '../repositories/dependencyRepository';
@@ -40,9 +48,11 @@ import {
   commentSchema,
   dependencySchema,
   flagSchema,
+  flagTypeSchema,
   paginatedResponseSchema,
   preferencesSchema,
   savedSearchSchema,
+  userSchema,
 } from './schemas';
 
 const id = z.string().regex(/^\d+$/, 'id must be a positive integer').transform(Number);
@@ -144,6 +154,70 @@ export async function restRoutes(fastify: FastifyInstance) {
       const u = await authorizeBug(request);
       const { text, isPrivate } = request.body;
       return reply.code(201).send(await addComment(request.params.id, u.email, text, isPrivate));
+    },
+  );
+
+  app.put(
+    '/rest/bug/:id/comment/:commentId',
+    {
+      schema: {
+        tags: ['comments'],
+        params: z.object({ id, commentId: id }),
+        body: editCommentSchema,
+        response: { 200: commentSchema },
+      },
+    },
+    async (request) => {
+      const u = await authorizeBug(request);
+      return editComment(request.params.commentId, u.id, request.body);
+    },
+  );
+
+  app.get(
+    '/rest/flag-type',
+    {
+      schema: {
+        tags: ['flag-types'],
+        querystring: paginationSchema,
+        response: { 200: paginatedResponseSchema(flagTypeSchema) },
+      },
+    },
+    async (request) => page(await listFlagTypes(), request.query),
+  );
+
+  app.post(
+    '/rest/flag-type',
+    { schema: { tags: ['flag-types'], body: createFlagTypeSchema, response: { 201: flagTypeSchema } } },
+    async (request, reply) => reply.code(201).send(await createFlagType(user(request).id, request.body)),
+  );
+
+  app.put(
+    '/rest/attachment/:id',
+    {
+      schema: {
+        tags: ['attachments'],
+        params: idParams,
+        body: z.object({ isObsolete: z.boolean() }),
+        response: { 200: attachmentMetaSchema },
+      },
+    },
+    async (request) => {
+      const u = user(request);
+      const { id: attachmentId } = request.params;
+      return request.body.isObsolete ? markObsolete(attachmentId, u.id) : unmarkObsolete(attachmentId, u.id);
+    },
+  );
+
+  app.get(
+    '/rest/user/:email',
+    { schema: { tags: ['users'], params: z.object({ email: z.string() }), response: { 200: userSchema } } },
+    async (request) => {
+      const found = await prisma.user.findUnique({
+        where: { email: decodeURIComponent(request.params.email) },
+        select: { id: true, email: true, isActive: true, createdAt: true },
+      });
+      if (!found) throw new NotFoundError('user not found');
+      return found;
     },
   );
 

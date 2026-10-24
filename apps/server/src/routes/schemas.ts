@@ -124,3 +124,23 @@ export const preferencesSchema = z.record(
   z.enum(NOTIFICATION_EVENTS as unknown as [NotificationEvent, ...NotificationEvent[]]),
   z.boolean(),
 );
+
+// ── Flag type / user ─────────────────────────────────────────────────────────
+
+export const flagTypeSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  description: z.string(),
+  isActive: z.boolean(),
+  isRequestable: z.boolean(),
+  isMultiplicable: z.boolean(),
+  targetBugs: z.boolean(),
+  targetAttachments: z.boolean(),
+});
+
+export const userSchema = z.object({
+  id: z.number().int(),
+  email: z.string(),
+  isActive: z.boolean(),
+  createdAt: isoDate,
+});

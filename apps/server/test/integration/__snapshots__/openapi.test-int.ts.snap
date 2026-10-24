@@ -161,6 +161,96 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
           "attachments",
         ],
       },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "isObsolete": {
+                    "type": "boolean",
+                  },
+                },
+                "required": [
+                  "isObsolete",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "authorEmail": {
+                      "type": "string",
+                    },
+                    "bugId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "createdAt": {
+                      "format": "date-time",
+                      "type": "string",
+                    },
+                    "filename": {
+                      "type": "string",
+                    },
+                    "id": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "isObsolete": {
+                      "type": "boolean",
+                    },
+                    "mimeType": {
+                      "type": "string",
+                    },
+                    "size": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "bugId",
+                    "authorEmail",
+                    "filename",
+                    "mimeType",
+                    "size",
+                    "isObsolete",
+                    "createdAt",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "attachments",
+        ],
+      },
     },
     "/rest/bug": {
       "get": {
@@ -1206,6 +1296,98 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
         ],
       },
     },
+    "/rest/bug/{id}/comment/{commentId}": {
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+          {
+            "in": "path",
+            "name": "commentId",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "isPrivate": {
+                    "type": "boolean",
+                  },
+                  "text": {
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                },
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "authorEmail": {
+                      "type": "string",
+                    },
+                    "bugId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "createdAt": {
+                      "format": "date-time",
+                      "type": "string",
+                    },
+                    "id": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "isPrivate": {
+                      "type": "boolean",
+                    },
+                    "text": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "bugId",
+                    "authorEmail",
+                    "text",
+                    "isPrivate",
+                    "createdAt",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "comments",
+        ],
+      },
+    },
     "/rest/bug/{id}/dependency": {
       "get": {
         "parameters": [
@@ -1821,6 +2003,217 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
         ],
       },
     },
+    "/rest/flag-type": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 250,
+              "minimum": 0,
+              "type": "integer",
+            },
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 9007199254740991,
+              "minimum": 0,
+              "type": "integer",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "description": {
+                            "type": "string",
+                          },
+                          "id": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "isActive": {
+                            "type": "boolean",
+                          },
+                          "isMultiplicable": {
+                            "type": "boolean",
+                          },
+                          "isRequestable": {
+                            "type": "boolean",
+                          },
+                          "name": {
+                            "type": "string",
+                          },
+                          "targetAttachments": {
+                            "type": "boolean",
+                          },
+                          "targetBugs": {
+                            "type": "boolean",
+                          },
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "description",
+                          "isActive",
+                          "isRequestable",
+                          "isMultiplicable",
+                          "targetBugs",
+                          "targetAttachments",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "limit": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "offset": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "data",
+                    "total",
+                    "limit",
+                    "offset",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "flag-types",
+        ],
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "description": {
+                    "default": "",
+                    "type": "string",
+                  },
+                  "isActive": {
+                    "default": true,
+                    "type": "boolean",
+                  },
+                  "isMultiplicable": {
+                    "default": false,
+                    "type": "boolean",
+                  },
+                  "isRequestable": {
+                    "default": false,
+                    "type": "boolean",
+                  },
+                  "name": {
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "targetAttachments": {
+                    "default": true,
+                    "type": "boolean",
+                  },
+                  "targetBugs": {
+                    "default": true,
+                    "type": "boolean",
+                  },
+                },
+                "required": [
+                  "name",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "description": {
+                      "type": "string",
+                    },
+                    "id": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "isActive": {
+                      "type": "boolean",
+                    },
+                    "isMultiplicable": {
+                      "type": "boolean",
+                    },
+                    "isRequestable": {
+                      "type": "boolean",
+                    },
+                    "name": {
+                      "type": "string",
+                    },
+                    "targetAttachments": {
+                      "type": "boolean",
+                    },
+                    "targetBugs": {
+                      "type": "boolean",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "description",
+                    "isActive",
+                    "isRequestable",
+                    "isMultiplicable",
+                    "targetBugs",
+                    "targetAttachments",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "flag-types",
+        ],
+      },
+    },
     "/rest/saved-search": {
       "get": {
         "parameters": [
@@ -2366,6 +2759,59 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
         },
         "tags": [
           "watch",
+        ],
+      },
+    },
+    "/rest/user/{email}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "email",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "createdAt": {
+                      "format": "date-time",
+                      "type": "string",
+                    },
+                    "email": {
+                      "type": "string",
+                    },
+                    "id": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "isActive": {
+                      "type": "boolean",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "email",
+                    "isActive",
+                    "createdAt",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "users",
         ],
       },
     },

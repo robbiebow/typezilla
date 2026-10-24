@@ -13,8 +13,11 @@ const EXPECTED: Record<string, string[]> = {
   '/rest/bug': ['get', 'post'],
   '/rest/bug/{id}': ['get', 'put'],
   '/rest/bug/{id}/comment': ['get', 'post'],
+  '/rest/bug/{id}/comment/{commentId}': ['put'],
+  '/rest/flag-type': ['get', 'post'],
+  '/rest/user/{email}': ['get'],
   '/rest/bug/{id}/attachment': ['get', 'post'],
-  '/rest/attachment/{id}': ['get'],
+  '/rest/attachment/{id}': ['get', 'put'],
   '/rest/bug/{id}/flag': ['get', 'post'],
   '/rest/bug/{id}/flag/{flagId}': ['delete'],
   '/rest/bug/{id}/dependency': ['get', 'post'],
@@ -93,5 +96,20 @@ describe('OpenAPI document', () => {
     const { servers: _servers, ...stable } = await spec();
 
     expect(stable).toMatchSnapshot();
+  });
+
+  it('is a valid OpenAPI 3 document', async () => {
+    const doc = await spec();
+
+    const SwaggerParser = (await import('@apidevtools/swagger-parser')).default;
+    await expect(SwaggerParser.validate(doc)).resolves.toBeDefined();
+  });
+
+  it('validator rejects a structurally broken document', async () => {
+    const doc = await spec();
+    delete doc.info;
+
+    const SwaggerParser = (await import('@apidevtools/swagger-parser')).default;
+    await expect(SwaggerParser.validate(doc)).rejects.toThrow();
   });
 });

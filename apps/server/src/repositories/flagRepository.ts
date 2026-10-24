@@ -135,3 +135,7 @@ export function listFlags(bugId: number) {
     include: { flagType: { select: { name: true } } },
   });
 }
+
+export function listFlagTypes() {
+  return prisma.flagType.findMany({ orderBy: { id: "asc" } });
+}

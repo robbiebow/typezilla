@@ -19,6 +19,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <Link href="/profile">Profile</Link>
               <Link href="/saved-searches">Saved searches</Link>
               <Link href="/admin/products">Products</Link>
+              <Link href="/admin/flag-types">Flag types</Link>
               <span className="spacer" />
               <span>{user.email}</span>
               <form action={logoutAction}>
