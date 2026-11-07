@@ -112,3 +112,25 @@ describe('app error handler', () => {
     expect(res.json()).toEqual({ error: true, code: 400, message: expect.any(String) });
   });
 });
+
+describe('error handler logging', () => {
+  async function logsFor(thrower: () => never) {
+    const lines: string[] = [];
+    const app = buildApp({ logStream: { write: (line: string) => void lines.push(line) } });
+    app.get('/_t', async () => thrower());
+    await app.inject({ method: 'GET', url: '/_t' });
+    await app.close();
+    return lines.map((l) => JSON.parse(l) as Record<string, unknown>);
+  }
+
+  it('logs 4xx errors without the err object or stack', async () => {
+    const entries = await logsFor(() => {
+      throw new NotFoundError('no such bug');
+    });
+    const entry = entries.find((e) => e.statusCode === 404);
+
+    expect(entry).toBeDefined();
+    expect(entry).not.toHaveProperty('err');
+    expect(JSON.stringify(entry)).not.toContain('stack');
+  });
+});

@@ -1,6 +1,6 @@
 # M8 Implementation Brief — REST API Hardening
 
-Read alongside `001-bugzilla-ts-rebuild.md` (M8 section) and prior briefs for conventions.
+Read alongside `001-typezilla-rebuild.md` (M8 section) and prior briefs for conventions.
 
 ## Scope
 

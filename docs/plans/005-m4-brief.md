@@ -1,6 +1,6 @@
 # M4 Implementation Brief — Bug Lifecycle
 
-Read alongside `001-bugzilla-ts-rebuild.md` (M4 section) and prior briefs for conventions.
+Read alongside `001-typezilla-rebuild.md` (M4 section) and prior briefs for conventions.
 
 ## Scope
 

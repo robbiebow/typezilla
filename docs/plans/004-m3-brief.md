@@ -1,6 +1,6 @@
 # M3 Implementation Brief — Permission Engine (Gate Milestone)
 
-Read alongside `001-bugzilla-ts-rebuild.md` (M3 section) and prior briefs for conventions. M3 is a gate milestone: M4+ depends on its correctness.
+Read alongside `001-typezilla-rebuild.md` (M3 section) and prior briefs for conventions. M3 is a gate milestone: M4+ depends on its correctness.
 
 ## Scope
 

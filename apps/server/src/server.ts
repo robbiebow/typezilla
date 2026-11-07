@@ -1,7 +1,22 @@
 import { realpathSync } from 'node:fs';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { AddressInfo } from 'node:net';
-import { buildApp } from './app';
+
+// Load env files before importing app.ts: db.ts reads DATABASE_URL at import time.
+// Reads the server .env first, then the repo-root .env; existing process env wins.
+for (const envPath of [
+  path.resolve(import.meta.dirname, '../.env'),
+  path.resolve(import.meta.dirname, '../../../.env'),
+]) {
+  try {
+    process.loadEnvFile(envPath);
+  } catch {
+    // File absent is fine; process env or the other file may provide the values.
+  }
+}
+
+const { buildApp } = await import('./app');
 
 export interface StartOptions {
   port?: number;

@@ -1,4 +1,4 @@
-# Bugzilla TypeScript Rebuild — Implementation Plan
+# Typezilla Rebuild — Implementation Plan
 
 **Status:** Draft for review
 **Size:** Large (new subsystem, design choices, many tasks)
@@ -39,7 +39,7 @@ These scope decisions were made to keep the first deliverable achievable. Flag a
 ### Repository layout
 
 ```
-bugzilla-ts/
+typezilla/
 ├── apps/
 │   ├── server/        # Fastify REST API + domain logic
 │   └── web/           # Next.js App Router UI (talks to server API)
