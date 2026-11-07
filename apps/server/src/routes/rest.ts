@@ -39,8 +39,7 @@ import {
   runSavedSearch,
 } from '../repositories/savedSearchRepository';
 import { createKeyword, listKeywords, removeKeyword } from '../repositories/keywordRepository';
-import { getUserGroupIds } from '../repositories/permissionRepository';
-import { ForbiddenError } from '../errors';
+import { HIDDEN, requireAdmin } from './adminGuard';
 import { addWatch, getWatching, removeWatch } from '../repositories/watchUserRepository';
 import {
   attachmentCreatedSchema,
@@ -397,12 +396,6 @@ export async function restRoutes(fastify: FastifyInstance) {
       return reply.code(204).send(null);
     },
   );
-
-  const requireAdmin = async (userId: number) => {
-    const admin = await prisma.group.findUnique({ where: { name: 'admin' } });
-    if (!admin || !(await getUserGroupIds(userId)).includes(admin.id)) throw new ForbiddenError('admin only');
-  };
-  const HIDDEN = { schema: { hide: true } };
 
   app.get('/rest/keyword', HIDDEN, async () => {
     const data = await listKeywords();

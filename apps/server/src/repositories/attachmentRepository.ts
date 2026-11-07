@@ -58,11 +58,7 @@ export async function markObsolete(id: number, userId: number) {
   ) {
     throw new ForbiddenError("not allowed to obsolete this attachment");
   }
-  return prisma.attachment.update({
-    where: { id },
-    data: { isObsolete: true },
-    omit: { content: true },
-  });
+  return setObsolete(attachment.id, attachment.bugId, user.email, true);
 }
 
 /** Reverses markObsolete; same permission rule. */
@@ -79,9 +75,20 @@ export async function unmarkObsolete(id: number, userId: number) {
   ) {
     throw new ForbiddenError("not allowed to restore this attachment");
   }
-  return prisma.attachment.update({
-    where: { id },
-    data: { isObsolete: false },
-    omit: { content: true },
+  return setObsolete(attachment.id, attachment.bugId, user.email, false);
+}
+
+/** Updates isObsolete and records the change in one transaction. */
+function setObsolete(id: number, bugId: number, actorEmail: string, isObsolete: boolean) {
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.attachment.update({
+      where: { id },
+      data: { isObsolete },
+      omit: { content: true },
+    });
+    await recordActivity(
+      tx, bugId, actorEmail, "attachment.isobsolete", isObsolete ? 0 : 1, isObsolete ? 1 : 0, id,
+    );
+    return updated;
   });
 }
