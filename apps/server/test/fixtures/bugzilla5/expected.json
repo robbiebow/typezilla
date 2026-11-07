@@ -1,0 +1,737 @@
+{
+  "ActivationToken": [],
+  "ApiKey": [],
+  "Attachment": [
+    {
+      "authorEmail": "alice@example.com",
+      "bugId": 3,
+      "content": "00ff80410a00c3a9fe",
+      "createdAt": "2020-06-17T19:30:00.000Z",
+      "filename": "dump.bin",
+      "id": 2,
+      "isObsolete": 1,
+      "mimeType": "application/octet-stream",
+      "size": 9
+    },
+    {
+      "authorEmail": "bob@example.com",
+      "bugId": 1,
+      "content": "68656c6c6f",
+      "createdAt": "2020-06-15T19:20:00.000Z",
+      "filename": "log.txt",
+      "id": 1,
+      "isObsolete": 0,
+      "mimeType": "text/plain",
+      "size": 5
+    }
+  ],
+  "Bug": [
+    {
+      "alias": "bug-three",
+      "assigneeEmail": "bob@example.com",
+      "componentId": 2,
+      "createdAt": "2020-06-17T19:00:00.000Z",
+      "deadline": "2020-06-30T07:00:00.000Z",
+      "duplicateOfId": null,
+      "everconfirmed": 1,
+      "hardware": "Mac",
+      "id": 3,
+      "os": "Windows",
+      "priority": "P1",
+      "productId": 2,
+      "qaContactEmail": "dave@example.com",
+      "reporterEmail": "alice@example.com",
+      "resolution": "FIXED",
+      "severity": "critical",
+      "status": "RESOLVED",
+      "summary": "Frame cracks",
+      "targetMilestoneId": 2,
+      "updatedAt": "2020-06-18T19:00:00.000Z",
+      "versionId": 2,
+      "whiteboard": "wb"
+    },
+    {
+      "alias": null,
+      "assigneeEmail": "alice@example.com",
+      "componentId": 1,
+      "createdAt": "2020-06-15T19:00:00.000Z",
+      "deadline": null,
+      "duplicateOfId": null,
+      "everconfirmed": 0,
+      "hardware": "PC",
+      "id": 1,
+      "os": "Linux",
+      "priority": "P3",
+      "productId": 1,
+      "qaContactEmail": null,
+      "reporterEmail": "bob@example.com",
+      "resolution": null,
+      "severity": "major",
+      "status": "CONFIRMED",
+      "summary": "Café crash on start",
+      "targetMilestoneId": null,
+      "updatedAt": "2020-06-15T19:30:00.000Z",
+      "versionId": 1,
+      "whiteboard": null
+    },
+    {
+      "alias": null,
+      "assigneeEmail": "alice@example.com",
+      "componentId": 1,
+      "createdAt": "2020-06-19T19:00:00.000Z",
+      "deadline": null,
+      "duplicateOfId": 3,
+      "everconfirmed": 1,
+      "hardware": "Mac",
+      "id": 4,
+      "os": "Windows",
+      "priority": "P2",
+      "productId": 1,
+      "qaContactEmail": null,
+      "reporterEmail": "dave@example.com",
+      "resolution": "DUPLICATE",
+      "severity": "normal",
+      "status": "RESOLVED",
+      "summary": "Frame cracks too",
+      "targetMilestoneId": null,
+      "updatedAt": "2020-06-19T19:00:00.000Z",
+      "versionId": 1,
+      "whiteboard": null
+    },
+    {
+      "alias": null,
+      "assigneeEmail": "dave@example.com",
+      "componentId": 1,
+      "createdAt": "2020-06-16T19:00:00.000Z",
+      "deadline": null,
+      "duplicateOfId": null,
+      "everconfirmed": 1,
+      "hardware": "All",
+      "id": 2,
+      "os": "All",
+      "priority": "P4",
+      "productId": 1,
+      "qaContactEmail": null,
+      "reporterEmail": "alice@example.com",
+      "resolution": "WONTFIX",
+      "severity": "minor",
+      "status": "IN_PROGRESS",
+      "summary": "Postponed work",
+      "targetMilestoneId": null,
+      "updatedAt": "2020-06-16T19:00:00.000Z",
+      "versionId": 1,
+      "whiteboard": null
+    }
+  ],
+  "BugActivity": [
+    {
+      "actorEmail": "alice@example.com",
+      "attachId": 2,
+      "bugId": 3,
+      "createdAt": "2020-06-17T19:35:00.000Z",
+      "field": "attachment.isobsolete",
+      "id": 6,
+      "newValue": "1",
+      "oldValue": "0"
+    },
+    {
+      "actorEmail": "alice@example.com",
+      "attachId": null,
+      "bugId": 1,
+      "createdAt": "2020-06-15T19:41:00.000Z",
+      "field": "flag:blocking",
+      "id": 2,
+      "newValue": "+",
+      "oldValue": null
+    },
+    {
+      "actorEmail": "alice@example.com",
+      "attachId": null,
+      "bugId": 1,
+      "createdAt": "2020-06-15T19:42:00.000Z",
+      "field": "cf_foo",
+      "id": 3,
+      "newValue": "bar",
+      "oldValue": null
+    },
+    {
+      "actorEmail": "alice@example.com",
+      "attachId": null,
+      "bugId": 3,
+      "createdAt": "2020-06-17T19:05:00.000Z",
+      "field": "assigneeEmail",
+      "id": 4,
+      "newValue": "bob@example.com",
+      "oldValue": "alice@example.com"
+    },
+    {
+      "actorEmail": "alice@example.com",
+      "attachId": null,
+      "bugId": 3,
+      "createdAt": "2020-06-17T19:06:00.000Z",
+      "field": "cc",
+      "id": 5,
+      "newValue": "dave@example.com",
+      "oldValue": null
+    },
+    {
+      "actorEmail": "bob@example.com",
+      "attachId": null,
+      "bugId": 1,
+      "createdAt": "2020-06-15T19:05:00.000Z",
+      "field": "status",
+      "id": 1,
+      "newValue": "NEW",
+      "oldValue": "UNCONFIRMED"
+    }
+  ],
+  "BugCc": [
+    {
+      "bugId": 1,
+      "email": "bob@example.com"
+    },
+    {
+      "bugId": 1,
+      "email": "dave@example.com"
+    },
+    {
+      "bugId": 3,
+      "email": "dave@example.com"
+    }
+  ],
+  "BugComment": [
+    {
+      "authorEmail": "alice@example.com",
+      "bugId": 1,
+      "createdAt": "2020-06-15T19:10:00.000Z",
+      "id": 2,
+      "isPrivate": 1,
+      "text": "insider only note"
+    },
+    {
+      "authorEmail": "alice@example.com",
+      "bugId": 2,
+      "createdAt": "2020-06-16T19:00:00.000Z",
+      "id": 3,
+      "isPrivate": 0,
+      "text": "description of bug 2"
+    },
+    {
+      "authorEmail": "alice@example.com",
+      "bugId": 3,
+      "createdAt": "2020-06-17T19:00:00.000Z",
+      "id": 4,
+      "isPrivate": 0,
+      "text": "description of bug 3"
+    },
+    {
+      "authorEmail": "bob@example.com",
+      "bugId": 1,
+      "createdAt": "2020-06-15T19:00:00.000Z",
+      "id": 1,
+      "isPrivate": 0,
+      "text": "description of bug 1"
+    },
+    {
+      "authorEmail": "bob@example.com",
+      "bugId": 3,
+      "createdAt": "2020-06-18T19:00:00.000Z",
+      "id": 6,
+      "isPrivate": 0,
+      "text": "fixed in M1"
+    },
+    {
+      "authorEmail": "dave@example.com",
+      "bugId": 4,
+      "createdAt": "2020-06-19T19:00:00.000Z",
+      "id": 5,
+      "isPrivate": 0,
+      "text": "description of bug 4"
+    }
+  ],
+  "BugDependency": [
+    {
+      "blockerId": 1,
+      "blocksId": 2
+    }
+  ],
+  "BugKeyword": [
+    {
+      "bugId": 1,
+      "id": 1,
+      "keywordId": 2
+    },
+    {
+      "bugId": 3,
+      "id": 2,
+      "keywordId": 1
+    },
+    {
+      "bugId": 3,
+      "id": 3,
+      "keywordId": 2
+    }
+  ],
+  "Classification": [
+    {
+      "id": 1,
+      "name": "Unclassified"
+    }
+  ],
+  "Component": [
+    {
+      "defaultAssignee": "alice@example.com",
+      "id": 1,
+      "name": "Core",
+      "productId": 1
+    },
+    {
+      "defaultAssignee": "bob@example.com",
+      "id": 2,
+      "name": "Frame",
+      "productId": 2
+    }
+  ],
+  "ComponentCc": [
+    {
+      "componentId": 2,
+      "email": "bob@example.com",
+      "id": 1
+    }
+  ],
+  "EmailPreference": [],
+  "Flag": [
+    {
+      "attachmentId": 2,
+      "bugId": 3,
+      "createdAt": "2020-06-17T19:40:00.000Z",
+      "flagTypeId": 1,
+      "id": 2,
+      "requesteeEmail": "dave@example.com",
+      "setterEmail": "bob@example.com",
+      "status": "?",
+      "updatedAt": "2020-06-17T19:40:00.000Z"
+    },
+    {
+      "attachmentId": null,
+      "bugId": 1,
+      "createdAt": "2020-06-15T19:40:00.000Z",
+      "flagTypeId": 2,
+      "id": 1,
+      "requesteeEmail": null,
+      "setterEmail": "alice@example.com",
+      "status": "+",
+      "updatedAt": "2020-06-15T19:40:00.000Z"
+    }
+  ],
+  "FlagType": [
+    {
+      "description": "Patch review",
+      "id": 1,
+      "isActive": 1,
+      "isMultiplicable": 1,
+      "isRequestable": 1,
+      "name": "review",
+      "targetAttachments": 1,
+      "targetBugs": 0
+    },
+    {
+      "description": "Release blocker",
+      "id": 2,
+      "isActive": 1,
+      "isMultiplicable": 0,
+      "isRequestable": 0,
+      "name": "blocking",
+      "targetAttachments": 0,
+      "targetBugs": 1
+    }
+  ],
+  "Group": [
+    {
+      "id": 1,
+      "name": "admin"
+    },
+    {
+      "id": 2,
+      "name": "editbugs"
+    },
+    {
+      "id": 3,
+      "name": "insider"
+    },
+    {
+      "id": 4,
+      "name": "groupA"
+    },
+    {
+      "id": 5,
+      "name": "groupB"
+    }
+  ],
+  "GroupMember": [
+    {
+      "groupId": 1,
+      "userId": 1
+    },
+    {
+      "groupId": 2,
+      "userId": 2
+    },
+    {
+      "groupId": 2,
+      "userId": 4
+    },
+    {
+      "groupId": 3,
+      "userId": 2
+    },
+    {
+      "groupId": 4,
+      "userId": 4
+    },
+    {
+      "groupId": 5,
+      "userId": 4
+    }
+  ],
+  "ImportMap": [
+    {
+      "entity": "attachment",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "attachment",
+      "sourceId": 2,
+      "targetId": 2
+    },
+    {
+      "entity": "bug",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "bug",
+      "sourceId": 2,
+      "targetId": 2
+    },
+    {
+      "entity": "bug",
+      "sourceId": 3,
+      "targetId": 3
+    },
+    {
+      "entity": "bug",
+      "sourceId": 4,
+      "targetId": 4
+    },
+    {
+      "entity": "classification",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "comment",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "comment",
+      "sourceId": 2,
+      "targetId": 2
+    },
+    {
+      "entity": "comment",
+      "sourceId": 3,
+      "targetId": 3
+    },
+    {
+      "entity": "comment",
+      "sourceId": 4,
+      "targetId": 4
+    },
+    {
+      "entity": "comment",
+      "sourceId": 5,
+      "targetId": 5
+    },
+    {
+      "entity": "comment",
+      "sourceId": 6,
+      "targetId": 6
+    },
+    {
+      "entity": "component",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "component",
+      "sourceId": 2,
+      "targetId": 2
+    },
+    {
+      "entity": "flag",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "flag",
+      "sourceId": 2,
+      "targetId": 2
+    },
+    {
+      "entity": "flagtype",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "flagtype",
+      "sourceId": 2,
+      "targetId": 2
+    },
+    {
+      "entity": "group",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "group",
+      "sourceId": 2,
+      "targetId": 2
+    },
+    {
+      "entity": "group",
+      "sourceId": 3,
+      "targetId": 3
+    },
+    {
+      "entity": "group",
+      "sourceId": 4,
+      "targetId": 4
+    },
+    {
+      "entity": "group",
+      "sourceId": 5,
+      "targetId": 5
+    },
+    {
+      "entity": "keyword",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "keyword",
+      "sourceId": 2,
+      "targetId": 2
+    },
+    {
+      "entity": "milestone",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "milestone",
+      "sourceId": 2,
+      "targetId": 2
+    },
+    {
+      "entity": "milestone",
+      "sourceId": 3,
+      "targetId": 3
+    },
+    {
+      "entity": "product",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "product",
+      "sourceId": 2,
+      "targetId": 2
+    },
+    {
+      "entity": "savedSearch",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "savedSearch",
+      "sourceId": 3,
+      "targetId": 2
+    },
+    {
+      "entity": "user",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "user",
+      "sourceId": 2,
+      "targetId": 2
+    },
+    {
+      "entity": "user",
+      "sourceId": 3,
+      "targetId": 3
+    },
+    {
+      "entity": "user",
+      "sourceId": 4,
+      "targetId": 4
+    },
+    {
+      "entity": "user",
+      "sourceId": 5,
+      "targetId": 2
+    },
+    {
+      "entity": "version",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "version",
+      "sourceId": 2,
+      "targetId": 2
+    }
+  ],
+  "Keyword": [
+    {
+      "id": 1,
+      "name": "regression"
+    },
+    {
+      "id": 2,
+      "name": "crash"
+    }
+  ],
+  "Milestone": [
+    {
+      "id": 1,
+      "name": "---",
+      "productId": 1
+    },
+    {
+      "id": 2,
+      "name": "M1",
+      "productId": 2
+    },
+    {
+      "id": 3,
+      "name": "---",
+      "productId": 2
+    }
+  ],
+  "Product": [
+    {
+      "classificationId": 1,
+      "id": 1,
+      "name": "Widgets"
+    },
+    {
+      "classificationId": 1,
+      "id": 2,
+      "name": "Gadgets"
+    }
+  ],
+  "ProductGroupControl": [
+    {
+      "canConfirm": 0,
+      "editBugs": 1,
+      "entry": 0,
+      "groupId": 2,
+      "memberControl": "Open",
+      "otherControl": "NA",
+      "productId": 1
+    },
+    {
+      "canConfirm": 1,
+      "editBugs": 0,
+      "entry": 1,
+      "groupId": 3,
+      "memberControl": "Open",
+      "otherControl": "Mandatory",
+      "productId": 2
+    }
+  ],
+  "SavedSearch": [
+    {
+      "chart": [
+        [
+          {
+            "field": "product",
+            "value": "Widgets",
+            "operator": "equals"
+          }
+        ]
+      ],
+      "id": 2,
+      "isShared": 0,
+      "name": "Bobs widgets",
+      "userId": 2
+    },
+    {
+      "chart": [
+        [
+          {
+            "field": "status",
+            "value": "CONFIRMED",
+            "operator": "equals"
+          }
+        ],
+        [
+          {
+            "field": "product",
+            "value": "TestProduct",
+            "operator": "equals"
+          }
+        ]
+      ],
+      "id": 1,
+      "isShared": 0,
+      "name": "Open widgets",
+      "userId": 1
+    }
+  ],
+  "Session": [],
+  "User": [
+    {
+      "email": "alice@example.com",
+      "id": 1,
+      "isActive": 1,
+      "passwordHash": "!imported"
+    },
+    {
+      "email": "bob@example.com",
+      "id": 2,
+      "isActive": 1,
+      "passwordHash": "!imported"
+    },
+    {
+      "email": "carol@example.com",
+      "id": 3,
+      "isActive": 0,
+      "passwordHash": "!imported"
+    },
+    {
+      "email": "dave@example.com",
+      "id": 4,
+      "isActive": 1,
+      "passwordHash": "!imported"
+    }
+  ],
+  "Version": [
+    {
+      "id": 1,
+      "name": "1.0",
+      "productId": 1
+    },
+    {
+      "id": 2,
+      "name": "2.0",
+      "productId": 2
+    }
+  ],
+  "WatchUser": []
+}
