@@ -87,7 +87,7 @@ describe('mapBug', () => {
 
   it("maps the Bugzilla default milestone '---' to null without a lookup", () => {
     const lookups = makeLookups();
-    lookups.milestoneId = vi.fn(() => 1);
+    lookups.milestoneId = vi.fn(() => 1) as unknown as typeof lookups.milestoneId;
 
     const bug = mapBug({ ...row, target_milestone: '---' }, lookups);
 
