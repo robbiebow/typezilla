@@ -16,7 +16,7 @@ export async function runSeed(): Promise<void> {
   await prisma.component.upsert({
     where: { productId_name: { productId: product.id, name: 'TestComponent' } },
     update: {},
-    create: { name: 'TestComponent', productId: product.id, defaultAssignee: 'admin@example.com' },
+    create: { name: 'TestComponent', productId: product.id, defaultAssignee: 'triage@example.com' },
   });
   await prisma.version.upsert({
     where: { productId_name: { productId: product.id, name: 'unspecified' } },

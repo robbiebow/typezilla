@@ -35,6 +35,8 @@ export function BugForm({
       </label>
       <label>Summary <input name="summary" required /></label>
       <label>Description <textarea name="description" rows={6} /></label>
+      <label>Alias <input name="alias" /></label>
+      <label>Keywords <input name="keywords" placeholder="comma-separated" /></label>
       <button type="submit">Create bug</button>
     </form>
   );

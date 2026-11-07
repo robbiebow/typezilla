@@ -52,6 +52,8 @@ export async function createBugAction(form: FormData) {
     componentId: Number(field(form, 'componentId')),
     versionId: Number(field(form, 'versionId')),
     reporterEmail: user!.email,
+    alias: field(form, 'alias').trim() || undefined,
+    keywords: field(form, 'keywords').split(',').map((k) => k.trim()).filter(Boolean),
   });
   if (!input.success) fail('/bugs/new', 'Fill in product, component, version and summary');
   const res = await apiAuthed('/rest/bug', { method: 'POST', json: input.data });
@@ -176,4 +178,25 @@ export async function toggleObsoleteAction(bugId: number, attachmentId: number, 
   const res = await apiAuthed(`/rest/attachment/${attachmentId}`, { method: 'PUT', json: { isObsolete } });
   if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
   redirect(`/bugs/${bugId}`);
+}
+
+export async function updateBugAction(bugId: number, form: FormData) {
+  const milestone = field(form, 'targetMilestoneId');
+  const json = {
+    assigneeEmail: field(form, 'assigneeEmail').trim() || null,
+    qaContactEmail: field(form, 'qaContactEmail').trim() || null,
+    whiteboard: field(form, 'whiteboard') || null,
+    targetMilestoneId: milestone ? Number(milestone) : null,
+  };
+  const res = await apiAuthed(`/rest/bug/${bugId}`, { method: 'PUT', json });
+  if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
+  redirect(`/bugs/${bugId}`);
+}
+
+export async function createKeywordAction(form: FormData) {
+  const name = field(form, 'name').trim();
+  if (!name) fail('/admin/keywords', 'Name is required');
+  const res = await apiAuthed('/rest/keyword', { method: 'POST', json: { name } });
+  if (!res.ok) fail('/admin/keywords', errorMessage(res));
+  redirect('/admin/keywords');
 }

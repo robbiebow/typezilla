@@ -3,12 +3,13 @@ import {
   addCcAction,
   addCommentAction,
   addDependencyAction,
+  updateBugAction,
   editCommentAction,
   removeCcAction,
   removeDependencyAction,
   toggleObsoleteAction,
 } from '../../../lib/actions';
-import { apiAuthed, currentUser, numericIdOrNotFound, errorMessage, type Page } from '../../../lib/api';
+import { apiAuthed, currentUser, errorMessage, type Page } from '../../../lib/api';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { ErrorAlert } from '../../ErrorAlert';
 
@@ -23,7 +24,14 @@ interface Bug {
   productId: number;
   componentId: number;
   versionId: number;
+  assigneeEmail: string | null;
+  qaContactEmail: string | null;
+  alias: string | null;
+  whiteboard: string | null;
+  targetMilestoneId: number | null;
+  keywords: string[];
 }
+interface ProductWithMilestones { id: number; milestones: { id: number; name: string }[] }
 interface Comment { id: number; authorEmail: string; text: string; createdAt: string }
 interface Attachment { id: number; filename: string; mimeType: string; size: number; authorEmail: string; isObsolete: boolean }
 interface Activity {
@@ -43,20 +51,23 @@ export default async function BugPage({
   params: Promise<{ id: string }>;
   searchParams: SearchParams;
 }) {
-  const { id } = await params;
-  numericIdOrNotFound(id);
-  const bugRes = await apiAuthed<Bug>(`/rest/bug/${id}`);
+  const { id: idOrAlias } = await params;
+  const bugRes = await apiAuthed<Bug>(`/rest/bug/${encodeURIComponent(idOrAlias)}`);
   if (bugRes.status === 404) notFound();
   if (!bugRes.ok) return <p className="error">{errorMessage(bugRes)}</p>;
   const bug = bugRes.body;
-  const [comments, attachments, flags, depsRes, ccRes, historyRes] = await Promise.all([
+  const id = bug.id;
+  const [comments, attachments, flags, depsRes, ccRes, historyRes, productsRes] = await Promise.all([
     apiAuthed<Page<Comment>>(`/rest/bug/${id}/comment`),
     apiAuthed<Page<Attachment>>(`/rest/bug/${id}/attachment`),
     apiAuthed<Page<Flag>>(`/rest/bug/${id}/flag`),
     apiAuthed<{ blocks: number[]; dependsOn: number[] }>(`/rest/bug/${id}/dependency`),
     apiAuthed<{ data: string[] }>(`/rest/bug/${id}/cc`),
     apiAuthed<Page<Activity>>(`/rest/bug/${id}/history`),
+    apiAuthed<Page<ProductWithMilestones>>('/rest/product'),
   ]);
+  const milestones = productsRes.body.data?.find((p) => p.id === bug.productId)?.milestones ?? [];
+  const milestone = milestones.find((m) => m.id === bug.targetMilestoneId);
   const blocks = depsRes.body.blocks ?? [];
   const dependsOn = depsRes.body.dependsOn ?? [];
   const ccList = ccRes.body.data ?? [];
@@ -73,7 +84,29 @@ export default async function BugPage({
         <dt>Severity</dt><dd>{bug.severity}</dd>
         <dt>Priority</dt><dd>{bug.priority}</dd>
         <dt>Reporter</dt><dd>{bug.reporterEmail}</dd>
+        {bug.alias && <><dt>Alias</dt><dd>{bug.alias}</dd></>}
+        {bug.keywords.length > 0 && <><dt>Keywords</dt><dd>{bug.keywords.join(', ')}</dd></>}
+        {bug.assigneeEmail && <><dt>Assignee</dt><dd>{bug.assigneeEmail}</dd></>}
+        {bug.qaContactEmail && <><dt>QA contact</dt><dd>{bug.qaContactEmail}</dd></>}
+        {bug.whiteboard && <><dt>Whiteboard</dt><dd>{bug.whiteboard}</dd></>}
+        {milestone && <><dt>Target milestone</dt><dd>{milestone.name}</dd></>}
       </dl>
+
+      <h3>Edit bug</h3>
+      <ErrorAlert message={error} />
+      <form action={updateBugAction.bind(null, bug.id)} className="stack">
+        <label>Assignee <input name="assigneeEmail" type="email" defaultValue={bug.assigneeEmail ?? ''} /></label>
+        <label>QA contact <input name="qaContactEmail" type="email" defaultValue={bug.qaContactEmail ?? ''} /></label>
+        <label>Whiteboard <input name="whiteboard" defaultValue={bug.whiteboard ?? ''} /></label>
+        <label>
+          Target milestone
+          <select name="targetMilestoneId" defaultValue={bug.targetMilestoneId ?? ''}>
+            <option value="">(none)</option>
+            {milestones.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+        </label>
+        <button type="submit">Save changes</button>
+      </form>
 
       <h3>Comments</h3>
       {comments.body.data?.map((c, i) => (
@@ -112,7 +145,6 @@ export default async function BugPage({
       </ul>
 
       <h3>Add comment</h3>
-      <ErrorAlert message={error} />
       <form action={addCommentAction.bind(null, bug.id)} className="stack">
         <label>Comment <textarea name="text" rows={4} required /></label>
         <button type="submit">Add comment</button>
