@@ -273,18 +273,41 @@ export function listActivity(bugId: number) {
   });
 }
 
-export async function getBug(id: number, viewerUserId: number) {
-  const bug = await prisma.bug.findUnique({ where: { id } });
-  const visible = bug ? await getVisibleProductIds(viewerUserId) : [];
-  if (!bug || !visible.includes(bug.productId))
+/** Fetches a bug by numeric id or (case-insensitive) alias; keywords is a sorted array of names. */
+export async function getBug(idOrAlias: number | string, viewerUserId: number) {
+  const where =
+    typeof idOrAlias === "number"
+      ? { id: idOrAlias }
+      : { alias: idOrAlias }; // MySQL default collation is case-insensitive
+  const found = await prisma.bug.findFirst({
+    where,
+    include: { keywords: { select: { keyword: { select: { name: true } } } } },
+  });
+  const visible = found ? await getVisibleProductIds(viewerUserId) : [];
+  if (!found || !visible.includes(found.productId))
     throw new NotFoundError("bug not found");
-  return bug;
+  const { keywords, ...bug } = found;
+  return { ...bug, keywords: keywordNames(keywords) };
+}
+
+/** Adds the sorted keyword names to a bug row (for API responses). */
+export async function withKeywords<T extends { id: number }>(bug: T) {
+  const rows = await prisma.bugKeyword.findMany({
+    where: { bugId: bug.id },
+    select: { keyword: { select: { name: true } } },
+  });
+  return { ...bug, keywords: keywordNames(rows) };
+}
+
+function keywordNames(rows: { keyword: { name: string } }[]): string[] {
+  return rows.map((r) => r.keyword.name).sort();
 }
 
 const SCALAR_COLUMNS = [
   "id", "summary", "status", "priority", "severity", "resolution", "createdAt", "updatedAt",
+  "assigneeEmail", "qaContactEmail", "alias", "whiteboard", "targetMilestoneId", "deadline", "everconfirmed",
 ];
-const COLUMNS = [...SCALAR_COLUMNS, "assignee", "product", "component"];
+const COLUMNS = [...SCALAR_COLUMNS, "assignee", "product", "component", "keywords"];
 const DEFAULT_COLUMNS = ["id", "summary", "status", "priority", "assignee", "product"];
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 250;
@@ -329,6 +352,10 @@ export async function listBugs(viewerUserId: number, query: BugListQuery = {}) {
     select.component = { select: { name: true, defaultAssignee: true } };
   }
 
+  if (columns.includes("keywords")) {
+    select.keywords = { select: { keyword: { select: { name: true } } } };
+  }
+
   const limit = Math.min(query.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
   const [rows, total] = await prisma.$transaction([
     prisma.bug.findMany({ where, select, orderBy: { id: "asc" }, take: limit, skip: query.offset }),
@@ -341,6 +368,7 @@ export async function listBugs(viewerUserId: number, query: BugListQuery = {}) {
         c === "assignee" ? row.component.defaultAssignee
         : c === "component" ? row.component.name
         : c === "product" ? row.product.name
+        : c === "keywords" ? keywordNames(row.keywords)
         : row[c],
       ]),
     ),

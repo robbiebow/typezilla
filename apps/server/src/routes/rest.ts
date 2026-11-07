@@ -25,7 +25,7 @@ import {
   markObsolete,
   unmarkObsolete,
 } from '../repositories/attachmentRepository';
-import { createBug, getBug, listActivity, listBugs, updateBug } from '../repositories/bugRepository';
+import { createBug, getBug, listActivity, listBugs, updateBug, withKeywords } from '../repositories/bugRepository';
 import { addComment, editComment, listComments } from '../repositories/commentRepository';
 import { clearFlag, createFlagType, listFlags, listFlagTypes, setFlag } from '../repositories/flagRepository';
 import { prisma } from '../db';
@@ -60,6 +60,10 @@ import {
 
 const id = z.string().regex(/^\d+$/, 'id must be a positive integer').transform(Number);
 const idParams = z.object({ id });
+/** Numeric strings are bug ids; anything else is an alias. */
+const idOrAliasParams = z.object({
+  id: z.string().min(1).transform((v) => (/^\d+$/.test(v) ? Number(v) : v)),
+});
 const listBugsQuery = paginationSchema.extend({
   quicksearch: z.string().optional(),
   columns: z.string().optional(),
@@ -136,20 +140,22 @@ export async function restRoutes(fastify: FastifyInstance) {
     return paginated(bugs, total, { limit, offset });
   });
 
-  app.get('/rest/bug/:id', { schema: { tags: ['bugs'], params: idParams, response: { 200: bugSchema } } }, (request) =>
+  app.get('/rest/bug/:id', { schema: { tags: ['bugs'], params: idOrAliasParams, response: { 200: bugSchema } } }, (request) =>
     getBug(request.params.id, user(request).id),
   );
 
   app.post('/rest/bug', { schema: { tags: ['bugs'], body: createBugSchema, response: { 201: bugSchema } } }, async (request, reply) =>
-    reply.code(201).send(await createBug(request.body, user(request).id)),
+    reply.code(201).send(await withKeywords(await createBug(request.body, user(request).id))),
   );
 
   app.put(
     '/rest/bug/:id',
     { schema: { tags: ['bugs'], params: idParams, body: updateBugBody, response: { 200: bugSchema } } },
-    (request) => {
+    async (request) => {
       const u = user(request);
-      return updateBug(request.params.id, request.body as Parameters<typeof updateBug>[1], u.email, u.id);
+      return withKeywords(
+        await updateBug(request.params.id, request.body as Parameters<typeof updateBug>[1], u.email, u.id),
+      );
     },
   );
 

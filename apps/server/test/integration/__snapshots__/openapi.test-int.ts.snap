@@ -464,6 +464,14 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "alias": {
+                      "nullable": true,
+                      "type": "string",
+                    },
+                    "assigneeEmail": {
+                      "nullable": true,
+                      "type": "string",
+                    },
                     "componentId": {
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
@@ -473,11 +481,19 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "format": "date-time",
                       "type": "string",
                     },
+                    "deadline": {
+                      "format": "date-time",
+                      "nullable": true,
+                      "type": "string",
+                    },
                     "duplicateOfId": {
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "nullable": true,
                       "type": "integer",
+                    },
+                    "everconfirmed": {
+                      "type": "boolean",
                     },
                     "hardware": {
                       "nullable": true,
@@ -487,6 +503,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "type": "integer",
+                    },
+                    "keywords": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
                     },
                     "os": {
                       "nullable": true,
@@ -499,6 +521,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "type": "integer",
+                    },
+                    "qaContactEmail": {
+                      "nullable": true,
+                      "type": "string",
                     },
                     "reporterEmail": {
                       "type": "string",
@@ -516,6 +542,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "summary": {
                       "type": "string",
                     },
+                    "targetMilestoneId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "nullable": true,
+                      "type": "integer",
+                    },
                     "updatedAt": {
                       "format": "date-time",
                       "type": "string",
@@ -524,6 +556,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "type": "integer",
+                    },
+                    "whiteboard": {
+                      "nullable": true,
+                      "type": "string",
                     },
                   },
                   "required": [
@@ -540,6 +576,14 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "hardware",
                     "os",
                     "reporterEmail",
+                    "assigneeEmail",
+                    "qaContactEmail",
+                    "alias",
+                    "whiteboard",
+                    "targetMilestoneId",
+                    "deadline",
+                    "everconfirmed",
+                    "keywords",
                     "createdAt",
                     "updatedAt",
                   ],
@@ -563,7 +607,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
             "name": "id",
             "required": true,
             "schema": {
-              "pattern": "^\\d+$",
+              "minLength": 1,
               "type": "string",
             },
           },
@@ -575,6 +619,14 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "alias": {
+                      "nullable": true,
+                      "type": "string",
+                    },
+                    "assigneeEmail": {
+                      "nullable": true,
+                      "type": "string",
+                    },
                     "componentId": {
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
@@ -584,11 +636,19 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "format": "date-time",
                       "type": "string",
                     },
+                    "deadline": {
+                      "format": "date-time",
+                      "nullable": true,
+                      "type": "string",
+                    },
                     "duplicateOfId": {
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "nullable": true,
                       "type": "integer",
+                    },
+                    "everconfirmed": {
+                      "type": "boolean",
                     },
                     "hardware": {
                       "nullable": true,
@@ -598,6 +658,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "type": "integer",
+                    },
+                    "keywords": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
                     },
                     "os": {
                       "nullable": true,
@@ -610,6 +676,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "type": "integer",
+                    },
+                    "qaContactEmail": {
+                      "nullable": true,
+                      "type": "string",
                     },
                     "reporterEmail": {
                       "type": "string",
@@ -627,6 +697,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "summary": {
                       "type": "string",
                     },
+                    "targetMilestoneId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "nullable": true,
+                      "type": "integer",
+                    },
                     "updatedAt": {
                       "format": "date-time",
                       "type": "string",
@@ -635,6 +711,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "type": "integer",
+                    },
+                    "whiteboard": {
+                      "nullable": true,
+                      "type": "string",
                     },
                   },
                   "required": [
@@ -651,6 +731,14 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "hardware",
                     "os",
                     "reporterEmail",
+                    "assigneeEmail",
+                    "qaContactEmail",
+                    "alias",
+                    "whiteboard",
+                    "targetMilestoneId",
+                    "deadline",
+                    "everconfirmed",
+                    "keywords",
                     "createdAt",
                     "updatedAt",
                   ],
@@ -777,6 +865,14 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "alias": {
+                      "nullable": true,
+                      "type": "string",
+                    },
+                    "assigneeEmail": {
+                      "nullable": true,
+                      "type": "string",
+                    },
                     "componentId": {
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
@@ -786,11 +882,19 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "format": "date-time",
                       "type": "string",
                     },
+                    "deadline": {
+                      "format": "date-time",
+                      "nullable": true,
+                      "type": "string",
+                    },
                     "duplicateOfId": {
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "nullable": true,
                       "type": "integer",
+                    },
+                    "everconfirmed": {
+                      "type": "boolean",
                     },
                     "hardware": {
                       "nullable": true,
@@ -800,6 +904,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "type": "integer",
+                    },
+                    "keywords": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
                     },
                     "os": {
                       "nullable": true,
@@ -812,6 +922,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "type": "integer",
+                    },
+                    "qaContactEmail": {
+                      "nullable": true,
+                      "type": "string",
                     },
                     "reporterEmail": {
                       "type": "string",
@@ -829,6 +943,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "summary": {
                       "type": "string",
                     },
+                    "targetMilestoneId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "nullable": true,
+                      "type": "integer",
+                    },
                     "updatedAt": {
                       "format": "date-time",
                       "type": "string",
@@ -837,6 +957,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
                       "type": "integer",
+                    },
+                    "whiteboard": {
+                      "nullable": true,
+                      "type": "string",
                     },
                   },
                   "required": [
@@ -853,6 +977,14 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "hardware",
                     "os",
                     "reporterEmail",
+                    "assigneeEmail",
+                    "qaContactEmail",
+                    "alias",
+                    "whiteboard",
+                    "targetMilestoneId",
+                    "deadline",
+                    "everconfirmed",
+                    "keywords",
                     "createdAt",
                     "updatedAt",
                   ],
@@ -2419,6 +2551,14 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                               "product",
                               "component",
                               "resolution",
+                              "assigned_to",
+                              "qa_contact",
+                              "alias",
+                              "whiteboard",
+                              "target_milestone",
+                              "keywords",
+                              "everconfirmed",
+                              "deadline",
                             ],
                             "type": "string",
                           },
