@@ -17,6 +17,14 @@ export const CHART_FIELDS = [
   'product',
   'component',
   'resolution',
+  'assigned_to',
+  'qa_contact',
+  'alias',
+  'whiteboard',
+  'target_milestone',
+  'keywords',
+  'everconfirmed',
+  'deadline',
 ] as const;
 
 export type Operator = (typeof OPERATORS)[number];
@@ -44,9 +52,28 @@ function wrap(field: string, leaf: unknown): Record<string, unknown> {
       return { component: { name: leaf } };
     case 'assignee':
       return { component: { defaultAssignee: leaf } };
+    case 'assigned_to':
+      return { assigneeEmail: leaf };
+    case 'qa_contact':
+      return { qaContactEmail: leaf };
+    case 'target_milestone':
+      // a missing milestone is a null foreign key, not a null name
+      if (leaf === null) return { targetMilestoneId: null };
+      return { targetMilestone: { name: leaf } };
+    case 'keywords':
+      // "no keywords" has no name leaf: use the relation filter instead
+      if (leaf === null) return { keywords: { none: {} } };
+      return { keywords: { some: { keyword: { name: leaf } } } };
     default:
       return { [field]: leaf };
   }
+}
+
+/** Converts a chart string to the column's value type for exact comparisons. */
+function typed(field: string, value: string): unknown {
+  if (field === 'everconfirmed') return value === 'true';
+  if (field === 'deadline') return new Date(value);
+  return value;
 }
 
 function compileCondition({ field, operator, value = '' }: Condition): Record<string, unknown> {
@@ -56,9 +83,9 @@ function compileCondition({ field, operator, value = '' }: Condition): Record<st
     case 'startsWith':
       return wrap(field, { startsWith: value });
     case 'equals':
-      return wrap(field, value);
+      return wrap(field, typed(field, value));
     case 'notEquals':
-      return { NOT: wrap(field, value) };
+      return { NOT: wrap(field, typed(field, value)) };
     case 'isEmpty':
       return wrap(field, null);
     case 'isNotEmpty':

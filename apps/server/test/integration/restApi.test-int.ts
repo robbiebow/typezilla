@@ -211,13 +211,15 @@ describe('GET /rest/bug/:id', () => {
     expect(res.json()).toEqual(envelope(404));
   });
 
-  it('returns 400 with the envelope for a non-numeric id', async () => {
+  // Updated for M1 (PV1): a non-numeric value is now a bug alias, so an
+  // unknown alias is 404 rather than a 400 validation failure.
+  it('returns 404 with the envelope for an unknown alias', async () => {
     const { headers } = await authed();
 
     const res = await req('GET', '/rest/bug/abc', headers);
 
-    expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual(envelope(400));
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual(envelope(404));
   });
 });
 
