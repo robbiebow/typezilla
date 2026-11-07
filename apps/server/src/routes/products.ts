@@ -22,7 +22,7 @@ export async function productRoutes(app: FastifyInstance) {
     const ids = await getVisibleProductIds(request.user!.id);
     const data = await prisma.product.findMany({
       where: { id: { in: ids } },
-      include: { components: { orderBy: { id: 'asc' } }, versions: { orderBy: { id: 'asc' } } },
+      include: { components: { orderBy: { id: 'asc' } }, versions: { orderBy: { id: 'asc' } }, milestones: { orderBy: { id: 'asc' } } },
       orderBy: { id: 'asc' },
     });
     return { data, total: data.length };

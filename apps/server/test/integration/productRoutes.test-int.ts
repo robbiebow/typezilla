@@ -1,6 +1,7 @@
 /** M9 admin API: GET/POST /rest/product, GET/PUT /rest/product/:id/group. Admin = member of the `admin` group. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app';
+import { prisma } from '../../src/db';
 import { addToGroup, createApiKeyFor, createGroupRow, createTaxonomy, createUser } from '../helpers/fixtures';
 
 let app: ReturnType<typeof buildApp>;
@@ -26,6 +27,14 @@ describe('products', () => {
     const found = res.json().data.find((p: { id: number }) => p.id === t.product.id);
     expect(found.components).toHaveLength(1);
     expect(found.versions).toHaveLength(1);
+  });
+
+  it('lists a product\'s milestones', async () => {
+    const t = await createTaxonomy();
+    await prisma.milestone.create({ data: { name: 'M-list', productId: t.product.id } });
+    const res = await app.inject({ method: 'GET', url: '/rest/product', headers: await authed(false) });
+    const found = res.json().data.find((p: { id: number }) => p.id === t.product.id);
+    expect(found.milestones).toMatchObject([{ name: 'M-list' }]);
   });
 
   it('lets an admin create a product', async () => {
