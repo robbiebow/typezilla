@@ -1,5 +1,22 @@
 import { z } from 'zod';
 
+const token = (label: string) =>
+  z
+    .string()
+    .min(1, `${label} must not be empty`)
+    .max(40, `${label} must be at most 40 characters`)
+    .refine((v) => !/\s/.test(v), `${label} must not contain a space`)
+    .refine((v) => !v.includes(','), `${label} must not contain a comma`);
+
+const alias = token('Alias').refine((v) => !/^\d+$/.test(v), 'Alias must not be purely numeric');
+
+const isoDate = z.string().refine((v) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/.exec(v);
+  if (!m) return false;
+  const d = new Date(`${m[1]}-${m[2]}-${m[3]}T00:00:00.000Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(`${m[1]}-${m[2]}-${m[3]}`) && !Number.isNaN(new Date(v).getTime());
+}, 'Deadline must be a valid ISO date');
+
 export const createBugSchema = z.object({
   summary: z.string().min(1),
   description: z.string().optional(),
@@ -10,6 +27,12 @@ export const createBugSchema = z.object({
   severity: z.string().default('normal'),
   priority: z.string().default('P3'),
   status: z.string().default('UNCONFIRMED'),
+  alias: alias.nullable().optional(),
+  whiteboard: z.string().max(255).optional(),
+  keywords: z.array(token('Keyword')).optional(),
+  deadline: isoDate.nullable().optional(),
+  assigneeEmail: z.string().email().nullable().optional(),
+  qaContactEmail: z.string().email().nullable().optional(),
 });
 
 export type CreateBugInput = z.input<typeof createBugSchema>;
