@@ -1,8 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import { prisma } from '../db';
+import { ensureCoreGroups } from './groups';
 
 /** Idempotently creates the baseline product taxonomy. */
 export async function runSeed(): Promise<void> {
+  await ensureCoreGroups();
   const classification = await prisma.classification.upsert({
     where: { name: 'Unclassified' },
     update: {},
