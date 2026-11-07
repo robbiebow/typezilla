@@ -61,6 +61,7 @@ model Milestone {
   name      String
   productId Int
   product   Product @relation(fields: [productId], references: [id])
+  bugs      Bug[]
 
   @@unique([productId, name])
 }
@@ -93,6 +94,31 @@ model Bug {
   attachments   Attachment[]
   flags         Flag[]
   ccs           BugCc[]
+  assigneeEmail     String?    @db.VarChar(191)
+  qaContactEmail    String?    @db.VarChar(191)
+  alias             String?    @unique @db.VarChar(40)
+  whiteboard        String?    @db.VarChar(255)
+  targetMilestoneId Int?
+  deadline          DateTime?
+  everconfirmed     Boolean    @default(false)
+  targetMilestone   Milestone? @relation(fields: [targetMilestoneId], references: [id])
+  keywords          BugKeyword[]
+}
+
+model Keyword {
+  id   Int          @id @default(autoincrement())
+  name String       @unique @db.VarChar(40)
+  bugs BugKeyword[]
+}
+
+model BugKeyword {
+  id        Int     @id @default(autoincrement())
+  bugId     Int
+  keywordId Int
+  bug       Bug     @relation(fields: [bugId], references: [id], onDelete: Cascade)
+  keyword   Keyword @relation(fields: [keywordId], references: [id], onDelete: Cascade)
+
+  @@unique([bugId, keywordId])
 }
 
 model BugDependency {
@@ -121,6 +147,7 @@ model BugActivity {
   field      String
   oldValue   String?  @db.Text
   newValue   String?  @db.Text
+  attachId   Int?
   createdAt  DateTime @default(now())
   bug        Bug      @relation(fields: [bugId], references: [id])
 }

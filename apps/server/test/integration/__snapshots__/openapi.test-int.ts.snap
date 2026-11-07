@@ -365,13 +365,37 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
             "application/json": {
               "schema": {
                 "properties": {
+                  "alias": {
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string",
+                  },
+                  "assigneeEmail": {
+                    "format": "email",
+                    "nullable": true,
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                    "type": "string",
+                  },
                   "componentId": {
                     "maximum": 9007199254740991,
                     "minimum": -9007199254740991,
                     "type": "integer",
                   },
+                  "deadline": {
+                    "nullable": true,
+                    "type": "string",
+                  },
                   "description": {
                     "type": "string",
+                  },
+                  "keywords": {
+                    "items": {
+                      "maxLength": 40,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "type": "array",
                   },
                   "priority": {
                     "default": "P3",
@@ -381,6 +405,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "maximum": 9007199254740991,
                     "minimum": -9007199254740991,
                     "type": "integer",
+                  },
+                  "qaContactEmail": {
+                    "format": "email",
+                    "nullable": true,
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                    "type": "string",
                   },
                   "reporterEmail": {
                     "minLength": 1,
@@ -402,6 +432,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "maximum": 9007199254740991,
                     "minimum": -9007199254740991,
                     "type": "integer",
+                  },
+                  "whiteboard": {
+                    "maxLength": 255,
+                    "type": "string",
                   },
                 },
                 "required": [
