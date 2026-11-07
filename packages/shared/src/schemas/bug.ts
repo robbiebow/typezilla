@@ -33,6 +33,7 @@ export const createBugSchema = z.object({
   deadline: isoDate.nullable().optional(),
   assigneeEmail: z.string().email().nullable().optional(),
   qaContactEmail: z.string().email().nullable().optional(),
+  targetMilestoneId: z.number().int().nullable().optional(),
 });
 
 export type CreateBugInput = z.input<typeof createBugSchema>;

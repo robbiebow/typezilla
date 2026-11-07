@@ -38,6 +38,9 @@ import {
   listSavedSearches,
   runSavedSearch,
 } from '../repositories/savedSearchRepository';
+import { createKeyword, listKeywords, removeKeyword } from '../repositories/keywordRepository';
+import { getUserGroupIds } from '../repositories/permissionRepository';
+import { ForbiddenError } from '../errors';
 import { addWatch, getWatching, removeWatch } from '../repositories/watchUserRepository';
 import {
   attachmentCreatedSchema,
@@ -63,6 +66,12 @@ const listBugsQuery = paginationSchema.extend({
   chart: z.string().optional(),
 });
 
+/**
+ * "Add a bug field" checklist (generalised in M3): schema.prisma + migration;
+ * `createBugSchema` (shared); UPDATABLE_FIELDS (bugRepository); this body;
+ * `bugSchema`/`bugRowSchema` (routes/schemas.ts); SCALAR_COLUMNS/COLUMNS
+ * (bugRepository); CHART_FIELDS (shared search). Activity goes through recordActivity.
+ */
 const updateBugBody = z.object({
   summary: z.string().min(1).optional(),
   status: z.enum(Object.values(BugStatus) as [string, ...string[]]).optional(),
@@ -70,6 +79,13 @@ const updateBugBody = z.object({
   duplicateOfId: z.number().int().nullable().optional(),
   severity: z.string().optional(),
   priority: z.string().optional(),
+  assigneeEmail: z.email().nullable().optional(),
+  qaContactEmail: z.email().nullable().optional(),
+  alias: createBugSchema.shape.alias,
+  whiteboard: z.string().max(255).nullable().optional(),
+  targetMilestoneId: z.number().int().nullable().optional(),
+  deadline: createBugSchema.shape.deadline,
+  keywords: createBugSchema.shape.keywords,
 });
 
 const addCommentBody = z.object({
@@ -322,7 +338,7 @@ export async function restRoutes(fastify: FastifyInstance) {
       const u = await authorizeBug(request);
       const { blockerId } = request.body;
       await getBug(blockerId, u.id);
-      await addDependency(blockerId, request.params.id);
+      await addDependency(blockerId, request.params.id, u.email);
       return reply.code(201).send(await getDependencies(request.params.id));
     },
   );
@@ -337,8 +353,8 @@ export async function restRoutes(fastify: FastifyInstance) {
       },
     },
     async (request, reply) => {
-      await authorizeBug(request);
-      await removeDependency(request.params.blockerId, request.params.id);
+      const u = await authorizeBug(request);
+      await removeDependency(request.params.blockerId, request.params.id, u.email);
       return reply.code(204).send(null);
     },
   );
@@ -358,8 +374,8 @@ export async function restRoutes(fastify: FastifyInstance) {
       schema: { tags: ['cc'], params: idParams, body: z.object({ email: z.email() }), response: { 201: ccList } },
     },
     async (request, reply) => {
-      await authorizeBug(request);
-      await addCc(request.params.id, request.body.email);
+      const u = await authorizeBug(request);
+      await addCc(request.params.id, request.body.email, u.email);
       return reply.code(201).send({ data: await listCc(request.params.id) });
     },
   );
@@ -370,11 +386,34 @@ export async function restRoutes(fastify: FastifyInstance) {
       schema: { tags: ['cc'], params: z.object({ id, email: z.string() }), response: { 204: z.null() } },
     },
     async (request, reply) => {
-      await authorizeBug(request);
-      await removeCc(request.params.id, request.params.email);
+      const u = await authorizeBug(request);
+      await removeCc(request.params.id, request.params.email, u.email);
       return reply.code(204).send(null);
     },
   );
+
+  const requireAdmin = async (userId: number) => {
+    const admin = await prisma.group.findUnique({ where: { name: 'admin' } });
+    if (!admin || !(await getUserGroupIds(userId)).includes(admin.id)) throw new ForbiddenError('admin only');
+  };
+  const HIDDEN = { schema: { hide: true } };
+
+  app.get('/rest/keyword', HIDDEN, async () => {
+    const data = await listKeywords();
+    return { data, total: data.length };
+  });
+
+  app.post('/rest/keyword', HIDDEN, async (request, reply) => {
+    await requireAdmin(user(request).id);
+    const { name } = z.object({ name: z.string() }).parse(request.body);
+    return reply.code(201).send(await createKeyword(name));
+  });
+
+  app.delete('/rest/keyword/:id', HIDDEN, async (request, reply) => {
+    await requireAdmin(user(request).id);
+    await removeKeyword(idParams.parse(request.params).id);
+    return reply.code(204).send();
+  });
 
   app.get(
     '/rest/bug/:id/history',

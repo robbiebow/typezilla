@@ -1,15 +1,20 @@
 import { prisma } from '../db';
+import { recordActivity } from './activity';
 
-export async function addCc(bugId: number, email: string) {
-  await prisma.bugCc.upsert({
-    where: { bugId_email: { bugId, email } },
-    create: { bugId, email },
-    update: {},
+export async function addCc(bugId: number, email: string, actorEmail?: string) {
+  await prisma.$transaction(async (tx) => {
+    const existing = await tx.bugCc.findUnique({ where: { bugId_email: { bugId, email } } });
+    if (existing) return;
+    await tx.bugCc.create({ data: { bugId, email } });
+    if (actorEmail) await recordActivity(tx, bugId, actorEmail, 'cc', null, email);
   });
 }
 
-export async function removeCc(bugId: number, email: string) {
-  await prisma.bugCc.deleteMany({ where: { bugId, email } });
+export async function removeCc(bugId: number, email: string, actorEmail?: string) {
+  await prisma.$transaction(async (tx) => {
+    const { count } = await tx.bugCc.deleteMany({ where: { bugId, email } });
+    if (count > 0 && actorEmail) await recordActivity(tx, bugId, actorEmail, 'cc', email, null);
+  });
 }
 
 export async function listCc(bugId: number): Promise<string[]> {

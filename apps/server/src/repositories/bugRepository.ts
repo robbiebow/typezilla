@@ -18,9 +18,12 @@ import {
 } from "@bugzilla/shared";
 import type { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
-import { activityEntry } from "./activity";
+import { recordActivity, type ActivityChange } from "./activity";
+import { bugKeywordNames, setBugKeywords } from "./keywordRepository";
+import { prismaCode } from "./prismaErrors";
 import { sendBugMail } from "../notifications/bugmail";
 import {
+  ConflictError,
   ForbiddenError,
   InvalidReferenceError,
   NotFoundError,
@@ -59,7 +62,8 @@ async function assertReferencesExist({
 }
 
 export async function createBug(input: CreateBugInput, actorUserId?: number) {
-  const { description, ...data } = createBugSchema.parse(input);
+  const { description, keywords, deadline, targetMilestoneId, ...rest } = createBugSchema.parse(input);
+  const data = { ...rest, deadline: deadline ? new Date(deadline) : deadline };
 
   await assertReferencesExist(data);
   if (actorUserId !== undefined) {
@@ -71,8 +75,20 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
       throw new ForbiddenError("not allowed to enter bugs");
   }
 
-  return prisma.$transaction(async (tx) => {
-    const bug = await tx.bug.create({ data });
+  if (targetMilestoneId != null) await assertMilestoneInProduct(targetMilestoneId, data.productId);
+  const component = await prisma.component.findUniqueOrThrow({ where: { id: data.componentId } });
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+    const bug = await tx.bug.create({
+      data: {
+        ...data,
+        assigneeEmail: data.assigneeEmail === undefined ? component.defaultAssignee : data.assigneeEmail,
+        everconfirmed: data.status !== BugStatus.UNCONFIRMED,
+        ...(targetMilestoneId != null && { targetMilestoneId }),
+      },
+    });
+    if (keywords?.length) await setBugKeywords(tx, bug.id, keywords);
     if (description) {
       await tx.bugComment.create({
         data: {
@@ -83,9 +99,29 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
       });
     }
     return bug;
-  });
+    });
+  } catch (err) {
+    throw mapAliasConflict(err);
+  }
 }
 
+/** Maps a unique-constraint violation (alias) to a 409. */
+function mapAliasConflict(err: unknown): unknown {
+  return prismaCode(err) === "P2002" ? new ConflictError("alias already in use") : err;
+}
+
+async function assertMilestoneInProduct(milestoneId: number, productId: number) {
+  const milestone = await prisma.milestone.findUnique({ where: { id: milestoneId } });
+  if (milestone?.productId !== productId)
+    throw new ValidationError("target milestone does not belong to the bug's product");
+}
+
+/**
+ * "Add a bug field" checklist (generalised in M3): schema.prisma + migration;
+ * `createBugSchema` (shared); UPDATABLE_FIELDS (here); `updateBugBody` (routes/rest.ts);
+ * `bugSchema`/`bugRowSchema` (routes/schemas.ts); SCALAR_COLUMNS/COLUMNS (here);
+ * CHART_FIELDS (shared search). Write history through recordActivity.
+ */
 const UPDATABLE_FIELDS = [
   "summary",
   "status",
@@ -93,6 +129,12 @@ const UPDATABLE_FIELDS = [
   "duplicateOfId",
   "severity",
   "priority",
+  "assigneeEmail",
+  "qaContactEmail",
+  "alias",
+  "whiteboard",
+  "targetMilestoneId",
+  "deadline",
 ] as const;
 export type BugPatch = Partial<
   Record<"summary" | "severity" | "priority", string | null>
@@ -100,6 +142,13 @@ export type BugPatch = Partial<
   status?: BugStatus;
   resolution?: Resolution | null;
   duplicateOfId?: number | null;
+  assigneeEmail?: string | null;
+  qaContactEmail?: string | null;
+  alias?: string | null;
+  whiteboard?: string | null;
+  targetMilestoneId?: number | null;
+  deadline?: string | Date | null;
+  keywords?: string[];
 };
 
 function assertOk(result: ValidationResult) {
@@ -112,7 +161,9 @@ export async function updateBug(
   actorEmail: string,
   actorUserId?: number,
 ) {
-  const { bug, activity } = await prisma.$transaction(async (tx) => {
+  let result;
+  try {
+    result = await prisma.$transaction(async (tx) => {
     const current = await tx.bug.findUnique({ where: { id } });
     if (!current) throw new NotFoundError("bug not found");
 
@@ -169,27 +220,44 @@ export async function updateBug(
       if (!target) throw new NotFoundError("duplicate target not found");
     }
 
-    const next = { ...patch, status, resolution, duplicateOfId };
+    if (patch.targetMilestoneId != null)
+      await assertMilestoneInProduct(patch.targetMilestoneId, current.productId);
+
+    const deadline =
+      patch.deadline == null ? patch.deadline : new Date(patch.deadline);
+    const next = { ...patch, status, resolution, duplicateOfId, deadline };
+    const norm = (v: unknown) => (v instanceof Date ? v.toISOString() : v);
     const changes = UPDATABLE_FIELDS.filter(
-      (field) => next[field] !== undefined && next[field] !== current[field],
+      (field) => next[field] !== undefined && norm(next[field]) !== norm(current[field]),
     );
 
-    const activity: { field: string; oldValue: string | null; newValue: string | null }[] = [];
-    for (const field of changes) {
-      const entry = activityEntry(id, actorEmail, field, current[field], next[field]);
-      await tx.bugActivity.create({ data: entry });
-      activity.push({
-        field,
-        oldValue: (entry.oldValue as string | null) ?? null,
-        newValue: (entry.newValue as string | null) ?? null,
-      });
-    }
-
-    const data = Object.fromEntries(
+    const data: Record<string, unknown> = Object.fromEntries(
       changes.map((field) => [field, next[field]]),
     );
+    const everconfirmed =
+      statusChanged && status === BugStatus.CONFIRMED && !current.everconfirmed;
+    if (everconfirmed) data.everconfirmed = true;
+
+    const activity: ActivityChange[] = [];
+    for (const field of changes) {
+      activity.push(await recordActivity(tx, id, actorEmail, field, current[field], next[field]));
+    }
+    if (everconfirmed)
+      activity.push(await recordActivity(tx, id, actorEmail, "everconfirmed", false, true));
+    if (patch.keywords !== undefined) {
+      const { before, after } = await setBugKeywords(tx, id, patch.keywords);
+      if (before.join(",") !== after.join(","))
+        activity.push(
+          await recordActivity(tx, id, actorEmail, "keywords", before.join(",") || null, after.join(",") || null),
+        );
+    }
+
     return { bug: await tx.bug.update({ where: { id }, data }), activity };
-  });
+    });
+  } catch (err) {
+    throw mapAliasConflict(err);
+  }
+  const { bug, activity } = result;
   if (activity.length > 0) {
     await sendBugMail(id, actorEmail, activity, "FIELD_CHANGE").catch((err: unknown) => {
       console.error('[bugmail] failed to send field-change notification for bug %d: %s', id, err);
@@ -254,7 +322,7 @@ export async function listBugs(viewerUserId: number, query: BugListQuery = {}) {
 
   const select: Prisma.BugSelect = {};
   for (const c of columns) {
-    if (SCALAR_COLUMNS.includes(c)) select[c as keyof Prisma.BugSelect] = true;
+    if (SCALAR_COLUMNS.includes(c)) (select as Record<string, boolean>)[c] = true;
   }
   if (columns.includes("product")) select.product = { select: { name: true } };
   if (columns.includes("assignee") || columns.includes("component")) {
