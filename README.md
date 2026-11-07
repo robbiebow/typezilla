@@ -117,6 +117,10 @@ The import is idempotent: ids are preserved and a second run skips what's alread
 - **Per-bug groups.** Typezilla has no per-bug group model, so every `bug_group_map` row is unmapped and those bugs would become visible to everyone. The preflight fails unless you pass `--allow-unmapped-bug-groups`; the report then lists the affected bugs as a warning.
 - **Logins.** Imported users can't log in until they reset their password or an administrator activates them. Passwords aren't imported.
 - **No mail.** The importer sends no notifications.
+- **Memory.** The importer loads the child tables (comments, CCs, keywords and activity) into memory for each run. `--batch-size` bounds the bug batches, not the child rows, so very large sources need enough RAM.
+- **Dropped fields.** Attachment descriptions and user real names aren't imported, because the target has no columns for them.
+- **Private attachments.** Typezilla has no private attachments, so they import as public. The report lists each one as a `PRIVATE_ATTACHMENT_DROPPED` warning.
+- **Charsets.** `--source-charset latin1` decodes text as latin1. `latin1-utf8-bytes` handles legacy databases that store UTF-8 bytes in latin1 columns: it reads the text as raw bytes and decodes it as UTF-8. All modes strip NUL bytes from text. Attachment data is never decoded.
 
 ### Importing from a dump
 
