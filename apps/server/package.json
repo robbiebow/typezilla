@@ -5,6 +5,7 @@
   "scripts": {
     "test:integration": "vitest run --config vitest.config.integration.ts",
     "seed": "tsx src/db/seed.ts",
+    "import": "tsx src/import/cli.ts",
     "dev": "tsx watch src/server.ts"
   },
   "dependencies": {

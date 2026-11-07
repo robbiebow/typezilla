@@ -1,5 +1,6 @@
 import { createConnection, type Connection, type ConnectionOptions } from 'mysql2/promise';
 import type { SourceCharset } from '../options';
+import type { SchemaInfo } from './reader';
 import { SOURCE_COLUMNS, SOURCE_KEYS } from './columns';
 
 const DEFAULT_BATCH = 500;
@@ -44,6 +45,32 @@ export class MysqlSourceReader {
       const tail = page[page.length - 1]!;
       last = keys.map((k) => tail[k]);
     }
+  }
+
+  async fetchBlob(attachId: number): Promise<Buffer | null> {
+    const [rows] = await this.connection.query('SELECT `thedata` FROM `attach_data` WHERE `id` = ?', [attachId]);
+    const row = (rows as { thedata: Buffer }[])[0];
+    return row ? Buffer.from(row.thedata) : null;
+  }
+
+  async inspectSchema(): Promise<SchemaInfo> {
+    const tables = Object.keys(SOURCE_COLUMNS);
+    const [cols] = await this.connection.query(
+      `SELECT TABLE_NAME AS t, COLUMN_NAME AS c, CHARACTER_SET_NAME AS cs FROM information_schema.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?)`,
+      [tables],
+    );
+    const [packet] = await this.connection.query('SELECT @@max_allowed_packet AS p');
+    return {
+      columns: (cols as { t: string; c: string; cs: string | null }[]).map((r) => ({ table: r.t, column: r.c, charset: r.cs })),
+      maxAllowedPacket: Number((packet as { p: number | string }[])[0]!.p),
+    };
+  }
+
+  async countNonNull(table: string, column: string): Promise<number> {
+    if (!Object.hasOwn(SOURCE_COLUMNS, table)) throw new Error(`Unknown source table: ${table}`);
+    const [rows] = await this.connection.query(`SELECT COUNT(${q(column)}) AS n FROM ${q(table)}`);
+    return Number((rows as { n: number | string }[])[0]!.n);
   }
 
   async close(): Promise<void> {

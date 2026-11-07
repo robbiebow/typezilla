@@ -87,6 +87,55 @@ End-to-end tests (starts both apps against a temporary database):
 corepack pnpm e2e
 ```
 
+## Importing from Bugzilla
+
+Imports a Bugzilla 5.0 or 5.2 database into Typezilla. The importer reads from a MySQL or MariaDB source (read-only) and writes to the configured Typezilla database.
+
+```bash
+pnpm --filter @bugzilla/server import --source mysql://user:pass@host/bugzilla --dry-run
+pnpm --filter @bugzilla/server import --source mysql://user:pass@host/bugzilla --report report.json
+```
+
+Flags:
+
+| Flag | Meaning |
+|---|---|
+| `--source <url>` | Required. Connection URL of the Bugzilla database. |
+| `--dry-run` | Runs the preflight checks and counts rows. Writes nothing. |
+| `--report <path>` | Writes the report as JSON, also for a dry run that finds blockers. |
+| `--source-charset <utf8mb4\|latin1\|latin1-utf8-bytes>` | How the source text is encoded. Default `utf8mb4`. |
+| `--insider-group <name>` | Bugzilla group that becomes the Typezilla `insider` group. Default `insidergroup`. |
+| `--allow-unmapped-bug-groups` | Proceeds although `bug_group_map` has rows (see below). |
+| `--batch-size <n>` | Bugs per transaction. Default 500. |
+| `--max-attachment-mb <n>` | Largest expected attachment, checked against `max_allowed_packet`. Default 64. |
+
+The import is idempotent: ids are preserved and a second run skips what's already imported. A run that fails part way can be run again.
+
+### Caveats
+
+- **Custom fields.** `cf_*` columns are never imported. The report lists each one as a `CF_FIELD_IGNORED` warning with its count of non-null values.
+- **Per-bug groups.** Typezilla has no per-bug group model, so every `bug_group_map` row is unmapped and those bugs would become visible to everyone. The preflight fails unless you pass `--allow-unmapped-bug-groups`; the report then lists the affected bugs as a warning.
+- **Logins.** Imported users can't log in until they reset their password or an administrator activates them. Passwords aren't imported.
+- **No mail.** The importer sends no notifications.
+
+### Importing from a dump
+
+Don't point the importer at a production database. Restore a dump into a scratch database and use that as the source:
+
+```bash
+mysql -e 'CREATE DATABASE bz_scratch'
+mysql bz_scratch < bugzilla-dump.sql
+pnpm --filter @bugzilla/server import --source mysql://user@localhost/bz_scratch
+```
+
+### Exit codes
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The import (or dry run) succeeded. |
+| 1 | Invalid arguments, a failed preflight, or an error during the import. |
+| 2 | A dry run found blockers. See `preflight.failures` in the report. |
+
 ## Key features
 
 | Feature | Notes |

@@ -29,9 +29,11 @@ export async function writeRelations(ctx: WriterContext, input: RelationsInput):
       orphan('duplicate', d.dupe);
       continue;
     }
+    // Keep the source's modification time: @updatedAt would otherwise stamp the import time.
+    const bug = await prisma.bug.findUnique({ where: { id: d.dupe }, select: { updatedAt: true } });
     const { count } = await prisma.bug.updateMany({
       where: { id: d.dupe, OR: [{ duplicateOfId: null }, { duplicateOfId: { not: d.dupe_of } }] },
-      data: { duplicateOfId: d.dupe_of },
+      data: { duplicateOfId: d.dupe_of, updatedAt: bug?.updatedAt },
     });
     if (count > 0) report.written('duplicate');
     else report.skipped('duplicate');
