@@ -38,7 +38,7 @@ export async function runFixtureImport(
   wrap: (reader: MysqlSourceReader) => unknown = (r) => r,
 ): Promise<any> {
   const { runImport } = await loadRun();
-  const reader = new MysqlSourceReader(config, { charset: 'utf8mb4' });
+  const reader = new MysqlSourceReader(config, { charset: (over.sourceCharset as any) ?? 'utf8mb4' });
   await reader.open();
   try {
     return await runImport({ source: wrap(reader), prisma, options: importOptions(over) });

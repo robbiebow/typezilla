@@ -238,3 +238,14 @@
 - The fixture import, re-run, dry-run and mail-guard tests run in CI.
 - The README documents usage and caveats.
 - Report exact counts, compared with the baseline of 402 unit / 646 integration / 17 e2e at M1.
+
+## 7. M2 outcome notes (recorded at the gate)
+
+- **Final counts:** 677 unit / 850 integration / 17 e2e.
+- **Status mapping:** `REOPENED` and `CLOSED` are identity-mapped (they exist in `BugStatus`), not remapped as §2 sketched. Only `NEW`→`CONFIRMED` and `ASSIGNED`→`IN_PROGRESS` are remapped. This is more faithful than the brief's assumption.
+- **User references** in `bugs`/`longdescs`/`attachments`/`flags` are `profiles.userid` values, resolved through email lookups (the brief treated them as emails).
+- **Saved searches:** no buglist-parameter translator existed; `convertSavedSearch` builds `BooleanChart` directly for a supported parameter subset. Everything else is `SAVED_SEARCH_UNCONVERTED`.
+- **Dropped fields, documented in the README:** attachment descriptions (no target column), user realnames (no target column), attachment `isprivate` (private attachments import as public, with a `PRIVATE_ATTACHMENT_DROPPED` warning per row).
+- **`diffVisibility` premise corrected:** `canSeeProduct` already blocks non-members on Mandatory controls; the real gap is per-bug groups (Risk 1), so `STRICTER_CONTROL` flags every Mandatory control row as a visibility-difference report, enforcing nothing.
+- **Charset modes are wired end-to-end:** the reader opens a BINARY connection for `latin1`/`latin1-utf8-bytes` and decodes every text value via `decodeText` (NUL-stripping applies in all modes; blobs are never decoded).
+- **Known scaling limitation:** `runImport` loads child tables (comments/CCs/keywords/activity) into memory; `--batch-size` bounds bug batches, not child-row memory. Documented in the README; paged child reads are post-M2 work if a large source demands it.
