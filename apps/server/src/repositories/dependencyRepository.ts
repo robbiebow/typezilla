@@ -2,6 +2,7 @@ import { Prisma } from '../generated/prisma/client';
 import { prisma } from '../db';
 import { ConflictError, NotFoundError, WorkflowError } from '../errors';
 import { prismaCode } from './prismaErrors';
+import { recordActivity } from './activity';
 
 /** Minimal duck type for the parts of the transaction client that reaches() uses. */
 type TX = Pick<typeof prisma, 'bugDependency'>;
@@ -24,7 +25,7 @@ async function reaches(tx: TX, start: number, target: number): Promise<boolean> 
   return false;
 }
 
-export async function addDependency(blockerId: number, blocksId: number) {
+export async function addDependency(blockerId: number, blocksId: number, actorEmail?: string) {
   if (blockerId === blocksId) throw new WorkflowError('a bug cannot depend on itself');
   const found = await prisma.bug.count({ where: { id: { in: [blockerId, blocksId] } } });
   if (found !== 2) throw new NotFoundError('bug not found');
@@ -40,7 +41,12 @@ export async function addDependency(blockerId: number, blocksId: number) {
         // documented in M4-concurrency-revision.
         if (await reaches(tx, blocksId, blockerId))
           throw new WorkflowError('dependency would create a cycle');
-        return tx.bugDependency.create({ data: { blockerId, blocksId } });
+        const dep = await tx.bugDependency.create({ data: { blockerId, blocksId } });
+        if (actorEmail) {
+          await recordActivity(tx, blockerId, actorEmail, 'blocks', null, blocksId);
+          await recordActivity(tx, blocksId, actorEmail, 'dependson', null, blockerId);
+        }
+        return dep;
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
@@ -52,10 +58,16 @@ export async function addDependency(blockerId: number, blocksId: number) {
   }
 }
 
-export async function removeDependency(blockerId: number, blocksId: number) {
+export async function removeDependency(blockerId: number, blocksId: number, actorEmail?: string) {
   try {
-    await prisma.bugDependency.delete({
-      where: { blockerId_blocksId: { blockerId, blocksId } },
+    await prisma.$transaction(async (tx) => {
+      await tx.bugDependency.delete({
+        where: { blockerId_blocksId: { blockerId, blocksId } },
+      });
+      if (actorEmail) {
+        await recordActivity(tx, blockerId, actorEmail, 'blocks', blocksId, null);
+        await recordActivity(tx, blocksId, actorEmail, 'dependson', blockerId, null);
+      }
     });
   } catch (err) {
     if (prismaCode(err) === 'P2025') throw new NotFoundError('dependency not found');

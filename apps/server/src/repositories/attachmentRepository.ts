@@ -2,6 +2,7 @@ import { createAttachmentSchema, type CreateAttachmentInput } from "@bugzilla/sh
 import { prisma } from "../db";
 import { ForbiddenError, NotFoundError } from "../errors";
 import { sendBugMail } from "../notifications/bugmail";
+import { recordActivity } from "./activity";
 import { isEditbugsMember } from "./permissionRepository";
 
 export async function createAttachment(
@@ -13,8 +14,12 @@ export async function createAttachment(
   const bug = await prisma.bug.findUnique({ where: { id: bugId } });
   if (!bug) throw new NotFoundError("bug not found");
   const buf = Buffer.from(content);
-  const row = await prisma.attachment.create({
-    data: { bugId, authorEmail, filename, mimeType, size: buf.length, content: buf },
+  const row = await prisma.$transaction(async (tx) => {
+    const created = await tx.attachment.create({
+      data: { bugId, authorEmail, filename, mimeType, size: buf.length, content: buf },
+    });
+    await recordActivity(tx, bugId, authorEmail, "attachment", null, filename, created.id);
+    return created;
   });
   await sendBugMail(
     bugId,

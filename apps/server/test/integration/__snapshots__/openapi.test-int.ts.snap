@@ -428,6 +428,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "minLength": 1,
                     "type": "string",
                   },
+                  "targetMilestoneId": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "nullable": true,
+                    "type": "integer",
+                  },
                   "versionId": {
                     "maximum": 9007199254740991,
                     "minimum": -9007199254740991,
@@ -676,13 +682,43 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
             "application/json": {
               "schema": {
                 "properties": {
+                  "alias": {
+                    "maxLength": 40,
+                    "minLength": 1,
+                    "nullable": true,
+                    "type": "string",
+                  },
+                  "assigneeEmail": {
+                    "format": "email",
+                    "nullable": true,
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                    "type": "string",
+                  },
+                  "deadline": {
+                    "nullable": true,
+                    "type": "string",
+                  },
                   "duplicateOfId": {
                     "maximum": 9007199254740991,
                     "minimum": -9007199254740991,
                     "nullable": true,
                     "type": "integer",
                   },
+                  "keywords": {
+                    "items": {
+                      "maxLength": 40,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "type": "array",
+                  },
                   "priority": {
+                    "type": "string",
+                  },
+                  "qaContactEmail": {
+                    "format": "email",
+                    "nullable": true,
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
                     "type": "string",
                   },
                   "resolution": {
@@ -714,6 +750,17 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                   },
                   "summary": {
                     "minLength": 1,
+                    "type": "string",
+                  },
+                  "targetMilestoneId": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "nullable": true,
+                    "type": "integer",
+                  },
+                  "whiteboard": {
+                    "maxLength": 255,
+                    "nullable": true,
                     "type": "string",
                   },
                 },
