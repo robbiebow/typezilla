@@ -308,3 +308,11 @@ model BugCc {
 
   @@id([bugId, email])
 }
+
+model ImportMap {
+  entity   String @db.VarChar(32)
+  sourceId Int
+  targetId Int
+
+  @@id([entity, sourceId])
+}
