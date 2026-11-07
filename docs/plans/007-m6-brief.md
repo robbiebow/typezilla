@@ -1,6 +1,6 @@
 # M6 Implementation Brief — Search and Bug Lists
 
-Read alongside `001-bugzilla-ts-rebuild.md` (M6 section) and prior briefs for conventions.
+Read alongside `001-typezilla-rebuild.md` (M6 section) and prior briefs for conventions.
 
 ## Scope
 

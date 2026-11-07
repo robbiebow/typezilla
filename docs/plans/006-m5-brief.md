@@ -1,6 +1,6 @@
 # M5 Implementation Brief — Attachments and Flags
 
-Read alongside `001-bugzilla-ts-rebuild.md` (M5 section) and prior briefs for conventions.
+Read alongside `001-typezilla-rebuild.md` (M5 section) and prior briefs for conventions.
 
 ## Scope
 

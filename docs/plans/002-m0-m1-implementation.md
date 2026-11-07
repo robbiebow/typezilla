@@ -1,10 +1,10 @@
 # M0–M1 Implementation Plan — Foundation and Core Data Model
 
-Assembled from the planner agent's output. Input brief: `002-m0-m1-brief.md`. Parent plan: `001-bugzilla-ts-rebuild.md`.
+Assembled from the planner agent's output. Input brief: `002-m0-m1-brief.md`. Parent plan: `001-typezilla-rebuild.md`.
 
 ## Goal
 
-Stand up the bugzilla-ts pnpm monorepo with CI-runnable tests, a Fastify app shell with `/health`, and a migrated MySQL (via `mysql-memory-server`) core data model covering the product taxonomy, bugs, comments, and the `BugActivity` audit trail — every task test-first.
+Stand up the typezilla pnpm monorepo with CI-runnable tests, a Fastify app shell with `/health`, and a migrated MySQL (via `mysql-memory-server`) core data model covering the product taxonomy, bugs, comments, and the `BugActivity` audit trail — every task test-first.
 
 ## Scope
 

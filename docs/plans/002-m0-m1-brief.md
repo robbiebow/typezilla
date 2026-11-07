@@ -1,6 +1,6 @@
 # M0–M1 Implementation Brief
 
-Input for planning Milestones 0–1 of the Bugzilla TypeScript rebuild. Read together with `001-bugzilla-ts-rebuild.md`.
+Input for planning Milestones 0–1 of the Bugzilla TypeScript rebuild. Read together with `001-typezilla-rebuild.md`.
 
 ## Verified environment constraints
 

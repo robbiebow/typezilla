@@ -1,6 +1,6 @@
 # M9 Implementation Brief — Web UI
 
-Read alongside `001-bugzilla-ts-rebuild.md` (M9 section) and prior briefs for conventions.
+Read alongside `001-typezilla-rebuild.md` (M9 section) and prior briefs for conventions.
 
 ## Scope
 

@@ -17,8 +17,13 @@ import { restRoutes } from './routes/rest';
 
 const AUTHED_RATE_LIMIT = 600;
 
-export function buildApp() {
-  const app = Fastify();
+export function buildApp(options: { logStream?: { write(line: string): void } } = {}) {
+  const app = Fastify({
+    logger: {
+      level: process.env.LOG_LEVEL ?? (process.env.NODE_ENV === 'production' ? 'info' : 'debug'),
+      ...(options.logStream && { stream: options.logStream }),
+    },
+  });
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 

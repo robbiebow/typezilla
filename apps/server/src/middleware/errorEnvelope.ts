@@ -30,7 +30,20 @@ export function toStatus(error: HttpError): number {
 export function registerErrorEnvelope(app: FastifyInstance): void {
   app.setErrorHandler((error: HttpError, request, reply) => {
     const status = toStatus(error);
-    if (status === 500) request.log.error(error);
+    if (status === 500) {
+      request.log.error({
+        err: error,
+        method: request.method,
+        url: request.url,
+        statusCode: 500,
+      }, 'internal server error');
+    } else {
+      request.log.info({
+        method: request.method,
+        url: request.url,
+        statusCode: status,
+      }, error.message);
+    }
     return reply.code(status).send(errorEnvelope(status, status === 500 ? 'internal server error' : error.message));
   });
   app.setNotFoundHandler((_request, reply) => reply.code(404).send(errorEnvelope(404, 'route not found')));

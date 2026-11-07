@@ -1,6 +1,6 @@
 # M2 Implementation Brief — Identity and Sessions
 
-Read alongside `001-bugzilla-ts-rebuild.md` (M2 section) and `002-m0-m1-implementation.md` (conventions).
+Read alongside `001-typezilla-rebuild.md` (M2 section) and `002-m0-m1-implementation.md` (conventions).
 
 ## Scope
 

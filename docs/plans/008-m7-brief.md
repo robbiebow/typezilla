@@ -1,6 +1,6 @@
 # M7 Implementation Brief — Notifications
 
-Read alongside `001-bugzilla-ts-rebuild.md` (M7 section) and prior briefs for conventions.
+Read alongside `001-typezilla-rebuild.md` (M7 section) and prior briefs for conventions.
 
 ## Scope
 
