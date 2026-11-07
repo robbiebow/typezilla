@@ -1,19 +1,12 @@
 import { createProductSchema, productGroupControlSchema } from '@bugzilla/shared';
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '../db';
-import { ConflictError, ForbiddenError, NotFoundError } from '../errors';
+import { ConflictError, NotFoundError } from '../errors';
 import { requireAuth } from '../middleware/auth';
-import { getUserGroupIds, getVisibleProductIds } from '../repositories/permissionRepository';
+import { getVisibleProductIds } from '../repositories/permissionRepository';
 import { prismaCode } from '../repositories/prismaErrors';
+import { HIDDEN, requireAdmin } from './adminGuard';
 import { parseId } from './auth';
-
-/** Admin UI endpoints are kept out of the public OpenAPI document. */
-const HIDDEN = { schema: { hide: true } };
-
-async function requireAdmin(userId: number): Promise<void> {
-  const admin = await prisma.group.findUnique({ where: { name: 'admin' } });
-  if (!admin || !(await getUserGroupIds(userId)).includes(admin.id)) throw new ForbiddenError('admin only');
-}
 
 export async function productRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);

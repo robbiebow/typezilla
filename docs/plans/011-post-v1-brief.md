@@ -131,6 +131,14 @@ Every milestone ends with the full unit and integration suites green. It also en
 - Making `recordActivity` the single path can regress existing activity tests. Keep the existing assertions unchanged.
 - An alias lookup that overlaps numeric ids is ambiguous. The numeric-alias rule prevents it.
 
+#### M1 outcome notes
+
+- `everconfirmed`: the migration backfills true for any non-`UNCONFIRMED` status. At runtime it latches true only on a transition to `CONFIRMED`; resolving directly from `UNCONFIRMED` does not confirm. This replaces the plan's "first move out of `UNCONFIRMED`" wording.
+- Attachment updates (obsolete toggles) write activity: field `attachment.isobsolete`, values `0`/`1`, with `attachId`, in the same transaction as the toggle (task 8).
+- The old assignee is not mailed on reassignment, because recipient resolution uses post-update state. Deferred, with the M2 importer's notification needs in mind.
+- Migration idempotence: the migration is not re-run-safe by design. `prisma migrate deploy` never re-applies an applied migration, so there are no `IF NOT EXISTS` guards.
+- Product moves can't arise: `updateBug` doesn't accept `productId` changes, so open question 1 is moot.
+
 ### M2 — Bugzilla 5 importer (coarse; expand at entry)
 
 **Goal:** A repeatable CLI that imports a Bugzilla 5 database into Typezilla, preserving ids, history and permissions.
