@@ -38,6 +38,8 @@ export interface ActivityRow {
 export interface ActivityLookups {
   userEmail(id: number): string | null;
   fieldName(id: number): string | undefined;
+  /** Imported custom-field names: cf_* activity fields with a definition map cleanly (no warning). */
+  importedCustomFields?: ReadonlySet<string>;
 }
 
 export function mapActivity(row: ActivityRow, lookups: ActivityLookups, warn?: Warn) {
@@ -59,12 +61,13 @@ export function mapActivity(row: ActivityRow, lookups: ActivityLookups, warn?: W
     newValue = n?.status ?? null;
   } else if (field === undefined) {
     field = source;
-    warn?.({
-      code: 'UNKNOWN_ACTIVITY_FIELD',
-      entity: 'bugs_activity',
-      sourceId: row.id,
-      message: `Unmapped activity field '${source}' kept verbatim`,
-    });
+    if (!lookups.importedCustomFields?.has(source))
+      warn?.({
+        code: 'UNKNOWN_ACTIVITY_FIELD',
+        entity: 'bugs_activity',
+        sourceId: row.id,
+        message: `Unmapped activity field '${source}' kept verbatim`,
+      });
   } else if (EMAIL_FIELDS.has(source)) {
     oldValue = oldValue === null ? null : foldEmail(oldValue);
     newValue = newValue === null ? null : foldEmail(newValue);

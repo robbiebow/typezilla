@@ -1,4 +1,4 @@
-/** Columns read from each Bugzilla source table (brief section 2). `cf_*` columns are never read. */
+/** Columns read from each Bugzilla source table (brief section 2). `cf_*` value columns are read separately. */
 export const SOURCE_COLUMNS: Record<string, readonly string[]> = {
   profiles: ['userid', 'login_name', 'realname', 'disabledtext'],
   groups: ['id', 'name', 'description', 'isbuggroup', 'userregexp'],
@@ -36,6 +36,7 @@ export const SOURCE_COLUMNS: Record<string, readonly string[]> = {
   fielddefs: ['id', 'name'],
   namedqueries: ['id', 'userid', 'name', 'query'],
   bug_group_map: ['bug_id', 'group_id'],
+  customfields: ['id', 'name', 'type', 'description', 'sortkey', 'mandatory'],
 };
 
 /**
@@ -69,4 +70,5 @@ export const SOURCE_KEYS: Record<string, readonly string[]> = {
   fielddefs: ['id'],
   namedqueries: ['id'],
   bug_group_map: ['bug_id', 'group_id'],
+  customfields: ['id'],
 };

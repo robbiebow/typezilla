@@ -17,12 +17,13 @@ import { startMysqlOnce } from '../helpers/db';
 
 type Fixture = Awaited<ReturnType<typeof loadBugzillaFixture>>;
 
-// Tables named in docs/plans/012-m2-brief.md section 2 "Source tables".
+// Tables named in docs/plans/012-m2-brief.md section 2 "Source tables"
+// (M3 adds customfields per docs/plans/013-m3-brief.md "Importer extension").
 const BRIEF_TABLES = [
   'profiles', 'groups', 'user_group_map', 'group_group_map', 'group_control_map', 'classifications',
   'products', 'components', 'component_cc', 'versions', 'milestones', 'bugs', 'longdescs', 'attachments',
   'attach_data', 'flagtypes', 'flags', 'cc', 'dependencies', 'duplicates', 'keyworddefs', 'keywords',
-  'bugs_activity', 'fielddefs', 'namedqueries', 'bug_group_map',
+  'bugs_activity', 'fielddefs', 'namedqueries', 'bug_group_map', 'customfields',
 ];
 
 let fixture: Fixture | undefined;

@@ -63,6 +63,45 @@ export class MysqlSourceReader {
     return row ? Buffer.from(row.thedata) : null;
   }
 
+  /** M3 custom fields: whether a source table exists (the `customfields` table is optional). */
+  private async tableExists(table: string): Promise<boolean> {
+    const [rows] = await this.connection.query(
+      'SELECT 1 AS x FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+      [table],
+    );
+    return (rows as unknown[]).length > 0;
+  }
+
+  /** bugs rows with the `cf_*` value columns included (readTable only selects SOURCE_COLUMNS). */
+  async readBugCustomValues(): Promise<Record<string, unknown>[]> {
+    const [cols] = await this.connection.query(
+      "SELECT COLUMN_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bugs' AND COLUMN_NAME LIKE 'cf\\_%' ORDER BY COLUMN_NAME",
+    );
+    const cf = (cols as { c: string }[]).map((r) => r.c);
+    if (cf.length === 0) return [];
+    const select = ['bug_id', ...cf].map(q).join(', ');
+    const [rows] = await this.connection.query(`SELECT ${select} FROM ${q('bugs')} ORDER BY ${q('bug_id')}`);
+    return (rows as Record<string, unknown>[]).map((row) => this.decodeRow(row));
+  }
+
+  /** The `<field>` select value table (id, value, sortkey). Empty when the table is absent. */
+  async readValueTable(field: string): Promise<{ id: number; value: string; sortkey: number }[]> {
+    if (!/^cf_\w+$/.test(field) || !(await this.tableExists(field))) return [];
+    const [rows] = await this.connection.query(`SELECT ${q('id')}, ${q('value')}, ${q('sortkey')} FROM ${q(field)} ORDER BY ${q('id')}`);
+    return (rows as Record<string, unknown>[]).map((row) => {
+      const r = this.decodeRow(row);
+      return { id: Number(r.id), value: String(r.value), sortkey: Number(r.sortkey ?? 0) };
+    });
+  }
+
+  /** The `bugs_<field>` multi-select map table (bug_id, value_id). Empty when the table is absent. */
+  async readValueMap(field: string): Promise<{ bug_id: number; value_id: number }[]> {
+    const table = `bugs_${field}`;
+    if (!/^cf_\w+$/.test(field) || !(await this.tableExists(table))) return [];
+    const [rows] = await this.connection.query(`SELECT ${q('bug_id')}, ${q('value_id')} FROM ${q(table)} ORDER BY ${q('bug_id')}, ${q('value_id')}`);
+    return (rows as Record<string, unknown>[]).map((row) => ({ bug_id: Number(row.bug_id), value_id: Number(row.value_id) }));
+  }
+
   async inspectSchema(): Promise<SchemaInfo> {
     const tables = Object.keys(SOURCE_COLUMNS);
     const [cols] = await this.connection.query(

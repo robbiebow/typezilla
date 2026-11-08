@@ -187,6 +187,7 @@ describe('writeBugBatch: children (task 23)', () => {
       ['status', 'UNCONFIRMED', 'NEW', 'bob@example.com'],
       ['flag:blocking', null, '+', 'alice@example.com'],
       ['cf_foo', null, 'bar', 'alice@example.com'],
+      ['cf_team', 'A', 'B', 'alice@example.com'],
     ]);
   });
 
@@ -228,7 +229,7 @@ describe('writeBugBatch: children (task 23)', () => {
 
     const { entities } = ctx.report.build();
     expect([entities.comment!.written, entities.cc!.written, entities.bugKeyword!.written, entities.activity!.written])
-      .toEqual([6, 3, 3, 6]);
+      .toEqual([6, 3, 3, 7]);
   });
 });
 

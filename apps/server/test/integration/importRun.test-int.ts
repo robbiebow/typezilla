@@ -89,10 +89,10 @@ describe('task 31: golden full import, row counts', () => {
     ]);
   });
 
-  it('imports 3 CCs (users 2 and 5 on bug 1 fold to one), 3 bug keywords and 6 activity rows', async () => {
+  it('imports 3 CCs (users 2 and 5 on bug 1 fold to one), 3 bug keywords and 7 activity rows', async () => {
     await fullImport();
 
-    expect([await prisma.bugCc.count(), await prisma.bugKeyword.count(), await prisma.bugActivity.count()]).toEqual([3, 3, 6]);
+    expect([await prisma.bugCc.count(), await prisma.bugKeyword.count(), await prisma.bugActivity.count()]).toEqual([3, 3, 7]);
   });
 
   it('imports the one non-orphan dependency', async () => {
@@ -254,14 +254,13 @@ describe('task 33: mail guard and permissions', () => {
 });
 
 describe('task 34: cf_* handling', () => {
-  it('warns CF_FIELD_IGNORED once, naming cf_foo and its one non-null value', async () => {
+  // M3: every cf_* column is imported (definitions or inference), so CF_FIELD_IGNORED stays only for
+  // columns that are skipped. The fixture has none (cf_foo is inferred as TEXT from its values).
+  it('no longer warns CF_FIELD_IGNORED: every cf_* column of the fixture is imported', async () => {
     const report = await fullImport();
     const warnings = report.warnings.filter((w: any) => w.code === 'CF_FIELD_IGNORED');
 
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0].message).toContain('cf_foo');
-    expect(warnings[0].message).toMatch(/\b1\b/);
-    expect(report.warningCounts.CF_FIELD_IGNORED).toBe(1);
+    expect(warnings).toEqual([]);
   });
 
   it('has no cf_* column in the Bug table and none on the imported bug row', async () => {

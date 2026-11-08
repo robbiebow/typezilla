@@ -12,4 +12,10 @@ export interface SourceReader {
   inspectSchema(): Promise<SchemaInfo>;
   /** Optional: number of non-null values in a column (used to report ignored cf_* fields). */
   countNonNull?(table: string, column: string): Promise<number>;
+  /** Optional (M3): bugs rows with the `cf_*` value columns included, keyed by bug_id. */
+  readBugCustomValues?(): Promise<SourceRow[]>;
+  /** Optional (M3): the `<name>` select value table (id, value, sortkey); empty when absent. */
+  readValueTable?(field: string): Promise<{ id: number; value: string; sortkey: number }[]>;
+  /** Optional (M3): the `bugs_<name>` multi-select map table (bug_id, value_id); empty when absent. */
+  readValueMap?(field: string): Promise<{ bug_id: number; value_id: number }[]>;
 }
