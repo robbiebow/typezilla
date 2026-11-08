@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
+import type { CustomFieldDef } from './customFields';
 
 export const API_URL = process.env.API_URL ?? 'http://localhost:3001';
 export const SESSION_COOKIE = 'sid';
@@ -65,6 +66,12 @@ export interface CurrentUser {
 export async function currentUser(): Promise<CurrentUser | null> {
   const res = await api<CurrentUser>('/auth/me');
   return res.ok ? res.body : null;
+}
+
+/** Active custom-field definitions that apply to the product (for bug forms). */
+export async function applicableCustomFields(productId: number): Promise<CustomFieldDef[]> {
+  const res = await api<Page<CustomFieldDef>>(`/rest/field/custom/applicable?productId=${productId}`);
+  return res.ok ? res.body.data : [];
 }
 
 export function errorMessage(res: ApiResult): string {

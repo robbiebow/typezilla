@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { Fragment } from 'react';
 import {
   addCcAction,
   addCommentAction,
@@ -9,8 +10,10 @@ import {
   removeDependencyAction,
   toggleObsoleteAction,
 } from '../../../lib/actions';
-import { apiAuthed, currentUser, errorMessage, type Page } from '../../../lib/api';
+import { apiAuthed, applicableCustomFields, currentUser, errorMessage, type Page } from '../../../lib/api';
+import { customFieldDisplay, type CustomFieldDef } from '../../../lib/customFields';
 import { firstParam, type SearchParams } from '../../../lib/search';
+import { CustomFieldInputs } from '../customFieldInputs';
 import { ErrorAlert } from '../../ErrorAlert';
 
 interface Bug {
@@ -30,6 +33,7 @@ interface Bug {
   whiteboard: string | null;
   targetMilestoneId: number | null;
   keywords: string[];
+  customFields: Record<string, unknown>;
 }
 interface ProductWithMilestones { id: number; milestones: { id: number; name: string }[] }
 interface Comment { id: number; authorEmail: string; text: string; createdAt: string }
@@ -57,7 +61,7 @@ export default async function BugPage({
   if (!bugRes.ok) return <p className="error">{errorMessage(bugRes)}</p>;
   const bug = bugRes.body;
   const id = bug.id;
-  const [comments, attachments, flags, depsRes, ccRes, historyRes, productsRes] = await Promise.all([
+  const [comments, attachments, flags, depsRes, ccRes, historyRes, productsRes, fieldsRes] = await Promise.all([
     apiAuthed<Page<Comment>>(`/rest/bug/${id}/comment`),
     apiAuthed<Page<Attachment>>(`/rest/bug/${id}/attachment`),
     apiAuthed<Page<Flag>>(`/rest/bug/${id}/flag`),
@@ -65,7 +69,13 @@ export default async function BugPage({
     apiAuthed<{ data: string[] }>(`/rest/bug/${id}/cc`),
     apiAuthed<Page<Activity>>(`/rest/bug/${id}/history`),
     apiAuthed<Page<ProductWithMilestones>>('/rest/product'),
+    apiAuthed<Page<CustomFieldDef>>(`/rest/field/custom/applicable?productId=${bug.productId}`),
   ]);
+  const customFieldDefs = fieldsRes.ok ? fieldsRes.body.data : [];
+  const customFieldLabels = Object.fromEntries(customFieldDefs.map((f) => [f.name, f.label]));
+  const setCustomFields = Object.entries(bug.customFields ?? {}).filter(
+    ([, v]) => v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0),
+  );
   const milestones = productsRes.body.data?.find((p) => p.id === bug.productId)?.milestones ?? [];
   const milestone = milestones.find((m) => m.id === bug.targetMilestoneId);
   const blocks = depsRes.body.blocks ?? [];
@@ -86,6 +96,12 @@ export default async function BugPage({
         <dt>Reporter</dt><dd>{bug.reporterEmail}</dd>
         {bug.alias && <><dt>Alias</dt><dd>{bug.alias}</dd></>}
         {bug.keywords.length > 0 && <><dt>Keywords</dt><dd>{bug.keywords.join(', ')}</dd></>}
+        {setCustomFields.map(([name, value]) => (
+          <Fragment key={name}>
+            <dt>{customFieldLabels[name] ?? name}</dt>
+            <dd>{customFieldDisplay(value)}</dd>
+          </Fragment>
+        ))}
         {bug.assigneeEmail && <><dt>Assignee</dt><dd>{bug.assigneeEmail}</dd></>}
         {bug.qaContactEmail && <><dt>QA contact</dt><dd>{bug.qaContactEmail}</dd></>}
         {bug.whiteboard && <><dt>Whiteboard</dt><dd>{bug.whiteboard}</dd></>}
@@ -94,7 +110,7 @@ export default async function BugPage({
 
       <h3>Edit bug</h3>
       <ErrorAlert message={error} />
-      <form action={updateBugAction.bind(null, bug.id)} className="stack">
+      <form action={updateBugAction.bind(null, bug.id, bug.productId)} className="stack">
         <label>Assignee <input name="assigneeEmail" type="email" defaultValue={bug.assigneeEmail ?? ''} /></label>
         <label>QA contact <input name="qaContactEmail" type="email" defaultValue={bug.qaContactEmail ?? ''} /></label>
         <label>Whiteboard <input name="whiteboard" defaultValue={bug.whiteboard ?? ''} /></label>
@@ -105,6 +121,7 @@ export default async function BugPage({
             {milestones.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         </label>
+        <CustomFieldInputs fields={customFieldDefs} values={bug.customFields} />
         <button type="submit">Save changes</button>
       </form>
 

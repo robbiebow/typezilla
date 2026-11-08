@@ -374,7 +374,12 @@ export async function setBugCustomValues(
   const parsed = buildCustomFieldsSchema(defs, { productId, mode: opts.mode }).safeParse(input);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    const key = issue?.path[0];
+    const key =
+      issue && typeof issue.path[0] === 'string'
+        ? issue.path[0]
+        : issue && 'keys' in issue && Array.isArray(issue.keys) && typeof issue.keys[0] === 'string'
+          ? issue.keys[0] // zod reports unknown names as `unrecognized_keys` with an empty path
+          : undefined;
     throw new ValidationError(
       typeof key === 'string' ? `invalid custom field ${key}: ${issue.message}` : 'invalid custom fields',
     );

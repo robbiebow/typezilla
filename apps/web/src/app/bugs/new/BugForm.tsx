@@ -1,14 +1,18 @@
 'use client';
 import { useState } from 'react';
+import type { CustomFieldDef } from '../../../lib/customFields';
+import { CustomFieldInputs } from '../customFieldInputs';
 
 interface Named { id: number; name: string }
 export interface ProductOption extends Named { components: Named[]; versions: Named[] }
 
 export function BugForm({
   products,
+  fieldsByProduct,
   action,
 }: {
   products: ProductOption[];
+  fieldsByProduct: Record<number, CustomFieldDef[]>;
   action: (form: FormData) => void | Promise<void>;
 }) {
   const [productId, setProductId] = useState(products[0]?.id ?? 0);
@@ -37,6 +41,7 @@ export function BugForm({
       <label>Description <textarea name="description" rows={6} /></label>
       <label>Alias <input name="alias" /></label>
       <label>Keywords <input name="keywords" placeholder="comma-separated" /></label>
+      <CustomFieldInputs fields={fieldsByProduct[productId] ?? []} enforceRequired />
       <button type="submit">Create bug</button>
     </form>
   );
