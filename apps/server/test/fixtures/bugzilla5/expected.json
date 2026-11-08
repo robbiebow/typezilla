@@ -249,6 +249,7 @@
       "text": "description of bug 4"
     }
   ],
+  "BugCustomValue": [],
   "BugDependency": [
     {
       "blockerId": 1,
@@ -299,6 +300,9 @@
       "id": 1
     }
   ],
+  "CustomField": [],
+  "CustomFieldOption": [],
+  "CustomFieldProduct": [],
   "EmailPreference": [],
   "Flag": [
     {
