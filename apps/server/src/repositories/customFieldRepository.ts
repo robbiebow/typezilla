@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  buildCustomFieldsSchema,
   customFieldNameSchema,
   customFieldInputSchema,
   customFieldOptionInputSchema,
@@ -288,4 +289,117 @@ export async function loadDefinitions(): Promise<CustomFieldView[]> {
   if (cached !== null) return cached;
   cached = await listCustomFields({ includeInactive: true });
   return cached;
+}
+
+// ── bug value write path (M3 Wave B) ─────────────────────────────────────────
+
+type CustomValueTx = Pick<typeof prisma, 'bugCustomValue'>;
+
+export type CustomValueChange = { name: string; before: string | null; after: string | null };
+
+/** The stored-value representation of one field's rows, as activity strings. */
+function beforeValue(def: CustomFieldView, rows: { value: string | null; valueText: string | null; valueDate: Date | null; option: { value: string } | null }[]): string | null {
+  switch (def.type) {
+    case 'TEXT':
+      return rows[0]?.valueText ?? null;
+    case 'SELECT':
+      return rows[0]?.option?.value ?? null;
+    case 'MULTI_SELECT':
+      return rows.length === 0 ? null : rows.map((r) => r.option?.value ?? '').filter(Boolean).sort().join(',');
+    case 'DATE':
+      return rows[0]?.valueDate ? rows[0].valueDate.toISOString().slice(0, 10) : null;
+    case 'BOOLEAN':
+      return rows[0] ? (rows[0].value === '1' ? 'true' : 'false') : null;
+  }
+}
+
+/** The activity string for a new input value; `null` means "clear". */
+function afterValue(def: CustomFieldView, value: unknown): string | null {
+  if (value == null) return null;
+  switch (def.type) {
+    case 'TEXT':
+      return value === '' ? null : String(value);
+    case 'SELECT':
+      return String(value);
+    case 'MULTI_SELECT': {
+      const values = [...new Set(value as string[])].sort();
+      return values.length === 0 ? null : values.join(',');
+    }
+    case 'DATE':
+      return String(value);
+    case 'BOOLEAN':
+      return value ? 'true' : 'false';
+  }
+}
+
+/** The typed rows to store for a new input value; `[]` means "clear". */
+function valueRows(def: CustomFieldView, value: unknown): { valueText?: string; optionId?: number; valueDate?: Date; value?: string }[] {
+  if (value == null) return [];
+  switch (def.type) {
+    case 'TEXT':
+      return value === '' ? [] : [{ valueText: String(value) }];
+    case 'SELECT': {
+      const option = def.options.find((o) => o.value === value);
+      return option ? [{ optionId: option.id }] : [];
+    }
+    case 'MULTI_SELECT': {
+      const values = [...new Set(value as string[])];
+      return values.flatMap((v) => {
+        const option = def.options.find((o) => o.value === v);
+        return option ? [{ optionId: option.id }] : [];
+      });
+    }
+    case 'DATE':
+      return [{ valueDate: new Date(`${String(value)}T00:00:00.000Z`) }];
+    case 'BOOLEAN':
+      return [{ value: value ? '1' : '0' }];
+  }
+}
+
+/**
+ * Makes the bug's custom values match `input`, validated against the cached
+ * definitions by `buildCustomFieldsSchema`. Single-valued fields are
+ * delete-then-inserted (one row per bug and field); multi-select rows are
+ * synced. Returns one entry per CHANGED field with activity strings.
+ * Runs inside the caller's transaction, so a ValidationError rolls it back.
+ */
+export async function setBugCustomValues(
+  tx: CustomValueTx,
+  bugId: number,
+  productId: number,
+  input: Record<string, unknown>,
+  opts: { mode: 'create' | 'update' },
+): Promise<CustomValueChange[]> {
+  const defs = await loadDefinitions();
+  const parsed = buildCustomFieldsSchema(defs, { productId, mode: opts.mode }).safeParse(input);
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    const key = issue?.path[0];
+    throw new ValidationError(
+      typeof key === 'string' ? `invalid custom field ${key}: ${issue.message}` : 'invalid custom fields',
+    );
+  }
+  const byName = new Map(defs.map((d) => [d.name, d]));
+  const rows = await tx.bugCustomValue.findMany({
+    where: { bugId },
+    include: { option: { select: { value: true } } },
+    orderBy: { id: 'asc' },
+  });
+  const changes: CustomValueChange[] = [];
+  for (const [name, value] of Object.entries(parsed.data)) {
+    const def = byName.get(name)!;
+    const current = rows.filter((r) => r.fieldId === def.id);
+    const before = beforeValue(def, current);
+    const after = afterValue(def, value);
+    if (before === after) continue;
+    await tx.bugCustomValue.deleteMany({ where: { bugId, fieldId: def.id } });
+    const inserts = valueRows(def, value);
+    if (inserts.length > 0) {
+      await tx.bugCustomValue.createMany({
+        data: inserts.map((row) => ({ bugId, fieldId: def.id, ...row })),
+      });
+    }
+    changes.push({ name, before, after });
+  }
+  return changes;
 }

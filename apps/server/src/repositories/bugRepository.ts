@@ -20,6 +20,11 @@ import type { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
 import { recordActivity, type ActivityChange } from "./activity";
 import { bugKeywordNames, setBugKeywords } from "./keywordRepository";
+import {
+  loadDefinitions,
+  setBugCustomValues,
+  type CustomFieldView,
+} from "./customFieldRepository";
 import { prismaCode } from "./prismaErrors";
 import { sendBugMail } from "../notifications/bugmail";
 import {
@@ -62,7 +67,7 @@ async function assertReferencesExist({
 }
 
 export async function createBug(input: CreateBugInput, actorUserId?: number) {
-  const { description, keywords, deadline, targetMilestoneId, ...rest } = createBugSchema.parse(input);
+  const { description, keywords, deadline, targetMilestoneId, customFields, ...rest } = createBugSchema.parse(input);
   const data = { ...rest, deadline: deadline ? new Date(deadline) : deadline };
 
   await assertReferencesExist(data);
@@ -89,6 +94,7 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
       },
     });
     if (keywords?.length) await setBugKeywords(tx, bug.id, keywords);
+    await setBugCustomValues(tx, bug.id, data.productId, customFields ?? {}, { mode: "create" });
     if (description) {
       await tx.bugComment.create({
         data: {
@@ -149,6 +155,7 @@ export type BugPatch = Partial<
   targetMilestoneId?: number | null;
   deadline?: string | Date | null;
   keywords?: string[];
+  customFields?: Record<string, unknown>;
 };
 
 function assertOk(result: ValidationResult) {
@@ -251,6 +258,15 @@ export async function updateBug(
           await recordActivity(tx, id, actorEmail, "keywords", before.join(",") || null, after.join(",") || null),
         );
     }
+    if (patch.customFields !== undefined) {
+      const cfChanges = await setBugCustomValues(tx, id, current.productId, patch.customFields, {
+        mode: "update",
+      });
+      for (const change of cfChanges)
+        activity.push(
+          await recordActivity(tx, id, actorEmail, change.name, change.before, change.after),
+        );
+    }
 
     return { bug: await tx.bug.update({ where: { id }, data }), activity };
     });
@@ -281,13 +297,64 @@ export async function getBug(idOrAlias: number | string, viewerUserId: number) {
       : { alias: idOrAlias }; // MySQL default collation is case-insensitive
   const found = await prisma.bug.findFirst({
     where,
-    include: { keywords: { select: { keyword: { select: { name: true } } } } },
+    include: {
+      keywords: { select: { keyword: { select: { name: true } } } },
+      customValues: { include: { option: { select: { value: true } } }, orderBy: { id: "asc" } },
+    },
   });
   const visible = found ? await getVisibleProductIds(viewerUserId) : [];
   if (!found || !visible.includes(found.productId))
     throw new NotFoundError("bug not found");
-  const { keywords, ...bug } = found;
-  return { ...bug, keywords: keywordNames(keywords) };
+  const { keywords, customValues, ...bug } = found;
+  const defs = await loadDefinitions();
+  return {
+    ...bug,
+    keywords: keywordNames(keywords),
+    customFields: customFieldValues(defs, found.productId, customValues),
+  };
+}
+
+type CustomValueRow = {
+  fieldId: number;
+  value: string | null;
+  valueText: string | null;
+  valueDate: Date | null;
+  option: { value: string } | null;
+};
+
+/**
+ * Shapes a bug's stored custom values as `Record<cfName, value>`: every
+ * applicable field with a value or `null`/`[]` when unset (inactive fields only
+ * appear when they hold a value), dates as `YYYY-MM-DD`, selects as option values.
+ */
+function customFieldValues(
+  defs: CustomFieldView[],
+  productId: number,
+  rows: CustomValueRow[],
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const def of defs) {
+    if (def.productIds.length > 0 && !def.productIds.includes(productId)) continue;
+    const values = rows.filter((r) => r.fieldId === def.id);
+    if (!def.isActive && values.length === 0) continue;
+    out[def.name] = customFieldValue(def, values);
+  }
+  return out;
+}
+
+function customFieldValue(def: CustomFieldView, rows: CustomValueRow[]): unknown {
+  switch (def.type) {
+    case "MULTI_SELECT":
+      return rows.map((r) => r.option?.value ?? "").filter(Boolean).sort();
+    case "TEXT":
+      return rows[0]?.valueText ?? null;
+    case "SELECT":
+      return rows[0]?.option?.value ?? null;
+    case "DATE":
+      return rows[0]?.valueDate ? rows[0].valueDate.toISOString().slice(0, 10) : null;
+    case "BOOLEAN":
+      return rows[0] ? rows[0].value === "1" : null;
+  }
 }
 
 /** Adds the sorted keyword names to a bug row (for API responses). */
@@ -328,18 +395,27 @@ function clauseToCondition({ field, value }: SearchClause): Condition {
 }
 
 export async function listBugs(viewerUserId: number, query: BugListQuery = {}) {
+  const defs = await loadDefinitions();
+  const cfDefs = new Map(defs.map((d) => [d.name, d]));
   const columns = query.columns ?? DEFAULT_COLUMNS;
-  const unknown = columns.find((c) => !COLUMNS.includes(c));
+  const unknown = columns.find((c) => !COLUMNS.includes(c) && !cfDefs.has(c));
   if (unknown) throw new ValidationError(`unknown column: ${unknown}`);
 
   const groups: BooleanChart = [
     ...parseQuickSearch(query.quickSearch ?? "").map((c) => [clauseToCondition(c)]),
     ...(query.chart ?? []),
   ];
+  let compiled;
+  try {
+    // Definitions reach the pure compiler as plain data; unknown cf_ names throw there.
+    compiled = compileChart(groups, { customFields: Object.fromEntries(cfDefs) });
+  } catch (err) {
+    throw new ValidationError(err instanceof Error ? err.message : "invalid chart");
+  }
   const where = {
     AND: [
       { productId: { in: await getVisibleProductIds(viewerUserId) } },
-      compileChart(groups).where,
+      compiled.where,
     ],
   } as Prisma.BugWhereInput;
 
@@ -356,6 +432,20 @@ export async function listBugs(viewerUserId: number, query: BugListQuery = {}) {
     select.keywords = { select: { keyword: { select: { name: true } } } };
   }
 
+  const cfColumns = columns.filter((c) => c.startsWith("cf_") && cfDefs.has(c));
+  if (cfColumns.length > 0) {
+    select.customValues = {
+      where: { fieldId: { in: cfColumns.map((c) => cfDefs.get(c)!.id) } },
+      select: {
+        fieldId: true,
+        value: true,
+        valueText: true,
+        valueDate: true,
+        option: { select: { value: true } },
+      },
+    };
+  }
+
   const limit = Math.min(query.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
   const [rows, total] = await prisma.$transaction([
     prisma.bug.findMany({ where, select, orderBy: { id: "asc" }, take: limit, skip: query.offset }),
@@ -369,6 +459,11 @@ export async function listBugs(viewerUserId: number, query: BugListQuery = {}) {
         : c === "component" ? row.component.name
         : c === "product" ? row.product.name
         : c === "keywords" ? keywordNames(row.keywords)
+        : cfDefs.has(c)
+          ? customFieldValue(
+              cfDefs.get(c)!,
+              (row.customValues ?? []).filter((v: CustomValueRow) => v.fieldId === cfDefs.get(c)!.id),
+            )
         : row[c],
       ]),
     ),
