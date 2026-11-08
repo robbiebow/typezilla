@@ -62,6 +62,8 @@ export async function runPreflight(args: {
   for (const [table, columns] of Object.entries(SOURCE_COLUMNS)) {
     const have = present.get(table);
     if (!have) {
+      // M3: `customfields` is optional (older Bugzilla releases hold no definitions; fall back to inference).
+      if (table === 'customfields') continue;
       failures.push({ code: 'MISSING_SOURCE_TABLE', table, message: `Source table ${table} is missing` });
       continue;
     }

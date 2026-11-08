@@ -6,6 +6,7 @@ import type { SourceReader } from './source/reader';
 import { writeAttachment } from './writers/attachments';
 import { bumpAutoIncrement } from './writers/autoIncrement';
 import { writeBugBatch } from './writers/bugs';
+import { planCustomFields, writeCustomFields } from './writers/customFields';
 import { writeFlags } from './writers/flags';
 import { writeRelations } from './writers/relations';
 import { writeSavedSearches } from './writers/savedSearches';
@@ -40,13 +41,21 @@ export async function runImport(args: {
 
   const report = new ReportBuilder({ dryRun: options.dryRun });
   for (const w of pre.warnings) report.warn({ code: w.code, entity: 'source', sourceId: 0, message: w.message });
-  await reportCfFields(source, report);
+  const custom = await planCustomFields(source, (w) => report.warn(w));
+  // CF_FIELD_IGNORED stays only for cf_* columns that are not imported (no metadata and no values).
+  for (const column of custom.unimported)
+    report.warn({
+      code: 'CF_FIELD_IGNORED', entity: 'bug', sourceId: 0,
+      message: `Custom field ${column} is not imported (no metadata and no readable values)`,
+    });
   const preflight = { failures: pre.failures, warnings: pre.warnings };
   const build = (): RunReport => ({ ...report.build(), preflight });
 
   if (options.dryRun) {
     for (const [table, entity] of Object.entries(DRY_RUN_TABLES))
       for await (const _row of source.readTable(table)) report.read(entity);
+    report.read('customfield', custom.definitions.length);
+    report.read('customFieldValue', custom.values.length);
     return build();
   }
 
@@ -86,6 +95,8 @@ export async function runImport(args: {
 
   await stage('groupControls', async () => writeGroupControls(ctx, { controls: await rows('group_control_map') }));
 
+  await stage('customFields', async () => writeCustomFields(ctx, custom.definitions));
+
   await stage('bugs', async () => {
     const byBug = (all: any[], key: string) => {
       const m = new Map<number, any[]>();
@@ -96,14 +107,19 @@ export async function runImport(args: {
     const cc = byBug(await rows('cc'), 'bug_id');
     const keywords = byBug(await rows('keywords'), 'bug_id');
     const activity = byBug(await rows('bugs_activity'), 'bug_id');
-    const lookups = { userEmail: userLookups.userEmail, fieldName: (id: number) => fields.get(id) };
+    const lookups = {
+      userEmail: userLookups.userEmail,
+      fieldName: (id: number) => fields.get(id),
+      importedCustomFields: new Set(custom.definitions.map((d) => d.name)),
+    };
 
     let batch: any[] = [];
     const flush = async () => {
       if (batch.length === 0) return;
       const of = (m: Map<number, any[]>) => batch.flatMap((b) => m.get(b.bug_id) ?? []);
       await writeBugBatch(ctx, {
-        bugs: batch, comments: of(comments), cc: of(cc), keywords: of(keywords), activity: of(activity), lookups,
+        bugs: batch, comments: of(comments), cc: of(cc), keywords: of(keywords), activity: of(activity),
+        customValues: custom.values, lookups,
       });
       batch = [];
     };
@@ -131,16 +147,4 @@ export async function runImport(args: {
   await stage('autoIncrement', () => bumpAutoIncrement({ prisma }));
 
   return build();
-}
-
-/** Warns once per `cf_*` column of bugs: custom fields are never imported. */
-async function reportCfFields(source: SourceReader, report: ReportBuilder): Promise<void> {
-  const { columns } = await source.inspectSchema();
-  for (const c of columns.filter((c) => c.table === 'bugs' && c.column.startsWith('cf_'))) {
-    const n = source.countNonNull ? await source.countNonNull('bugs', c.column) : undefined;
-    report.warn({
-      code: 'CF_FIELD_IGNORED', entity: 'bug', sourceId: 0,
-      message: `Custom field ${c.column} is not imported${n === undefined ? '' : ` (${n} non-null value${n === 1 ? '' : 's'})`}`,
-    });
-  }
 }

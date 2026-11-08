@@ -2,6 +2,7 @@ import { foldEmail } from '../transform/email';
 import { mapActivity, type ActivityRow } from '../transform/activity';
 import { mapBug, type BugRow } from '../transform/bug';
 import { mapComment, type CommentRow } from '../transform/comment';
+import type { CustomValuePlan } from './customFields';
 import { loadMap, type WriterContext } from './context';
 
 export interface BugBatchInput {
@@ -10,7 +11,13 @@ export interface BugBatchInput {
   cc: { bug_id: number; who: number }[];
   keywords: { bug_id: number; keywordid: number }[];
   activity: ActivityRow[];
-  lookups: { userEmail(id: number): string | null; fieldName(id: number): string | undefined };
+  /** M3: typed custom-field values (planCustomFields), written in the batch transaction. */
+  customValues?: CustomValuePlan[];
+  lookups: {
+    userEmail(id: number): string | null;
+    fieldName(id: number): string | undefined;
+    importedCustomFields?: ReadonlySet<string>;
+  };
 }
 
 export async function writeBugBatch(
@@ -57,6 +64,8 @@ export async function writeBugBatch(
     .filter((k): k is { bugId: number; keywordId: number } => k.keywordId !== undefined);
   const activity = input.activity.filter((a) => ids.has(a.bug_id)).map((a) => mapActivity(a, input.lookups, warn));
 
+  const customValues = await buildCustomValues(prisma, input.customValues ?? [], ids);
+
   await prisma.$transaction(
     async (tx) => {
       await tx.bug.createMany({ data: bugs as never });
@@ -68,6 +77,7 @@ export async function writeBugBatch(
       await tx.bugActivity.createMany({
         data: activity.map((a) => ({ ...a, actorEmail: a.actorEmail as string })),
       });
+      await tx.bugCustomValue.createMany({ data: customValues });
       await tx.importMap.createMany({
         data: [
           ...bugs.map((b) => ({ entity: 'bug', sourceId: b.id, targetId: b.id })),
@@ -83,5 +93,35 @@ export async function writeBugBatch(
   report.written('cc', ccs.size);
   report.written('bugKeyword', bugKeywords.length);
   report.written('activity', activity.length);
+  report.written('customFieldValue', customValues.length);
   return { written: bugs.length, skipped };
+}
+
+/** Maps planned custom-field values to typed BugCustomValue rows for the bugs in the batch. */
+async function buildCustomValues(
+  prisma: WriterContext['prisma'],
+  planned: CustomValuePlan[],
+  ids: Set<number>,
+): Promise<{ bugId: number; fieldId: number; value?: string; valueText?: string; valueDate?: Date; optionId?: number }[]> {
+  const wanted = planned.filter((v) => ids.has(v.bugId));
+  if (wanted.length === 0) return [];
+  const fields = await prisma.customField.findMany({
+    where: { name: { in: [...new Set(wanted.map((v) => v.field))] } },
+    include: { options: true },
+  });
+  const byName = new Map(fields.map((f) => [f.name, f]));
+  const rows: { bugId: number; fieldId: number; value?: string; valueText?: string; valueDate?: Date; optionId?: number }[] = [];
+  for (const v of wanted) {
+    const field = byName.get(v.field);
+    if (!field) continue;
+    const row = { bugId: v.bugId, fieldId: field.id };
+    if (field.type === 'TEXT') rows.push({ ...row, valueText: v.value });
+    else if (field.type === 'BOOLEAN') rows.push({ ...row, value: v.value });
+    else if (field.type === 'DATE') rows.push({ ...row, valueDate: new Date(`${v.value}T00:00:00.000Z`) });
+    else {
+      const option = field.options.find((o) => o.value === v.value);
+      if (option) rows.push({ ...row, optionId: option.id });
+    }
+  }
+  return rows;
 }

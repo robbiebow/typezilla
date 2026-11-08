@@ -32,6 +32,7 @@ export function findForbiddenImports(raw: string): string[] {
   for (const { spec, clause } of specifiers(source)) {
     if (/(^|\/)notifications(\/|$)/.test(spec)) hits.push(`mail: ${spec}`);
     else if (/repositories\/bugRepository(\.[jt]s)?$/.test(spec)) hits.push(`bugRepository: ${spec}`);
+    else if (/repositories\/customFieldRepository(\.[jt]s)?$/.test(spec)) hits.push(`customFieldRepository: ${spec}`);
     else if (/^@bugzilla\/shared\/(src\/)?workflow/.test(spec)) hits.push(`workflow: ${spec}`);
     else if (spec === '@bugzilla/shared' && WORKFLOW_VALIDATORS.some((n) => new RegExp(`\\b${n}\\b`).test(clause)))
       hits.push(`workflow validator from ${spec}`);

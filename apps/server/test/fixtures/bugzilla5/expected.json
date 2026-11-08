@@ -130,7 +130,7 @@
       "bugId": 3,
       "createdAt": "2020-06-17T19:35:00.000Z",
       "field": "attachment.isobsolete",
-      "id": 6,
+      "id": 7,
       "newValue": "1",
       "oldValue": "0"
     },
@@ -157,10 +157,20 @@
     {
       "actorEmail": "alice@example.com",
       "attachId": null,
+      "bugId": 1,
+      "createdAt": "2020-06-15T19:43:00.000Z",
+      "field": "cf_team",
+      "id": 4,
+      "newValue": "B",
+      "oldValue": "A"
+    },
+    {
+      "actorEmail": "alice@example.com",
+      "attachId": null,
       "bugId": 3,
       "createdAt": "2020-06-17T19:05:00.000Z",
       "field": "assigneeEmail",
-      "id": 4,
+      "id": 5,
       "newValue": "bob@example.com",
       "oldValue": "alice@example.com"
     },
@@ -170,7 +180,7 @@
       "bugId": 3,
       "createdAt": "2020-06-17T19:06:00.000Z",
       "field": "cc",
-      "id": 5,
+      "id": 6,
       "newValue": "dave@example.com",
       "oldValue": null
     },
@@ -249,7 +259,97 @@
       "text": "description of bug 4"
     }
   ],
-  "BugCustomValue": [],
+  "BugCustomValue": [
+    {
+      "bugId": 1,
+      "fieldId": 1,
+      "id": 1,
+      "optionId": null,
+      "value": null,
+      "valueDate": null,
+      "valueText": "note for bug one"
+    },
+    {
+      "bugId": 1,
+      "fieldId": 2,
+      "id": 2,
+      "optionId": 3,
+      "value": null,
+      "valueDate": null,
+      "valueText": null
+    },
+    {
+      "bugId": 1,
+      "fieldId": 3,
+      "id": 3,
+      "optionId": 4,
+      "value": null,
+      "valueDate": null,
+      "valueText": null
+    },
+    {
+      "bugId": 1,
+      "fieldId": 3,
+      "id": 4,
+      "optionId": 5,
+      "value": null,
+      "valueDate": null,
+      "valueText": null
+    },
+    {
+      "bugId": 1,
+      "fieldId": 6,
+      "id": 5,
+      "optionId": null,
+      "value": null,
+      "valueDate": null,
+      "valueText": "bar"
+    },
+    {
+      "bugId": 2,
+      "fieldId": 5,
+      "id": 6,
+      "optionId": null,
+      "value": "1",
+      "valueDate": null,
+      "valueText": null
+    },
+    {
+      "bugId": 3,
+      "fieldId": 1,
+      "id": 7,
+      "optionId": null,
+      "value": null,
+      "valueDate": null,
+      "valueText": "text three"
+    },
+    {
+      "bugId": 3,
+      "fieldId": 2,
+      "id": 8,
+      "optionId": 1,
+      "value": null,
+      "valueDate": null,
+      "valueText": null
+    },
+    {
+      "bugId": 3,
+      "fieldId": 4,
+      "id": 9,
+      "optionId": null,
+      "value": null,
+      "valueText": null
+    },
+    {
+      "bugId": 3,
+      "fieldId": 5,
+      "id": 10,
+      "optionId": null,
+      "value": "0",
+      "valueDate": null,
+      "valueText": null
+    }
+  ],
   "BugDependency": [
     {
       "blockerId": 1,
@@ -300,8 +400,105 @@
       "id": 1
     }
   ],
-  "CustomField": [],
-  "CustomFieldOption": [],
+  "CustomField": [
+    {
+      "description": "Free text note",
+      "id": 1,
+      "isActive": 1,
+      "isRequired": 0,
+      "label": "Free text note",
+      "name": "cf_text",
+      "sortkey": 1,
+      "type": "TEXT"
+    },
+    {
+      "description": "Teams involved",
+      "id": 3,
+      "isActive": 1,
+      "isRequired": 0,
+      "label": "Teams involved",
+      "name": "cf_multi",
+      "sortkey": 3,
+      "type": "MULTI_SELECT"
+    },
+    {
+      "description": null,
+      "id": 2,
+      "isActive": 1,
+      "isRequired": 0,
+      "label": "cf_team",
+      "name": "cf_team",
+      "sortkey": 2,
+      "type": "SELECT"
+    },
+    {
+      "description": null,
+      "id": 4,
+      "isActive": 1,
+      "isRequired": 0,
+      "label": "cf_date",
+      "name": "cf_date",
+      "sortkey": 4,
+      "type": "DATE"
+    },
+    {
+      "description": null,
+      "id": 5,
+      "isActive": 1,
+      "isRequired": 0,
+      "label": "cf_bool",
+      "name": "cf_bool",
+      "sortkey": 0,
+      "type": "BOOLEAN"
+    },
+    {
+      "description": null,
+      "id": 6,
+      "isActive": 1,
+      "isRequired": 0,
+      "label": "cf_foo",
+      "name": "cf_foo",
+      "sortkey": 0,
+      "type": "TEXT"
+    }
+  ],
+  "CustomFieldOption": [
+    {
+      "fieldId": 2,
+      "id": 1,
+      "isActive": 1,
+      "sortkey": 0,
+      "value": "A"
+    },
+    {
+      "fieldId": 2,
+      "id": 2,
+      "isActive": 1,
+      "sortkey": 1,
+      "value": "B"
+    },
+    {
+      "fieldId": 2,
+      "id": 3,
+      "isActive": 1,
+      "sortkey": 2,
+      "value": "C"
+    },
+    {
+      "fieldId": 3,
+      "id": 4,
+      "isActive": 1,
+      "sortkey": 0,
+      "value": "X"
+    },
+    {
+      "fieldId": 3,
+      "id": 5,
+      "isActive": 1,
+      "sortkey": 1,
+      "value": "Y"
+    }
+  ],
   "CustomFieldProduct": [],
   "EmailPreference": [],
   "Flag": [
@@ -473,6 +670,36 @@
       "entity": "component",
       "sourceId": 2,
       "targetId": 2
+    },
+    {
+      "entity": "customfield",
+      "sourceId": -1,
+      "targetId": 5
+    },
+    {
+      "entity": "customfield",
+      "sourceId": -2,
+      "targetId": 6
+    },
+    {
+      "entity": "customfield",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "customfield",
+      "sourceId": 2,
+      "targetId": 2
+    },
+    {
+      "entity": "customfield",
+      "sourceId": 3,
+      "targetId": 3
+    },
+    {
+      "entity": "customfield",
+      "sourceId": 4,
+      "targetId": 4
     },
     {
       "entity": "flag",

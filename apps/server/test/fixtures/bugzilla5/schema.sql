@@ -92,7 +92,41 @@ CREATE TABLE bugs (
   alias VARCHAR(40) NULL,
   creation_ts DATETIME NULL,
   delta_ts DATETIME NOT NULL,
-  cf_foo VARCHAR(255) NULL
+  cf_foo VARCHAR(255) NULL,
+  cf_text VARCHAR(255) NULL,
+  cf_team VARCHAR(255) NULL,
+  cf_date DATE NULL,
+  cf_bool TINYINT NULL
+) ENGINE=InnoDB;
+
+-- Bugzilla 5 custom field definitions (subset of the real column set).
+CREATE TABLE customfields (
+  id INT NOT NULL PRIMARY KEY,
+  name VARCHAR(64) NOT NULL,
+  type INT NOT NULL,
+  description VARCHAR(255) NULL,
+  sortkey INT NOT NULL DEFAULT 0,
+  mandatory TINYINT NOT NULL DEFAULT 0
+) ENGINE=InnoDB;
+
+-- Value tables: single-select cf_team and multi-select cf_multi (Bugzilla names them after the field).
+CREATE TABLE cf_team (
+  id INT NOT NULL PRIMARY KEY,
+  value VARCHAR(100) NOT NULL,
+  sortkey INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB;
+
+CREATE TABLE cf_multi (
+  id INT NOT NULL PRIMARY KEY,
+  value VARCHAR(100) NOT NULL,
+  sortkey INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB;
+
+-- Multi-select map table (Bugzilla: one row per chosen value).
+CREATE TABLE bugs_cf_multi (
+  bug_id INT NOT NULL,
+  value_id INT NOT NULL,
+  PRIMARY KEY (bug_id, value_id)
 ) ENGINE=InnoDB;
 CREATE TABLE longdescs (
   comment_id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
