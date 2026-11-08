@@ -30,6 +30,7 @@ export const createBugSchema = z.object({
   alias: alias.nullable().optional(),
   whiteboard: z.string().max(255).optional(),
   keywords: z.array(token('Keyword')).optional(),
+  customFields: z.record(z.string(), z.unknown()).optional(),
   deadline: isoDate.nullable().optional(),
   assigneeEmail: z.string().email().nullable().optional(),
   qaContactEmail: z.string().email().nullable().optional(),

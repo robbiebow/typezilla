@@ -375,6 +375,9 @@ model BugCustomValue {
   field     CustomField        @relation(fields: [fieldId], references: [id], onDelete: Restrict)
   option    CustomFieldOption? @relation(fields: [optionId], references: [id], onDelete: Restrict)
 
+  // One row per chosen option; single-valued rows (optionId NULL) are not covered,
+  // so their uniqueness is enforced in the repository (MySQL treats NULLs as distinct).
+  @@unique([bugId, fieldId, optionId])
   // Listed first so the fieldId FK check uses it (entries never contain a NULL suffix).
   @@index([fieldId, bugId])
   @@index([fieldId, value])

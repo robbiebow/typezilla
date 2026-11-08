@@ -382,6 +382,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "minimum": -9007199254740991,
                     "type": "integer",
                   },
+                  "customFields": {
+                    "additionalProperties": {},
+                    "type": "object",
+                  },
                   "deadline": {
                     "nullable": true,
                     "type": "string",
@@ -2542,25 +2546,33 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "items": {
                         "properties": {
                           "field": {
-                            "enum": [
-                              "summary",
-                              "status",
-                              "priority",
-                              "severity",
-                              "assignee",
-                              "product",
-                              "component",
-                              "resolution",
-                              "assigned_to",
-                              "qa_contact",
-                              "alias",
-                              "whiteboard",
-                              "target_milestone",
-                              "keywords",
-                              "everconfirmed",
-                              "deadline",
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "summary",
+                                  "status",
+                                  "priority",
+                                  "severity",
+                                  "assignee",
+                                  "product",
+                                  "component",
+                                  "resolution",
+                                  "assigned_to",
+                                  "qa_contact",
+                                  "alias",
+                                  "whiteboard",
+                                  "target_milestone",
+                                  "keywords",
+                                  "everconfirmed",
+                                  "deadline",
+                                ],
+                                "type": "string",
+                              },
+                              {
+                                "pattern": "^cf_[a-z0-9_]{1,60}$",
+                                "type": "string",
+                              },
                             ],
-                            "type": "string",
                           },
                           "operator": {
                             "enum": [
@@ -2568,6 +2580,8 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                               "equals",
                               "notEquals",
                               "startsWith",
+                              "lessThan",
+                              "greaterThan",
                               "isEmpty",
                               "isNotEmpty",
                             ],
