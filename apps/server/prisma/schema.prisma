@@ -23,6 +23,7 @@ model Product {
   milestones       Milestone[]
   bugs             Bug[]
   groupControls    ProductGroupControl[]
+  customFields     CustomFieldProduct[]
 }
 
 model Component {
@@ -103,6 +104,7 @@ model Bug {
   everconfirmed     Boolean    @default(false)
   targetMilestone   Milestone? @relation(fields: [targetMilestoneId], references: [id])
   keywords          BugKeyword[]
+  customValues      BugCustomValue[]
 }
 
 model Keyword {
@@ -315,4 +317,68 @@ model ImportMap {
   targetId Int
 
   @@id([entity, sourceId])
+}
+
+enum CustomFieldType {
+  TEXT
+  SELECT
+  MULTI_SELECT
+  DATE
+  BOOLEAN
+}
+
+model CustomField {
+  id          Int               @id @default(autoincrement())
+  name        String            @unique @db.VarChar(64)
+  label       String            @db.VarChar(100)
+  description String?           @db.VarChar(255)
+  type        CustomFieldType
+  sortkey     Int               @default(0)
+  isRequired  Boolean           @default(false)
+  isActive    Boolean           @default(true)
+  createdAt   DateTime          @default(now()) @db.DateTime(3)
+  options     CustomFieldOption[]
+  products    CustomFieldProduct[]
+  values      BugCustomValue[]
+}
+
+model CustomFieldOption {
+  id       Int              @id @default(autoincrement())
+  fieldId  Int
+  value    String           @db.VarChar(100)
+  sortkey  Int              @default(0)
+  isActive Boolean          @default(true)
+  field    CustomField      @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  values   BugCustomValue[]
+
+  @@unique([fieldId, value])
+}
+
+model CustomFieldProduct {
+  fieldId   Int
+  productId Int
+  field     CustomField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  product   Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([fieldId, productId])
+}
+
+model BugCustomValue {
+  id        Int                @id @default(autoincrement())
+  bugId     Int
+  fieldId   Int
+  value     String?            @db.VarChar(255)
+  valueText String?            @db.Text
+  valueDate DateTime?          @db.Date
+  optionId  Int?
+  bug       Bug                @relation(fields: [bugId], references: [id], onDelete: Cascade)
+  field     CustomField        @relation(fields: [fieldId], references: [id], onDelete: Restrict)
+  option    CustomFieldOption? @relation(fields: [optionId], references: [id], onDelete: Restrict)
+
+  // Listed first so the fieldId FK check uses it (entries never contain a NULL suffix).
+  @@index([fieldId, bugId])
+  @@index([fieldId, value])
+  @@index([fieldId, valueDate])
+  @@index([fieldId, optionId])
+  @@index([bugId, fieldId])
 }

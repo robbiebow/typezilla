@@ -12,3 +12,4 @@ export * from './search';
 export * from './schemas/notification';
 export * from './schemas/pagination';
 export * from './schemas/product';
+export * from './schemas/customFields';

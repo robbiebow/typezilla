@@ -3,6 +3,7 @@ import {
   booleanChartSchema,
   createBugSchema,
   createFlagTypeSchema,
+  customFieldInputSchema,
   editCommentSchema,
   NOTIFICATION_EVENTS,
   type NotificationEvent,
@@ -39,6 +40,16 @@ import {
   runSavedSearch,
 } from '../repositories/savedSearchRepository';
 import { createKeyword, listKeywords, removeKeyword } from '../repositories/keywordRepository';
+import {
+  addCustomFieldOption,
+  createCustomField,
+  listApplicableCustomFields,
+  listCustomFields,
+  removeCustomField,
+  removeCustomFieldOption,
+  updateCustomField,
+  updateCustomFieldOption,
+} from '../repositories/customFieldRepository';
 import { HIDDEN, requireAdmin } from './adminGuard';
 import { addWatch, getWatching, removeWatch } from '../repositories/watchUserRepository';
 import {
@@ -59,6 +70,7 @@ import {
 
 const id = z.string().regex(/^\d+$/, 'id must be a positive integer').transform(Number);
 const idParams = z.object({ id });
+const optionIdParams = z.object({ id, optionId: id });
 /** Numeric strings are bug ids; anything else is an alias. */
 const idOrAliasParams = z.object({
   id: z.string().min(1).transform((v) => (/^\d+$/.test(v) ? Number(v) : v)),
@@ -95,6 +107,9 @@ const addCommentBody = z.object({
   text: z.string().min(1),
   isPrivate: z.boolean().optional(),
 });
+
+/** Admin custom-field create body (M3); the repository re-validates and owns the errors. */
+const customFieldBody = customFieldInputSchema;
 
 const setFlagBody = setFlagSchema.omit({ requesteeEmail: true }).extend({
   attachmentId: z.number().int().nullable().optional(),
@@ -411,6 +426,65 @@ export async function restRoutes(fastify: FastifyInstance) {
   app.delete('/rest/keyword/:id', HIDDEN, async (request, reply) => {
     await requireAdmin(user(request).id);
     await removeKeyword(idParams.parse(request.params).id);
+    return reply.code(204).send();
+  });
+
+  app.get('/rest/field/custom', HIDDEN, async (request) => {
+    await requireAdmin(user(request).id);
+    const includeInactive = (request.query as { includeInactive?: string }).includeInactive === '1';
+    const data = await listCustomFields({ includeInactive });
+    return { data, total: data.length };
+  });
+
+  app.post('/rest/field/custom', HIDDEN, async (request, reply) => {
+    await requireAdmin(user(request).id);
+    return reply.code(201).send(await createCustomField(customFieldBody.parse(request.body)));
+  });
+
+  app.get('/rest/field/custom/applicable', HIDDEN, async (request) => {
+    const { productId } = z
+      .object({ productId: z.coerce.number().int() })
+      .parse(request.query);
+    const data = await listApplicableCustomFields(productId);
+    return { data, total: data.length };
+  });
+
+  app.put('/rest/field/custom/:id', HIDDEN, async (request, reply) => {
+    await requireAdmin(user(request).id);
+    return reply.send(
+      await updateCustomField(idParams.parse(request.params).id, request.body as Parameters<typeof updateCustomField>[1]),
+    );
+  });
+
+  app.delete('/rest/field/custom/:id', HIDDEN, async (request, reply) => {
+    await requireAdmin(user(request).id);
+    await removeCustomField(idParams.parse(request.params).id);
+    return reply.code(204).send();
+  });
+
+  app.post('/rest/field/custom/:id/option', HIDDEN, async (request, reply) => {
+    await requireAdmin(user(request).id);
+    return reply.code(201).send(
+      await addCustomFieldOption(idParams.parse(request.params).id, request.body as { value: string; sortkey?: number }),
+    );
+  });
+
+  app.put('/rest/field/custom/:id/option/:optionId', HIDDEN, async (request, reply) => {
+    await requireAdmin(user(request).id);
+    const params = optionIdParams.parse(request.params);
+    return reply.send(
+      await updateCustomFieldOption(
+        params.id,
+        params.optionId,
+        request.body as { value?: string; sortkey?: number; isActive?: boolean },
+      ),
+    );
+  });
+
+  app.delete('/rest/field/custom/:id/option/:optionId', HIDDEN, async (request, reply) => {
+    await requireAdmin(user(request).id);
+    const params = optionIdParams.parse(request.params);
+    await removeCustomFieldOption(params.id, params.optionId);
     return reply.code(204).send();
   });
 
