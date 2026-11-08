@@ -10,7 +10,8 @@ import {
 } from '@bugzilla/shared';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { api, apiAuthed, currentUser, errorMessage, SESSION_COOKIE } from './api';
+import { api, apiAuthed, applicableCustomFields, currentUser, errorMessage, SESSION_COOKIE } from './api';
+import { customFieldsFromForm } from './customFields';
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? '');
 const fail = (path: string, message: string): never =>
@@ -45,15 +46,17 @@ export async function registerAction(form: FormData) {
 export async function createBugAction(form: FormData) {
   const user = await currentUser();
   if (!user) redirect('/login');
+  const productId = Number(field(form, 'productId'));
   const input = createBugSchema.safeParse({
     summary: field(form, 'summary'),
     description: field(form, 'description') || undefined,
-    productId: Number(field(form, 'productId')),
+    productId,
     componentId: Number(field(form, 'componentId')),
     versionId: Number(field(form, 'versionId')),
     reporterEmail: user!.email,
     alias: field(form, 'alias').trim() || undefined,
     keywords: field(form, 'keywords').split(',').map((k) => k.trim()).filter(Boolean),
+    customFields: customFieldsFromForm(form, await applicableCustomFields(productId)),
   });
   if (!input.success) fail('/bugs/new', 'Fill in product, component, version and summary');
   const res = await apiAuthed('/rest/bug', { method: 'POST', json: input.data });
@@ -180,13 +183,14 @@ export async function toggleObsoleteAction(bugId: number, attachmentId: number, 
   redirect(`/bugs/${bugId}`);
 }
 
-export async function updateBugAction(bugId: number, form: FormData) {
+export async function updateBugAction(bugId: number, productId: number, form: FormData) {
   const milestone = field(form, 'targetMilestoneId');
   const json = {
     assigneeEmail: field(form, 'assigneeEmail').trim() || null,
     qaContactEmail: field(form, 'qaContactEmail').trim() || null,
     whiteboard: field(form, 'whiteboard') || null,
     targetMilestoneId: milestone ? Number(milestone) : null,
+    customFields: customFieldsFromForm(form, await applicableCustomFields(productId)),
   };
   const res = await apiAuthed(`/rest/bug/${bugId}`, { method: 'PUT', json });
   if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
@@ -199,4 +203,38 @@ export async function createKeywordAction(form: FormData) {
   const res = await apiAuthed('/rest/keyword', { method: 'POST', json: { name } });
   if (!res.ok) fail('/admin/keywords', errorMessage(res));
   redirect('/admin/keywords');
+}
+
+export async function createCustomFieldAction(form: FormData) {
+  const name = field(form, 'name').trim();
+  const label = field(form, 'label').trim();
+  const type = field(form, 'type');
+  if (!name || !label) fail('/admin/custom-fields', 'Name and label are required');
+  const productIds = form
+    .getAll('productIds')
+    .map((v) => Number(v))
+    .filter((n) => Number.isInteger(n) && n > 0);
+  const json: Record<string, unknown> = {
+    name,
+    label,
+    type,
+    isRequired: form.get('isRequired') === 'on',
+    productIds,
+  };
+  if (type === 'SELECT' || type === 'MULTI_SELECT') {
+    json.options = field(form, 'options')
+      .split(',')
+      .map((v) => v.trim())
+      .filter(Boolean)
+      .map((value) => ({ value }));
+  }
+  const res = await apiAuthed('/rest/field/custom', { method: 'POST', json });
+  if (!res.ok) fail('/admin/custom-fields', errorMessage(res));
+  redirect('/admin/custom-fields');
+}
+
+export async function setCustomFieldActiveAction(id: number, isActive: boolean) {
+  const res = await apiAuthed(`/rest/field/custom/${id}`, { method: 'PUT', json: { isActive } });
+  if (!res.ok) fail('/admin/custom-fields', errorMessage(res));
+  redirect('/admin/custom-fields');
 }

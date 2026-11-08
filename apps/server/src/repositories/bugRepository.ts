@@ -366,6 +366,16 @@ export async function withKeywords<T extends { id: number }>(bug: T) {
   return { ...bug, keywords: keywordNames(rows) };
 }
 
+/** Adds the custom-field values in the same shape getBug produces (for API responses). */
+export async function withCustomFields<T extends { id: number; productId: number }>(bug: T) {
+  const rows: CustomValueRow[] = await prisma.bugCustomValue.findMany({
+    where: { bugId: bug.id },
+    include: { option: { select: { value: true } } },
+    orderBy: { id: "asc" },
+  });
+  return { ...bug, customFields: customFieldValues(await loadDefinitions(), bug.productId, rows) };
+}
+
 function keywordNames(rows: { keyword: { name: string } }[]): string[] {
   return rows.map((r) => r.keyword.name).sort();
 }

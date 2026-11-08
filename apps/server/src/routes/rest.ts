@@ -26,7 +26,15 @@ import {
   markObsolete,
   unmarkObsolete,
 } from '../repositories/attachmentRepository';
-import { createBug, getBug, listActivity, listBugs, updateBug, withKeywords } from '../repositories/bugRepository';
+import {
+  createBug,
+  getBug,
+  listActivity,
+  listBugs,
+  updateBug,
+  withCustomFields,
+  withKeywords,
+} from '../repositories/bugRepository';
 import { addComment, editComment, listComments } from '../repositories/commentRepository';
 import { clearFlag, createFlagType, listFlags, listFlagTypes, setFlag } from '../repositories/flagRepository';
 import { prisma } from '../db';
@@ -101,6 +109,7 @@ const updateBugBody = z.object({
   targetMilestoneId: z.number().int().nullable().optional(),
   deadline: createBugSchema.shape.deadline,
   keywords: createBugSchema.shape.keywords,
+  customFields: createBugSchema.shape.customFields,
 });
 
 const addCommentBody = z.object({
@@ -159,7 +168,9 @@ export async function restRoutes(fastify: FastifyInstance) {
   );
 
   app.post('/rest/bug', { schema: { tags: ['bugs'], body: createBugSchema, response: { 201: bugSchema } } }, async (request, reply) =>
-    reply.code(201).send(await withKeywords(await createBug(request.body, user(request).id))),
+    reply.code(201).send(
+      await withCustomFields(await withKeywords(await createBug(request.body, user(request).id))),
+    ),
   );
 
   app.put(
@@ -167,8 +178,10 @@ export async function restRoutes(fastify: FastifyInstance) {
     { schema: { tags: ['bugs'], params: idParams, body: updateBugBody, response: { 200: bugSchema } } },
     async (request) => {
       const u = user(request);
-      return withKeywords(
-        await updateBug(request.params.id, request.body as Parameters<typeof updateBug>[1], u.email, u.id),
+      return withCustomFields(
+        await withKeywords(
+          await updateBug(request.params.id, request.body as Parameters<typeof updateBug>[1], u.email, u.id),
+        ),
       );
     },
   );

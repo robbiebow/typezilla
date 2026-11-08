@@ -154,6 +154,34 @@ pnpm --filter @bugzilla/server import --source mysql://user@localhost/bz_scratch
 | Notifications | nodemailer-based bugmail with per-event preferences, own-change suppression, and user watches |
 | REST API | Bugzilla-style error envelope `{ error, code, message }`, pagination, rate limiting, OpenAPI spec via `@fastify/swagger` |
 
+## Custom fields
+
+Admins define per-bug custom fields on `GET/POST/PUT/DELETE /rest/field/custom` (admin-only)
+with five types: **text**, **select**, **multi-select**, **date**, and **boolean**. Fields are
+optionally scoped to specific products (no scope rows = global), have a sort key, a required
+flag, and can be deactivated — deactivation hides a field from forms and writes but keeps its
+stored values, history, and searchability.
+
+Semantics worth knowing:
+
+- **Required is enforced at create time only** (for applicable, active fields). Making a field
+  required later does not backfill or block edits of existing bugs — an old bug stays valid until
+  someone edits that field.
+- **Search** works by the field's `cf_` name in boolean charts (`cf_team`, `cf_due`), including
+  `equals`, `contains` (text), `isEmpty`/`isNotEmpty`, and `lessThan`/`greaterThan` on dates.
+  `cf_*` names are also selectable bug-list columns.
+- Every change writes an audit row (field name = the `cf_` name) and sends `FIELD_CHANGE` bugmail.
+
+### Importing custom fields
+
+The Bugzilla importer maps `cf_*` columns automatically: definitions come from the source
+`customfields` table when present, otherwise they are **inferred** from the data — all-date
+samples become date fields, `0`/`1` columns become booleans, everything else becomes text.
+Inference never produces a select. Select and multi-select options come from the field's value
+table plus any distinct values found in the bugs (reported as `CF_OPTION_ADDED`); unsupported
+Bugzilla types are downgraded to text (`CF_TYPE_DOWNGRADED`), and unreadable columns keep the
+`CF_FIELD_IGNORED` warning.
+
 ## Architecture decisions
 
 - **MySQL only.** All database interactions go through Prisma with named migrations. `db push` is never used.

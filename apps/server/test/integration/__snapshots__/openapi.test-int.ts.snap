@@ -313,6 +313,11 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "items": {
                         "additionalProperties": {},
                         "properties": {
+                          "customFields": {
+                            "additionalProperties": {},
+                            "nullable": true,
+                            "type": "object",
+                          },
                           "id": {
                             "maximum": 9007199254740991,
                             "minimum": -9007199254740991,
@@ -485,6 +490,11 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "format": "date-time",
                       "type": "string",
                     },
+                    "customFields": {
+                      "additionalProperties": {},
+                      "nullable": true,
+                      "type": "object",
+                    },
                     "deadline": {
                       "format": "date-time",
                       "nullable": true,
@@ -588,6 +598,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "deadline",
                     "everconfirmed",
                     "keywords",
+                    "customFields",
                     "createdAt",
                     "updatedAt",
                   ],
@@ -640,6 +651,11 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "format": "date-time",
                       "type": "string",
                     },
+                    "customFields": {
+                      "additionalProperties": {},
+                      "nullable": true,
+                      "type": "object",
+                    },
                     "deadline": {
                       "format": "date-time",
                       "nullable": true,
@@ -743,6 +759,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "deadline",
                     "everconfirmed",
                     "keywords",
+                    "customFields",
                     "createdAt",
                     "updatedAt",
                   ],
@@ -785,6 +802,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "nullable": true,
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
                     "type": "string",
+                  },
+                  "customFields": {
+                    "additionalProperties": {},
+                    "type": "object",
                   },
                   "deadline": {
                     "nullable": true,
@@ -886,6 +907,11 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "format": "date-time",
                       "type": "string",
                     },
+                    "customFields": {
+                      "additionalProperties": {},
+                      "nullable": true,
+                      "type": "object",
+                    },
                     "deadline": {
                       "format": "date-time",
                       "nullable": true,
@@ -989,6 +1015,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "deadline",
                     "everconfirmed",
                     "keywords",
+                    "customFields",
                     "createdAt",
                     "updatedAt",
                   ],
@@ -2749,6 +2776,11 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "items": {
                         "additionalProperties": {},
                         "properties": {
+                          "customFields": {
+                            "additionalProperties": {},
+                            "nullable": true,
+                            "type": "object",
+                          },
                           "id": {
                             "maximum": 9007199254740991,
                             "minimum": -9007199254740991,

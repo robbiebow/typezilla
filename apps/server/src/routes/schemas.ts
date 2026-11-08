@@ -40,12 +40,18 @@ export const bugSchema = z.object({
   deadline: isoDate.nullable(),
   everconfirmed: z.boolean(),
   keywords: z.array(z.string()),
+  customFields: z.record(z.string(), z.unknown()).nullable(),
   createdAt: isoDate,
   updatedAt: isoDate,
 });
 
-/** Variable-column bug rows returned by listBugs. id is always present. */
-export const bugRowSchema = z.object({ id: z.number().int() }).passthrough();
+/**
+ * Variable-column bug rows returned by listBugs. id is always present.
+ * `customFields` is optional here: rows carry flat `cf_*` column keys instead.
+ */
+export const bugRowSchema = z
+  .object({ id: z.number().int(), customFields: z.record(z.string(), z.unknown()).nullable().optional() })
+  .passthrough();
 
 // ── Comment ──────────────────────────────────────────────────────────────────
 
