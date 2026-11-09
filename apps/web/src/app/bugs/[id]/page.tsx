@@ -11,7 +11,7 @@ import {
   toggleObsoleteAction,
 } from '../../../lib/actions';
 import { apiAuthed, applicableCustomFields, currentUser, errorMessage, type Page } from '../../../lib/api';
-import { customFieldDisplay, type CustomFieldDef } from '../../../lib/customFields';
+import { customFieldDisplay } from '../../../lib/customFields';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { CustomFieldInputs } from '../customFieldInputs';
 import { ErrorAlert } from '../../ErrorAlert';
@@ -61,7 +61,7 @@ export default async function BugPage({
   if (!bugRes.ok) return <p className="error">{errorMessage(bugRes)}</p>;
   const bug = bugRes.body;
   const id = bug.id;
-  const [comments, attachments, flags, depsRes, ccRes, historyRes, productsRes, fieldsRes] = await Promise.all([
+  const [comments, attachments, flags, depsRes, ccRes, historyRes, productsRes, customFieldDefs] = await Promise.all([
     apiAuthed<Page<Comment>>(`/rest/bug/${id}/comment`),
     apiAuthed<Page<Attachment>>(`/rest/bug/${id}/attachment`),
     apiAuthed<Page<Flag>>(`/rest/bug/${id}/flag`),
@@ -69,9 +69,8 @@ export default async function BugPage({
     apiAuthed<{ data: string[] }>(`/rest/bug/${id}/cc`),
     apiAuthed<Page<Activity>>(`/rest/bug/${id}/history`),
     apiAuthed<Page<ProductWithMilestones>>('/rest/product'),
-    apiAuthed<Page<CustomFieldDef>>(`/rest/field/custom/applicable?productId=${bug.productId}`),
+    applicableCustomFields(bug.productId),
   ]);
-  const customFieldDefs = fieldsRes.ok ? fieldsRes.body.data : [];
   const customFieldLabels = Object.fromEntries(customFieldDefs.map((f) => [f.name, f.label]));
   const setCustomFields = Object.entries(bug.customFields ?? {}).filter(
     ([, v]) => v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0),

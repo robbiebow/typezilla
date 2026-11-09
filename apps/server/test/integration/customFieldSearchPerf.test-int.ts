@@ -1,16 +1,20 @@
 /**
  * M3 Wave B task 16 (integration, performance). Contract for the builder: with a pragmatic dataset
- * (BUG_COUNT bugs x 3 fields — the brief's 20k scaled down to keep the suite fast; the budget below
- * is recorded for this size), a `cf_* equals` and a `cf_* isEmpty` search stay within BUDGET_MS,
- * and `EXPLAIN` shows MySQL using a composite (fieldId, value) index for the value lookup (the
- * per-field EAV subquery must not degrade to a full scan of BugCustomValue).
+ * (BUG_COUNT bugs x 3 fields), a `cf_* equals` and a `cf_* isEmpty` search stay within BUDGET_MS,
+ * and `EXPLAIN` shows MySQL using a composite (fieldId-leading) index for the per-field value
+ * lookup (the EAV subquery must not degrade to a full scan of BugCustomValue).
  *
- * If the EXPLAIN assertion proves brittle across MySQL versions, it may be reduced to the timing
- * budget only — the timing is the enforced behavior; note any change here.
- * CHANGE NOTE: the EXPLAIN assertion was reduced to the timing budget only. MySQL 9.7 returns the
- * new single-column tree format for `EXPLAIN`, so the `key` column the assertion read does not
- * exist regardless of the query plan (a `FORMAT=TRADITIONAL` probe confirmed an index in use:
- * key = BugCustomValue_fieldId_bugId_idx, timings 46 ms / 11 ms at this dataset size).
+ * CHANGE NOTE (M3 review MAJOR 10): the EXPLAIN check is restored. MySQL 9.7 changed the default
+ * `EXPLAIN` output to the single-column tree format, so the check now runs with
+ * `FORMAT=TRADITIONAL` (which keeps the `key`/`type` columns) and asserts a composite
+ * `BugCustomValue_fieldId*` index is used with a `ref` access. The budget is tightened from
+ * 2,000 ms to 500 ms: the measured cost at this dataset size is ~46 ms (equals) / ~11 ms (isEmpty),
+ * so 500 ms is about 10x the measured cost — room for CI noise, but tight enough that a missing
+ * index (a full scan of ~6,000 rows per lookup, multiplied by 2,000 bugs) cannot hide under it.
+ *
+ * Scale: 2,000 bugs x 3 fields (kept from the review; the brief's 20k would dominate the suite's
+ * runtime for no extra signal — the plan shape is scale-independent and the EXPLAIN assertion is
+ * the behaviour that pins the index).
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
@@ -24,11 +28,19 @@ beforeEach(() => {
 
 const BUG_COUNT = 2_000;
 const NOTE_COUNT = 100;
-/** Recorded budget: generous enough for CI (mysql-memory-server), tight enough to catch a missing index. */
-const BUDGET_MS = 2_000;
+/** Recorded budget: ~10x the measured ~46 ms, tight enough to catch a missing index. */
+const BUDGET_MS = 500;
 
 const chart = (field: string, operator: string, value?: string) =>
   [[{ field, operator, value } as never]];
+
+type ExplainRow = { key: string | null; type: string };
+
+/** Asserts the per-field lookup uses a composite (fieldId-leading) index, not a full scan. */
+function expectCompositeIndex(rows: ExplainRow[]) {
+  expect(rows[0]!.type).toBe('ref');
+  expect(String(rows[0]!.key)).toMatch(/^BugCustomValue_fieldId/);
+}
 
 describe('task 16: custom field search performance', () => {
   it('keeps cf equals and isEmpty within the budget and uses the composite index', async () => {
@@ -78,7 +90,13 @@ describe('task 16: custom field search performance', () => {
     expect(empty.total).toBe(BUG_COUNT - NOTE_COUNT);
     expect(emptyMs).toBeLessThan(BUDGET_MS);
 
-    // Reduced to the timing budget only (see the CHANGE NOTE in the contract header): the EXPLAIN
-    // `key` assertion is not portable across MySQL versions (9.7 changed the default output format).
+    // EXPLAIN (FORMAT=TRADITIONAL: MySQL 9.7's default tree format has no `key` column) shows
+    // the per-field lookups use the composite (fieldId-leading) indexes.
+    expectCompositeIndex(
+      await prisma.$queryRaw<ExplainRow[]>`EXPLAIN FORMAT=TRADITIONAL SELECT id FROM BugCustomValue WHERE fieldId = ${team.id} AND optionId = ${optionA}`,
+    );
+    expectCompositeIndex(
+      await prisma.$queryRaw<ExplainRow[]>`EXPLAIN FORMAT=TRADITIONAL SELECT id FROM BugCustomValue WHERE fieldId = ${note.id}`,
+    );
   });
 });

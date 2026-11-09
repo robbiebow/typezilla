@@ -19,6 +19,9 @@
  * - `lessThan`/`greaterThan` also work on the built-in `deadline`.
  * - An unknown `cf_` name (in the chart but not in `customFields`) throws an Error naming the field;
  *   the repository maps that to ValidationError/400 (covered by the integration tests).
+ * - BOOLEAN fields accept chart values `true`/`false` alongside the stored `'1'`/`'0'` strings
+ *   (`booleanChartSchema` accepts either); an invalid date value throws an Error naming the field
+ *   (mapped to ValidationError/400) instead of reaching Prisma as an Invalid Date (500).
  * - Existing chart behavior must stay unchanged (existing tests are not modified).
  */
 import { describe, expect, it } from 'vitest';
@@ -174,6 +177,31 @@ describe('compileChart: lessThan/greaterThan on the built-in deadline', () => {
   it('deadline greaterThan compiles to gt', () => {
     expect(compileChart(one('deadline', 'greaterThan', '2024-06-15')).where).toEqual({
       AND: [{ OR: [{ deadline: { gt: day('2024-06-15') } }] }],
+    });
+  });
+});
+
+describe('compileChart: BOOLEAN values and invalid dates', () => {
+  it('compiles boolean true and false like "1" and "0" for BOOLEAN fields', () => {
+    expect(cf('cf_flag', 'equals', true as never)).toEqual(cf('cf_flag', 'equals', '1'));
+    expect(cf('cf_flag', 'equals', false as never)).toEqual(cf('cf_flag', 'equals', '0'));
+    expect(cf('cf_flag', 'notEquals', true as never)).toEqual(cf('cf_flag', 'notEquals', '1'));
+  });
+
+  it('accepts boolean values in the condition schema', () => {
+    const chart = [[{ field: 'cf_flag', operator: 'equals', value: true }]];
+    expect(booleanChartSchema.safeParse(chart).success).toBe(true);
+  });
+
+  it('throws an error naming the field for an invalid date value', () => {
+    expect(() => cf('cf_due', 'equals', 'not-a-date')).toThrow(/cf_due/);
+    expect(() => cf('cf_due', 'lessThan', '2024-13-40')).toThrow(/cf_due/);
+    expect(() => cf('cf_due', 'greaterThan', 'yesterday')).toThrow(/cf_due/);
+  });
+
+  it('still compiles valid dates', () => {
+    expect(cf('cf_due', 'equals', '2024-06-15')).toEqual({
+      AND: [{ OR: [{ customValues: { some: { fieldId: 15, valueDate: day('2024-06-15') } } }] }],
     });
   });
 });

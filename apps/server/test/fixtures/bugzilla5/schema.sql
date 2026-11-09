@@ -99,15 +99,8 @@ CREATE TABLE bugs (
   cf_bool TINYINT NULL
 ) ENGINE=InnoDB;
 
--- Bugzilla 5 custom field definitions (subset of the real column set).
-CREATE TABLE customfields (
-  id INT NOT NULL PRIMARY KEY,
-  name VARCHAR(64) NOT NULL,
-  type INT NOT NULL,
-  description VARCHAR(255) NULL,
-  sortkey INT NOT NULL DEFAULT 0,
-  mandatory TINYINT NOT NULL DEFAULT 0
-) ENGINE=InnoDB;
+-- Bugzilla 5 custom-field definitions live in fielddefs (custom=1). This fixture models the real
+-- shape; the fork-only `customfields` table is the importer's fallback and is intentionally absent.
 
 -- Value tables: single-select cf_team and multi-select cf_multi (Bugzilla names them after the field).
 CREATE TABLE cf_team (
@@ -205,9 +198,16 @@ CREATE TABLE bugs_activity (
   added TINYTEXT NULL,
   removed TINYTEXT NULL
 ) ENGINE=InnoDB;
+-- fielddefs holds the custom-field definitions (custom=1) alongside the activity field names.
 CREATE TABLE fielddefs (
   id MEDIUMINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  name VARCHAR(64) NOT NULL
+  name VARCHAR(64) NOT NULL,
+  type SMALLINT NOT NULL DEFAULT 0,
+  description VARCHAR(255) NULL,
+  sortkey MEDIUMINT NOT NULL DEFAULT 0,
+  mandatory TINYINT NOT NULL DEFAULT 0,
+  obsolete TINYINT NOT NULL DEFAULT 0,
+  custom TINYINT NOT NULL DEFAULT 0
 ) ENGINE=InnoDB;
 CREATE TABLE namedqueries (
   id MEDIUMINT NOT NULL AUTO_INCREMENT PRIMARY KEY,

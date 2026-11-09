@@ -15,7 +15,7 @@
  *   removeCustomFieldOption(fieldId, optionId): Promise<void>
  *   listCustomFields(opts?: { includeInactive?: boolean }): Promise<CustomFieldView[]>   // ordered sortkey, id; active only by default
  *   listApplicableCustomFields(productId: number): Promise<CustomFieldView[]>             // active; global + scoped to product
- *   loadDefinitions(): Promise<CustomFieldView[]>   // ALL fields (incl. inactive), module-level cache
+ *   loadDefinitions(): Promise<CustomFieldView[]>   // ALL fields (incl. inactive), module-level cache (30s TTL)
  *   invalidate(): void                              // clears the cache; also called after every admin write above
  *
  * Errors: ValidationError (400) bad name/unknown product/immutable name or type change/option on non-select/
@@ -24,9 +24,10 @@
  *
  * Cache testability: the cache is observed behaviourally, by writing to the DB directly through Prisma
  * (bypassing the repository, so no invalidate) and checking whether `loadDefinitions()` sees it.
+ * The 30s TTL is tested the same way with `vi.useFakeTimers({ toFake: ['Date'] })`.
  * Tests call `invalidate()` in beforeEach because truncateAll() does not know about the cache.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '../../src/db';
 import { ConflictError, NotFoundError, ValidationError } from '../../src/errors';
 import {
@@ -108,6 +109,20 @@ describe('createCustomField', () => {
     await createCustomField(text());
 
     await expect(createCustomField(text({ label: 'Again' }))).rejects.toBeInstanceOf(ConflictError);
+  });
+
+  it('maps a concurrent duplicate name to ConflictError (409, P2002), keeping exactly one field', async () => {
+    const results = await Promise.allSettled([
+      createCustomField(text({ name: 'cf_race' })),
+      createCustomField(text({ name: 'cf_race' })),
+    ]);
+
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter((r) => r.status === 'rejected') as PromiseRejectedResult[];
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0]!.reason).toBeInstanceOf(ConflictError);
+    expect(await prisma.customField.count()).toBe(1);
   });
 
   it.each(['Team', 'cf_', 'note', 'cf_has space'])('rejects the bad name %j with ValidationError', async (name) => {
@@ -421,6 +436,24 @@ describe('definition cache', () => {
     await prisma.customField.create({ data: { name: 'cf_sneaky', label: 'S', type: 'TEXT' } });
 
     expect(await loadDefinitions()).toHaveLength(0);
+  });
+
+  it('reloads from the DB after the 30s TTL even without invalidate()', async () => {
+    await loadDefinitions();
+    await prisma.customField.create({ data: { name: 'cf_late', label: 'L', type: 'TEXT' } });
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      // Within the TTL the cache is still served.
+      vi.setSystemTime(Date.now() + 29_000);
+      expect((await loadDefinitions()).map((f) => f.name)).not.toContain('cf_late');
+
+      // Past the TTL the definitions reload from the DB without invalidate().
+      vi.setSystemTime(Date.now() + 2_000);
+      expect((await loadDefinitions()).map((f) => f.name)).toContain('cf_late');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('returns fresh state after invalidate()', async () => {

@@ -134,3 +134,26 @@ describe('MysqlSourceReader read-only snapshot', () => {
     expect(rows.map((x) => x.userid)).toEqual([1, 2, 3, 4, 5, 99]);
   });
 });
+
+describe('MysqlSourceReader custom-field reads', () => {
+  it('readBugCustomValues selects only isCfName columns (injection surface)', async () => {
+    // A hostile column name matches LIKE 'cf\_%' but not /^cf_\w+$/: interpolated verbatim into
+    // the SELECT list it would break out of the identifier quoting.
+    const admin = await createConnection(fixture.config);
+    await admin.query('ALTER TABLE bugs ADD COLUMN `cf_a``x` INT NULL');
+    await admin.end();
+    const r = await openReader();
+
+    const rows = await r.readBugCustomValues();
+
+    expect(rows).toHaveLength(4);
+    expect(Object.keys(rows[0]!).sort()).toEqual(['bug_id', 'cf_bool', 'cf_date', 'cf_foo', 'cf_team', 'cf_text']);
+  });
+
+  it('readValueMap returns null when the map table does not exist', async () => {
+    const r = await openReader();
+
+    expect(await r.readValueMap('cf_nope')).toBeNull();
+    expect(await r.readValueMap('cf_multi')).toEqual([{ bug_id: 1, value_id: 1 }, { bug_id: 1, value_id: 2 }]);
+  });
+});

@@ -55,27 +55,29 @@ export function inferType(_column: string, samples: unknown[]): CustomFieldType 
 
 export interface MergedOption {
   value: string;
-  /** The Bugzilla value-table id when the option comes from the table; absent for added options. */
-  sourceOptionId?: number;
+  /** The value-table sortkey; added options continue after the highest one. */
+  sortkey: number;
 }
 
 /**
- * Options for a select field: the value table plus the distinct bug values missing from it. Each
- * added value gets one CF_OPTION_ADDED warning.
+ * Options for a select field: the value table (each option keeping its sortkey) plus the distinct
+ * bug values missing from it. Each added value gets one CF_OPTION_ADDED warning and a sortkey after
+ * the highest value-table sortkey.
  */
 export function mergeOptions(
-  valueTable: { id: number; value: string }[],
+  valueTable: { id: number; value: string; sortkey: number }[],
   bugValues: string[],
   ctx: Ctx,
   warn?: Warn,
 ): MergedOption[] {
-  const options: MergedOption[] = valueTable.map((r) => ({ value: r.value, sourceOptionId: r.id }));
+  const options: MergedOption[] = valueTable.map((r) => ({ value: r.value, sortkey: r.sortkey }));
   const seen = new Set(valueTable.map((r) => r.value));
+  let next = valueTable.reduce((max, r) => Math.max(max, r.sortkey), -1) + 1;
   for (const raw of bugValues) {
     const value = String(raw);
     if (seen.has(value)) continue;
     seen.add(value);
-    options.push({ value });
+    options.push({ value, sortkey: next++ });
     warn?.({
       code: 'CF_OPTION_ADDED',
       ...ctx,

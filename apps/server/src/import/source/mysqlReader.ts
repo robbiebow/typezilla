@@ -2,7 +2,7 @@ import { createConnection, type Connection, type ConnectionOptions } from 'mysql
 import type { SourceCharset } from '../options';
 import type { SchemaInfo } from './reader';
 import { decodeText } from '../transform/charset';
-import { SOURCE_COLUMNS, SOURCE_KEYS } from './columns';
+import { isCfName, SOURCE_COLUMNS, SOURCE_KEYS } from './columns';
 
 const DEFAULT_BATCH = 500;
 const q = (id: string) => `\`${id}\``;
@@ -77,7 +77,8 @@ export class MysqlSourceReader {
     const [cols] = await this.connection.query(
       "SELECT COLUMN_NAME AS c FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bugs' AND COLUMN_NAME LIKE 'cf\\_%' ORDER BY COLUMN_NAME",
     );
-    const cf = (cols as { c: string }[]).map((r) => r.c);
+    // Only well-formed cf_* names are interpolated into the SELECT list (injection surface).
+    const cf = (cols as { c: string }[]).map((r) => r.c).filter(isCfName);
     if (cf.length === 0) return [];
     const select = ['bug_id', ...cf].map(q).join(', ');
     const [rows] = await this.connection.query(`SELECT ${select} FROM ${q('bugs')} ORDER BY ${q('bug_id')}`);
@@ -86,7 +87,7 @@ export class MysqlSourceReader {
 
   /** The `<field>` select value table (id, value, sortkey). Empty when the table is absent. */
   async readValueTable(field: string): Promise<{ id: number; value: string; sortkey: number }[]> {
-    if (!/^cf_\w+$/.test(field) || !(await this.tableExists(field))) return [];
+    if (!isCfName(field) || !(await this.tableExists(field))) return [];
     const [rows] = await this.connection.query(`SELECT ${q('id')}, ${q('value')}, ${q('sortkey')} FROM ${q(field)} ORDER BY ${q('id')}`);
     return (rows as Record<string, unknown>[]).map((row) => {
       const r = this.decodeRow(row);
@@ -94,10 +95,10 @@ export class MysqlSourceReader {
     });
   }
 
-  /** The `bugs_<field>` multi-select map table (bug_id, value_id). Empty when the table is absent. */
-  async readValueMap(field: string): Promise<{ bug_id: number; value_id: number }[]> {
+  /** The `bugs_<field>` multi-select map table (bug_id, value_id). Null when the table is absent. */
+  async readValueMap(field: string): Promise<{ bug_id: number; value_id: number }[] | null> {
     const table = `bugs_${field}`;
-    if (!/^cf_\w+$/.test(field) || !(await this.tableExists(table))) return [];
+    if (!isCfName(field) || !(await this.tableExists(table))) return null;
     const [rows] = await this.connection.query(`SELECT ${q('bug_id')}, ${q('value_id')} FROM ${q(table)} ORDER BY ${q('bug_id')}, ${q('value_id')}`);
     return (rows as Record<string, unknown>[]).map((row) => ({ bug_id: Number(row.bug_id), value_id: Number(row.value_id) }));
   }
@@ -120,7 +121,7 @@ export class MysqlSourceReader {
 
   async countNonNull(table: string, column: string): Promise<number> {
     if (!Object.hasOwn(SOURCE_COLUMNS, table)) throw new Error(`Unknown source table: ${table}`);
-    if (!SOURCE_COLUMNS[table]!.includes(column) && !/^cf_\w+$/.test(column)) throw new Error(`Unknown source column: ${table}.${column}`);
+    if (!SOURCE_COLUMNS[table]!.includes(column) && !isCfName(column)) throw new Error(`Unknown source column: ${table}.${column}`);
     const [rows] = await this.connection.query(`SELECT COUNT(${q(column)}) AS n FROM ${q(table)}`);
     return Number((rows as { n: number | string }[])[0]!.n);
   }

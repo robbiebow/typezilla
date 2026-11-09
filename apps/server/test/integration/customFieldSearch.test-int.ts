@@ -194,6 +194,15 @@ describe('task 15: unknown cf_ names and visibility', () => {
     );
   });
 
+  it('rejects an invalid date value with ValidationError (400, not a 500)', async () => {
+    await seedShapes();
+    const user = await createUser();
+
+    await expect(
+      listBugs(user.id, { chart: chart('cf_s_due', 'equals', 'not-a-date') }),
+    ).rejects.toBeInstanceOf(ValidationError);
+  });
+
   it('still filters by product visibility', async () => {
     const group = await createGroupRow('secret');
     const open = await createTaxonomy('open');

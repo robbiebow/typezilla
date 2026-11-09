@@ -17,13 +17,15 @@ import { startMysqlOnce } from '../helpers/db';
 
 type Fixture = Awaited<ReturnType<typeof loadBugzillaFixture>>;
 
-// Tables named in docs/plans/012-m2-brief.md section 2 "Source tables"
-// (M3 adds customfields per docs/plans/013-m3-brief.md "Importer extension").
+// Tables named in docs/plans/012-m2-brief.md section 2 "Source tables".
+// M3 review fix: Bugzilla 5 keeps the custom-field definitions in `fielddefs` (custom=1), which is
+// already listed; the fork-only `customfields` fallback table is not part of the real Bugzilla shape
+// and is therefore dropped from BRIEF_TABLES and from the fixture.
 const BRIEF_TABLES = [
   'profiles', 'groups', 'user_group_map', 'group_group_map', 'group_control_map', 'classifications',
   'products', 'components', 'component_cc', 'versions', 'milestones', 'bugs', 'longdescs', 'attachments',
   'attach_data', 'flagtypes', 'flags', 'cc', 'dependencies', 'duplicates', 'keyworddefs', 'keywords',
-  'bugs_activity', 'fielddefs', 'namedqueries', 'bug_group_map', 'customfields',
+  'bugs_activity', 'fielddefs', 'namedqueries', 'bug_group_map',
 ];
 
 let fixture: Fixture | undefined;
@@ -118,6 +120,10 @@ describe('SOURCE_COLUMNS drift', () => {
     expect([...SOURCE_COLUMNS.profiles!].sort()).toEqual(['disabledtext', 'login_name', 'realname', 'userid']);
   });
 
+  it('lists the real Bugzilla 5 fielddefs columns (custom-field definitions live here)', () => {
+    expect([...SOURCE_COLUMNS.fielddefs!]).toEqual(['id', 'name', 'type', 'description', 'sortkey', 'mandatory', 'obsolete', 'custom']);
+  });
+
   it('lists at least one column per table', () => {
     expect(Object.entries(SOURCE_COLUMNS).filter(([, cols]) => cols.length === 0).map(([t]) => t)).toEqual([]);
   });
@@ -130,8 +136,10 @@ describe('SOURCE_COLUMNS drift', () => {
     );
     const present = new Set((rows as { t: string; c: string }[]).map((r) => `${r.t}.${r.c}`));
 
+    // `customfields` is the fork-only fallback table (absent from real Bugzilla 5 and from the
+    // fixture), so its columns are the one documented exception to this check.
     const missing = Object.entries(SOURCE_COLUMNS).flatMap(([table, cols]) =>
-      cols.filter((col) => !present.has(`${table}.${col}`)).map((col) => `${table}.${col}`),
+      (table === 'customfields' ? [] : cols).filter((col) => !present.has(`${table}.${col}`)).map((col) => `${table}.${col}`),
     );
 
     expect(missing).toEqual([]);

@@ -2,8 +2,10 @@
 
 A small source database for the importer tests. It mirrors the Bugzilla 5.0/5.2 schema, limited to the tables and columns the importer reads.
 
-- `schema.sql`: table definitions. Includes a `cf_foo` custom column on `bugs`.
-- `data.sql`: the rows: 4 bugs, 6 comments, 2 attachments, 2 flags, and edge cases (folded user emails, orphan rows, a private comment, latin1-range text).
+- `schema.sql`: table definitions. Includes a `cf_foo` custom column on `bugs` and the real
+  Bugzilla 5 `fielddefs` shape (custom-field definitions are rows with `custom=1`; the fork-only
+  `customfields` fallback table is intentionally absent).
+- `data.sql`: the rows: 4 bugs, 6 comments, 2 attachments, 2 flags, and edge cases (folded user emails, orphan rows, a private comment, latin1-range text, `---` unset custom values).
 - `expected.json`: the golden snapshot of the Typezilla database after a full import.
 
 ## Regenerating the golden file

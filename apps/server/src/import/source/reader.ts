@@ -16,6 +16,6 @@ export interface SourceReader {
   readBugCustomValues?(): Promise<SourceRow[]>;
   /** Optional (M3): the `<name>` select value table (id, value, sortkey); empty when absent. */
   readValueTable?(field: string): Promise<{ id: number; value: string; sortkey: number }[]>;
-  /** Optional (M3): the `bugs_<name>` multi-select map table (bug_id, value_id); empty when absent. */
-  readValueMap?(field: string): Promise<{ bug_id: number; value_id: number }[]>;
+  /** Optional (M3): the `bugs_<name>` multi-select map table (bug_id, value_id); null when the table is absent. */
+  readValueMap?(field: string): Promise<{ bug_id: number; value_id: number }[] | null>;
 }

@@ -7,7 +7,9 @@
  *   POST   /rest/field/custom/:id/option                admin  -> 201 option row {id, fieldId, value, sortkey, isActive}
  *   PUT    /rest/field/custom/:id/option/:optionId      admin  -> 200 option row; `value` in body -> 400
  *   DELETE /rest/field/custom/:id/option/:optionId      admin  -> 204 (409 in use)
- *   GET    /rest/field/custom/applicable?productId=N    any authenticated user -> 200 { data, total } (active; global + scoped to N; 400 without productId)
+ *   GET    /rest/field/custom/applicable?productId=N    any authenticated user -> 200 { data, total }
+ *        (active; global + scoped to N; 400 without productId; 404 for an unknown product or one
+ *         the caller cannot see)
  * Anonymous -> 401 envelope, authenticated non-admin on admin routes -> 403 envelope, validation -> 400 envelope.
  * CustomFieldView is as documented in customFieldRepository.test-int.ts.
  */
@@ -23,6 +25,7 @@ import {
   createTaxonomy,
   createUser,
   insertBug,
+  setControl,
 } from '../helpers/fixtures';
 
 let app: ReturnType<typeof buildApp>;
@@ -521,6 +524,28 @@ describe('GET /rest/field/custom/applicable', () => {
     });
 
     expect(res.statusCode).toBe(400);
+  });
+
+  it('returns 404 when the caller cannot see the product', async () => {
+    const group = await createGroupRow('secret');
+    const hidden = await createProduct('Hidden');
+    await setControl(hidden.id, group.id, { memberControl: 'Mandatory' });
+
+    const res = await app.inject({
+      method: 'GET', url: `/rest/field/custom/applicable?productId=${hidden.id}`, headers: await authed(false),
+    });
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual(envelope(404));
+  });
+
+  it('returns 404 for an unknown productId', async () => {
+    const res = await app.inject({
+      method: 'GET', url: '/rest/field/custom/applicable?productId=999999', headers: await authed(false),
+    });
+
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toEqual(envelope(404));
   });
 
   it('rejects an anonymous request with 401', async () => {

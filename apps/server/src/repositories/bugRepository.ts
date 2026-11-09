@@ -19,7 +19,7 @@ import {
 import type { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
 import { recordActivity, type ActivityChange } from "./activity";
-import { bugKeywordNames, setBugKeywords } from "./keywordRepository";
+import { setBugKeywords } from "./keywordRepository";
 import {
   loadDefinitions,
   setBugCustomValues,
@@ -259,6 +259,9 @@ export async function updateBug(
         );
     }
     if (patch.customFields !== undefined) {
+      // Lock the bug row first so concurrent custom-value syncs serialise: no deadlock
+      // (P2034) and the 'before' values read below are not stale.
+      await tx.$queryRaw`SELECT id FROM Bug WHERE id = ${id} FOR UPDATE`;
       const cfChanges = await setBugCustomValues(tx, id, current.productId, patch.customFields, {
         mode: "update",
       });

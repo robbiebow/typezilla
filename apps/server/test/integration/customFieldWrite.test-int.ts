@@ -18,12 +18,20 @@
  * - Duplicate-row safety: single-valued fields keep one row per (bug, field) across repeated updates
  *   (delete-then-insert in the transaction); multi-select sync removes dropped options and dedupes
  *   the input list; `UNIQUE(bugId, fieldId, optionId)` rejects duplicate multi rows at the DB level.
+ * - Concurrency (task 12, M3 review MAJOR 6): `updateBug` locks the bug row (`SELECT ... FOR UPDATE`)
+ *   at the start of the custom-values sync and reads the current rows with a locking read, so two
+ *   concurrent updates of one single-valued field both succeed (no deadlock/P2034), leave one row,
+ *   and record truthful before values (no stale snapshot).
+ * - Required-on-update (MAJOR 3): explicitly clearing a required field (`null`, or `''`/`[]`) is a
+ *   ValidationError naming the field; omitting the field is fine.
+ * - Deactivated options (MAJOR 5): a save that keeps or clears an option value stored on the bug is
+ *   accepted even when the option is now inactive; newly setting it is a ValidationError.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
 import { ForbiddenError, ValidationError } from '../../src/errors';
 import { createBug, listActivity, updateBug } from '../../src/repositories/bugRepository';
-import { createCustomField, invalidate } from '../../src/repositories/customFieldRepository';
+import { createCustomField, invalidate, updateCustomFieldOption } from '../../src/repositories/customFieldRepository';
 import {
   addToGroup,
   createGroupRow,
@@ -321,6 +329,34 @@ describe('task 11: updateBug sets, changes and clears custom fields', () => {
 });
 
 describe('task 12: duplicate-row safety', () => {
+  it('two concurrent updates of the same single-valued field both succeed with truthful before values', async () => {
+    const t = await createTaxonomy();
+    const text = await mkText();
+    const bug = await insertBug(t);
+    await updateBug(bug.id, { customFields: { cf_text: 'start' } }, ACTOR);
+
+    // Both must succeed (no deadlock/500), one wins the ordering.
+    await Promise.all([
+      updateBug(bug.id, { customFields: { cf_text: 'one' } }, ACTOR),
+      updateBug(bug.id, { customFields: { cf_text: 'two' } }, ACTOR),
+    ]);
+
+    // Exactly one row for the single-valued field.
+    expect(await rowsFor(bug.id, text.id)).toHaveLength(1);
+
+    const rows = (await cfActivity(bug.id)).filter((r) => r.field === 'cf_text');
+    expect(rows).toHaveLength(3); // initial set + two concurrent updates
+    const concurrent = rows.slice(1);
+    const firsts = concurrent.filter((r) => r.oldValue === 'start');
+    // Exactly one of the concurrent updates may see the pre-update value; the other must
+    // see the winner's committed value (no stale non-locking snapshot).
+    expect(firsts).toHaveLength(1);
+    const first = firsts[0]!;
+    const other = concurrent.find((r) => r !== first)!;
+    expect(other.oldValue).toBe(first.newValue);
+    expect([first.newValue, other.newValue].sort()).toEqual(['one', 'two']);
+  });
+
   it('keeps a single row for a single-valued field updated twice', async () => {
     const t = await createTaxonomy();
     const text = await mkText();
@@ -378,5 +414,79 @@ describe('task 12: duplicate-row safety', () => {
         data: { bugId: bug.id, fieldId: multi.id, optionId: optionId(multi, 'X') },
       }),
     ).rejects.toThrow();
+  });
+});
+
+describe('required fields cannot be cleared on update (enforced-on-update rule)', () => {
+  it('rejects clearing a required field and names the field in the error', async () => {
+    const t = await createTaxonomy();
+    const req = await createCustomField({ name: 'cf_req', label: 'Req', type: 'TEXT', isRequired: true });
+    const bug = await insertBug(t);
+    await updateBug(bug.id, { customFields: { cf_req: 'set' } }, ACTOR);
+
+    const err = await updateBug(bug.id, { customFields: { cf_req: null } }, ACTOR).catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(ValidationError);
+    expect((err as Error).message).toContain('cf_req');
+    expect(await rowsFor(bug.id, req.id)).toHaveLength(1);
+  });
+
+  it('accepts an update that omits the required field', async () => {
+    const t = await createTaxonomy();
+    await createCustomField({ name: 'cf_req', label: 'Req', type: 'TEXT', isRequired: true });
+    const bug = await insertBug(t);
+    await updateBug(bug.id, { customFields: { cf_req: 'set' } }, ACTOR);
+
+    await updateBug(bug.id, { whiteboard: 'unrelated' }, ACTOR);
+  });
+});
+
+describe('a deactivated option does not block edits', () => {
+  it('saves unrelated edits keeping a stored inactive option, can clear it, but cannot newly set it', async () => {
+    const t = await createTaxonomy();
+    const team = await mkSelect();
+    const bug = await insertBug(t);
+    await updateBug(bug.id, { customFields: { cf_team: 'B' } }, ACTOR);
+    await updateCustomFieldOption(team.id, optionId(team, 'B'), { isActive: false });
+
+    // Keeping the stored (now inactive) value on an unrelated edit works.
+    await updateBug(bug.id, { whiteboard: 'w', customFields: { cf_team: 'B' } }, ACTOR);
+    expect(await rowsFor(bug.id, team.id)).toEqual([
+      expect.objectContaining({ optionId: optionId(team, 'B') }),
+    ]);
+
+    // Clearing it works.
+    await updateBug(bug.id, { customFields: { cf_team: null } }, ACTOR);
+    expect(await rowsFor(bug.id, team.id)).toHaveLength(0);
+
+    // Newly setting the inactive option is still rejected.
+    await expect(
+      updateBug(bug.id, { customFields: { cf_team: 'B' } }, ACTOR),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(await rowsFor(bug.id, team.id)).toHaveLength(0);
+  });
+
+  it('multi-select: keeps and clears stored inactive options but cannot newly set one', async () => {
+    const t = await createTaxonomy();
+    const multi = await mkMulti();
+    const bug = await insertBug(t);
+    await updateBug(bug.id, { customFields: { cf_tags: ['X', 'Y'] } }, ACTOR);
+    await updateCustomFieldOption(multi.id, optionId(multi, 'X'), { isActive: false });
+
+    // A list that keeps the inactive stored option is accepted.
+    await updateBug(bug.id, { customFields: { cf_tags: ['X', 'Z'] } }, ACTOR);
+    expect((await rowsFor(bug.id, multi.id)).map((r) => r.optionId).sort()).toEqual(
+      [optionId(multi, 'X'), optionId(multi, 'Z')].sort((a, b) => a - b),
+    );
+
+    // Clearing works.
+    await updateBug(bug.id, { customFields: { cf_tags: [] } }, ACTOR);
+    expect(await rowsFor(bug.id, multi.id)).toHaveLength(0);
+
+    // Newly setting the inactive option is rejected.
+    await expect(
+      updateBug(bug.id, { customFields: { cf_tags: ['X'] } }, ACTOR),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(await rowsFor(bug.id, multi.id)).toHaveLength(0);
   });
 });

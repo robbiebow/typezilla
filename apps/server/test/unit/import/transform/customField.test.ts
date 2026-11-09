@@ -9,8 +9,9 @@
  *   inferType(column: string, samples: unknown[]): same union, never SELECT:
  *     every sample parses as a date -> DATE; all samples are 0/1 -> BOOLEAN-note: inferType may
  *     return 'BOOLEAN' too, so the union is TEXT|SELECT|MULTI_SELECT|DATE|BOOLEAN.
- *   mergeOptions(valueTable: {id,value}[], bugValues: string[], ctx, warn): {value, sourceOptionId?}[]
- *     options = value table plus distinct bug values missing from it (CF_OPTION_ADDED per added value).
+ *   mergeOptions(valueTable: {id,value,sortkey}[], bugValues: string[], ctx, warn): {value, sortkey}[]
+ *     options = value table (each keeping its sortkey) plus distinct bug values missing from it
+ *     (CF_OPTION_ADDED per added value, sortkeys continuing after the highest value-table sortkey).
  */
 import { describe, expect, it } from 'vitest';
 import { collectWarnings } from './helpers';
@@ -74,25 +75,37 @@ describe('inferType', () => {
 });
 
 describe('mergeOptions', () => {
-  it('returns the value table', async () => {
+  it('returns the value table with the sortkeys from the table, not the array index', async () => {
     const { mergeOptions } = await load();
     const { warn } = collectWarnings();
-    const options = mergeOptions([{ id: 1, value: 'A' }, { id: 2, value: 'B' }], [], { entity: 'customfield', sourceId: 1 }, warn);
-    expect(options.map((o: { value: string }) => o.value)).toEqual(['A', 'B']);
+    const options = mergeOptions(
+      [{ id: 1, value: 'A', sortkey: 10 }, { id: 2, value: 'B', sortkey: 20 }],
+      [],
+      { entity: 'customfield', sourceId: 1 },
+      warn,
+    );
+    expect(options.map((o: { value: string; sortkey: number }) => [o.value, o.sortkey])).toEqual([['A', 10], ['B', 20]]);
   });
 
   it('adds distinct bug values missing from the table with CF_OPTION_ADDED', async () => {
     const { mergeOptions } = await load();
     const { warnings, warn } = collectWarnings();
-    const options = mergeOptions([{ id: 1, value: 'A' }], ['A', 'C'], { entity: 'customfield', sourceId: 2 }, warn);
+    const options = mergeOptions([{ id: 1, value: 'A', sortkey: 10 }], ['A', 'C'], { entity: 'customfield', sourceId: 2 }, warn);
     expect(options.map((o: { value: string }) => o.value).sort()).toEqual(['A', 'C']);
     expect(warnings.filter((w) => w.code === 'CF_OPTION_ADDED').length).toBe(1);
+  });
+
+  it('sorts added values after the highest value-table sortkey', async () => {
+    const { mergeOptions } = await load();
+    const { warn } = collectWarnings();
+    const options = mergeOptions([{ id: 1, value: 'A', sortkey: 10 }], ['C', 'D'], { entity: 'customfield', sourceId: 4 }, warn);
+    expect(options.map((o: { value: string; sortkey: number }) => [o.value, o.sortkey])).toEqual([['A', 10], ['C', 11], ['D', 12]]);
   });
 
   it('does not warn when all bug values are in the table', async () => {
     const { mergeOptions } = await load();
     const { warnings, warn } = collectWarnings();
-    mergeOptions([{ id: 1, value: 'A' }], ['A'], { entity: 'customfield', sourceId: 3 }, warn);
+    mergeOptions([{ id: 1, value: 'A', sortkey: 1 }], ['A'], { entity: 'customfield', sourceId: 3 }, warn);
     expect(warnings).toEqual([]);
   });
 });
