@@ -1,7 +1,10 @@
 function cell(value: unknown): string {
   if (value === null || value === undefined) return '';
+  // OWASP CSV-injection: values starting with `=`, `+`, `-`, `@`, tab or CR are
+  // prefixed with `'` so spreadsheet apps treat them as text (false positives accepted).
   const s = String(value);
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const escaped = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return /[",\r\n]/.test(escaped) ? `"${escaped.replace(/"/g, '""')}"` : escaped;
 }
 
 /** Serializes rows to RFC 4180 CSV (CRLF separated, no trailing newline). */

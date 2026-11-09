@@ -387,8 +387,8 @@ const SCALAR_COLUMNS = [
   "id", "summary", "status", "priority", "severity", "resolution", "createdAt", "updatedAt",
   "assigneeEmail", "qaContactEmail", "alias", "whiteboard", "targetMilestoneId", "deadline", "everconfirmed",
 ];
-const COLUMNS = [...SCALAR_COLUMNS, "assignee", "product", "component", "keywords"];
-const DEFAULT_COLUMNS = ["id", "summary", "status", "priority", "assignee", "product"];
+export const COLUMNS = [...SCALAR_COLUMNS, "assignee", "product", "component", "keywords"];
+export const DEFAULT_COLUMNS = ["id", "summary", "status", "priority", "assignee", "product"];
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 250;
 
@@ -402,12 +402,19 @@ export type BugListQuery = {
   offset?: number;
 };
 
+/** Raising the 250-row clamp (CSV export caps at CSV_ROW_CAP instead). */
+export type ListBugsOptions = { maxLimit?: number };
+
 /** Maps a quicksearch clause to a chart condition. */
 function clauseToCondition({ field, value }: SearchClause): Condition {
   return { field, operator: field === "summary" ? "contains" : "equals", value };
 }
 
-export async function listBugs(viewerUserId: number, query: BugListQuery = {}) {
+export async function listBugs(
+  viewerUserId: number,
+  query: BugListQuery = {},
+  options: ListBugsOptions = {},
+) {
   const defs = await loadDefinitions();
   const cfDefs = new Map(defs.map((d) => [d.name, d]));
   const columns = query.columns ?? DEFAULT_COLUMNS;
@@ -459,7 +466,7 @@ export async function listBugs(viewerUserId: number, query: BugListQuery = {}) {
     };
   }
 
-  const limit = Math.min(query.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
+  const limit = Math.min(query.limit ?? DEFAULT_LIMIT, options.maxLimit ?? MAX_LIMIT);
   const [rows, total] = await prisma.$transaction([
     prisma.bug.findMany({ where, select, orderBy: { id: "asc" }, take: limit, skip: query.offset }),
     prisma.bug.count({ where }),

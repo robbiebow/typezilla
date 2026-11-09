@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { apiAuthed, errorMessage, numericIdOrNotFound, type Page } from '../../../../lib/api';
+import { exportCsvHref } from '../../../../lib/exportCsv';
 import { firstParam, type SearchParams } from '../../../../lib/search';
 
 interface BugRow { id: number; summary: string; status: string }
@@ -22,6 +23,9 @@ export default async function RunSavedSearchPage({
     <>
       <h1>Search results</h1>
       <p>Total: {res.body.total}</p>
+      <p>
+        <a href={exportCsvHref({ savedSearchId: searchId })}>Export CSV</a>
+      </p>
       <table>
         <thead><tr><th>ID</th><th>Summary</th><th>Status</th></tr></thead>
         <tbody>

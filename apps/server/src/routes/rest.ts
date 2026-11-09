@@ -1,6 +1,7 @@
 import {
   BugStatus,
   booleanChartSchema,
+  bugsToCSV,
   createBugSchema,
   createFlagTypeSchema,
   customFieldInputSchema,
@@ -28,6 +29,7 @@ import {
 } from '../repositories/attachmentRepository';
 import {
   createBug,
+  DEFAULT_COLUMNS,
   getBug,
   listActivity,
   listBugs,
@@ -88,6 +90,19 @@ const listBugsQuery = paginationSchema.extend({
   quicksearch: z.string().optional(),
   columns: z.string().optional(),
   chart: z.string().optional(),
+});
+
+/**
+ * Row cap for CSV export (M4 decision 4): `bugsToCSV` buffers the whole body, so the
+ * export is capped at 10k rows. The route raises `listBugs`'s 250-row clamp via its
+ * `maxLimit` option; a caller-supplied `limit` can only lower the row count.
+ */
+const CSV_ROW_CAP = 10_000;
+
+/** CSV export accepts the listBugsQuery plus savedSearchId; `limit` is optional (default: the cap). */
+const csvExportQuery = listBugsQuery.extend({
+  savedSearchId: id.optional(),
+  limit: z.coerce.number().int().min(0).max(CSV_ROW_CAP).optional(),
 });
 
 /**
@@ -167,6 +182,26 @@ export async function restRoutes(fastify: FastifyInstance) {
   app.get('/rest/bug/:id', { schema: { tags: ['bugs'], params: idOrAliasParams, response: { 200: bugSchema } } }, (request) =>
     getBug(request.params.id, user(request).id),
   );
+
+  // Hidden from the OpenAPI document: it returns text/csv, not a schema-able JSON body.
+  app.get('/rest/bug.csv', { schema: { hide: true, querystring: csvExportQuery } }, async (request, reply) => {
+    const { quicksearch, columns, chart, limit, offset, savedSearchId } = request.query;
+    const cols = columns === undefined ? DEFAULT_COLUMNS : columns.split(',');
+    const query = { columns: cols, limit: limit ?? CSV_ROW_CAP, offset };
+    const { bugs, total } =
+      savedSearchId === undefined
+        ? await listBugs(
+            user(request).id,
+            { ...query, quickSearch: quicksearch, chart: chart === undefined ? undefined : parseChart(chart) },
+            { maxLimit: CSV_ROW_CAP },
+          )
+        : await runSavedSearch(savedSearchId, user(request).id, query, { maxLimit: CSV_ROW_CAP });
+    if (total > CSV_ROW_CAP) reply.header('X-Truncated-At', String(CSV_ROW_CAP));
+    return reply
+      .header('Content-Type', 'text/csv; charset=utf-8')
+      .header('Content-Disposition', 'attachment; filename="bugs.csv"')
+      .send(bugsToCSV(bugs, cols));
+  });
 
   app.post('/rest/bug', { schema: { tags: ['bugs'], body: createBugSchema, response: { 201: bugSchema } } }, async (request, reply) =>
     reply.code(201).send(

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { apiAuthed, errorMessage, type Page } from '../../lib/api';
+import { exportCsvHref } from '../../lib/exportCsv';
 import { firstParam, type SearchParams } from '../../lib/search';
 
 interface BugRow { id: number; summary: string }
@@ -24,6 +25,9 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
       <h1>Search</h1>
       <p>
         {chartField} {operator} {value}
+      </p>
+      <p>
+        <a href={exportCsvHref({ chart })}>Export CSV</a>
       </p>
       {total === 0 ? (
         <p>No bugs found.</p>

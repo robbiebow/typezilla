@@ -1,7 +1,7 @@
 import { booleanChartSchema, type BooleanChart } from '@bugzilla/shared';
 import { prisma } from '../db';
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors';
-import { listBugs } from './bugRepository';
+import { listBugs, type BugListQuery, type ListBugsOptions } from './bugRepository';
 
 export async function createSavedSearch(
   userId: number,
@@ -23,10 +23,11 @@ export async function getSavedSearch(id: number, requestingUserId: number) {
 export async function runSavedSearch(
   id: number,
   requestingUserId: number,
-  pagination: { limit?: number; offset?: number } = {},
+  query: Omit<BugListQuery, 'chart' | 'quickSearch'> = {},
+  options: ListBugsOptions = {},
 ) {
   const search = await getSavedSearch(id, requestingUserId);
-  return listBugs(requestingUserId, { chart: search.chart as BooleanChart, ...pagination });
+  return listBugs(requestingUserId, { ...query, chart: search.chart as BooleanChart }, options);
 }
 
 export function listSavedSearches(userId: number) {
