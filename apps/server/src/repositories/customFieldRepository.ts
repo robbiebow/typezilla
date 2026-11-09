@@ -151,7 +151,9 @@ export async function createCustomField(input: CustomFieldInput): Promise<Custom
   if (new Set(values).size !== values.length) throw new ValidationError('duplicate option value');
   if (await prisma.customField.findUnique({ where: { name: data.name } }))
     throw new ConflictError('custom field already exists');
-  const id = await prisma.$transaction(async (tx) => {
+  let id: number;
+  try {
+    id = await prisma.$transaction(async (tx) => {
     const field = await tx.customField.create({
       data: {
         name: data.name,
@@ -173,7 +175,12 @@ export async function createCustomField(input: CustomFieldInput): Promise<Custom
       });
     }
     return field.id;
-  });
+    });
+  } catch (err) {
+    // A concurrent create can slip past the name pre-check; the unique index is the guard.
+    if (prismaCode(err) === 'P2002') throw new ConflictError('custom field already exists');
+    throw err;
+  }
   invalidate();
   return getView(id);
 }
@@ -278,22 +285,71 @@ export async function listApplicableCustomFields(productId: number): Promise<Cus
   return fields.filter((f) => f.productIds.length === 0 || f.productIds.includes(productId));
 }
 
-// Definitions change rarely; cached in-process and cleared by invalidate() after admin writes.
+// Definitions change rarely; cached in-process and cleared by invalidate() after admin
+// writes. The 30s TTL is the multi-instance safety net (see README: the cache is
+// per-process, so a second instance sees admin writes at most one TTL late).
+const CACHE_TTL_MS = 30_000;
 let cached: CustomFieldView[] | null = null;
+let cachedAt = 0;
 
 export function invalidate(): void {
   cached = null;
 }
 
 export async function loadDefinitions(): Promise<CustomFieldView[]> {
-  if (cached !== null) return cached;
+  if (cached !== null && Date.now() - cachedAt < CACHE_TTL_MS) return cached;
   cached = await listCustomFields({ includeInactive: true });
+  cachedAt = Date.now();
   return cached;
 }
 
 // ── bug value write path (M3 Wave B) ─────────────────────────────────────────
 
-type CustomValueTx = Pick<typeof prisma, 'bugCustomValue'>;
+type CustomValueTx = Pick<typeof prisma, 'bugCustomValue' | '$queryRaw'>;
+
+type ValueRow = {
+  fieldId: number;
+  value: string | null;
+  valueText: string | null;
+  valueDate: Date | null;
+  option: { value: string } | null;
+};
+
+/**
+ * Reads the bug's current custom-value rows (option values included). With `lock`, the
+ * read is a locking `SELECT ... FOR UPDATE`: it serialises concurrent syncs and reads the
+ * latest committed rows, so the activity `before` values are truthful — a plain SELECT
+ * would see the transaction's stale REPEATABLE READ snapshot.
+ */
+async function readValueRows(tx: CustomValueTx, bugId: number, lock: boolean): Promise<ValueRow[]> {
+  if (!lock) {
+    return tx.bugCustomValue.findMany({
+      where: { bugId },
+      include: { option: { select: { value: true } } },
+      orderBy: { id: 'asc' },
+    });
+  }
+  const rows = await tx.$queryRaw<{
+    fieldId: number;
+    value: string | null;
+    valueText: string | null;
+    valueDate: string | null;
+    optionValue: string | null;
+  }[]>`
+    SELECT v.fieldId AS fieldId, v.value AS value, v.valueText AS valueText,
+           DATE_FORMAT(v.valueDate, '%Y-%m-%d') AS valueDate, o.value AS optionValue
+    FROM BugCustomValue v LEFT JOIN CustomFieldOption o ON o.id = v.optionId
+    WHERE v.bugId = ${bugId}
+    ORDER BY v.id
+    FOR UPDATE`;
+  return rows.map((r) => ({
+    fieldId: Number(r.fieldId),
+    value: r.value,
+    valueText: r.valueText,
+    valueDate: r.valueDate ? new Date(`${r.valueDate}T00:00:00.000Z`) : null,
+    option: r.optionValue == null ? null : { value: String(r.optionValue) },
+  }));
+}
 
 export type CustomValueChange = { name: string; before: string | null; after: string | null };
 
@@ -358,9 +414,10 @@ function valueRows(def: CustomFieldView, value: unknown): { valueText?: string; 
 
 /**
  * Makes the bug's custom values match `input`, validated against the cached
- * definitions by `buildCustomFieldsSchema`. Single-valued fields are
- * delete-then-inserted (one row per bug and field); multi-select rows are
- * synced. Returns one entry per CHANGED field with activity strings.
+ * definitions by `buildCustomFieldsSchema`, which also receives the values currently
+ * stored on the bug (`stored`) so that keeping a deactivated option value is accepted.
+ * Single-valued fields are delete-then-inserted (one row per bug and field); multi-select
+ * rows are synced. Returns one entry per CHANGED field with activity strings.
  * Runs inside the caller's transaction, so a ValidationError rolls it back.
  */
 export async function setBugCustomValues(
@@ -371,7 +428,16 @@ export async function setBugCustomValues(
   opts: { mode: 'create' | 'update' },
 ): Promise<CustomValueChange[]> {
   const defs = await loadDefinitions();
-  const parsed = buildCustomFieldsSchema(defs, { productId, mode: opts.mode }).safeParse(input);
+  const rows = await readValueRows(tx, bugId, opts.mode === 'update');
+  // The option values currently stored on the bug (only select types consult `stored`).
+  const stored: Record<string, unknown> = {};
+  for (const def of defs) {
+    const current = rows.filter((r) => r.fieldId === def.id);
+    if (def.type === 'SELECT') stored[def.name] = current[0]?.option?.value ?? null;
+    if (def.type === 'MULTI_SELECT')
+      stored[def.name] = current.map((r) => r.option?.value ?? '').filter(Boolean).sort();
+  }
+  const parsed = buildCustomFieldsSchema(defs, { productId, mode: opts.mode, stored }).safeParse(input);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const key =
@@ -385,11 +451,6 @@ export async function setBugCustomValues(
     );
   }
   const byName = new Map(defs.map((d) => [d.name, d]));
-  const rows = await tx.bugCustomValue.findMany({
-    where: { bugId },
-    include: { option: { select: { value: true } } },
-    orderBy: { id: 'asc' },
-  });
   const changes: CustomValueChange[] = [];
   for (const [name, value] of Object.entries(parsed.data)) {
     const def = byName.get(name)!;

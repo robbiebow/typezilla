@@ -40,6 +40,11 @@ export function CustomFieldInputs({
                       {o.value}
                     </option>
                   ))}
+                {/* A stored value whose option is now deactivated still round-trips on save. */}
+                {current != null &&
+                  !f.options.some((o) => o.isActive && o.value === String(current)) && (
+                    <option value={String(current)}>{String(current)}</option>
+                  )}
               </select>
             )}
             {f.type === 'MULTI_SELECT' && (
@@ -53,7 +58,11 @@ export function CustomFieldInputs({
               <input type="date" name={f.name} defaultValue={current == null ? '' : String(current)} />
             )}
             {f.type === 'BOOLEAN' && (
-              <input type="checkbox" name={f.name} value="1" defaultChecked={current === true} />
+              <>
+                {/* Marks the boolean as present in the edit form: unchecked then means false. */}
+                {current != null && <input type="hidden" name={`${f.name}__present`} value="1" />}
+                <input type="checkbox" name={f.name} value="1" defaultChecked={current === true} />
+              </>
             )}
           </label>
         );

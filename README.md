@@ -113,7 +113,8 @@ The import is idempotent: ids are preserved and a second run skips what's alread
 
 ### Caveats
 
-- **Custom fields.** `cf_*` columns are never imported. The report lists each one as a `CF_FIELD_IGNORED` warning with its count of non-null values.
+- **Custom fields.** `cf_*` columns import as custom fields (see below). A column that can't be
+  imported keeps its `CF_FIELD_IGNORED` warning with its count of non-null values.
 - **Per-bug groups.** Typezilla has no per-bug group model, so every `bug_group_map` row is unmapped and those bugs would become visible to everyone. The preflight fails unless you pass `--allow-unmapped-bug-groups`; the report then lists the affected bugs as a warning.
 - **Logins.** Imported users can't log in until they reset their password or an administrator activates them. Passwords aren't imported.
 - **No mail.** The importer sends no notifications.
@@ -164,23 +165,33 @@ stored values, history, and searchability.
 
 Semantics worth knowing:
 
-- **Required is enforced at create time only** (for applicable, active fields). Making a field
-  required later does not backfill or block edits of existing bugs — an old bug stays valid until
-  someone edits that field.
+- **Required is enforced at create time and on update when the patch explicitly clears the
+  field** (`null`, or `''`/`[]`, is rejected with 400 naming the field; merely omitting it is
+  fine). Making a field required later does not backfill or block unrelated edits of existing
+  bugs — an old bug stays valid until someone edits that field.
 - **Search** works by the field's `cf_` name in boolean charts (`cf_team`, `cf_due`), including
   `equals`, `contains` (text), `isEmpty`/`isNotEmpty`, and `lessThan`/`greaterThan` on dates.
   `cf_*` names are also selectable bug-list columns.
 - Every change writes an audit row (field name = the `cf_` name) and sends `FIELD_CHANGE` bugmail.
+- **Definitions are cached per process** (invalidated on admin writes, with a ~30 s TTL as the
+  multi-instance safety net). With more than one server instance the cache is per instance, so
+  definition changes propagate at most one TTL late: run the importer while a server is serving
+  and new `cf_` names take up to 30 seconds to be accepted.
 
 ### Importing custom fields
 
 The Bugzilla importer maps `cf_*` columns automatically: definitions come from the source
-`customfields` table when present, otherwise they are **inferred** from the data — all-date
-samples become date fields, `0`/`1` columns become booleans, everything else becomes text.
-Inference never produces a select. Select and multi-select options come from the field's value
-table plus any distinct values found in the bugs (reported as `CF_OPTION_ADDED`); unsupported
-Bugzilla types are downgraded to text (`CF_TYPE_DOWNGRADED`), and unreadable columns keep the
-`CF_FIELD_IGNORED` warning.
+`fielddefs` table (rows with `custom=1`, the real Bugzilla 5 shape; `mandatory` becomes the
+required flag and `obsolete=1` imports the field deactivated), with a `customfields` table
+fallback for forks whose `fielddefs` has no `custom` column. Without either, definitions are
+**inferred** from the data — all-date samples become date fields, `0`/`1` columns become
+booleans, everything else becomes text. Inference never produces a select. A select value in
+`bugs.cf_*` is the option text (never an option id) and `---` means unset; multi-select values
+come only from the `bugs_<field>` map table. Select and multi-select options come from the
+field's value table (sort keys preserved) plus any distinct values found in the bugs (reported
+as `CF_OPTION_ADDED`); unsupported Bugzilla types are downgraded to text
+(`CF_TYPE_DOWNGRADED`), a multi-select without its map table warns `CF_MAP_MISSING`, and
+unreadable columns keep the `CF_FIELD_IGNORED` warning.
 
 ## Architecture decisions
 

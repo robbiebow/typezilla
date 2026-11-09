@@ -107,6 +107,9 @@ export async function runImport(args: {
     const cc = byBug(await rows('cc'), 'bug_id');
     const keywords = byBug(await rows('keywords'), 'bug_id');
     const activity = byBug(await rows('bugs_activity'), 'bug_id');
+    // Group the planned custom-field values by bug once; each batch then takes only its own rows
+    // (the alternative filters the full list per batch).
+    const customValues = byBug(custom.values, 'bugId');
     const lookups = {
       userEmail: userLookups.userEmail,
       fieldName: (id: number) => fields.get(id),
@@ -119,7 +122,7 @@ export async function runImport(args: {
       const of = (m: Map<number, any[]>) => batch.flatMap((b) => m.get(b.bug_id) ?? []);
       await writeBugBatch(ctx, {
         bugs: batch, comments: of(comments), cc: of(cc), keywords: of(keywords), activity: of(activity),
-        customValues: custom.values, lookups,
+        customValues: of(customValues), lookups,
       });
       batch = [];
     };

@@ -190,7 +190,7 @@ export async function updateBugAction(bugId: number, productId: number, form: Fo
     qaContactEmail: field(form, 'qaContactEmail').trim() || null,
     whiteboard: field(form, 'whiteboard') || null,
     targetMilestoneId: milestone ? Number(milestone) : null,
-    customFields: customFieldsFromForm(form, await applicableCustomFields(productId)),
+    customFields: customFieldsFromForm(form, await applicableCustomFields(productId), { mode: 'update' }),
   };
   const res = await apiAuthed(`/rest/bug/${bugId}`, { method: 'PUT', json });
   if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));

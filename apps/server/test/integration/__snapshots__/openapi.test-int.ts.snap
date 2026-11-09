@@ -2615,7 +2615,14 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                             "type": "string",
                           },
                           "value": {
-                            "type": "string",
+                            "anyOf": [
+                              {
+                                "type": "string",
+                              },
+                              {
+                                "type": "boolean",
+                              },
+                            ],
                           },
                         },
                         "required": [

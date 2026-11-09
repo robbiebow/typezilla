@@ -32,15 +32,14 @@ export const CHART_FIELDS = [
 
 export type Operator = (typeof OPERATORS)[number];
 export type ChartField = (typeof CHART_FIELDS)[number];
-/** A custom-field chart name: `cf_` plus 1-60 lowercase letters, digits or underscores. */
-export type CustomFieldChartName = `cf_${string}`;
 /** Structural stand-in for Prisma.BugWhereInput (shared has no Prisma dependency). */
 export type BugWhere = Record<string, unknown>;
 
 const conditionSchema = z.object({
   field: z.union([z.enum(CHART_FIELDS), z.string().regex(/^cf_[a-z0-9_]{1,60}$/)]),
   operator: z.enum(OPERATORS),
-  value: z.string().optional(),
+  // Booleans are accepted alongside their '1'/'0' strings for BOOLEAN custom fields.
+  value: z.union([z.string(), z.boolean()]).optional(),
 });
 export const booleanChartSchema = z.array(z.array(conditionSchema).min(1));
 
@@ -88,19 +87,20 @@ function compileCondition(
   if (field.startsWith('cf_')) {
     return compileCustomCondition(field, operator, value, customFields);
   }
+  const v = typeof value === 'boolean' ? String(value) : value;
   switch (operator) {
     case 'contains':
-      return wrap(field, { contains: value });
+      return wrap(field, { contains: v });
     case 'startsWith':
-      return wrap(field, { startsWith: value });
+      return wrap(field, { startsWith: v });
     case 'equals':
-      return wrap(field, typed(field, value));
+      return wrap(field, typed(field, v));
     case 'notEquals':
-      return { NOT: wrap(field, typed(field, value)) };
+      return { NOT: wrap(field, typed(field, v)) };
     case 'lessThan':
-      return wrap(field, { lt: typed(field, value) });
+      return wrap(field, { lt: typed(field, v) });
     case 'greaterThan':
-      return wrap(field, { gt: typed(field, value) });
+      return wrap(field, { gt: typed(field, v) });
     case 'isEmpty':
       return wrap(field, null);
     case 'isNotEmpty':
@@ -127,11 +127,20 @@ function customEqualsLeaf(def: FieldDef, value: string): Record<string, unknown>
 function compileCustomCondition(
   name: string,
   operator: Operator,
-  value: string,
+  value: string | boolean,
   customFields?: Record<string, FieldDef>,
 ): Record<string, unknown> {
   const def = customFields?.[name];
   if (!def) throw new Error(`unknown custom field in chart: ${name}`);
+  // Booleans normalise to the stored '1'/'0' for BOOLEAN fields; an invalid date is
+  // rejected here (the repository maps it to ValidationError/400) instead of reaching
+  // Prisma as an Invalid Date and failing with a 500.
+  const v =
+    typeof value === 'boolean' ? (def.type === 'BOOLEAN' ? (value ? '1' : '0') : String(value)) : value;
+  if (def.type === 'DATE' && operator !== 'isEmpty' && operator !== 'isNotEmpty') {
+    if (typeof v !== 'string' || Number.isNaN(new Date(v).getTime()))
+      throw new Error(`invalid date value for ${name} in chart: ${String(value)}`);
+  }
   const some = (leaf: Record<string, unknown>) => ({ customValues: { some: { fieldId: def.id, ...leaf } } });
   switch (operator) {
     case 'isEmpty':
@@ -139,14 +148,14 @@ function compileCustomCondition(
     case 'isNotEmpty':
       return some({});
     case 'equals':
-      return some(customEqualsLeaf(def, value));
+      return some(customEqualsLeaf(def, v));
     case 'notEquals':
-      return { NOT: some(customEqualsLeaf(def, value)) };
+      return { NOT: some(customEqualsLeaf(def, v)) };
     case 'contains':
     case 'startsWith':
     case 'lessThan':
     case 'greaterThan':
-      return some(customRangeLeaf(def, operator, value));
+      return some(customRangeLeaf(def, operator, v));
   }
 }
 

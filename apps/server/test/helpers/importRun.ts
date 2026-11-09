@@ -76,7 +76,7 @@ export async function tableCounts(): Promise<Record<string, number>> {
 }
 
 /** Tables whose timestamps the importer takes from the source (frozen). Others use now() and are stripped. */
-const FROZEN = new Set(['Bug', 'BugComment', 'Attachment', 'BugActivity', 'Flag']);
+const FROZEN = new Set(['Bug', 'BugComment', 'Attachment', 'BugActivity', 'Flag', 'BugCustomValue']);
 
 /** Normalized dump of every application table: rows sorted, bytes as hex, volatile dates removed. */
 export async function snapshotTarget(): Promise<Record<string, unknown[]>> {

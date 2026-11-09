@@ -18,6 +18,14 @@ test.describe.serial('M3 custom fields journey', () => {
       data: { name: 'cf_note', label: 'Note', type: 'TEXT', isRequired: true, productIds: [1] },
     });
     expect([201, 409]).toContain(note.status());
+    const free = await api.post('/rest/field/custom', {
+      data: { name: 'cf_free', label: 'Free', type: 'TEXT', productIds: [1] },
+    });
+    expect([201, 409]).toContain(free.status());
+    const flag = await api.post('/rest/field/custom', {
+      data: { name: 'cf_flag', label: 'Flag', type: 'BOOLEAN', productIds: [1] },
+    });
+    expect([201, 409]).toContain(flag.status());
     await api.dispose();
   });
 
@@ -43,6 +51,8 @@ test.describe.serial('M3 custom fields journey', () => {
     await page.getByLabel('Description').fill('Journey');
     await expect(page.getByLabel('Note')).toBeVisible();
     await page.getByLabel('Note').fill('first note');
+    await page.getByLabel('Free').fill('loose');
+    await page.getByLabel('Flag').check();
     await page.getByLabel('Team').selectOption({ label: 'A' });
     await page.getByRole('button', { name: 'Create bug' }).click();
 
@@ -76,6 +86,43 @@ test.describe.serial('M3 custom fields journey', () => {
     await loginAs(page, USER);
     await page.goto('/search?chart=cf_team&operator=equals&value=B');
     await expect(page.getByText('Custom fields bug')).toBeVisible();
+  });
+
+  test('a deactivated option survives an unrelated edit', async ({ page, playwright }) => {
+    // The admin deactivates option B while the bug stores B; an unrelated edit must save
+    // and keep the value (the edit form round-trips it even though it is inactive).
+    const api = await playwright.request.newContext({ baseURL: 'http://localhost:3001' });
+    expect((await api.post('/auth/login', { data: { email: ADMIN, password: PASSWORD } })).ok()).toBeTruthy();
+    const fields = (await (await api.get('/rest/field/custom?includeInactive=1')).json()).data as {
+      id: number;
+      name: string;
+      options: { id: number; value: string }[];
+    }[];
+    const team = fields.find((f) => f.name === 'cf_team')!;
+    const optionB = team.options.find((o) => o.value === 'B')!;
+    expect(
+      (await api.put(`/rest/field/custom/${team.id}/option/${optionB.id}`, { data: { isActive: false } })).ok(),
+    ).toBeTruthy();
+    await api.dispose();
+
+    await loginAs(page, USER);
+    await page.goto(`/bugs/${bugId}`);
+    await page.getByLabel('Whiteboard').fill('kept');
+    await page.getByRole('button', { name: 'Save changes' }).click();
+
+    await expect(page.locator('dd', { hasText: /^B$/ })).toBeVisible();
+    await expect(page.locator('dd', { hasText: /^kept$/ })).toBeVisible();
+  });
+
+  test('the edit form can clear a value and set a boolean false', async ({ page }) => {
+    await loginAs(page, USER);
+    await page.goto(`/bugs/${bugId}`);
+    await page.getByLabel('Free').fill('');
+    await page.getByLabel('Flag').uncheck();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+
+    await expect(page.locator('dd', { hasText: 'loose' })).toHaveCount(0);
+    await expect(page.locator('dd', { hasText: /^No$/ })).toBeVisible();
   });
 
   test('deactivating the field hides it from the form but keeps the value', async ({ page }) => {

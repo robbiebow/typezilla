@@ -48,6 +48,7 @@ import {
   runSavedSearch,
 } from '../repositories/savedSearchRepository';
 import { createKeyword, listKeywords, removeKeyword } from '../repositories/keywordRepository';
+import { getVisibleProductIds } from '../repositories/permissionRepository';
 import {
   addCustomFieldOption,
   createCustomField,
@@ -458,6 +459,9 @@ export async function restRoutes(fastify: FastifyInstance) {
     const { productId } = z
       .object({ productId: z.coerce.number().int() })
       .parse(request.query);
+    // Product visibility, as elsewhere: unknown or invisible products look the same (404).
+    if (!(await getVisibleProductIds(request.user!.id)).includes(productId))
+      throw new NotFoundError('product not found');
     const data = await listApplicableCustomFields(productId);
     return { data, total: data.length };
   });

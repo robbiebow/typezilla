@@ -197,3 +197,69 @@ Run: `pnpm test`, `pnpm test:integration`, `pnpm e2e`.
 - The performance test (task 16) passes with its budget recorded.
 - The importer fixture imports custom fields with a stable golden file, an idempotent re-run and a zero-write dry-run.
 - The README is updated, and the M3 outcome notes are appended to this brief.
+
+## M3 outcome notes
+
+Recorded after the M3 review (batch 1: importer fixes; batch 2: app/schema fixes). Deviations
+from this brief, as listed by the review:
+
+- **`bugRowSchema.customFields` is optional.** List rows carry flat `cf_*` keys (one column per
+  requested `cf_` name) instead of a nested `customFields` record; only `GET /rest/bug/:id`
+  returns the nested `customFields` map.
+- **The `/search` page is new** (it did not exist in the brief) and there is no column picker
+  anywhere in the web UI, so `cf_*` list columns are API-only (`columns=cf_x`) for now; the
+  column-picker UI is deferred.
+- **The admin options editor is comma-input-at-create only.** The REST admin option routes
+  (add/rename-guard/deactivate/delete) work, but the web admin page only collects options as a
+  comma-separated input when creating a select field; an options editor for later
+  add/deactivate is deferred.
+- **The e2e "another product shows neither field" step is skipped**: the e2e seed has a single
+  product, so product-scoping is covered by the integration tests instead.
+- **`CustomFieldChartName` is dropped as dead code** (Risk 7's extra type was never needed;
+  `ChartField` plus the `cf_` regex union is sufficient).
+- **The required-on-update rule is now ENFORCED per §2** ("on update only when the patch
+  explicitly clears it"), not create-only as the README said. Explicitly clearing a required
+  field on update (`null` for single-valued, `null`/`[]` for multi-select, `''` for text) is a
+  400 naming the field; merely omitting the field stays fine. The README's required bullet is
+  updated accordingly.
+- **The definitions cache gained a ~30 s TTL** per Risk 2 (a safety net beyond `invalidate()`),
+  documented in the README together with a multi-instance note (the cache is per process; new
+  `cf_` names can take up to one TTL to be accepted).
+- **Importer definitions come from `fielddefs` rows with `custom=1`, with a `customfields`
+  table fallback** (batch 1), matching Risk 8.
+
+### Test-artifact changes (review-fix batches 1-2)
+
+- `packages/shared/test/schemas/buildCustomFieldsSchema.test.ts` — added: required fields reject
+  empty clears in create mode; required fields cannot be explicitly cleared in update mode;
+  stored (deactivated) option values are accepted in update mode only; TEXT is bounded at 65,535
+  characters (the `valueText` column is MySQL TEXT = 65,535 bytes).
+- `packages/shared/test/search/booleanChartCustomFields.test.ts` — added: chart values
+  `true`/`false` compile like `'1'`/`'0'` for BOOLEAN fields (and parse in `booleanChartSchema`);
+  invalid date values throw an error naming the field (mapped to 400, not 500).
+- `apps/server/test/integration/customFieldWrite.test-int.ts` — added: clearing a required field
+  on update fails with a ValidationError naming the field; a deactivated option can be kept or
+  cleared on update but not newly set (select and multi-select); the task-12 parallel-update
+  test (two concurrent updates of one single-valued field both succeed, one row remains, both
+  activity rows have truthful before values).
+- `apps/server/test/integration/customFieldRepository.test-int.ts` — added: `loadDefinitions()`
+  reloads after the 30 s TTL without `invalidate()`; a concurrent duplicate name maps to
+  ConflictError (409).
+- `apps/server/test/integration/customFieldRoutes.test-int.ts` — added: `GET
+  /rest/field/custom/applicable` returns 404 for an unknown product or one the caller cannot
+  see.
+- `apps/server/test/integration/customFieldSearch.test-int.ts` — added: an invalid chart date is
+  a ValidationError (400, not a 500).
+- `apps/server/test/integration/customFieldSearchPerf.test-int.ts` — the EXPLAIN check is
+  restored with `FORMAT=TRADITIONAL` (asserting a composite `BugCustomValue_fieldId*` index with
+  `ref` access), the budget is tightened from 2,000 ms to 500 ms against the measured ~46 ms, and
+  the scale stays at 2,000 bugs (kept from the review; the plan shape is scale-independent).
+- `apps/web/test/customFields.test.ts` (new) plus the root `vitest.config.ts` include for
+  `apps/web/test/**` — unit tests for the pure form helper: edit-mode sends `null` for cleared
+  inputs and `false` for an unchecked previously-set/present boolean; create mode is unchanged.
+- `apps/server/test/integration/__snapshots__/openapi.test-int.ts.snap` — updated for the intentional
+  chart-condition `value` widening (`string | boolean` for BOOLEAN `cf_*` values); the only hunk is
+  that schema block.
+- `apps/web/e2e/customFields.spec.ts` — the journey gained `cf_free` (text) and `cf_flag`
+  (boolean) fixture fields, a "deactivated option survives an unrelated edit" step, and the
+  edit-form clear step (clear the text, uncheck the boolean).

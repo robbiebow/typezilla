@@ -2,16 +2,21 @@
  * M3 custom fields (brief section 2, "Importer extension").
  *
  * `planCustomFields` discovers the definitions and per-bug values from the source: definition
- * metadata from the (optional) `customfields` table via readTable, type inference over sampled bug
- * values, and select options from the `<name>` value tables plus distinct bug values (mergeOptions).
- * The `bugs` `cf_*` value columns, the `<name>` value tables and the `bugs_<name>` map tables are
- * read with raw queries on the reader (MysqlSourceReader methods, the fetchBlob pattern).
+ * metadata from `fielddefs` rows with custom=1 (real Bugzilla 5), falling back to the fork-only
+ * `customfields` table when fielddefs has no `custom` column, type inference over sampled bug
+ * values when neither exists. The `bugs` `cf_*` value columns, the `<name>` value tables and the
+ * `bugs_<name>` map tables are read with raw queries on the reader (MysqlSourceReader methods, the
+ * fetchBlob pattern). A MULTI_SELECT definition needs no `bugs` column: its values come only from
+ * the `bugs_<name>` map table. `bugs.cf_*` select values hold the option TEXT (never an option id),
+ * and '---' is Bugzilla's unset marker: no row, no option.
  *
- * `writeCustomFields` creates the definitions (global scope, not required, active, ImportMap entity
- * 'customfield', matched by name on re-run). BugCustomValue rows are written by writers/bugs.ts in
- * the bug batch transaction. No repository imports (the static import guard forbids them).
+ * `writeCustomFields` creates the definitions (global scope, ImportMap entity 'customfield').
+ * Existing definitions are matched by name and never modified. BugCustomValue rows are written by
+ * writers/bugs.ts in the bug batch transaction. No repository imports (the static import guard
+ * forbids them).
  */
 import type { SourceReader, SourceRow } from '../source/reader';
+import { isCfName } from '../source/columns';
 import type { Warn } from '../transform/workflow';
 import {
   inferType,
@@ -28,7 +33,11 @@ export interface CustomFieldPlan {
   label: string;
   description: string | null;
   sortkey: number;
-  /** Bugzilla customfields.id, or a synthetic (< 0) id for inferred fields. */
+  /** fielddefs mandatory: the definition is required. */
+  isRequired: boolean;
+  /** fielddefs obsolete=1: the definition is imported deactivated (isActive=false). */
+  isActive: boolean;
+  /** Bugzilla fielddefs.id (customfields.id on forks), or a synthetic (< 0) id for inferred fields. */
   sourceId: number;
   /** Options for select types: the value table plus bug values (CF_OPTION_ADDED). */
   options: MergedOption[];
@@ -54,9 +63,9 @@ interface MetaRow {
   type: number;
   description: string | null;
   sortkey: number;
+  mandatory: boolean;
+  obsolete: boolean;
 }
-
-const isCfName = (name: string): boolean => /^cf_\w+$/.test(name);
 
 /** Formats a raw source DATE value ('YYYY-MM-DD' string or Date) as 'YYYY-MM-DD'. */
 function formatDate(raw: unknown): string {
@@ -67,29 +76,42 @@ function formatDate(raw: unknown): string {
   return String(raw).slice(0, 10);
 }
 
+/** Bugzilla's default-unset marker: a '---' value is never set, so it imports no row and no option. */
+const UNSET = '---';
+
 export async function planCustomFields(source: SourceReader, warn?: Warn): Promise<CustomFieldImport> {
   const empty: CustomFieldImport = { definitions: [], values: [], unimported: [] };
   const schema = await source.inspectSchema();
+  const has = (table: string, column?: string): boolean =>
+    schema.columns.some((c) => c.table === table && (column === undefined || c.column === column));
   const cfColumns = schema.columns
     .filter((c) => c.table === 'bugs' && isCfName(c.column))
     .map((c) => c.column)
     .sort();
-  const hasMeta = schema.columns.some((c) => c.table === 'customfields');
 
+  // Definitions: fielddefs rows with custom=1 (real Bugzilla 5). The `customfields` table is a
+  // fallback for forks whose fielddefs has no `custom` column.
   const metaRows: MetaRow[] = [];
-  if (hasMeta)
-    for await (const row of source.readTable('customfields'))
-      metaRows.push({
-        id: Number(row.id),
-        name: String(row.name),
-        type: Number(row.type),
-        description: row.description == null ? null : String(row.description),
-        sortkey: Number(row.sortkey ?? 0),
-      });
+  const pushMeta = (row: SourceRow, obsolete: unknown): void => {
+    metaRows.push({
+      id: Number(row.id),
+      name: String(row.name),
+      type: Number(row.type ?? 0),
+      description: row.description == null ? null : String(row.description),
+      sortkey: Number(row.sortkey ?? 0),
+      mandatory: Number(row.mandatory ?? 0) === 1,
+      obsolete: Number(obsolete ?? 0) === 1,
+    });
+  };
+  if (has('fielddefs', 'custom')) {
+    for await (const row of source.readTable('fielddefs')) if (Number(row.custom ?? 0) === 1) pushMeta(row, row.obsolete);
+  } else if (has('customfields')) {
+    for await (const row of source.readTable('customfields')) pushMeta(row, 0);
+  }
 
   const bugRows: SourceRow[] = (await source.readBugCustomValues?.()) ?? [];
   const columnValues = (column: string): unknown[] =>
-    bugRows.map((r) => r[column]).filter((v) => v !== null && v !== undefined && v !== '');
+    bugRows.map((r) => r[column]).filter((v) => v !== null && v !== undefined && v !== '' && v !== UNSET);
   if (cfColumns.length === 0 && metaRows.length === 0) return empty;
 
   const definitions: CustomFieldPlan[] = [];
@@ -103,6 +125,8 @@ export async function planCustomFields(source: SourceReader, warn?: Warn): Promi
       label: row.description || row.name,
       description: row.description,
       sortkey: row.sortkey,
+      isRequired: row.mandatory,
+      isActive: !row.obsolete,
       sourceId: row.id,
       options: [],
     };
@@ -122,6 +146,8 @@ export async function planCustomFields(source: SourceReader, warn?: Warn): Promi
       label: column,
       description: null,
       sortkey: 0,
+      isRequired: false,
+      isActive: true,
       sourceId: -(index + 1),
       options: [],
     };
@@ -131,24 +157,36 @@ export async function planCustomFields(source: SourceReader, warn?: Warn): Promi
 
   const unimported = cfColumns.filter((c) => !byName.has(c));
 
-  // Select options: the value table (id -> value), plus distinct bug values missing from it.
-  const optionValue = (table: { id: number; value: string }[], raw: unknown): string => {
-    const s = String(raw);
-    return /^\d+$/.test(s) ? (table.find((r) => r.id === Number(s))?.value ?? s) : s;
-  };
-  const tables = new Map<string, { id: number; value: string }[]>();
-  const maps = new Map<string, { bug_id: number; value_id: number }[]>();
+  // Select options: the value table (id -> value, sortkey), plus distinct bug values missing from it.
+  // Single-select values in bugs.cf_<x> are option TEXT (never an option id); multi-select values
+  // live only in the bugs_<field> map table and resolve their value_id through the value table.
+  const optionTextById = (table: { id: number; value: string }[], id: number): string =>
+    table.find((r) => r.id === id)?.value ?? String(id);
+  const multiByBug = new Map<string, Map<number, string[]>>();
   for (const def of definitions) {
     if (def.type !== 'SELECT' && def.type !== 'MULTI_SELECT') continue;
     const table = (await source.readValueTable?.(def.name)) ?? [];
-    tables.set(def.name, table);
     let bugValues: string[];
     if (def.type === 'SELECT') {
-      bugValues = columnValues(def.name).map((v) => optionValue(table, v));
+      bugValues = columnValues(def.name).map((v) => String(v));
     } else {
-      const map = (await source.readValueMap?.(def.name)) ?? [];
-      maps.set(def.name, map);
-      bugValues = map.map((r) => optionValue(table, r.value_id));
+      const map = (await source.readValueMap?.(def.name)) ?? null;
+      if (map === null) {
+        warn?.({
+          code: 'CF_MAP_MISSING',
+          ...ctxOf(def.sourceId),
+          message: `Multi-select field ${def.name} has no bugs_${def.name} map table; no values imported`,
+        });
+        bugValues = [];
+      } else {
+        const byBug = new Map<number, string[]>();
+        for (const r of map) {
+          const text = optionTextById(table, r.value_id);
+          (byBug.get(r.bug_id) ?? byBug.set(r.bug_id, []).get(r.bug_id)!).push(text);
+        }
+        multiByBug.set(def.name, byBug);
+        bugValues = [...byBug.values()].flat();
+      }
     }
     def.options = mergeOptions(table, [...new Set(bugValues)], ctxOf(def.sourceId), warn);
   }
@@ -160,32 +198,42 @@ export async function planCustomFields(source: SourceReader, warn?: Warn): Promi
     for (const def of definitions) {
       const push = (value: string) => values.push({ bugId, field: def.name, value });
       if (def.type === 'MULTI_SELECT') {
-        for (const r of maps.get(def.name) ?? [])
-          if (r.bug_id === bugId) push(optionValue(tables.get(def.name) ?? [], r.value_id));
+        for (const text of multiByBug.get(def.name)?.get(bugId) ?? []) push(text);
         continue;
       }
       const raw = row[def.name];
-      if (raw === null || raw === undefined || raw === '') continue;
+      if (raw === null || raw === undefined || raw === '' || raw === UNSET) continue;
       if (def.type === 'TEXT' || def.type === 'BOOLEAN') push(String(raw));
       else if (def.type === 'DATE') push(formatDate(raw));
-      else push(optionValue(tables.get(def.name) ?? [], raw));
+      else push(String(raw));
     }
   }
 
   return { definitions, values, unimported };
 }
 
-/** Creates definitions, their options and ImportMap rows. Existing definitions are never modified. */
+/**
+ * Creates definitions, their options and ImportMap rows. Existing definitions are matched by name
+ * and never modified. An inferred field's synthetic (< 0) sourceId shifts when the source's columns
+ * change, so the name is matched first; only a new name takes an id (freed when the planned one is
+ * already mapped to a different definition).
+ */
 export async function writeCustomFields(ctx: WriterContext, definitions: CustomFieldPlan[]): Promise<void> {
   const { prisma, report } = ctx;
   const mapped = await loadMap(prisma, 'customfield');
-  const byName = new Map((await prisma.customField.findMany({ select: { id: true, name: true } })).map((f) => [f.name, f.id]));
+  const existing = await prisma.customField.findMany({ select: { id: true, name: true } });
+  const byName = new Map(existing.map((f) => [f.name, f.id]));
+  const taken = new Set(mapped.keys());
 
   for (const def of definitions) {
-    if (mapped.has(def.sourceId) || byName.has(def.name)) {
+    if (byName.has(def.name)) {
       report.skipped('customfield');
       continue;
     }
+    let sourceId = def.sourceId;
+    const step = sourceId < 0 ? -1 : 1;
+    while (taken.has(sourceId)) sourceId += step;
+    taken.add(sourceId);
     await prisma.$transaction(async (tx) => {
       const field = await tx.customField.create({
         data: {
@@ -194,15 +242,15 @@ export async function writeCustomFields(ctx: WriterContext, definitions: CustomF
           description: def.description,
           type: def.type,
           sortkey: def.sortkey,
-          isRequired: false,
-          isActive: true,
+          isRequired: def.isRequired,
+          isActive: def.isActive,
         },
       });
       if (def.options.length > 0)
         await tx.customFieldOption.createMany({
-          data: def.options.map((o, i) => ({ fieldId: field.id, value: o.value, sortkey: i, isActive: true })),
+          data: def.options.map((o) => ({ fieldId: field.id, value: o.value, sortkey: o.sortkey, isActive: true })),
         });
-      await recordMap(tx, 'customfield', def.sourceId, field.id);
+      await recordMap(tx, 'customfield', sourceId, field.id);
     });
     report.written('customfield');
   }

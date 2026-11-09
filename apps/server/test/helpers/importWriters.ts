@@ -51,6 +51,7 @@ export async function readSource(): Promise<Source> {
   try {
     for (const table of Object.keys(SOURCE_COLUMNS)) {
       if (table === 'attach_data') continue; // blobs are fetched one at a time via fetchBlob
+      if (table === 'customfields') continue; // fork-only fallback table, absent from the real-Bugzilla fixture
       tables[table] = [];
       for await (const row of reader.readTable(table)) tables[table]!.push(row);
     }

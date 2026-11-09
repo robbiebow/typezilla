@@ -33,11 +33,17 @@ export const SOURCE_COLUMNS: Record<string, readonly string[]> = {
   keyworddefs: ['id', 'name'],
   keywords: ['bug_id', 'keywordid'],
   bugs_activity: ['id', 'bug_id', 'attach_id', 'who', 'bug_when', 'fieldid', 'added', 'removed'],
-  fielddefs: ['id', 'name'],
+  // Real Bugzilla 5: fielddefs holds the custom-field definitions (custom=1) and the activity field
+  // names (docs/plans/013-m3-brief.md "Importer extension", M3 review fix).
+  fielddefs: ['id', 'name', 'type', 'description', 'sortkey', 'mandatory', 'obsolete', 'custom'],
   namedqueries: ['id', 'userid', 'name', 'query'],
   bug_group_map: ['bug_id', 'group_id'],
+  // Fork-only fallback definition table (some forks); used only when fielddefs has no `custom` column.
   customfields: ['id', 'name', 'type', 'description', 'sortkey', 'mandatory'],
 };
+
+/** Matches a Bugzilla `cf_*` custom-field column (and value-table) name. */
+export const isCfName = (name: string): boolean => /^cf_\w+$/.test(name);
 
 /**
  * Primary-key columns per table, in key order, used for keyset paging. Several Bugzilla tables

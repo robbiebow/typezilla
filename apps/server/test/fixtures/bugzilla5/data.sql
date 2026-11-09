@@ -52,11 +52,11 @@ INSERT INTO bugs (bug_id, assigned_to, bug_status, resolution, short_desc, op_sy
   (1, 1, 'NEW', '', 'Café crash on start', 'Linux', 'PC', 'P3', 'major', 1, 1, '1.0', '---', 2, NULL, '',
     0, NULL, NULL, '2020-06-15 12:00:00', '2020-06-15 12:30:00', 'bar', 'note for bug one', 'C', NULL, NULL),
   (2, 4, 'ASSIGNED', 'LATER', 'Postponed work', 'All', 'All', 'P4', 'minor', 1, 1, '1.0', '---', 1, NULL, '',
-    1, NULL, NULL, '2020-06-16 12:00:00', '2020-06-16 12:00:00', NULL, NULL, NULL, NULL, 1),
+    1, NULL, NULL, '2020-06-16 12:00:00', '2020-06-16 12:00:00', NULL, NULL, '---', NULL, 1),
   (3, 2, 'RESOLVED', 'FIXED', 'Frame cracks', 'Windows', 'Mac', 'P1', 'critical', 2, 2, '2.0', 'M1', 1, 4, 'wb',
-    1, '2020-06-30 00:00:00', 'bug-three', '2020-06-17 12:00:00', '2020-06-18 12:00:00', NULL, 'text three', 1, '2020-06-20', 0),
+    1, '2020-06-30 00:00:00', 'bug-three', '2020-06-17 12:00:00', '2020-06-18 12:00:00', NULL, 'text three', 'A', '2020-06-20', 0),
   (4, 1, 'RESOLVED', 'DUPLICATE', 'Frame cracks too', 'Windows', 'Mac', 'P2', 'normal', 1, 1, '1.0', '---', 4, NULL,
-    '', 1, NULL, NULL, '2020-06-19 12:00:00', '2020-06-19 12:00:00', NULL, NULL, NULL, NULL, NULL);
+    '', 1, NULL, NULL, '2020-06-19 12:00:00', '2020-06-19 12:00:00', NULL, '---', NULL, NULL, NULL);
 
 -- Comment ids are not contiguous, and the lowest comment_id per bug is its description.
 INSERT INTO longdescs (comment_id, bug_id, who, bug_when, thetext, isprivate, type) VALUES
@@ -91,29 +91,36 @@ INSERT INTO dependencies (blocked, dependson) VALUES (2, 1), (2, 99);
 INSERT INTO duplicates (dupe_of, dupe) VALUES (3, 4), (98, 2);
 INSERT INTO keywords (bug_id, keywordid) VALUES (1, 2), (3, 1), (3, 2);
 
-INSERT INTO fielddefs (id, name) VALUES
-  (1, 'bug_status'), (2, 'assigned_to'), (3, 'cc'), (4, 'flagtypes.name'), (5, 'attachments.isobsolete'),
-  (6, 'cf_foo'), (7, 'cf_team');
+-- fielddefs: activity field names plus the custom-field definitions (custom=1), the real Bugzilla 5
+-- shape (id, name, type, description, sortkey, mandatory, obsolete, custom). Types: 1=FREETEXT,
+-- 2=SINGLE_SELECT, 3=MULTI_SELECT, 10=DATE. cf_foo has an activity-only row (custom=0), so no
+-- definition metadata exists for it and its type is inferred from the values.
+INSERT INTO fielddefs (id, name, type, description, sortkey, mandatory, obsolete, custom) VALUES
+  (1, 'bug_status', 0, NULL, 0, 0, 0, 0),
+  (2, 'assigned_to', 0, NULL, 0, 0, 0, 0),
+  (3, 'cc', 0, NULL, 0, 0, 0, 0),
+  (4, 'flagtypes.name', 0, NULL, 0, 0, 0, 0),
+  (5, 'attachments.isobsolete', 0, NULL, 0, 0, 0, 0),
+  (6, 'cf_text', 1, 'Free text note', 1, 0, 0, 1),
+  (7, 'cf_team', 2, NULL, 2, 0, 0, 1),
+  (8, 'cf_multi', 3, 'Teams involved', 3, 0, 0, 1),
+  (9, 'cf_date', 10, NULL, 4, 0, 0, 1),
+  (10, 'cf_foo', 0, NULL, 0, 0, 0, 0);
 INSERT INTO bugs_activity (id, bug_id, attach_id, who, bug_when, fieldid, added, removed) VALUES
   (1, 1, NULL, 2, '2020-06-15 12:05:00', 1, 'NEW', 'UNCONFIRMED'),
   (2, 3, NULL, 1, '2020-06-17 12:05:00', 2, 'Bob@Example.com', 'alice@example.com'),
   (3, 3, NULL, 1, '2020-06-17 12:06:00', 3, 'Dave@Example.com', ''),
   (4, 1, NULL, 1, '2020-06-15 12:41:00', 4, 'blocking+', ''),
   (5, 3, 2, 1, '2020-06-17 12:35:00', 5, '1', '0'),
-  (6, 1, NULL, 1, '2020-06-15 12:42:00', 6, 'bar', ''),
+  (6, 1, NULL, 1, '2020-06-15 12:42:00', 10, 'bar', ''),
   (7, 1, NULL, 1, '2020-06-15 12:43:00', 7, 'B', 'A');
 
--- Custom field definitions: cf_foo has no metadata (inference path). cf_bool is likewise absent.
--- Types: 1=FREETEXT, 2=SINGLE_SELECT, 3=MULTI_SELECT, 10=DATE.
-INSERT INTO customfields (id, name, type, description, sortkey) VALUES
-  (1, 'cf_text', 1, 'Free text note', 1),
-  (2, 'cf_team', 2, NULL, 2),
-  (3, 'cf_multi', 3, 'Teams involved', 3),
-  (4, 'cf_date', 10, NULL, 4);
-
+-- Custom field values: bugs.cf_<x> stores the option TEXT directly (Bugzilla style), '---' means
+-- unset (bug 2 cf_team, bug 4 cf_text). cf_bool and cf_foo have no definition metadata (cf_bool has
+-- no fielddefs row at all, cf_foo's row is custom=0), so their types are inferred from the samples.
 INSERT INTO cf_team (id, value, sortkey) VALUES (1, 'A', 1), (2, 'B', 2);
 -- Bug 1's cf_team value 'C' is NOT in cf_team: exercises the CF_OPTION_ADDED merge.
--- Bug 3 stores value id 1 ('A'), resolved through the value table by id.
+-- Bug 3 stores the option text 'A', matched against the value table by text (never by id).
 INSERT INTO cf_multi (id, value, sortkey) VALUES (1, 'X', 1), (2, 'Y', 2);
 INSERT INTO bugs_cf_multi (bug_id, value_id) VALUES (1, 1), (1, 2);
 

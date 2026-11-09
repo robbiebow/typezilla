@@ -338,6 +338,7 @@
       "id": 9,
       "optionId": null,
       "value": null,
+      "valueDate": "2020-06-20T00:00:00.000Z",
       "valueText": null
     },
     {
@@ -467,35 +468,35 @@
       "fieldId": 2,
       "id": 1,
       "isActive": 1,
-      "sortkey": 0,
+      "sortkey": 1,
       "value": "A"
     },
     {
       "fieldId": 2,
       "id": 2,
       "isActive": 1,
-      "sortkey": 1,
+      "sortkey": 2,
       "value": "B"
     },
     {
       "fieldId": 2,
       "id": 3,
       "isActive": 1,
-      "sortkey": 2,
+      "sortkey": 3,
       "value": "C"
     },
     {
       "fieldId": 3,
       "id": 4,
       "isActive": 1,
-      "sortkey": 0,
+      "sortkey": 1,
       "value": "X"
     },
     {
       "fieldId": 3,
       "id": 5,
       "isActive": 1,
-      "sortkey": 1,
+      "sortkey": 2,
       "value": "Y"
     }
   ],
@@ -683,22 +684,22 @@
     },
     {
       "entity": "customfield",
-      "sourceId": 1,
+      "sourceId": 6,
       "targetId": 1
     },
     {
       "entity": "customfield",
-      "sourceId": 2,
+      "sourceId": 7,
       "targetId": 2
     },
     {
       "entity": "customfield",
-      "sourceId": 3,
+      "sourceId": 8,
       "targetId": 3
     },
     {
       "entity": "customfield",
-      "sourceId": 4,
+      "sourceId": 9,
       "targetId": 4
     },
     {
