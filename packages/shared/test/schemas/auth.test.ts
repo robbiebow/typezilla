@@ -4,7 +4,7 @@ import {
   createApiKeySchema,
   loginSchema,
   registerSchema,
-} from '@bugzilla/shared';
+} from '@typezilla/shared';
 
 const valid = { email: 'a@x.io', password: 'password1' };
 

@@ -1,5 +1,5 @@
 {
-  "name": "@bugzilla/server",
+  "name": "@typezilla/server",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "dev": "tsx watch src/server.ts"
   },
   "dependencies": {
-    "@bugzilla/shared": "workspace:*",
+    "@typezilla/shared": "workspace:*",
     "@fastify/cookie": "^11.1.3",
     "@fastify/multipart": "^10.1.5",
     "@fastify/rate-limit": "^11.2.1",

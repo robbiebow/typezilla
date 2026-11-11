@@ -6,7 +6,7 @@ WORKDIR /app
 COPY . .
 # Install all deps (dev included) for prisma generate
 RUN pnpm install --frozen-lockfile
-RUN pnpm --filter @bugzilla/server exec prisma generate
+RUN pnpm --filter @typezilla/server exec prisma generate
 
 ### Stage 2 — runner
 FROM node:22-slim AS runner
@@ -31,4 +31,4 @@ EXPOSE 3000
 # tsx is in devDependencies; use node with --import tsx/esm instead, or keep tsx at prod.
 # Simplest production-safe choice: move tsx to dependencies (see note in apps/server/package.json)
 # and run with tsx which has near-zero overhead for pre-compiled TS.
-CMD ["pnpm", "--filter", "@bugzilla/server", "exec", "tsx", "src/server.ts"]
+CMD ["pnpm", "--filter", "@typezilla/server", "exec", "tsx", "src/server.ts"]

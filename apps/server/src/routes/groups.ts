@@ -1,4 +1,4 @@
-import { addMemberSchema } from '@bugzilla/shared';
+import { addMemberSchema } from '@typezilla/shared';
 import type { FastifyInstance } from 'fastify';
 import { requireAuth } from '../middleware/auth';
 import { addMember, createGroup, removeMember } from '../repositories/groupRepository';

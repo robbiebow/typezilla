@@ -4,7 +4,7 @@ import {
   FlagStatus,
   flagStatusSchema,
   setFlagSchema,
-} from '@bugzilla/shared';
+} from '@typezilla/shared';
 
 describe('FlagStatus', () => {
   it('exposes exactly the values ?, + and -', () => {

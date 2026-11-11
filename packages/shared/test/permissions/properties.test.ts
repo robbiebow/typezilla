@@ -5,7 +5,7 @@ import {
   canSeeComment,
   canSeeProduct,
   type ProductGroupControlRecord,
-} from '@bugzilla/shared';
+} from '@typezilla/shared';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 

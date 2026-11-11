@@ -1,4 +1,4 @@
-import { createProductSchema, productGroupControlSchema } from '@bugzilla/shared';
+import { createProductSchema, productGroupControlSchema } from '@typezilla/shared';
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '../db';
 import { ConflictError, NotFoundError } from '../errors';

@@ -1,4 +1,4 @@
-import { canSeeComment } from '@bugzilla/shared';
+import { canSeeComment } from '@typezilla/shared';
 import { describe, expect, it } from 'vitest';
 
 describe('canSeeComment', () => {

@@ -2,7 +2,7 @@ import {
   createFlagTypeSchema,
   setFlagSchema,
   type CreateFlagTypeInput,
-} from "@bugzilla/shared";
+} from "@typezilla/shared";
 import { prisma } from "../db";
 import {
   ConflictError,

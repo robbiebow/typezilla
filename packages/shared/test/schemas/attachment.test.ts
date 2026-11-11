@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createAttachmentSchema } from '@bugzilla/shared';
+import { createAttachmentSchema } from '@typezilla/shared';
 
 const base = { filename: 'a.txt', mimeType: 'text/plain', content: Buffer.from('hi') };
 

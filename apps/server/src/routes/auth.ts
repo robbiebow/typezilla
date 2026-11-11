@@ -1,4 +1,4 @@
-import { activateSchema } from '@bugzilla/shared';
+import { activateSchema } from '@typezilla/shared';
 import type { FastifyInstance } from 'fastify';
 import { ValidationError } from '../errors';
 import { requireAuth } from '../middleware/auth';

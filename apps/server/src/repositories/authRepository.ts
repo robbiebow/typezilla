@@ -3,7 +3,7 @@ import {
   createApiKeySchema,
   loginSchema,
   registerSchema,
-} from '@bugzilla/shared';
+} from '@typezilla/shared';
 import bcrypt from 'bcrypt';
 import { prisma } from '../db';
 import { ConflictError, NotFoundError, UnauthorizedError, ValidationError } from '../errors';

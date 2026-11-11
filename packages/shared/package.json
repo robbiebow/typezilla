@@ -1,5 +1,5 @@
 {
-  "name": "@bugzilla/shared",
+  "name": "@typezilla/shared",
   "private": true,
   "type": "module",
   "exports": {

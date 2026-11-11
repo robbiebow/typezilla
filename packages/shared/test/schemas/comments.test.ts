@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listCommentsQuerySchema } from '@bugzilla/shared';
+import { listCommentsQuerySchema } from '@typezilla/shared';
 
 describe('listCommentsQuerySchema', () => {
   it('defaults to limit=50 and offset=0 when omitted', () => {

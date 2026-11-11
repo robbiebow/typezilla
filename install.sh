@@ -136,11 +136,11 @@ if [[ "$DB_CHOICE" == "1" ]]; then
   success "MySQL and mailpit are running."
 
   info "Running database migrations…"
-  corepack pnpm --filter @bugzilla/server exec prisma migrate deploy
+  corepack pnpm --filter @typezilla/server exec prisma migrate deploy
   success "Migrations applied."
 
   info "Seeding the database…"
-  corepack pnpm --filter @bugzilla/server seed
+  corepack pnpm --filter @typezilla/server seed
   success "Database seeded."
 
   echo
@@ -149,8 +149,8 @@ if [[ "$DB_CHOICE" == "1" ]]; then
   echo "  MySQL and mailpit are already running via Docker Compose."
   echo "  Start the server and web UI in separate terminals:"
   echo
-  echo "    corepack pnpm --filter @bugzilla/server exec tsx src/server.ts   # API → http://localhost:3000"
-  echo "    corepack pnpm --filter @bugzilla/web dev               # Web → http://localhost:3100"
+  echo "    corepack pnpm --filter @typezilla/server exec tsx src/server.ts   # API → http://localhost:3000"
+  echo "    corepack pnpm --filter @typezilla/web dev               # Web → http://localhost:3100"
   echo
   echo
   echo "  Service URLs:"
@@ -164,11 +164,11 @@ else
   read -r -p "  Press Enter when MySQL is ready…"
 
   info "Running database migrations…"
-  corepack pnpm --filter @bugzilla/server exec prisma migrate deploy
+  corepack pnpm --filter @typezilla/server exec prisma migrate deploy
   success "Migrations applied."
 
   info "Seeding the database…"
-  corepack pnpm --filter @bugzilla/server seed
+  corepack pnpm --filter @typezilla/server seed
   success "Database seeded."
 
   echo
@@ -176,11 +176,11 @@ else
   echo
   echo "  Start the server:"
   echo
-  echo "    corepack pnpm --filter @bugzilla/server exec tsx src/server.ts"
+  echo "    corepack pnpm --filter @typezilla/server exec tsx src/server.ts"
   echo
   echo "  Start the web UI:"
   echo
-  echo "    corepack pnpm --filter @bugzilla/web dev"
+  echo "    corepack pnpm --filter @typezilla/web dev"
 fi
 
 echo

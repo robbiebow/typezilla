@@ -1,4 +1,4 @@
-import { addMemberSchema, createGroupSchema } from '@bugzilla/shared';
+import { addMemberSchema, createGroupSchema } from '@typezilla/shared';
 import { prisma } from '../db';
 import { ConflictError, NotFoundError } from '../errors';
 import { prismaCode } from './prismaErrors';

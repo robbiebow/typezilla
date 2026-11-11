@@ -1,5 +1,5 @@
 /**
- * Contract for M8 REST routes (see docs/plans/009-m8-brief.md).
+ * Contract for M8 REST routes (see docs/plans/v1-009-m8-brief.md).
  * Error envelope: { error: true, code: <http status>, message }.
  * List envelope: { data, total, limit, offset }.
  * Query conventions chosen here: `quicksearch=<text>`, `columns=a,b` (comma separated),

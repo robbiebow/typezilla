@@ -1,4 +1,4 @@
-// @bugzilla/shared — schemas and types shared between server and web.
+// @typezilla/shared — schemas and types shared between server and web.
 export const VERSION = '0.0.0';
 export * from './schemas/bug';
 export * from './schemas/comment';

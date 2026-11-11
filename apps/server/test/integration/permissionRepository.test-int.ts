@@ -11,7 +11,7 @@
  *   is checked against the bug's product controls; failure throws `ForbiddenError` before any write.
  *   A missing bug throws `NotFoundError`.
  */
-import { canSeeProduct } from '@bugzilla/shared';
+import { canSeeProduct } from '@typezilla/shared';
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
 import { ForbiddenError, NotFoundError } from '../../src/errors';

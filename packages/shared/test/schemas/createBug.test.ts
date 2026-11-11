@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createBugSchema } from '@bugzilla/shared';
+import { createBugSchema } from '@typezilla/shared';
 
 const validPayload = {
   summary: 'Crash on startup',

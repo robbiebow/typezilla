@@ -5,7 +5,7 @@
  * everconfirmed, keywords (sorted string[] of names). The list has no sort parameter today, so "sortable" is not specified.
  */
 import { describe, expect, it } from 'vitest';
-import type { BooleanChart } from '@bugzilla/shared';
+import type { BooleanChart } from '@typezilla/shared';
 import { prisma } from '../../src/db';
 import { listBugs } from '../../src/repositories/bugRepository';
 import { createTaxonomy, createUser, insertBug } from '../helpers/fixtures';

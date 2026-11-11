@@ -56,15 +56,15 @@ docker compose up
 Or start the server directly (requires a running MySQL instance):
 
 ```sh
-corepack pnpm --filter @bugzilla/server exec prisma migrate deploy
-corepack pnpm --filter @bugzilla/server seed
-corepack pnpm --filter @bugzilla/server exec tsx src/server.ts
+corepack pnpm --filter @typezilla/server exec prisma migrate deploy
+corepack pnpm --filter @typezilla/server seed
+corepack pnpm --filter @typezilla/server exec tsx src/server.ts
 ```
 
 Start the web app:
 
 ```sh
-corepack pnpm --filter @bugzilla/web dev
+corepack pnpm --filter @typezilla/web dev
 ```
 
 ## Running tests
@@ -92,8 +92,8 @@ corepack pnpm e2e
 Imports a Bugzilla 5.0 or 5.2 database into Typezilla. The importer reads from a MySQL or MariaDB source (read-only) and writes to the configured Typezilla database.
 
 ```bash
-pnpm --filter @bugzilla/server import --source mysql://user:pass@host/bugzilla --dry-run
-pnpm --filter @bugzilla/server import --source mysql://user:pass@host/bugzilla --report report.json
+pnpm --filter @typezilla/server import --source mysql://user:pass@host/bugzilla --dry-run
+pnpm --filter @typezilla/server import --source mysql://user:pass@host/bugzilla --report report.json
 ```
 
 Flags:
@@ -130,7 +130,7 @@ Don't point the importer at a production database. Restore a dump into a scratch
 ```bash
 mysql -e 'CREATE DATABASE bz_scratch'
 mysql bz_scratch < bugzilla-dump.sql
-pnpm --filter @bugzilla/server import --source mysql://user@localhost/bz_scratch
+pnpm --filter @typezilla/server import --source mysql://user@localhost/bz_scratch
 ```
 
 ### Exit codes

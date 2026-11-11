@@ -8,7 +8,7 @@
  * Visibility always ANDs with search filters. MySQL string compare is case-insensitive: avoid case assertions.
  */
 import { describe, expect, it } from 'vitest';
-import type { BooleanChart } from '@bugzilla/shared';
+import type { BooleanChart } from '@typezilla/shared';
 import { prisma } from '../../src/db';
 import { ValidationError } from '../../src/errors';
 import { listBugs } from '../../src/repositories/bugRepository';

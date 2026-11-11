@@ -33,10 +33,10 @@ export function findForbiddenImports(raw: string): string[] {
     if (/(^|\/)notifications(\/|$)/.test(spec)) hits.push(`mail: ${spec}`);
     else if (/repositories\/bugRepository(\.[jt]s)?$/.test(spec)) hits.push(`bugRepository: ${spec}`);
     else if (/repositories\/customFieldRepository(\.[jt]s)?$/.test(spec)) hits.push(`customFieldRepository: ${spec}`);
-    else if (/^@bugzilla\/shared\/(src\/)?workflow/.test(spec)) hits.push(`workflow: ${spec}`);
-    else if (spec === '@bugzilla/shared' && WORKFLOW_VALIDATORS.some((n) => new RegExp(`\\b${n}\\b`).test(clause)))
+    else if (/^@typezilla\/shared\/(src\/)?workflow/.test(spec)) hits.push(`workflow: ${spec}`);
+    else if (spec === '@typezilla/shared' && WORKFLOW_VALIDATORS.some((n) => new RegExp(`\\b${n}\\b`).test(clause)))
       hits.push(`workflow validator from ${spec}`);
-    else if (spec === '@bugzilla/shared' && clause === '*') hits.push(`dynamic import of ${spec}`);
+    else if (spec === '@typezilla/shared' && clause === '*') hits.push(`dynamic import of ${spec}`);
   }
   return hits;
 }
@@ -54,11 +54,11 @@ describe('findForbiddenImports (guard logic)', () => {
     ["import { getTransport } from '../../notifications/transport';"],
     ["import { createBug } from '../repositories/bugRepository';"],
     ["import * as repo from '../repositories/bugRepository.js';"],
-    ["import { validateTransition } from '@bugzilla/shared';"],
-    ["import { BugStatus, validateResolution } from '@bugzilla/shared';"],
-    ["import {\n  TRANSITIONS,\n  BugStatus,\n} from '@bugzilla/shared';"],
-    ["export { isReopen } from '@bugzilla/shared';"],
-    ["import { x } from '@bugzilla/shared/workflow';"],
+    ["import { validateTransition } from '@typezilla/shared';"],
+    ["import { BugStatus, validateResolution } from '@typezilla/shared';"],
+    ["import {\n  TRANSITIONS,\n  BugStatus,\n} from '@typezilla/shared';"],
+    ["export { isReopen } from '@typezilla/shared';"],
+    ["import { x } from '@typezilla/shared/workflow';"],
     ["const m = await import('../notifications/bugmail');"],
     ["import '../notifications/transport';"],
   ])('flags %s', (src) => {
@@ -66,7 +66,7 @@ describe('findForbiddenImports (guard logic)', () => {
   });
 
   it.each([
-    ["import { BugStatus, Resolution } from '@bugzilla/shared';"],
+    ["import { BugStatus, Resolution } from '@typezilla/shared';"],
     ["import { prisma } from '../db';"],
     ["import type { Prisma } from '../generated/prisma/client';"],
     ["import { createBug } from './writers/bugs';"],

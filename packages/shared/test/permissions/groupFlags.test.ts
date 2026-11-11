@@ -3,7 +3,7 @@ import {
   canEditBug,
   canEnterBug,
   type ProductGroupControlRecord,
-} from '@bugzilla/shared';
+} from '@typezilla/shared';
 import { describe, expect, it } from 'vitest';
 
 type Flag = 'entry' | 'canConfirm' | 'editBugs';

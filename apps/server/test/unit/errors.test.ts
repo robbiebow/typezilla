@@ -1,4 +1,4 @@
-import { createBugSchema } from '@bugzilla/shared';
+import { createBugSchema } from '@typezilla/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/app';
 import {

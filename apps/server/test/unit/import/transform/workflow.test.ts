@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BugStatus, Resolution } from '@bugzilla/shared';
+import { BugStatus, Resolution } from '@typezilla/shared';
 import { mapResolution, mapStatus } from '../../../../src/import/transform/workflow';
 import { collectWarnings } from './helpers';
 

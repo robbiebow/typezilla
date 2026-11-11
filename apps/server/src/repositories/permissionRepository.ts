@@ -1,7 +1,7 @@
 import {
   canSeeProduct,
   type ProductGroupControlRecord,
-} from "@bugzilla/shared";
+} from "@typezilla/shared";
 import { prisma } from "../db";
 
 export async function getUserGroupIds(userId: number): Promise<number[]> {

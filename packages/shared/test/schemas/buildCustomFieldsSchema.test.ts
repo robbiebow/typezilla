@@ -23,7 +23,7 @@
  *   setting a deactivated option fails). Ignored in create mode.
  */
 import { describe, expect, it } from 'vitest';
-import { buildCustomFieldsSchema, type FieldDef } from '@bugzilla/shared';
+import { buildCustomFieldsSchema, type FieldDef } from '@typezilla/shared';
 
 const field = (over: Partial<FieldDef> = {}): FieldDef => ({
   id: 1,

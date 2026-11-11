@@ -1,4 +1,4 @@
-import { VisibilityControl } from '@bugzilla/shared';
+import { VisibilityControl } from '@typezilla/shared';
 import { describe, expect, it } from 'vitest';
 
 describe('VisibilityControl', () => {

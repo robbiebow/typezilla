@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NOTIFICATION_EVENTS, notificationEventSchema } from '@bugzilla/shared';
+import { NOTIFICATION_EVENTS, notificationEventSchema } from '@typezilla/shared';
 
 describe('notificationEventSchema', () => {
   it.each(['COMMENT', 'FIELD_CHANGE', 'ATTACHMENT', 'FLAG'])('accepts %s', (event) => {

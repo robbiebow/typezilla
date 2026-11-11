@@ -1,4 +1,4 @@
-import { canSeeProduct, type ProductGroupControlRecord } from '@bugzilla/shared';
+import { canSeeProduct, type ProductGroupControlRecord } from '@typezilla/shared';
 import { describe, expect, it } from 'vitest';
 
 const row = (over: Partial<ProductGroupControlRecord> = {}): ProductGroupControlRecord => ({
