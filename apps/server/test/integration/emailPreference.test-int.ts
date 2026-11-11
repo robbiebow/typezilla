@@ -4,7 +4,7 @@ import { getPreferences, getPreferencesForUsers, setPreference } from '../../src
 import { createUser } from '../helpers/fixtures';
 
 describe('emailPreferenceRepository', () => {
-  it('returns all four events as true when no rows exist', async () => {
+  it('returns all five events as true when no rows exist', async () => {
     const u = await createUser();
 
     expect(await getPreferences(u.id)).toEqual({
@@ -12,6 +12,7 @@ describe('emailPreferenceRepository', () => {
       FIELD_CHANGE: true,
       ATTACHMENT: true,
       FLAG: true,
+      WHINE: true,
     });
   });
 
@@ -25,6 +26,7 @@ describe('emailPreferenceRepository', () => {
       FIELD_CHANGE: true,
       ATTACHMENT: true,
       FLAG: true,
+      WHINE: true,
     });
   });
 

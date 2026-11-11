@@ -165,6 +165,7 @@ model User {
   apiKeys          ApiKey[]
   groupMembers     GroupMember[]
   savedSearches    SavedSearch[]
+  whineSchedules   WhineSchedule[]
   emailPreferences EmailPreference[]
   watching         WatchUser[]       @relation("Watcher")
   watchedBy        WatchUser[]       @relation("Watched")
@@ -276,13 +277,48 @@ model Flag {
 }
 
 model SavedSearch {
-  id        Int      @id @default(autoincrement())
-  userId    Int
-  name      String
-  chart     Json
-  isShared  Boolean  @default(false)
-  createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            Int            @id @default(autoincrement())
+  userId        Int
+  name          String
+  chart         Json
+  isShared      Boolean        @default(false)
+  createdAt     DateTime       @default(now())
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  whineSchedules WhineSchedule[]
+}
+
+enum WhineCadence {
+  daily
+  weekly
+}
+
+model WhineSchedule {
+  id              Int             @id @default(autoincrement())
+  savedSearchId   Int
+  createdByUserId Int
+  cadence         WhineCadence
+  dayOfWeek       Int?            @db.TinyInt
+  hourUtc         Int             @default(9) @db.TinyInt
+  isActive        Boolean         @default(true)
+  lastRunAt       DateTime?
+  createdAt       DateTime        @default(now())
+  savedSearch     SavedSearch     @relation(fields: [savedSearchId], references: [id], onDelete: Cascade)
+  createdBy       User            @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
+  recipients      WhineRecipient[]
+}
+
+model WhineRecipient {
+  scheduleId Int
+  email      String       @db.VarChar(255)
+  schedule   WhineSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@id([scheduleId, email])
+}
+
+model WhineSchedulerState {
+  id       Int      @id @db.TinyInt
+  lockedAt DateTime?
+  lockedBy String?  @db.VarChar(64)
 }
 
 model EmailPreference {

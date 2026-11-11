@@ -17,6 +17,8 @@ const SUBJECT_LABEL: Record<NotificationEvent, string> = {
   FIELD_CHANGE: 'changed',
   ATTACHMENT: 'changed',
   FLAG: 'changed',
+  // WHINE is not change-triggered (M4 decision 12); it never rides bugmail.
+  WHINE: 'whine',
 };
 
 export async function sendBugMail(

@@ -878,7 +878,7 @@ describe('/rest/user/watch', () => {
 });
 
 describe('/rest/user/preferences', () => {
-  const defaults = { COMMENT: true, FIELD_CHANGE: true, ATTACHMENT: true, FLAG: true };
+  const defaults = { COMMENT: true, FIELD_CHANGE: true, ATTACHMENT: true, FLAG: true, WHINE: true };
 
   it('returns defaults, updates one event, and persists', async () => {
     const { headers } = await authed();

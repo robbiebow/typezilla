@@ -15,6 +15,8 @@ const EXPECTED: Record<string, string[]> = {
   '/rest/bug/{id}/comment': ['get', 'post'],
   '/rest/bug/{id}/comment/{commentId}': ['put'],
   '/rest/flag-type': ['get', 'post'],
+  '/rest/whine': ['get', 'post'],
+  '/rest/whine/{id}': ['delete'],
   '/rest/user/{email}': ['get'],
   '/rest/bug/{id}/attachment': ['get', 'post'],
   '/rest/attachment/{id}': ['get', 'put'],
