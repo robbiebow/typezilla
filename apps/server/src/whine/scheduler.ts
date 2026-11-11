@@ -9,8 +9,11 @@
  * WHERE id=? AND (lastRunAt IS NULL OR lastRunAt < slot)` — and mailed only when the
  * claim wins, so overlapping ticks, re-runs and crash-restarts send at most once per
  * period. The singleton `WhineSchedulerState` row (id=1) is claimed for the tick
- * (`lockedAt IS NULL OR lockedAt < now - 1h`, strict) and released when the run ends.
+ * (`lockedAt IS NULL OR lockedAt < now - 1h`, strict) and released when the run ends —
+ * but only by the tick that owns it (`lockedBy` matches), so a stale tick's late release
+ * cannot clear the lock of a newer tick that reclaimed it.
  */
+import { randomUUID } from 'node:crypto';
 import { prisma } from '../db';
 import { getPreferencesForUsers } from '../repositories/emailPreferenceRepository';
 import { runSavedSearch } from '../repositories/savedSearchRepository';
@@ -62,7 +65,9 @@ export function whineEnabled(): boolean {
 }
 
 export async function runDueWhines(now: Date): Promise<void> {
-  if (!(await claimTick(now))) return; // another tick holds the lock
+  // Per-tick identity: two ticks of one process must not share lock ownership.
+  const identity = `whine-${process.pid}-${randomUUID()}`;
+  if (!(await claimTick(now, identity))) return; // another tick holds the lock
   try {
     const schedules = await prisma.whineSchedule.findMany({
       where: { isActive: true },
@@ -70,7 +75,7 @@ export async function runDueWhines(now: Date): Promise<void> {
     });
     for (const schedule of schedules) await runIfDue(schedule, now);
   } finally {
-    await releaseTick();
+    await releaseTick(identity);
   }
 }
 
@@ -79,21 +84,22 @@ export async function runDueWhines(now: Date): Promise<void> {
  * migration 24 does not seed it; a missing row counts as free. The claim only wins while
  * the lock is free or stale (held for over 1h, strictly).
  */
-async function claimTick(now: Date): Promise<boolean> {
+async function claimTick(now: Date, identity: string): Promise<boolean> {
   await prisma.whineSchedulerState.upsert({ where: { id: LOCK_ID }, create: { id: LOCK_ID }, update: {} });
   const claimed = await prisma.whineSchedulerState.updateMany({
     where: {
       id: LOCK_ID,
       OR: [{ lockedAt: null }, { lockedAt: { lt: new Date(now.getTime() - LOCK_TTL_MS) } }],
     },
-    data: { lockedAt: now, lockedBy: `whine-${process.pid}` },
+    data: { lockedAt: now, lockedBy: identity },
   });
   return claimed.count > 0;
 }
 
-async function releaseTick(): Promise<void> {
+/** Releases the lock only while this tick still owns it (a reclaim may have superseded it). */
+async function releaseTick(identity: string): Promise<void> {
   await prisma.whineSchedulerState.updateMany({
-    where: { id: LOCK_ID },
+    where: { id: LOCK_ID, lockedBy: identity },
     data: { lockedAt: null, lockedBy: null },
   });
 }

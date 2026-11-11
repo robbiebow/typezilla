@@ -22,7 +22,7 @@
  *   (lastRunAt IS NULL OR lastRunAt < cutoff)`, affected rows = 1 -> send), so a second
  *   run in the same period, or a restart after a crash mid-send, sends nothing (at-most-once).
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BooleanChart } from '@typezilla/shared';
 import { prisma } from '../../src/db';
 import { setPreference } from '../../src/repositories/emailPreferenceRepository';
@@ -40,6 +40,54 @@ import {
 
 const load = () => import(/* @vite-ignore */ '../../src/whine/scheduler');
 
+/**
+ * Transport control for the interleaving and failure tests below. The wrapper delegates
+ * to the real capturing transport, so `getSentMails`/`clearSentMails` behave exactly as
+ * before for every test; only addresses registered via `blockSend`/`failSend` deviate.
+ */
+const transportControl = vi.hoisted(() => ({
+  gates: new Map<string, { hitNow: () => void; open: Promise<void> }>(),
+  failures: new Map<string, { error: Error; attempts: number }>(),
+}));
+
+vi.mock('../../src/notifications/transport', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../src/notifications/transport')>();
+  const getTransport = (): import('../../src/notifications/transport').MailTransport => ({
+    sendMail: (async (mail: { to?: unknown }) => {
+      const to = String(mail.to);
+      const failure = transportControl.failures.get(to);
+      if (failure) {
+        failure.attempts += 1;
+        throw failure.error;
+      }
+      const gate = transportControl.gates.get(to);
+      if (gate) {
+        gate.hitNow();
+        await gate.open;
+      }
+      return original.getTransport().sendMail(mail as never);
+    }) as unknown as import('../../src/notifications/transport').MailTransport['sendMail'],
+  });
+  return { ...original, getTransport };
+});
+
+/** Blocks the send to `to` until `open()`; `hit` resolves once the send is attempted. */
+function blockSend(to: string) {
+  let hitNow!: () => void;
+  let open!: () => void;
+  const hit = new Promise<void>((resolve) => (hitNow = resolve));
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  transportControl.gates.set(to, { hitNow, open: gate });
+  return { hit, open };
+}
+
+/** Makes the send to `to` throw; the returned object counts the attempts. */
+function failSend(to: string, error = new Error('smtp down')) {
+  const failure = { error, attempts: 0 };
+  transportControl.failures.set(to, failure);
+  return failure;
+}
+
 const chart: BooleanChart = [[{ field: 'status', operator: 'equals', value: 'NEW' }]];
 
 /** Monday 2026-03-02, 09:05 UTC: a daily hourUtc=9 schedule with no previous run is due. */
@@ -47,15 +95,18 @@ const NOW = new Date('2026-03-02T09:05:00.000Z');
 
 beforeEach(() => {
   clearSentMails();
+  transportControl.gates.clear();
+  transportControl.failures.clear();
 });
 
 /** A whiner, `recipientCount` recipients, one NEW bug and a due daily@9 schedule on it. */
+let seedSeq = 0;
 async function seedDueWhine(recipientCount = 1, overrides: { hourUtc?: number } = {}) {
   const whiner = await createUser();
   const recipients = await Promise.all(
     Array.from({ length: recipientCount }, () => createUser()),
   );
-  const tax = await createTaxonomy('w');
+  const tax = await createTaxonomy(`w${++seedSeq}`); // unique: one test may seed several whines
   await insertBug(tax, { status: 'NEW', summary: 'Crash on save' });
   const saved = await createSavedSearch(whiner.id, 'New bugs', chart);
   const whine = await createWhine(whiner.id, {
@@ -260,5 +311,69 @@ describe('runDueWhines — lock and duplicate-run protection (task 16, decision 
     await runDueWhines(NOW);
 
     expect(getSentMails()).toEqual([]);
+  });
+});
+
+describe('runDueWhines — per-schedule failure containment (M4 review finding 3)', () => {
+  it('a send that throws for one schedule does not block the rest of the tick and its period stays claimed', async () => {
+    // Seeded first so the failing send is attempted before the healthy schedule's send.
+    const failing = await seedDueWhine();
+    const failure = failSend(failing.recipients[0].email);
+    const healthy = await seedDueWhine();
+    const { runDueWhines } = await load();
+
+    await runDueWhines(NOW); // resolves despite the throwing send
+
+    expect(failure.attempts).toBe(1);
+    const mails = getSentMails();
+    expect(mails).toHaveLength(1);
+    expect(String(mails[0].to)).toBe(healthy.recipients[0].email);
+
+    // At-most-once (decision 14): the failed period stays claimed, so a re-run sends nothing for it.
+    await runDueWhines(new Date(NOW.getTime() + 10 * 60 * 1000));
+    expect(getSentMails()).toHaveLength(1);
+    const row = await prisma.whineSchedule.findUnique({ where: { id: failing.whine.id } });
+    expect(row!.lastRunAt).not.toBeNull();
+  });
+});
+
+describe('runDueWhines — stale lock reclaim vs. late release (M4 review finding 2)', () => {
+  it("a stale tick's late release does not clear the lock of the tick that reclaimed it", async () => {
+    const T = NOW; // tick A claims at 09:05
+    const T1 = new Date(NOW.getTime() + 61 * 60 * 1000); // tick B reclaims the stale lock at 10:06
+    const T2 = new Date(NOW.getTime() + 65 * 60 * 1000); // tick C at 10:10 must be a no-op
+
+    const a = await seedDueWhine(1, { hourUtc: 9 });
+    const b = await seedDueWhine(1, { hourUtc: 10 });
+    const blockA = blockSend(a.recipients[0].email);
+    const blockB = blockSend(b.recipients[0].email);
+    const { runDueWhines } = await load();
+
+    const tickA = runDueWhines(T);
+    await blockA.hit; // A holds the lock and is mid-send
+
+    const tickB = runDueWhines(T1);
+    await blockB.hit; // B reclaimed A's stale lock and is mid-send
+
+    // Due at the 10:00 slot but seeded only after both ticks listed their schedules, so a
+    // send for it proves that some tick claimed the lock after B.
+    const later = await seedDueWhine(1, { hourUtc: 10 });
+
+    blockA.open(); // A finishes; its late release must not clear B's lock
+    await tickA;
+
+    const state = await prisma.whineSchedulerState.findUnique({ where: { id: 1 } });
+    expect(state?.lockedAt).toEqual(T1); // B's lock survives A's release
+
+    await runDueWhines(T2); // third tick while B still holds the lock: a no-op
+    expect(getSentMails().map((m) => String(m.to))).toEqual([a.recipients[0].email]);
+    const laterRow = await prisma.whineSchedule.findUnique({ where: { id: later.whine.id } });
+    expect(laterRow!.lastRunAt).toBeNull();
+
+    blockB.open();
+    await tickB;
+    expect(getSentMails().map((m) => String(m.to)).sort()).toEqual(
+      [a.recipients[0].email, b.recipients[0].email].sort(),
+    );
   });
 });

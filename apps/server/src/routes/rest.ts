@@ -160,7 +160,7 @@ const setFlagBody = setFlagSchema.omit({ requesteeEmail: true }).extend({
 /** Whine create body (M4 decision 16); the repository owns the validation and errors. */
 const createWhineBody = z.object({
   savedSearchId: z.number().int(),
-  recipients: z.array(z.string()),
+  recipients: z.array(z.string()).min(1),
   cadence: z.enum(['daily', 'weekly']),
   dayOfWeek: z.number().int().nullable().optional(),
   hourUtc: z.number().int().optional(),
