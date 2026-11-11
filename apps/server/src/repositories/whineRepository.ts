@@ -31,14 +31,7 @@ export async function createWhine(userId: number, input: CreateWhineInput) {
   if (!Number.isInteger(hourUtc) || hourUtc < 0 || hourUtc > 23)
     throw new ValidationError('hourUtc must be between 0 and 23');
 
-  const users = await prisma.user.findMany({
-    where: { email: { in: input.recipients } },
-    select: { email: true },
-  });
-  const known = new Set(users.map((u) => u.email.toLowerCase()));
-  const unknown = input.recipients.filter((e) => !known.has(e.toLowerCase()));
-  if (unknown.length > 0)
-    throw new ValidationError(`unknown recipient address(es): ${unknown.join(', ')}`);
+  await assertKnownRecipients(input.recipients);
 
   const schedule = await prisma.whineSchedule.create({
     data: {
@@ -69,6 +62,18 @@ export async function deleteWhine(id: number, userId: number): Promise<void> {
   if (schedule.createdByUserId !== userId && !(await isAdmin(userId)))
     throw new ForbiddenError('only the owner or an admin may delete a whine');
   await prisma.whineSchedule.delete({ where: { id } });
+}
+
+/** Throws when a recipient address does not belong to any user (case-insensitive match). */
+async function assertKnownRecipients(recipients: string[]): Promise<void> {
+  const users = await prisma.user.findMany({
+    where: { email: { in: recipients } },
+    select: { email: true },
+  });
+  const known = new Set(users.map((u) => u.email.toLowerCase()));
+  const unknown = recipients.filter((e) => !known.has(e.toLowerCase()));
+  if (unknown.length > 0)
+    throw new ValidationError(`unknown recipient address(es): ${unknown.join(', ')}`);
 }
 
 /** Same rule as `requireAdmin`: membership in the `admin` group. */

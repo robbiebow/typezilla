@@ -2,7 +2,8 @@
  * Whine mail builder (M4 Wave C, task 12). Pure: returns subject/body strings only,
  * no transport. `webUrl` defaults to the `WEB_URL` env var, then http://localhost:3000.
  */
-const MAIL_ROW_CAP = 20;
+/** Maximum number of bug rows shown in a whine mail body; the scheduler fetches exactly this many. */
+export const MAIL_ROW_CAP = 20;
 
 export interface WhineRow {
   id: number;

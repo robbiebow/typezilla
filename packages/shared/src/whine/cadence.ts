@@ -33,7 +33,7 @@ export function nextDueAfter(
   now: Date,
 ): Date {
   const { cadence, hourUtc, dayOfWeek } = schedule;
-  if (cadence === 'weekly' && (dayOfWeek === null || dayOfWeek === undefined)) {
+  if (cadence === 'weekly' && dayOfWeek == null) {
     throw new Error('weekly whine schedule requires dayOfWeek');
   }
   const from = lastRunAt === null ? now.getTime() : lastRunAt.getTime() + (cadence === 'weekly' ? 7 : 1) * DAY_MS;
@@ -45,7 +45,13 @@ export function nextDueAfter(
   return new Date(due);
 }
 
-/** A schedule is due when its next due instant is at or before `now`. */
+/**
+ * A schedule is due when its next due instant is at or before `now`.
+ *
+ * Note: the whine scheduler (apps/server/src/whine/scheduler.ts) does NOT use this —
+ * it checks the current period slot instead, so a never-run schedule sends in its
+ * current period rather than the next one. The two semantics are each pinned by tests.
+ */
 export function isDue(lastRunAt: Date | null, schedule: WhineScheduleSpec, now: Date): boolean {
   return nextDueAfter(lastRunAt, schedule, now).getTime() <= now.getTime();
 }
