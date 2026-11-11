@@ -17,7 +17,7 @@ import { startMysqlOnce } from '../helpers/db';
 
 type Fixture = Awaited<ReturnType<typeof loadBugzillaFixture>>;
 
-// Tables named in docs/plans/012-m2-brief.md section 2 "Source tables".
+// Tables named in docs/plans/pv1-012-m2-brief.md section 2 "Source tables".
 // M3 review fix: Bugzilla 5 keeps the custom-field definitions in `fielddefs` (custom=1), which is
 // already listed; the fork-only `customfields` fallback table is not part of the real Bugzilla shape
 // and is therefore dropped from BRIEF_TABLES and from the fixture.

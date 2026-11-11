@@ -34,7 +34,7 @@ export const SOURCE_COLUMNS: Record<string, readonly string[]> = {
   keywords: ['bug_id', 'keywordid'],
   bugs_activity: ['id', 'bug_id', 'attach_id', 'who', 'bug_when', 'fieldid', 'added', 'removed'],
   // Real Bugzilla 5: fielddefs holds the custom-field definitions (custom=1) and the activity field
-  // names (docs/plans/013-m3-brief.md "Importer extension", M3 review fix).
+  // names (docs/plans/pv1-013-m3-brief.md "Importer extension", M3 review fix).
   fielddefs: ['id', 'name', 'type', 'description', 'sortkey', 'mandatory', 'obsolete', 'custom'],
   namedqueries: ['id', 'userid', 'name', 'query'],
   bug_group_map: ['bug_id', 'group_id'],

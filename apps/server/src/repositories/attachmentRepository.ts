@@ -1,4 +1,4 @@
-import { createAttachmentSchema, type CreateAttachmentInput } from "@bugzilla/shared";
+import { createAttachmentSchema, type CreateAttachmentInput } from "@typezilla/shared";
 import { prisma } from "../db";
 import { ForbiddenError, NotFoundError } from "../errors";
 import { sendBugMail } from "../notifications/bugmail";

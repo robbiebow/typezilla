@@ -16,7 +16,7 @@
  * `createBug(input, actorUserId?)` requires `canEnterBug` when an actor is given.
  * `WorkflowError` is exported from `src/errors.ts`.
  */
-import { validateTransition } from '@bugzilla/shared';
+import { validateTransition } from '@typezilla/shared';
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
 import { ForbiddenError, NotFoundError, WorkflowError } from '../../src/errors';

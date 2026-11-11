@@ -1,4 +1,4 @@
-import { booleanChartSchema, type BooleanChart } from '@bugzilla/shared';
+import { booleanChartSchema, type BooleanChart } from '@typezilla/shared';
 import { prisma } from '../db';
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors';
 import { listBugs, type BugListQuery, type ListBugsOptions } from './bugRepository';

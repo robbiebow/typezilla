@@ -26,7 +26,7 @@
  * unique quicksearch marker, cleaned up in afterAll — same as csvRoutes.test-int.ts.
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { BooleanChart } from '@bugzilla/shared';
+import type { BooleanChart } from '@typezilla/shared';
 import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
 import { runReport } from '../../src/repositories/reportRepository';

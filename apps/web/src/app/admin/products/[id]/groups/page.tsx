@@ -1,4 +1,4 @@
-import { GROUP_CONTROLS } from '@bugzilla/shared';
+import { GROUP_CONTROLS } from '@typezilla/shared';
 import { notFound } from 'next/navigation';
 import { saveGroupControlAction } from '../../../../../lib/actions';
 import { apiAuthed, numericIdOrNotFound, errorMessage, type Page } from '../../../../../lib/api';

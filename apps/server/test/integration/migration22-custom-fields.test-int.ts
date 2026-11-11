@@ -1,6 +1,6 @@
 /**
  * M3 Wave A task 1. Contract: hand-written migration `20260101000022_custom_fields` creates
- * CustomField, CustomFieldOption, CustomFieldProduct, BugCustomValue (see docs/plans/013-m3-brief.md §2).
+ * CustomField, CustomFieldOption, CustomFieldProduct, BugCustomValue (see docs/plans/pv1-013-m3-brief.md §2).
  * Scratch-DB pattern from importMapMigration.test-int.ts: replay 1-21 with data, apply 22+.
  */
 import { readdirSync, readFileSync } from 'node:fs';

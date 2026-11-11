@@ -5,7 +5,7 @@
  * serializerCompiler runs responses through these schemas before serialisation, so
  * schemas must accept the Prisma output types (Date objects, nullable fields, etc.).
  */
-import { NOTIFICATION_EVENTS, type NotificationEvent } from '@bugzilla/shared';
+import { NOTIFICATION_EVENTS, type NotificationEvent } from '@typezilla/shared';
 import { z } from 'zod';
 
 // ── primitives ──────────────────────────────────────────────────────────────

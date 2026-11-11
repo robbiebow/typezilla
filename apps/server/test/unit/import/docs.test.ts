@@ -21,7 +21,7 @@ describe('README "Importing from Bugzilla"', () => {
   });
 
   it('shows the import command', () => {
-    expect(section()).toMatch(/pnpm --filter @bugzilla\/server import\s+--source/);
+    expect(section()).toMatch(/pnpm --filter @typezilla\/server import\s+--source/);
   });
 
   it.each([

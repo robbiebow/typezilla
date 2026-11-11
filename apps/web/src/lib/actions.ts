@@ -7,7 +7,7 @@ import {
   parseQuickSearch,
   productGroupControlSchema,
   registerSchema,
-} from '@bugzilla/shared';
+} from '@typezilla/shared';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { api, apiAuthed, applicableCustomFields, currentUser, errorMessage, SESSION_COOKIE } from './api';

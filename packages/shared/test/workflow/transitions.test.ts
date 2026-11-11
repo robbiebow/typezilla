@@ -1,4 +1,4 @@
-import { BugStatus, TRANSITIONS, validateTransition } from '@bugzilla/shared';
+import { BugStatus, TRANSITIONS, validateTransition } from '@typezilla/shared';
 import { describe, expect, it } from 'vitest';
 
 const ALL = Object.values(BugStatus);

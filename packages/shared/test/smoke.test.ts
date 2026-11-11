@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VERSION } from '@bugzilla/shared';
+import { VERSION } from '@typezilla/shared';
 
 describe('packages/shared entrypoint', () => {
   it('exports VERSION as a string', () => {

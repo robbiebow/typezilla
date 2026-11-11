@@ -1,4 +1,4 @@
-import { createProductSchema, productGroupControlSchema, groupControlSchema } from '@bugzilla/shared';
+import { createProductSchema, productGroupControlSchema, groupControlSchema } from '@typezilla/shared';
 import { describe, expect, it } from 'vitest';
 
 describe('createProductSchema', () => {

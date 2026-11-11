@@ -15,7 +15,7 @@ import {
   type CreateBugInput,
   type Resolution,
   type ValidationResult,
-} from "@bugzilla/shared";
+} from "@typezilla/shared";
 import type { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
 import { recordActivity, type ActivityChange } from "./activity";

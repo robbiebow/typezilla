@@ -1,4 +1,4 @@
-import { NOTIFICATION_EVENTS } from '@bugzilla/shared';
+import { NOTIFICATION_EVENTS } from '@typezilla/shared';
 import { redirect } from 'next/navigation';
 import { removeWatchAction, savePreferenceAction } from '../../lib/actions';
 import { apiAuthed, currentUser } from '../../lib/api';

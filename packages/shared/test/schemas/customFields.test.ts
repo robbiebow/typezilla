@@ -3,7 +3,7 @@
  * package index, exports `customFieldNameSchema` and `customFieldInputSchema` (Zod).
  */
 import { describe, expect, it } from 'vitest';
-import { customFieldInputSchema, customFieldNameSchema } from '@bugzilla/shared';
+import { customFieldInputSchema, customFieldNameSchema } from '@typezilla/shared';
 
 describe('customFieldNameSchema', () => {
   it.each(['cf_team', 'cf_a1_b', 'cf_x', 'cf_0', 'cf__'])('accepts %s', (name) => {

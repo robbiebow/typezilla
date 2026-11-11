@@ -1,4 +1,4 @@
-import { BugStatus, isReopen } from '@bugzilla/shared';
+import { BugStatus, isReopen } from '@typezilla/shared';
 import { describe, expect, it } from 'vitest';
 
 const S = BugStatus;

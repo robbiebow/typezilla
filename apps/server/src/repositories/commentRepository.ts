@@ -3,8 +3,8 @@ import {
   listCommentsQuerySchema,
   type EditCommentInput,
   type ListCommentsQuery,
-} from '@bugzilla/shared';
-import { canSeeComment } from '@bugzilla/shared';
+} from '@typezilla/shared';
+import { canSeeComment } from '@typezilla/shared';
 import { prisma } from '../db';
 import { sendBugMail } from '../notifications/bugmail';
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors';

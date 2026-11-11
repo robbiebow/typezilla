@@ -4,7 +4,7 @@
  * via parseQuickSearch) and the M3 `cf_*` select path, but reads only the group key
  * values, capped at REPORT_ROW_CAP rows; counts come from `groupRows`.
  */
-import { groupRows, validateGroupBy, type BooleanChart } from '@bugzilla/shared';
+import { groupRows, validateGroupBy, type BooleanChart } from '@typezilla/shared';
 import type { Prisma } from '../generated/prisma/client';
 import { prisma } from '../db';
 import { ValidationError } from '../errors';

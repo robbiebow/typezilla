@@ -1,4 +1,4 @@
-import { NOTIFICATION_EVENTS, type NotificationEvent } from '@bugzilla/shared';
+import { NOTIFICATION_EVENTS, type NotificationEvent } from '@typezilla/shared';
 import { prisma } from '../db';
 
 export async function setPreference(userId: number, event: NotificationEvent, enabled: boolean) {

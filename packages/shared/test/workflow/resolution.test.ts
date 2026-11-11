@@ -1,4 +1,4 @@
-import { BugStatus, Resolution, validateResolution } from '@bugzilla/shared';
+import { BugStatus, Resolution, validateResolution } from '@typezilla/shared';
 import { describe, expect, it } from 'vitest';
 
 const NEEDS = ['RESOLVED', 'VERIFIED', 'CLOSED'] as const;

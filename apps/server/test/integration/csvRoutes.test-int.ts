@@ -16,7 +16,7 @@
  * marker so rows from other test files never match; the rows are deleted in afterAll.
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { bugsToCSV, type BooleanChart } from '@bugzilla/shared';
+import { bugsToCSV, type BooleanChart } from '@typezilla/shared';
 import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
 import { listBugs } from '../../src/repositories/bugRepository';

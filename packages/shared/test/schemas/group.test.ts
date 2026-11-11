@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMemberSchema, createGroupSchema } from '@bugzilla/shared';
+import { addMemberSchema, createGroupSchema } from '@typezilla/shared';
 
 describe('createGroupSchema', () => {
   it('accepts a non-empty name', () => {

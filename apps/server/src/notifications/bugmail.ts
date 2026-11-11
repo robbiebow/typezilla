@@ -1,4 +1,4 @@
-import type { NotificationEvent } from '@bugzilla/shared';
+import type { NotificationEvent } from '@typezilla/shared';
 import { prisma } from '../db';
 import { getPreferencesForUsers } from '../repositories/emailPreferenceRepository';
 import { getWatchers } from '../repositories/watchUserRepository';

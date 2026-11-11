@@ -13,7 +13,7 @@ import {
   Resolution,
   setFlagSchema,
   type BooleanChart,
-} from '@bugzilla/shared';
+} from '@typezilla/shared';
 import multipart from '@fastify/multipart';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';

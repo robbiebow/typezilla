@@ -7,7 +7,7 @@ import {
   customFieldTypeSchema,
   type CustomFieldInput,
   type CustomFieldType,
-} from '@bugzilla/shared';
+} from '@typezilla/shared';
 import { prisma } from '../db';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { prismaCode } from './prismaErrors';

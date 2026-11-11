@@ -10,7 +10,7 @@
  * - The REST search route is `GET /rest/bug?chart=<json>` (existing convention).
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { BooleanChart } from '@bugzilla/shared';
+import type { BooleanChart } from '@typezilla/shared';
 import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
 import { ValidationError } from '../../src/errors';

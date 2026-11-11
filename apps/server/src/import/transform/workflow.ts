@@ -1,4 +1,4 @@
-import { BugStatus, Resolution } from '@bugzilla/shared';
+import { BugStatus, Resolution } from '@typezilla/shared';
 import type { ImportWarning } from '../report';
 
 export type Warn = (w: ImportWarning) => void;

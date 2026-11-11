@@ -71,7 +71,7 @@ describe('convertSavedSearch', () => {
   });
 
   it('emits a chart that the shared booleanChartSchema accepts', async () => {
-    const { booleanChartSchema } = await import('@bugzilla/shared');
+    const { booleanChartSchema } = await import('@typezilla/shared');
     const r = convertSavedSearch(q('bug_status=NEW&product=P&short_desc=x'), lookups) as { chart: unknown };
 
     expect(booleanChartSchema.safeParse(r.chart).success).toBe(true);

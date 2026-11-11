@@ -11,7 +11,7 @@ A small source database for the importer tests. It mirrors the Bugzilla 5.0/5.2 
 ## Regenerating the golden file
 
 ```bash
-UPDATE_GOLDEN=1 pnpm --filter @bugzilla/server test:integration importRun
+UPDATE_GOLDEN=1 pnpm --filter @typezilla/server test:integration importRun
 ```
 
 Review the diff of `expected.json` before you commit it.
