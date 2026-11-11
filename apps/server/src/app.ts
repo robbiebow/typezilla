@@ -18,7 +18,7 @@ import { restRoutes } from './routes/rest';
 const AUTHED_RATE_LIMIT = 600;
 
 export function loggerConfig(
-  env: Pick<NodeJS.ProcessEnv, 'NODE_ENV' | 'LOG_LEVEL'> = process.env,
+  env: { NODE_ENV?: string | undefined; LOG_LEVEL?: string | undefined } = process.env,
 ): { level: string } | false {
   if (env.NODE_ENV === 'test' && !env.LOG_LEVEL) return false;
   return { level: env.LOG_LEVEL ?? (env.NODE_ENV === 'production' ? 'info' : 'debug') };
