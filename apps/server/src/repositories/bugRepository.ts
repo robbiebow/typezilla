@@ -410,17 +410,15 @@ function clauseToCondition({ field, value }: SearchClause): Condition {
   return { field, operator: field === "summary" ? "contains" : "equals", value };
 }
 
-export async function listBugs(
+/**
+ * Compiles a quicksearch/chart query into a where input scoped to the viewer's
+ * visible products. Shared by `listBugs` and `runReport` (M4).
+ */
+export async function compileBugWhere(
   viewerUserId: number,
-  query: BugListQuery = {},
-  options: ListBugsOptions = {},
-) {
-  const defs = await loadDefinitions();
-  const cfDefs = new Map(defs.map((d) => [d.name, d]));
-  const columns = query.columns ?? DEFAULT_COLUMNS;
-  const unknown = columns.find((c) => !COLUMNS.includes(c) && !cfDefs.has(c));
-  if (unknown) throw new ValidationError(`unknown column: ${unknown}`);
-
+  query: Pick<BugListQuery, "quickSearch" | "chart">,
+): Promise<Prisma.BugWhereInput> {
+  const cfDefs = new Map((await loadDefinitions()).map((d) => [d.name, d]));
   const groups: BooleanChart = [
     ...parseQuickSearch(query.quickSearch ?? "").map((c) => [clauseToCondition(c)]),
     ...(query.chart ?? []),
@@ -432,13 +430,26 @@ export async function listBugs(
   } catch (err) {
     throw new ValidationError(err instanceof Error ? err.message : "invalid chart");
   }
-  const where = {
+  return {
     AND: [
       { productId: { in: await getVisibleProductIds(viewerUserId) } },
       compiled.where,
     ],
   } as Prisma.BugWhereInput;
+}
 
+export async function listBugs(
+  viewerUserId: number,
+  query: BugListQuery = {},
+  options: ListBugsOptions = {},
+) {
+  const defs = await loadDefinitions();
+  const cfDefs = new Map(defs.map((d) => [d.name, d]));
+  const columns = query.columns ?? DEFAULT_COLUMNS;
+  const unknown = columns.find((c) => !COLUMNS.includes(c) && !cfDefs.has(c));
+  if (unknown) throw new ValidationError(`unknown column: ${unknown}`);
+
+  const where = await compileBugWhere(viewerUserId, query);
   const select: Prisma.BugSelect = {};
   for (const c of columns) {
     if (SCALAR_COLUMNS.includes(c)) (select as Record<string, boolean>)[c] = true;

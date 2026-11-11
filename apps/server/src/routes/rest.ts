@@ -39,6 +39,7 @@ import {
 } from '../repositories/bugRepository';
 import { addComment, editComment, listComments } from '../repositories/commentRepository';
 import { clearFlag, createFlagType, listFlags, listFlagTypes, setFlag } from '../repositories/flagRepository';
+import { runReport } from '../repositories/reportRepository';
 import { prisma } from '../db';
 import { addCc, listCc, removeCc } from '../repositories/bugCcRepository';
 import { addDependency, getDependencies, removeDependency } from '../repositories/dependencyRepository';
@@ -75,6 +76,7 @@ import {
   flagTypeSchema,
   paginatedResponseSchema,
   preferencesSchema,
+  reportSchema,
   savedSearchSchema,
   userSchema,
 } from './schemas';
@@ -103,6 +105,17 @@ const CSV_ROW_CAP = 10_000;
 const csvExportQuery = listBugsQuery.extend({
   savedSearchId: id.optional(),
   limit: z.coerce.number().int().min(0).max(CSV_ROW_CAP).optional(),
+});
+
+/**
+ * Grouped-count report (M4 decision 6): `groupBy` plus exactly one of `chart`
+ * (JSON string), `savedSearchId` or `quicksearch`.
+ */
+const reportQuery = z.object({
+  groupBy: z.string().min(1),
+  chart: z.string().optional(),
+  savedSearchId: id.optional(),
+  quicksearch: z.string().optional(),
 });
 
 /**
@@ -202,6 +215,20 @@ export async function restRoutes(fastify: FastifyInstance) {
       .header('Content-Disposition', 'attachment; filename="bugs.csv"')
       .send(bugsToCSV(bugs, cols));
   });
+
+  app.get(
+    '/rest/report',
+    { schema: { tags: ['bugs'], querystring: reportQuery, response: { 200: reportSchema } } },
+    async (request) => {
+      const { groupBy, chart, savedSearchId, quicksearch } = request.query;
+      return runReport(user(request).id, {
+        groupBy,
+        chart: chart === undefined ? undefined : parseChart(chart),
+        savedSearchId,
+        quicksearch,
+      });
+    },
+  );
 
   app.post('/rest/bug', { schema: { tags: ['bugs'], body: createBugSchema, response: { 201: bugSchema } } }, async (request, reply) =>
     reply.code(201).send(
