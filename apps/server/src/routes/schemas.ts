@@ -139,6 +139,17 @@ export const preferencesSchema = z.record(
   z.boolean(),
 );
 
+// ── Report (M4 Wave B) ──────────────────────────────────────────────────────
+
+export const reportGroupSchema = z.object({ value: z.string(), count: z.number().int() });
+
+export const reportSchema = z.object({
+  groupBy: z.string(),
+  total: z.number().int(),
+  capped: z.boolean(),
+  groups: z.array(reportGroupSchema),
+});
+
 // ── Flag type / user ─────────────────────────────────────────────────────────
 
 export const flagTypeSchema = z.object({
