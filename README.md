@@ -150,6 +150,9 @@ pnpm --filter @typezilla/server import --source mysql://user@localhost/bz_scratc
 | Authentication | bcrypt passwords, signed session cookies, SHA-256-hashed API keys, single-use activation tokens |
 | Search | Quicksearch token parser and boolean chart query builder (AND of OR groups) compiled to Prisma `where` clauses |
 | Saved searches | Persist and re-run boolean chart queries; shareable across users |
+| CSV export | `GET /rest/bug.csv` with injection-safe escaping and a 10,000-row cap |
+| Reports | Grouped counts with CSS bar charts on `/reports` |
+| Whining | Scheduled result mails over saved searches, with per-user opt-out |
 | Attachments | Stored as bytes in MySQL; metadata-only list endpoint; obsolete marking |
 | Flags | Requestable and non-requestable flag types with multiplicable option |
 | Notifications | nodemailer-based bugmail with per-event preferences, own-change suppression, and user watches |
@@ -192,6 +195,63 @@ field's value table (sort keys preserved) plus any distinct values found in the 
 as `CF_OPTION_ADDED`); unsupported Bugzilla types are downgraded to text
 (`CF_TYPE_DOWNGRADED`), a multi-select without its map table warns `CF_MAP_MISSING`, and
 unreadable columns keep the `CF_FIELD_IGNORED` warning.
+
+## CSV export, reports and whining
+
+### CSV export
+
+`GET /rest/bug.csv` accepts the same query as `GET /rest/bug` (`quicksearch`,
+`chart`, `columns`, `limit`, `offset`) plus `savedSearchId` to run a saved search.
+It returns `text/csv` as a `bugs.csv` attachment. The "Export CSV" links on
+`/search` and the saved-search run page download through the `/api/bug.csv` web
+proxy, which forwards the session cookie.
+
+- **CSV injection.** Values starting with `=`, `+`, `-`, `@`, tab or CR are
+  prefixed with `'` (a single quote) so spreadsheet apps treat them as text —
+  the OWASP CSV-injection rule — on top of RFC 4180 quoting. A value that really
+  starts with one of these characters is an accepted false positive.
+- **Row cap.** An export holds at most 10,000 rows because the body is buffered.
+  When more bugs match, the body holds the first 10,000 rows in id order and the
+  response carries `X-Truncated-At: 10000`. A `limit` can only lower the row count.
+
+### Reports
+
+`GET /rest/report?groupBy=<field>` returns grouped counts for one bug source —
+exactly one of `chart` (JSON, as on `/rest/bug`), `savedSearchId`, or
+`quicksearch`. The response is `{ groupBy, total, capped, groups: [{ value,
+count }] }`, sorted by count descending then value ascending; a null value is
+`""`. Group-by fields are the nine built-ins (`status`, `resolution`, `severity`,
+`priority`, `product`, `component`, `assignee`, `qa_contact`,
+`target_milestone`) plus select, multi-select and boolean `cf_*` fields (a
+multi-select bug counts once per chosen option); anything else is a 400. Counts
+run over at most 10,000 rows, and `capped: true` marks a partial count.
+
+The `/reports` page renders the grouped counts as a table with CSS horizontal
+bars.
+
+### Whining
+
+A whine schedule emails the results of a saved search on a fixed schedule.
+Manage schedules through `GET/POST /rest/whine`, `DELETE /rest/whine/:id`
+(owner only; an admin may delete any), or the `/whines` page (list, create,
+delete).
+
+- **UTC-only cadence.** Each schedule has a cadence of `daily` or `weekly` —
+  `dayOfWeek` (1=Monday … 7=Sunday) is required exactly when weekly — plus
+  `hourUtc` (0–23, default 9), the send hour in UTC. Per-user timezones are out
+  of scope.
+- **Recipients** are email addresses, validated at create against existing user
+  accounts (an unknown address is a 400 naming it). The search runs as its
+  creator. The mail has the subject `[Whine] <search name> (<total> bugs)`, the
+  total, a link to the full list (`WEB_URL`, default `http://localhost:3000`),
+  the top 20 rows, and a "showing 20 of N" line.
+- **Opt-out.** Every mail ends with an opt-out line pointing at Profile →
+  preferences. Recipients who disable the `WHINE` notification event are skipped
+  at send time, so revoking consent takes effect immediately.
+- **Scheduler.** An in-process scheduler ticks every 5 minutes
+  (`WHINE_INTERVAL_MS` overrides) and mails each due schedule at most once per
+  period. `WHINE_ENABLED=1`/`0` switches it explicitly; unset means on in
+  production and off otherwise, and `NODE_ENV=test` is a hard off switch.
 
 ## Architecture decisions
 

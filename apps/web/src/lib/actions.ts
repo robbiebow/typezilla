@@ -12,6 +12,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { api, apiAuthed, applicableCustomFields, currentUser, errorMessage, SESSION_COOKIE } from './api';
 import { customFieldsFromForm } from './customFields';
+import { whineFromForm } from './whines';
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? '');
 const fail = (path: string, message: string): never =>
@@ -155,6 +156,18 @@ export async function deleteSavedSearchAction(id: number) {
   const res = await apiAuthed(`/rest/saved-search/${id}`, { method: 'DELETE' });
   if (!res.ok && res.status !== 403 && res.status !== 404) fail('/saved-searches', errorMessage(res));
   redirect('/saved-searches');
+}
+
+export async function createWhineAction(form: FormData) {
+  const res = await apiAuthed('/rest/whine', { method: 'POST', json: whineFromForm(form) });
+  if (!res.ok) fail('/whines', errorMessage(res));
+  redirect('/whines');
+}
+
+export async function deleteWhineAction(id: number) {
+  const res = await apiAuthed(`/rest/whine/${id}`, { method: 'DELETE' });
+  if (!res.ok && res.status !== 403 && res.status !== 404) fail('/whines', errorMessage(res));
+  redirect('/whines');
 }
 
 export async function editCommentAction(bugId: number, commentId: number, form: FormData) {
