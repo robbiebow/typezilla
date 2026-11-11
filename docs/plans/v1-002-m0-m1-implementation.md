@@ -54,7 +54,7 @@ Stand up the typezilla pnpm monorepo with CI-runnable tests, a Fastify app shell
 
 ## Ordered TDD tasks
 
-1. **Test:** `packages/shared/test/smoke.spec.ts` — `import { VERSION } from '@bugzilla/shared'` resolves and returns a string.
+1. **Test:** `packages/shared/test/smoke.spec.ts` — `import { VERSION } from '@typezilla/shared'` resolves and returns a string.
    **Implement:** root `package.json` + `pnpm-workspace.yaml` (apps/server, apps/web, packages/shared), `tsconfig.base.json`, `packages/shared/{package.json, src/index.ts}` (export `VERSION`), root Vitest unit config, `corepack pnpm test` script.
 
 2. **Test:** `apps/server/test/unit/health.test.ts` — `fastify.inject({method:'GET', url:'/health'})` returns 200 with `{"status":"ok"}`.

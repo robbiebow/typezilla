@@ -30,7 +30,7 @@
 ## 2. Design
 
 ### Pipeline and CLI
-- The entry is `apps/server/src/import/cli.ts`. Add the script `"import": "tsx src/import/cli.ts"` to `apps/server/package.json`. Run it as `pnpm --filter @bugzilla/server import --source mysql://ro@host/bugzilla [--dry-run] [--report out.json] [--source-charset utf8mb4|latin1|latin1-utf8-bytes] [--insider-group insidergroup] [--allow-unmapped-bug-groups] [--batch-size 500]`.
+- The entry is `apps/server/src/import/cli.ts`. Add the script `"import": "tsx src/import/cli.ts"` to `apps/server/package.json`. Run it as `pnpm --filter @typezilla/server import --source mysql://ro@host/bugzilla [--dry-run] [--report out.json] [--source-charset utf8mb4|latin1|latin1-utf8-bytes] [--insider-group insidergroup] [--allow-unmapped-bug-groups] [--batch-size 500]`.
 - The target comes from `DATABASE_URL`, through the existing `prisma` client. Parse arguments with `node:util` `parseArgs`.
 - `mysql2` moves from `devDependencies` to `dependencies`.
 - The entry point is `runImport({ source, prisma, options }): Promise<ImportReport>`. The CLI is a thin wrapper around it.
