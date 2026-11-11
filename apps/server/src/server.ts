@@ -29,6 +29,9 @@ export async function startServer(
   const app = buildApp();
   await app.listen({ port: opts.port ?? 3000, host: opts.host ?? '127.0.0.1' });
   const { port } = app.server.address() as AddressInfo;
+  // Decision 13 (M4): the whine scheduler starts only here, never from buildApp().
+  const { startWhineScheduler } = await import('./whine/scheduler');
+  startWhineScheduler();
   return { port, close: () => app.close() };
 }
 
