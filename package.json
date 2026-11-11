@@ -5,9 +5,10 @@
   "packageManager": "pnpm@12.15.0",
   "scripts": {
     "test": "vitest run",
-    "test:integration": "corepack pnpm --filter @bugzilla/server test:integration",
-    "seed": "corepack pnpm --filter @bugzilla/server seed",
-    "e2e": "corepack pnpm --filter @bugzilla/web exec playwright test"
+    "typecheck": "corepack pnpm -r exec tsc --noEmit",
+    "test:integration": "corepack pnpm --filter @typezilla/server test:integration",
+    "seed": "corepack pnpm --filter @typezilla/server seed",
+    "e2e": "corepack pnpm --filter @typezilla/web exec playwright test"
   },
   "devDependencies": {
     "typescript": "^5.9.3",
