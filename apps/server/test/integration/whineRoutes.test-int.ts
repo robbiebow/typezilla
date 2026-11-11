@@ -127,6 +127,17 @@ describe('POST /rest/whine', () => {
     expect(res.json().message).toContain('nobody@nowhere.io');
   });
 
+  it('returns the 400 envelope for an empty recipients list and creates nothing', async () => {
+    const { user, headers } = await authed();
+    const saved = await createSavedSearch(user.id, 'n', chart);
+
+    const res = await post(headers, { savedSearchId: saved.id, recipients: [], cadence: 'daily' });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual(envelope(400));
+    expect(await prisma.whineSchedule.count()).toBe(0);
+  });
+
   it('returns the 400 envelope for a weekly whine without dayOfWeek', async () => {
     const { user, headers } = await authed();
     const saved = await createSavedSearch(user.id, 'n', chart);

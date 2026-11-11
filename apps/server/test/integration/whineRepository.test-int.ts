@@ -129,6 +129,20 @@ describe('createWhine', () => {
     expect(whine.recipients).toEqual(['mixed@x.io']);
   });
 
+  it('de-duplicates recipients case-insensitively, keeping the first given form', async () => {
+    const user = await createUser();
+    await createUser({ email: 'MiXeD@x.io' });
+    const saved = await ownSearch(user.id);
+
+    const whine = await createWhine(user.id, {
+      savedSearchId: saved.id,
+      recipients: ['mixed@x.io', 'MiXeD@x.io', 'MIXED@x.io'],
+      cadence: 'daily',
+    });
+
+    expect(whine.recipients).toEqual(['mixed@x.io']);
+  });
+
   it('throws ValidationError for a weekly schedule without dayOfWeek', async () => {
     const user = await createUser();
     const saved = await ownSearch(user.id);

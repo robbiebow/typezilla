@@ -3312,6 +3312,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "items": {
                       "type": "string",
                     },
+                    "minItems": 1,
                     "type": "array",
                   },
                   "savedSearchId": {

@@ -9,7 +9,11 @@ import { getSavedSearch } from './savedSearchRepository';
 
 export interface CreateWhineInput {
   savedSearchId: number;
-  /** Email addresses, validated at create against `User.email` (case-insensitive). */
+  /**
+   * Email addresses, validated at create against `User.email` (case-insensitive).
+   * De-duplicated case-insensitively: the PK is (scheduleId, email) on a
+   * case-insensitive collation, so the first occurrence's given form is kept.
+   */
   recipients: string[];
   cadence: 'daily' | 'weekly';
   /** ISO day of week 1=Mon … 7=Sun; required iff `cadence` is weekly. */
@@ -31,7 +35,8 @@ export async function createWhine(userId: number, input: CreateWhineInput) {
   if (!Number.isInteger(hourUtc) || hourUtc < 0 || hourUtc > 23)
     throw new ValidationError('hourUtc must be between 0 and 23');
 
-  await assertKnownRecipients(input.recipients);
+  const recipients = dedupeRecipients(input.recipients);
+  await assertKnownRecipients(recipients);
 
   const schedule = await prisma.whineSchedule.create({
     data: {
@@ -40,7 +45,7 @@ export async function createWhine(userId: number, input: CreateWhineInput) {
       cadence: input.cadence,
       dayOfWeek,
       hourUtc,
-      recipients: { create: input.recipients.map((email) => ({ email })) },
+      recipients: { create: recipients.map((email) => ({ email })) },
     },
     include: { recipients: { orderBy: { email: 'asc' } } },
   });
@@ -62,6 +67,20 @@ export async function deleteWhine(id: number, userId: number): Promise<void> {
   if (schedule.createdByUserId !== userId && !(await isAdmin(userId)))
     throw new ForbiddenError('only the owner or an admin may delete a whine');
   await prisma.whineSchedule.delete({ where: { id } });
+}
+
+/**
+ * De-duplicates addresses case-insensitively (the recipient PK collides on case),
+ * keeping the first occurrence's given form.
+ */
+function dedupeRecipients(recipients: string[]): string[] {
+  const seen = new Set<string>();
+  return recipients.filter((email) => {
+    const key = email.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 /** Throws when a recipient address does not belong to any user (case-insensitive match). */
