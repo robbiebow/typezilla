@@ -17,13 +17,25 @@ import { restRoutes } from './routes/rest';
 
 const AUTHED_RATE_LIMIT = 600;
 
+export function loggerConfig(
+  env: Pick<NodeJS.ProcessEnv, 'NODE_ENV' | 'LOG_LEVEL'> = process.env,
+): { level: string } | false {
+  if (env.NODE_ENV === 'test' && !env.LOG_LEVEL) return false;
+  return { level: env.LOG_LEVEL ?? (env.NODE_ENV === 'production' ? 'info' : 'debug') };
+}
+
 export function buildApp(options: { logStream?: { write(line: string): void } } = {}) {
-  const app = Fastify({
-    logger: {
-      level: process.env.LOG_LEVEL ?? (process.env.NODE_ENV === 'production' ? 'info' : 'debug'),
-      ...(options.logStream && { stream: options.logStream }),
-    },
-  });
+  const config = loggerConfig();
+  const logger: boolean | { level: string; stream?: { write(line: string): void } } =
+    config === false
+      ? options.logStream
+        ? {
+            level: process.env.LOG_LEVEL ?? (process.env.NODE_ENV === 'production' ? 'info' : 'debug'),
+            stream: options.logStream,
+          }
+        : false
+      : { ...config, ...(options.logStream && { stream: options.logStream }) };
+  const app = Fastify({ logger });
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
