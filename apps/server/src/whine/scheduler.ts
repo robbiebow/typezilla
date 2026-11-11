@@ -14,14 +14,13 @@
 import { prisma } from '../db';
 import { getPreferencesForUsers } from '../repositories/emailPreferenceRepository';
 import { runSavedSearch } from '../repositories/savedSearchRepository';
-import { buildWhineMail } from './mail';
+import { buildWhineMail, MAIL_ROW_CAP } from './mail';
 
 const LOCK_ID = 1;
 const LOCK_TTL_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_INTERVAL_MS = 5 * 60 * 1000;
 const MAIL_COLUMNS = ['id', 'status', 'priority', 'summary'];
-const MAIL_ROW_LIMIT = 20;
 
 interface WhineScheduleFields {
   id: number;
@@ -36,6 +35,12 @@ interface WhineScheduleFields {
 /**
  * Start of the schedule's current period: today's `hourUtc`:00 UTC (daily), or the
  * `dayOfWeek`@`hourUtc` slot of the current ISO week, Mon-Sun (weekly).
+ *
+ * Deliberately NOT the shared `isDue`/`nextDueAfter` cadence (packages/shared/src/whine/
+ * cadence.ts): those anchor the next run at `lastRunAt + period` (or the next occurrence
+ * after `now` for a never-run schedule), while the scheduler treats the current period
+ * slot as due once it has passed — so a never-run schedule sends in its current period,
+ * not the next one. The two semantics are each pinned by their own tests.
  */
 function periodSlot(schedule: WhineScheduleFields, now: Date): Date {
   const slot = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), schedule.hourUtc);
@@ -57,7 +62,24 @@ export function whineEnabled(): boolean {
 }
 
 export async function runDueWhines(now: Date): Promise<void> {
-  // The lock row is not seeded by migration 24; a missing row counts as free.
+  if (!(await claimTick(now))) return; // another tick holds the lock
+  try {
+    const schedules = await prisma.whineSchedule.findMany({
+      where: { isActive: true },
+      include: { recipients: true },
+    });
+    for (const schedule of schedules) await runIfDue(schedule, now);
+  } finally {
+    await releaseTick();
+  }
+}
+
+/**
+ * Claims the singleton tick lock (decision 14). The row is upserted first because
+ * migration 24 does not seed it; a missing row counts as free. The claim only wins while
+ * the lock is free or stale (held for over 1h, strictly).
+ */
+async function claimTick(now: Date): Promise<boolean> {
   await prisma.whineSchedulerState.upsert({ where: { id: LOCK_ID }, create: { id: LOCK_ID }, update: {} });
   const claimed = await prisma.whineSchedulerState.updateMany({
     where: {
@@ -66,35 +88,36 @@ export async function runDueWhines(now: Date): Promise<void> {
     },
     data: { lockedAt: now, lockedBy: `whine-${process.pid}` },
   });
-  if (claimed.count === 0) return; // another tick holds the lock
+  return claimed.count > 0;
+}
 
+async function releaseTick(): Promise<void> {
+  await prisma.whineSchedulerState.updateMany({
+    where: { id: LOCK_ID },
+    data: { lockedAt: null, lockedBy: null },
+  });
+}
+
+/**
+ * Sends `schedule`'s whine for the current period: skips it when its slot has not
+ * passed, the cadence is invalid (weekly without dayOfWeek), or the period was already
+ * claimed (`lastRunAt` at or after the slot, including a future `lastRunAt`). A failed
+ * send is logged and contained — one broken schedule must not block the rest of the
+ * tick, and its period stays claimed (at-most-once, decision 14).
+ */
+async function runIfDue(schedule: WhineScheduleFields, now: Date): Promise<void> {
+  if (schedule.cadence === 'weekly' && schedule.dayOfWeek === null) return;
+  const cutoff = periodSlot(schedule, now);
+  if (cutoff.getTime() > now.getTime()) return; // this period's slot has not passed
+  const won = await prisma.whineSchedule.updateMany({
+    where: { id: schedule.id, OR: [{ lastRunAt: null }, { lastRunAt: { lt: cutoff } }] },
+    data: { lastRunAt: now },
+  });
+  if (won.count === 0) return; // this period was already claimed, or lastRunAt is in the future
   try {
-    const schedules = await prisma.whineSchedule.findMany({
-      where: { isActive: true },
-      include: { recipients: true },
-    });
-    for (const schedule of schedules) {
-      if (schedule.cadence === 'weekly' && schedule.dayOfWeek === null) continue;
-      const cutoff = periodSlot(schedule, now);
-      if (cutoff.getTime() > now.getTime()) continue; // this period's slot has not passed
-      const won = await prisma.whineSchedule.updateMany({
-        where: { id: schedule.id, OR: [{ lastRunAt: null }, { lastRunAt: { lt: cutoff } }] },
-        data: { lastRunAt: now },
-      });
-      if (won.count === 0) continue; // this period was already claimed, or lastRunAt is in the future
-      try {
-        await sendWhine(schedule);
-      } catch (err) {
-        // One broken schedule must not block the rest of the tick; its period stays
-        // claimed (at-most-once, decision 14).
-        console.error(`whine schedule ${schedule.id} failed:`, err);
-      }
-    }
-  } finally {
-    await prisma.whineSchedulerState.updateMany({
-      where: { id: LOCK_ID },
-      data: { lockedAt: null, lockedBy: null },
-    });
+    await sendWhine(schedule);
+  } catch (err) {
+    console.error(`whine schedule ${schedule.id} failed:`, err);
   }
 }
 
@@ -106,7 +129,7 @@ async function sendWhine(schedule: WhineScheduleFields): Promise<void> {
   // the whiner's visibility, not the search owner's or the recipient's.
   const { bugs, total } = await runSavedSearch(schedule.savedSearchId, schedule.createdByUserId, {
     columns: MAIL_COLUMNS,
-    limit: MAIL_ROW_LIMIT,
+    limit: MAIL_ROW_CAP,
   });
   const { subject, text } = buildWhineMail({
     searchId: schedule.savedSearchId,
@@ -115,22 +138,29 @@ async function sendWhine(schedule: WhineScheduleFields): Promise<void> {
     rows: bugs.map((b) => ({ id: b.id, status: b.status, priority: b.priority, summary: b.summary })),
   });
 
-  const emails = schedule.recipients.map((r) => r.email);
-  const users = await prisma.user.findMany({ where: { email: { in: emails } } });
-  const userByEmail = new Map(users.map((u) => [u.email.toLowerCase(), u]));
-  const optedOut = await getPreferencesForUsers(users.map((u) => u.id), 'WHINE');
-  // Decision 11-12: an email whose user was since deleted is skipped, and so is a
-  // recipient who disabled the WHINE email preference.
-  const tos = emails.filter((email) => {
-    const user = userByEmail.get(email.toLowerCase());
-    return user !== undefined && !optedOut.has(user.id);
-  });
+  const tos = await sendableRecipientEmails(schedule);
   if (tos.length === 0) return;
 
   // Resolved lazily so a per-file transport mock applies even when this module is cached.
   const { getTransport } = await import('../notifications/transport');
   const transport = getTransport();
   for (const to of tos) await transport.sendMail({ to, subject, text });
+}
+
+/**
+ * The schedule's recipient addresses that can still be mailed: the address's user exists
+ * and has not disabled the WHINE email preference. Email matching is case-insensitive
+ * (decision 11-12: a deleted user or an opted-out recipient is skipped).
+ */
+async function sendableRecipientEmails(schedule: WhineScheduleFields): Promise<string[]> {
+  const emails = schedule.recipients.map((r) => r.email);
+  const users = await prisma.user.findMany({ where: { email: { in: emails } } });
+  const userByEmail = new Map(users.map((u) => [u.email.toLowerCase(), u]));
+  const optedOut = await getPreferencesForUsers(users.map((u) => u.id), 'WHINE');
+  return emails.filter((email) => {
+    const user = userByEmail.get(email.toLowerCase());
+    return user !== undefined && !optedOut.has(user.id);
+  });
 }
 
 /** Decision 13: call from `server.ts` after `listen`, never from `buildApp()`. */
