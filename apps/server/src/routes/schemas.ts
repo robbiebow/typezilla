@@ -139,6 +139,21 @@ export const preferencesSchema = z.record(
   z.boolean(),
 );
 
+// ── Whine (M4 Wave C) ───────────────────────────────────────────────────────
+
+export const whineSchema = z.object({
+  id: z.number().int(),
+  savedSearchId: z.number().int(),
+  createdByUserId: z.number().int(),
+  cadence: z.enum(['daily', 'weekly']),
+  dayOfWeek: z.number().int().nullable(),
+  hourUtc: z.number().int(),
+  isActive: z.boolean(),
+  lastRunAt: isoDate.nullable(),
+  createdAt: isoDate,
+  recipients: z.array(z.string()),
+});
+
 // ── Report (M4 Wave B) ──────────────────────────────────────────────────────
 
 export const reportGroupSchema = z.object({ value: z.string(), count: z.number().int() });

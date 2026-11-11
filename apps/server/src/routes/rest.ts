@@ -50,6 +50,7 @@ import {
   listSavedSearches,
   runSavedSearch,
 } from '../repositories/savedSearchRepository';
+import { createWhine, deleteWhine, listWhines } from '../repositories/whineRepository';
 import { createKeyword, listKeywords, removeKeyword } from '../repositories/keywordRepository';
 import { getVisibleProductIds } from '../repositories/permissionRepository';
 import {
@@ -79,6 +80,7 @@ import {
   reportSchema,
   savedSearchSchema,
   userSchema,
+  whineSchema,
 } from './schemas';
 
 const id = z.string().regex(/^\d+$/, 'id must be a positive integer').transform(Number);
@@ -153,6 +155,15 @@ const setFlagBody = setFlagSchema.omit({ requesteeEmail: true }).extend({
   attachmentId: z.number().int().nullable().optional(),
   flagTypeId: z.number().int(),
   requestee: z.email().optional(),
+});
+
+/** Whine create body (M4 decision 16); the repository owns the validation and errors. */
+const createWhineBody = z.object({
+  savedSearchId: z.number().int(),
+  recipients: z.array(z.string()),
+  cadence: z.enum(['daily', 'weekly']),
+  dayOfWeek: z.number().int().nullable().optional(),
+  hourUtc: z.number().int().optional(),
 });
 
 function parseChart(raw: string): BooleanChart {
@@ -635,6 +646,27 @@ export async function restRoutes(fastify: FastifyInstance) {
     { schema: { tags: ['saved-search'], params: idParams, response: { 204: z.null() } } },
     async (request, reply) => {
       await deleteSavedSearch(request.params.id, user(request).id);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.get(
+    '/rest/whine',
+    { schema: { tags: ['whine'], response: { 200: z.object({ data: z.array(whineSchema) }) } } },
+    async (request) => ({ data: await listWhines(user(request).id) }),
+  );
+
+  app.post(
+    '/rest/whine',
+    { schema: { tags: ['whine'], body: createWhineBody, response: { 201: whineSchema } } },
+    async (request, reply) => reply.code(201).send(await createWhine(user(request).id, request.body)),
+  );
+
+  app.delete(
+    '/rest/whine/:id',
+    { schema: { tags: ['whine'], params: idParams, response: { 204: z.null() } } },
+    async (request, reply) => {
+      await deleteWhine(request.params.id, user(request).id);
       return reply.code(204).send(null);
     },
   );

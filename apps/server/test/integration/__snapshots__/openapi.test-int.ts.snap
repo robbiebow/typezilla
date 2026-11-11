@@ -2946,6 +2946,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "FIELD_CHANGE",
                     "ATTACHMENT",
                     "FLAG",
+                    "WHINE",
                   ],
                   "type": "object",
                 },
@@ -2973,6 +2974,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "FIELD_CHANGE",
                       "ATTACHMENT",
                       "FLAG",
+                      "WHINE",
                     ],
                     "type": "string",
                   },
@@ -3000,6 +3002,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "FIELD_CHANGE",
                     "ATTACHMENT",
                     "FLAG",
+                    "WHINE",
                   ],
                   "type": "object",
                 },
@@ -3182,6 +3185,266 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
         },
         "tags": [
           "users",
+        ],
+      },
+    },
+    "/rest/whine": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "cadence": {
+                            "enum": [
+                              "daily",
+                              "weekly",
+                            ],
+                            "type": "string",
+                          },
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string",
+                          },
+                          "createdByUserId": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "dayOfWeek": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "nullable": true,
+                            "type": "integer",
+                          },
+                          "hourUtc": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "id": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "isActive": {
+                            "type": "boolean",
+                          },
+                          "lastRunAt": {
+                            "format": "date-time",
+                            "nullable": true,
+                            "type": "string",
+                          },
+                          "recipients": {
+                            "items": {
+                              "type": "string",
+                            },
+                            "type": "array",
+                          },
+                          "savedSearchId": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                        },
+                        "required": [
+                          "id",
+                          "savedSearchId",
+                          "createdByUserId",
+                          "cadence",
+                          "dayOfWeek",
+                          "hourUtc",
+                          "isActive",
+                          "lastRunAt",
+                          "createdAt",
+                          "recipients",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                  },
+                  "required": [
+                    "data",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "whine",
+        ],
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "cadence": {
+                    "enum": [
+                      "daily",
+                      "weekly",
+                    ],
+                    "type": "string",
+                  },
+                  "dayOfWeek": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "nullable": true,
+                    "type": "integer",
+                  },
+                  "hourUtc": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer",
+                  },
+                  "recipients": {
+                    "items": {
+                      "type": "string",
+                    },
+                    "type": "array",
+                  },
+                  "savedSearchId": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer",
+                  },
+                },
+                "required": [
+                  "savedSearchId",
+                  "recipients",
+                  "cadence",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "cadence": {
+                      "enum": [
+                        "daily",
+                        "weekly",
+                      ],
+                      "type": "string",
+                    },
+                    "createdAt": {
+                      "format": "date-time",
+                      "type": "string",
+                    },
+                    "createdByUserId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "dayOfWeek": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "nullable": true,
+                      "type": "integer",
+                    },
+                    "hourUtc": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "id": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "isActive": {
+                      "type": "boolean",
+                    },
+                    "lastRunAt": {
+                      "format": "date-time",
+                      "nullable": true,
+                      "type": "string",
+                    },
+                    "recipients": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                    "savedSearchId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "savedSearchId",
+                    "createdByUserId",
+                    "cadence",
+                    "dayOfWeek",
+                    "hourUtc",
+                    "isActive",
+                    "lastRunAt",
+                    "createdAt",
+                    "recipients",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "whine",
+        ],
+      },
+    },
+    "/rest/whine/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "204": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "enum": [
+                    null,
+                  ],
+                  "nullable": true,
+                  "type": "string",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "whine",
         ],
       },
     },
