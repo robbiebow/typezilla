@@ -16,6 +16,7 @@ jobs:
         run: sudo apt-get update && (sudo apt-get install -y libaio1 libnuma1 || sudo apt-get install -y libaio1t64 libnuma1)
       - run: corepack enable
       - run: corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm --filter @typezilla/server exec prisma generate
       - run: corepack pnpm typecheck
       - run: corepack pnpm test
       - run: corepack pnpm test:integration
@@ -31,6 +32,7 @@ jobs:
         run: sudo apt-get update && (sudo apt-get install -y libaio1 libnuma1 || sudo apt-get install -y libaio1t64 libnuma1)
       - run: corepack enable
       - run: corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm --filter @typezilla/server exec prisma generate
       - name: Install Playwright browsers
         run: corepack pnpm --filter @typezilla/web exec playwright install --with-deps chromium
       - run: corepack pnpm e2e
