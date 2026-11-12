@@ -75,6 +75,12 @@ Unit tests (no database required):
 corepack pnpm test
 ```
 
+Typecheck (all three packages, no emit):
+
+```sh
+corepack pnpm typecheck
+```
+
 Integration tests (start a temporary MySQL instance automatically via `mysql-memory-server`):
 
 ```sh

@@ -39,12 +39,8 @@ services:
       mailpit:
         condition: service_started
 
-  # Placeholder: the web app is not implemented yet.
-  web:
-    image: node:22-slim
-    command: ["sleep", "infinity"]
-    depends_on:
-      - server
+  # The web app has no production Dockerfile yet; run it with
+  # `corepack pnpm --filter @typezilla/web dev` (or build one per apps/web when needed).
 
 volumes:
   mysql-data:
