@@ -61,3 +61,16 @@ test('export a CSV, view a report and schedule a whine', async ({ page }) => {
   await expect(row).toBeVisible();
   await expect(row.getByText(USER)).toBeVisible();
 });
+
+test.afterAll(async ({ playwright }) => {
+  // Clean up: this journey's saved search (and, by cascade, its whine) must not
+  // leak into other specs — savedSearches.spec.ts asserts on a single Run link.
+  const api = await playwright.request.newContext({ baseURL: API });
+  const login = await api.post('/auth/login', { data: { email: USER, password: PASSWORD } });
+  expect(login.ok()).toBeTruthy();
+  const list = await api.get('/rest/saved-search');
+  const { data } = (await list.json()) as { data: { id: number; name: string }[] };
+  const mine = data.filter((s) => s.name === SEARCH_NAME);
+  for (const s of mine) await api.delete(`/rest/saved-search/${s.id}`);
+  await api.dispose();
+});
