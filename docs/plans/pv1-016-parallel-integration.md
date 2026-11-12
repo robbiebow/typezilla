@@ -41,3 +41,11 @@ Cut the integration suite from ~18 minutes to under 5 by running test files in p
 - Parallelizing the e2e suite (Playwright already parallelizes).
 - Sharding across machines.
 - Speeding up `truncateAll` itself beyond schema isolation.
+
+## Outcome (2026-11-11)
+
+Implemented per the design. Gate: three consecutive full runs, 1147 passed, 0 failed each; ~10.3 min per run (baseline 18.7 min serial). The under-5-minute target was not met and is not reachable within this brief's scope: the critical path is the migration-replay tests, which hand-apply all 24 migrations per test (~300+s per file) — worker count does not help them. A follow-up could cache a migrated snapshot per replay test.
+
+Deviations from the brief, both accepted:
+- The `bz5_source` fixture DB uses per-worker names for all consumers except `bugzillaFixture.test-int.ts`, which keeps the literal name its contract pins (detected via `expect.getState().testPath`). Cleaner follow-up: parameterize those five assertions and drop the special case.
+- `VITEST_POOL_ID` is confirmed present in vitest 5.0.5 fork workers; the fallback chain is `VITEST_POOL_ID → VITEST_WORKER_ID → '1'`.

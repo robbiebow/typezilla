@@ -1,8 +1,9 @@
 import { afterAll, beforeEach } from 'vitest';
-import { startMysqlOnce, truncateAll } from '../helpers/db';
+import { startMysqlOnceForWorker, truncateAll } from '../helpers/db';
 
-// Runs before each test file's imports, so DATABASE_URL is set before Prisma is instantiated.
-await startMysqlOnce();
+// Runs before each test file's imports, so DATABASE_URL (this worker's schema) is
+// set before Prisma is instantiated.
+await startMysqlOnceForWorker();
 
 beforeEach(async () => {
   await truncateAll();
