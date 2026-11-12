@@ -52,6 +52,18 @@ describe('listBugs columns', () => {
     expect((await listBugs(user.id, {})).bugs[0].assignee).toBe('dev@x.com');
   });
 
+  it('returns the bug assigneeEmail in the assignee column after a reassignment', async () => {
+    const user = await createUser();
+    const t = await createTaxonomy('a');
+    const bug = await insertBug(t);
+    await prisma.bug.update({ where: { id: bug.id }, data: { assigneeEmail: 'dev@x.com' } });
+    await prisma.bug.update({ where: { id: bug.id }, data: { assigneeEmail: 'new@x.com' } }); // reassigned
+
+    const { bugs } = await listBugs(user.id, { columns: ['id', 'assignee'] });
+
+    expect(bugs[0].assignee).toBe('new@x.com');
+  });
+
   it('returns only the requested columns', async () => {
     const user = await createUser();
     const t = await createTaxonomy('a');

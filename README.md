@@ -248,7 +248,10 @@ delete).
   of scope.
 - **Recipients** are email addresses, validated at create against existing user
   accounts (an unknown address is a 400 naming it). The search runs as its
-  creator. The mail has the subject `[Whine] <search name> (<total> bugs)`, the
+  creator: **recipients see what the creator can see**, including private
+  products — their own permissions don't apply, and opt-out is their only
+  control. Only create whines for recipients you would trust with the search's
+  full contents. The mail has the subject `[Whine] <search name> (<total> bugs)`, the
   total, a link to the full list (`WEB_URL`, default `http://localhost:3000`),
   the top 20 rows, and a "showing 20 of N" line.
 - **Opt-out.** Every mail ends with an opt-out line pointing at Profile →

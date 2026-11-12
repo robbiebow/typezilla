@@ -171,6 +171,24 @@ describe('runReport repository', () => {
     ]);
   });
 
+  it('groups a reassigned bug under its assigneeEmail, not the component default', async () => {
+    const { user } = await authed();
+    const t = await createTaxonomy('repasg'); // component default assignee a@x.io
+    const kept = await insertBug(t, { summary: 'repasg row' });
+    const moved = await insertBug(t, { summary: 'repasg row' });
+    await prisma.bug.update({ where: { id: kept.id }, data: { assigneeEmail: t.component.defaultAssignee } });
+    await prisma.bug.update({ where: { id: moved.id }, data: { assigneeEmail: t.component.defaultAssignee } });
+    await prisma.bug.update({ where: { id: moved.id }, data: { assigneeEmail: 'new@x.io' } }); // reassigned
+
+    const report = await runReport(user.id, { groupBy: 'assignee', quicksearch: 'repasg row' });
+
+    // `moved` counts under its new assignee only; the old default's group holds just `kept`.
+    expect(report.groups).toEqual([
+      { value: 'a@x.io', count: 1 },
+      { value: 'new@x.io', count: 1 },
+    ]);
+  });
+
   it('sets capped true when more than 10,000 bugs match', async () => {
     const { user } = await authed();
     const t = await createTaxonomy('repcap');

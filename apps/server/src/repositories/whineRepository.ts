@@ -30,6 +30,8 @@ export async function createWhine(userId: number, input: CreateWhineInput) {
     throw new ValidationError('a weekly whine requires dayOfWeek');
   if (input.cadence === 'daily' && dayOfWeek !== null)
     throw new ValidationError('a daily whine must not set dayOfWeek');
+  if (dayOfWeek !== null && (!Number.isInteger(dayOfWeek) || dayOfWeek < 1 || dayOfWeek > 7))
+    throw new ValidationError('dayOfWeek must be an ISO day between 1 (Mon) and 7 (Sun)');
 
   const hourUtc = input.hourUtc ?? 9;
   if (!Number.isInteger(hourUtc) || hourUtc < 0 || hourUtc > 23)

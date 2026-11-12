@@ -29,8 +29,8 @@ jobs:
           node-version: 22
       - name: Install MySQL test binary dependencies
         run: sudo apt-get update && (sudo apt-get install -y libaio1 libnuma1 || sudo apt-get install -y libaio1t64 libnuma1)
-      - name: Install Playwright browsers
-        run: corepack pnpm --filter @typezilla/web exec playwright install --with-deps chromium
       - run: corepack enable
       - run: corepack pnpm install --frozen-lockfile
+      - name: Install Playwright browsers
+        run: corepack pnpm --filter @typezilla/web exec playwright install --with-deps chromium
       - run: corepack pnpm e2e
