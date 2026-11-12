@@ -83,3 +83,23 @@ Edge cases: a value starting with each of `= + - @`; exactly 10k vs 10k+1 rows; 
 
 ## 7. Milestone gate
 All suites green with exact counts against the recorded baseline; the perf caps (10k) hold in the truncation tests; README updated and M4 outcome notes appended after review.
+
+## 8. M4 outcome notes (recorded at the gate)
+
+Gate result: PASS after fixes. Final counts: 935 unit / 1147 integration / 25 e2e, typecheck clean. All 20 tasks done.
+
+Caught by the wave review and the gate (all fixed red-first, in commits 28f2f4c, b8c84de, 5d09bae):
+
+- **`assignee` grouping and column used the component's `defaultAssignee`** (stale from v1, before PV1 M1 added `assigneeEmail`). Reassigned bugs counted under the wrong person in reports, the bug list, and CSV export. Reports now group by `assigneeEmail` with null → `""`; the list/CSV column uses `assigneeEmail` but keeps its pinned fallback to the component default when the assignee is unset (two existing tests pin that behavior). The asymmetry is deliberate, but has a cost: a deliberately unassigned bug (assigneeEmail set to null via REST) shows the component default in the list and CSV while the report groups it under "". Follow-up: show "" in the column too, updating the two tests that pin the fixture-shortcut fallback. Related: notifications/recipients.ts also reads component.defaultAssignee alongside the actual assignee — same follow-up.
+- **`dayOfWeek` had no 1–7 range check.** Out-of-range values created never-sending schedules or, for huge values, a 500. Now a 400 envelope before any write.
+- **Duplicate recipients** collided on the case-insensitive `(scheduleId, email)` PK (a 500); now de-duplicated case-insensitively, and an empty recipients array is a 400.
+- **`releaseTick` was not owner-conditional** — a stale-reclaiming tick's lock could be cleared by the old tick's late release. Locks now carry a per-tick identity.
+- The OpenAPI snapshot went stale twice (new routes, then `minItems: 1`); the new e2e journey leaked its saved search into `savedSearches.spec.ts`.
+
+Recorded deviations and debt:
+
+- **The shared cadence module (`packages/shared/src/whine/cadence.ts`) has no production caller and its semantics are wrong for real `lastRunAt` values** (tick latency makes `nextDueAfter` skip a day; never-run semantics differ from the scheduler's slot check). The scheduler's own slot-based due-check is the operative implementation and is fully tested. Follow-up: delete the module or rewrite it as the scheduler's slot logic — do not adopt it as-is.
+- **A transport failure after a successful claim loses that period** (at-most-once by design, now stated in the README).
+- **Whines are a disclosure vector** (decision 15): recipients see what the creator can see, including private products; opt-out is their only control. Now stated explicitly in the README.
+- One failed send no longer blocks later schedules on a tick; that schedule's period stays claimed.
+- Out of scope, unchanged: streaming CSV, cron expressions, per-user timezones, scheduler HA.
