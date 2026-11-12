@@ -157,3 +157,33 @@ describe('MysqlSourceReader custom-field reads', () => {
     expect(await r.readValueMap('cf_multi')).toEqual([{ bug_id: 1, value_id: 1 }, { bug_id: 1, value_id: 2 }]);
   });
 });
+
+describe('MysqlSourceReader datetime parsing is host-timezone independent', () => {
+  // DATETIME and DATE literals in the source dump carry no timezone: the importer reads their
+  // literal value as UTC so the same dump imports identically on every host. mysql2 honors a
+  // process.env.TZ swap lazily per result set, so one in-process test covers two host timezones.
+  it('reads DATETIME and DATE literals as the same UTC instant under any process TZ', async () => {
+    const r = await openReader();
+    const readInstants = async (): Promise<Record<string, string>> => {
+      const rows = await collect(r.readTable('bugs'));
+      const by = (id: number) => rows.find((x) => x.bug_id === id)!;
+      return {
+        createdAt: (by(1).creation_ts as Date).toISOString(),
+        deadline: (by(3).deadline as Date).toISOString(),
+      };
+    };
+    const saved = process.env.TZ;
+    try {
+      process.env.TZ = 'UTC';
+      const underUtc = await readInstants();
+      process.env.TZ = 'America/Los_Angeles';
+      const underLosAngeles = await readInstants();
+
+      expect(underLosAngeles).toEqual(underUtc);
+      expect(underUtc).toEqual({ createdAt: '2020-06-15T12:00:00.000Z', deadline: '2020-06-30T00:00:00.000Z' });
+    } finally {
+      if (saved === undefined) delete process.env.TZ;
+      else process.env.TZ = saved;
+    }
+  });
+});

@@ -6,7 +6,7 @@
       "authorEmail": "alice@example.com",
       "bugId": 3,
       "content": "00ff80410a00c3a9fe",
-      "createdAt": "2020-06-17T19:30:00.000Z",
+      "createdAt": "2020-06-17T12:30:00.000Z",
       "filename": "dump.bin",
       "id": 2,
       "isObsolete": 1,
@@ -17,7 +17,7 @@
       "authorEmail": "bob@example.com",
       "bugId": 1,
       "content": "68656c6c6f",
-      "createdAt": "2020-06-15T19:20:00.000Z",
+      "createdAt": "2020-06-15T12:20:00.000Z",
       "filename": "log.txt",
       "id": 1,
       "isObsolete": 0,
@@ -30,8 +30,8 @@
       "alias": "bug-three",
       "assigneeEmail": "bob@example.com",
       "componentId": 2,
-      "createdAt": "2020-06-17T19:00:00.000Z",
-      "deadline": "2020-06-30T07:00:00.000Z",
+      "createdAt": "2020-06-17T12:00:00.000Z",
+      "deadline": "2020-06-30T00:00:00.000Z",
       "duplicateOfId": null,
       "everconfirmed": 1,
       "hardware": "Mac",
@@ -46,7 +46,7 @@
       "status": "RESOLVED",
       "summary": "Frame cracks",
       "targetMilestoneId": 2,
-      "updatedAt": "2020-06-18T19:00:00.000Z",
+      "updatedAt": "2020-06-18T12:00:00.000Z",
       "versionId": 2,
       "whiteboard": "wb"
     },
@@ -54,7 +54,7 @@
       "alias": null,
       "assigneeEmail": "alice@example.com",
       "componentId": 1,
-      "createdAt": "2020-06-15T19:00:00.000Z",
+      "createdAt": "2020-06-15T12:00:00.000Z",
       "deadline": null,
       "duplicateOfId": null,
       "everconfirmed": 0,
@@ -70,7 +70,7 @@
       "status": "CONFIRMED",
       "summary": "Café crash on start",
       "targetMilestoneId": null,
-      "updatedAt": "2020-06-15T19:30:00.000Z",
+      "updatedAt": "2020-06-15T12:30:00.000Z",
       "versionId": 1,
       "whiteboard": null
     },
@@ -78,7 +78,7 @@
       "alias": null,
       "assigneeEmail": "alice@example.com",
       "componentId": 1,
-      "createdAt": "2020-06-19T19:00:00.000Z",
+      "createdAt": "2020-06-19T12:00:00.000Z",
       "deadline": null,
       "duplicateOfId": 3,
       "everconfirmed": 1,
@@ -94,7 +94,7 @@
       "status": "RESOLVED",
       "summary": "Frame cracks too",
       "targetMilestoneId": null,
-      "updatedAt": "2020-06-19T19:00:00.000Z",
+      "updatedAt": "2020-06-19T12:00:00.000Z",
       "versionId": 1,
       "whiteboard": null
     },
@@ -102,7 +102,7 @@
       "alias": null,
       "assigneeEmail": "dave@example.com",
       "componentId": 1,
-      "createdAt": "2020-06-16T19:00:00.000Z",
+      "createdAt": "2020-06-16T12:00:00.000Z",
       "deadline": null,
       "duplicateOfId": null,
       "everconfirmed": 1,
@@ -118,7 +118,7 @@
       "status": "IN_PROGRESS",
       "summary": "Postponed work",
       "targetMilestoneId": null,
-      "updatedAt": "2020-06-16T19:00:00.000Z",
+      "updatedAt": "2020-06-16T12:00:00.000Z",
       "versionId": 1,
       "whiteboard": null
     }
@@ -128,7 +128,7 @@
       "actorEmail": "alice@example.com",
       "attachId": 2,
       "bugId": 3,
-      "createdAt": "2020-06-17T19:35:00.000Z",
+      "createdAt": "2020-06-17T12:35:00.000Z",
       "field": "attachment.isobsolete",
       "id": 7,
       "newValue": "1",
@@ -138,7 +138,7 @@
       "actorEmail": "alice@example.com",
       "attachId": null,
       "bugId": 1,
-      "createdAt": "2020-06-15T19:41:00.000Z",
+      "createdAt": "2020-06-15T12:41:00.000Z",
       "field": "flag:blocking",
       "id": 2,
       "newValue": "+",
@@ -148,7 +148,7 @@
       "actorEmail": "alice@example.com",
       "attachId": null,
       "bugId": 1,
-      "createdAt": "2020-06-15T19:42:00.000Z",
+      "createdAt": "2020-06-15T12:42:00.000Z",
       "field": "cf_foo",
       "id": 3,
       "newValue": "bar",
@@ -158,7 +158,7 @@
       "actorEmail": "alice@example.com",
       "attachId": null,
       "bugId": 1,
-      "createdAt": "2020-06-15T19:43:00.000Z",
+      "createdAt": "2020-06-15T12:43:00.000Z",
       "field": "cf_team",
       "id": 4,
       "newValue": "B",
@@ -168,7 +168,7 @@
       "actorEmail": "alice@example.com",
       "attachId": null,
       "bugId": 3,
-      "createdAt": "2020-06-17T19:05:00.000Z",
+      "createdAt": "2020-06-17T12:05:00.000Z",
       "field": "assigneeEmail",
       "id": 5,
       "newValue": "bob@example.com",
@@ -178,7 +178,7 @@
       "actorEmail": "alice@example.com",
       "attachId": null,
       "bugId": 3,
-      "createdAt": "2020-06-17T19:06:00.000Z",
+      "createdAt": "2020-06-17T12:06:00.000Z",
       "field": "cc",
       "id": 6,
       "newValue": "dave@example.com",
@@ -188,7 +188,7 @@
       "actorEmail": "bob@example.com",
       "attachId": null,
       "bugId": 1,
-      "createdAt": "2020-06-15T19:05:00.000Z",
+      "createdAt": "2020-06-15T12:05:00.000Z",
       "field": "status",
       "id": 1,
       "newValue": "NEW",
@@ -213,7 +213,7 @@
     {
       "authorEmail": "alice@example.com",
       "bugId": 1,
-      "createdAt": "2020-06-15T19:10:00.000Z",
+      "createdAt": "2020-06-15T12:10:00.000Z",
       "id": 2,
       "isPrivate": 1,
       "text": "insider only note"
@@ -221,7 +221,7 @@
     {
       "authorEmail": "alice@example.com",
       "bugId": 2,
-      "createdAt": "2020-06-16T19:00:00.000Z",
+      "createdAt": "2020-06-16T12:00:00.000Z",
       "id": 3,
       "isPrivate": 0,
       "text": "description of bug 2"
@@ -229,7 +229,7 @@
     {
       "authorEmail": "alice@example.com",
       "bugId": 3,
-      "createdAt": "2020-06-17T19:00:00.000Z",
+      "createdAt": "2020-06-17T12:00:00.000Z",
       "id": 4,
       "isPrivate": 0,
       "text": "description of bug 3"
@@ -237,7 +237,7 @@
     {
       "authorEmail": "bob@example.com",
       "bugId": 1,
-      "createdAt": "2020-06-15T19:00:00.000Z",
+      "createdAt": "2020-06-15T12:00:00.000Z",
       "id": 1,
       "isPrivate": 0,
       "text": "description of bug 1"
@@ -245,7 +245,7 @@
     {
       "authorEmail": "bob@example.com",
       "bugId": 3,
-      "createdAt": "2020-06-18T19:00:00.000Z",
+      "createdAt": "2020-06-18T12:00:00.000Z",
       "id": 6,
       "isPrivate": 0,
       "text": "fixed in M1"
@@ -253,7 +253,7 @@
     {
       "authorEmail": "dave@example.com",
       "bugId": 4,
-      "createdAt": "2020-06-19T19:00:00.000Z",
+      "createdAt": "2020-06-19T12:00:00.000Z",
       "id": 5,
       "isPrivate": 0,
       "text": "description of bug 4"
@@ -506,24 +506,24 @@
     {
       "attachmentId": 2,
       "bugId": 3,
-      "createdAt": "2020-06-17T19:40:00.000Z",
+      "createdAt": "2020-06-17T12:40:00.000Z",
       "flagTypeId": 1,
       "id": 2,
       "requesteeEmail": "dave@example.com",
       "setterEmail": "bob@example.com",
       "status": "?",
-      "updatedAt": "2020-06-17T19:40:00.000Z"
+      "updatedAt": "2020-06-17T12:40:00.000Z"
     },
     {
       "attachmentId": null,
       "bugId": 1,
-      "createdAt": "2020-06-15T19:40:00.000Z",
+      "createdAt": "2020-06-15T12:40:00.000Z",
       "flagTypeId": 2,
       "id": 1,
       "requesteeEmail": null,
       "setterEmail": "alice@example.com",
       "status": "+",
-      "updatedAt": "2020-06-15T19:40:00.000Z"
+      "updatedAt": "2020-06-15T12:40:00.000Z"
     }
   ],
   "FlagType": [
