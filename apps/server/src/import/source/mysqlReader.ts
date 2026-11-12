@@ -23,8 +23,10 @@ export class MysqlSourceReader {
   async open(): Promise<void> {
     // utf8mb4: the driver decodes. Legacy modes: read raw bytes (binary connection charset) and decode each
     // text value with decodeText per mode in readTable.
+    // timezone: 'Z': DATETIME/DATE literals in the dump carry no timezone; read their literal value as UTC
+    // so the same dump imports identically on every host (mysql2's default parses them in host-local time).
     const charset = this.opts.charset === 'utf8mb4' ? 'UTF8MB4' : 'BINARY';
-    this.conn = await createConnection({ ...this.config, charset });
+    this.conn = await createConnection({ ...this.config, charset, timezone: 'Z' });
     await this.conn.query('SET SESSION TRANSACTION READ ONLY');
     await this.conn.query('START TRANSACTION WITH CONSISTENT SNAPSHOT');
   }

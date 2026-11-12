@@ -71,7 +71,9 @@ interface MetaRow {
 function formatDate(raw: unknown): string {
   if (raw instanceof Date) {
     const pad = (n: number) => String(n).padStart(2, '0');
-    return `${raw.getFullYear()}-${pad(raw.getMonth() + 1)}-${pad(raw.getDate())}`;
+    // UTC getters: the source reader yields the literal UTC value; local getters would
+    // day-shift it on hosts whose offset crosses midnight.
+    return `${raw.getUTCFullYear()}-${pad(raw.getUTCMonth() + 1)}-${pad(raw.getUTCDate())}`;
   }
   return String(raw).slice(0, 10);
 }

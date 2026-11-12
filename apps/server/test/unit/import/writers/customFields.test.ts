@@ -201,6 +201,34 @@ describe('value resolution', () => {
   });
 });
 
+describe('DATE values are formatted as literal UTC, independent of the host timezone', () => {
+  // The source reader hands over the dump's DATE literal as a UTC-midnight Date. Formatting it
+  // with local getters day-shifts on negative-offset hosts; the planned 'YYYY-MM-DD' must be the
+  // literal value under any process TZ (a process.env.TZ swap applies lazily to Date getters).
+  it('plans a source DATE as its literal YYYY-MM-DD under any process TZ', async () => {
+    const stub: Stub = {
+      columns: [...fielddefsCols(), ...bugCol('cf_date')],
+      tables: {
+        fielddefs: [{ id: 7, name: 'cf_date', type: 10, description: null, sortkey: 1, mandatory: 0, obsolete: 0, custom: 1 }],
+      },
+      bugValues: [{ bug_id: 1, cf_date: new Date('2020-06-20T00:00:00.000Z') }],
+    };
+    const saved = process.env.TZ;
+    try {
+      process.env.TZ = 'UTC';
+      const underUtc = (await plan(stub)).values;
+      process.env.TZ = 'America/Los_Angeles';
+      const underLosAngeles = (await plan(stub)).values;
+
+      expect(underLosAngeles).toEqual(underUtc);
+      expect(underUtc).toEqual([{ bugId: 1, field: 'cf_date', value: '2020-06-20' }]);
+    } finally {
+      if (saved === undefined) delete process.env.TZ;
+      else process.env.TZ = saved;
+    }
+  });
+});
+
 describe('writeCustomFields', () => {
   /** Minimal in-memory stand-in for the Prisma delegates writeCustomFields touches. */
   function fakeDb() {
