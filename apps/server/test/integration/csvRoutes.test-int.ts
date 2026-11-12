@@ -97,6 +97,18 @@ describe('GET /rest/bug.csv basic contract', () => {
     expect(res.body.split('\r\n')[0]).toBe('id,summary,status,priority,assignee,product');
   });
 
+  it('exports the bug assigneeEmail in the assignee column after a reassignment', async () => {
+    const { headers } = await authed();
+    const t = await createTaxonomy('csvasg');
+    const bug = await insertBug(t, { summary: 'csvasg row' });
+    await prisma.bug.update({ where: { id: bug.id }, data: { assigneeEmail: 'new@x.io' } }); // reassigned
+
+    const res = await get(`/rest/bug.csv?quicksearch=csvasg&columns=id,assignee`, headers);
+
+    expect(res.statusCode).toBe(200);
+    expect(dataRows(res.body)).toEqual([`${bug.id},new@x.io`]);
+  });
+
   it('excludes bugs in products the caller cannot see', async () => {
     const { headers } = await authed();
     const open = await createTaxonomy('csvvis');

@@ -174,6 +174,29 @@ describe('runDueWhines — due schedules (task 15)', () => {
     expect(getSentMails()).toEqual([]);
   });
 
+  it('sends on the tick for a weekly schedule whose dayOfWeek is today and whose hour has passed', async () => {
+    const whiner = await createUser();
+    const recipient = await createUser();
+    const tax = await createTaxonomy('wdue');
+    await insertBug(tax, { status: 'NEW', summary: 'Crash on save' });
+    const saved = await createSavedSearch(whiner.id, 'New bugs', chart);
+    await createWhine(whiner.id, {
+      savedSearchId: saved.id,
+      recipients: [recipient.email],
+      cadence: 'weekly',
+      dayOfWeek: 1, // Monday (ISO); NOW is Monday 2026-03-02 09:05 UTC, past the 09:00 slot
+      hourUtc: 9,
+    });
+    const { runDueWhines } = await load();
+
+    await runDueWhines(NOW);
+
+    const mails = getSentMails();
+    expect(mails).toHaveLength(1);
+    expect(String(mails[0].to)).toBe(recipient.email);
+    expect(mails[0].subject).toBe('[Whine] New bugs (1 bugs)');
+  });
+
   it('skips a schedule whose lastRunAt is in the future', async () => {
     const { whine } = await seedDueWhine();
     await prisma.whineSchedule.update({

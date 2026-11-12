@@ -455,7 +455,9 @@ export async function listBugs(
     if (SCALAR_COLUMNS.includes(c)) (select as Record<string, boolean>)[c] = true;
   }
   if (columns.includes("product")) select.product = { select: { name: true } };
+  if (columns.includes("assignee")) (select as Record<string, boolean>).assigneeEmail = true;
   if (columns.includes("assignee") || columns.includes("component")) {
+    // defaultAssignee is the display fallback when a bug's assigneeEmail is unset.
     select.component = { select: { name: true, defaultAssignee: true } };
   }
 
@@ -486,7 +488,7 @@ export async function listBugs(
     Object.fromEntries(
       columns.map((c) => [
         c,
-        c === "assignee" ? row.component.defaultAssignee
+        c === "assignee" ? (row.assigneeEmail ?? row.component.defaultAssignee)
         : c === "component" ? row.component.name
         : c === "product" ? row.product.name
         : c === "keywords" ? keywordNames(row.keywords)

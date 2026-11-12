@@ -147,6 +147,21 @@ describe('POST /rest/whine', () => {
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual(envelope(400));
   });
+
+  it('returns the 400 envelope for a dayOfWeek outside 1-7 and creates nothing', async () => {
+    const { user, headers } = await authed();
+    const saved = await createSavedSearch(user.id, 'n', chart);
+
+    for (const dayOfWeek of [0, 8]) {
+      const res = await post(headers, {
+        savedSearchId: saved.id, recipients: [user.email], cadence: 'weekly', dayOfWeek,
+      });
+
+      expect(res.statusCode, `dayOfWeek ${dayOfWeek}`).toBe(400);
+      expect(res.json()).toEqual(envelope(400));
+      expect(await prisma.whineSchedule.count()).toBe(0);
+    }
+  });
 });
 
 describe('DELETE /rest/whine/:id', () => {

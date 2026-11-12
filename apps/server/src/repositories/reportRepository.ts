@@ -101,8 +101,8 @@ export async function runReport(userId: number, input: ReportInput): Promise<Rep
     select.component = { select: { name: true } };
     groupValues = (row) => (row.component as { name: string }).name;
   } else if (input.groupBy === 'assignee') {
-    select.component = { select: { defaultAssignee: true } };
-    groupValues = (row) => (row.component as { defaultAssignee: string }).defaultAssignee;
+    select.assigneeEmail = true;
+    groupValues = (row) => ((row.assigneeEmail as string | null) ?? '');
   } else if (input.groupBy === 'target_milestone') {
     select.targetMilestone = { select: { name: true } };
     groupValues = (row) => (row.targetMilestone as { name: string } | null)?.name ?? '';
