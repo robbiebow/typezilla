@@ -7,10 +7,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createConnection, type Connection } from 'mysql2/promise';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { startMysqlOnce } from '../helpers/db';
+import { scratchDbName, startMysqlOnceForWorker } from '../helpers/db';
 
 const MIGRATIONS_DIR = fileURLToPath(new URL('../../prisma/migrations/', import.meta.url));
-const SCRATCH_DB = 'migration22_scratch';
+const SCRATCH_DB = scratchDbName('migration22_scratch');
 const FIRST_NEW = '20260101000022_';
 
 const dirs = () =>
@@ -27,7 +27,7 @@ describe('migration 22 (custom fields, scratch DB)', () => {
   };
 
   beforeEach(async () => {
-    const db = await startMysqlOnce();
+    const db = await startMysqlOnceForWorker();
     const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.query(`CREATE DATABASE ${SCRATCH_DB}`);
@@ -40,7 +40,7 @@ describe('migration 22 (custom fields, scratch DB)', () => {
 
   afterEach(async () => {
     await conn.end();
-    const db = await startMysqlOnce();
+    const db = await startMysqlOnceForWorker();
     const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.end();

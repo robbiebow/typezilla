@@ -13,7 +13,7 @@ import { createConnection, type Connection } from 'mysql2/promise';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SOURCE_COLUMNS } from '../../src/import/source/columns';
 import { loadBugzillaFixture } from '../helpers/bugzillaFixture';
-import { startMysqlOnce } from '../helpers/db';
+import { startMysqlOnceForWorker } from '../helpers/db';
 
 type Fixture = Awaited<ReturnType<typeof loadBugzillaFixture>>;
 
@@ -45,7 +45,7 @@ async function load() {
 }
 
 const schemaExists = async (name: string) => {
-  const db = await startMysqlOnce();
+  const db = await startMysqlOnceForWorker();
   const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
   try {
     const [rows] = await admin.query('SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?', [name]);

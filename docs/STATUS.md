@@ -14,13 +14,13 @@ Post-v1 M4 (reports and whining) is **done** — gate passed 2026-11-11. Next up
 | pv1 M1 | Bugzilla parity fields, audit completeness | Done | (see v1-002, pv1-011 briefs) |
 | pv1 M2 | Bugzilla 5 importer | Done | (see pv1-012 brief) |
 | pv1 M3 | Custom fields | Done | 843 / 1050 / 24 |
-| pv1 M4 | CSV export, reports, whining | Done | 935 / 1142 / 25 |
+| pv1 M4 | CSV export, reports, whining | Done | 935 / 1147 / 25 |
 | pv1 M5 | Voting | Optional, not started | — |
 
 ## Current suite state (2026-11-11, M4 gate)
 
 - `corepack pnpm test` — 935 passed, 0 failed
-- `corepack pnpm test:integration` — 1142 passed, 0 failed (~18 min, serial; pv1-016 parallelizes it)
+- `corepack pnpm test:integration` — 1147 passed, 0 failed (~10.3 min, 4 parallel workers; see pv1-016)
 - `corepack pnpm e2e` — 25 passed, 0 failed
 - `corepack pnpm typecheck` — clean
 
