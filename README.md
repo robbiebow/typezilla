@@ -44,7 +44,7 @@ cp apps/web/.env.example apps/web/.env  # set API_URL and AUTH_SECRET
 Default `DATABASE_URL` for local development:
 
 ```
-mysql://bugzilla:bugzilla@localhost:3306/bugzilla
+mysql://bugzilla:bugzilla@localhost:3307/bugzilla
 ```
 
 Run the database and server with Docker Compose (optional, for local dev parity):
@@ -66,6 +66,22 @@ Start the web app:
 ```sh
 corepack pnpm --filter @typezilla/web dev
 ```
+
+### Local services and host ports
+
+| Service | Address |
+|---|---|
+| Web UI | http://localhost:3100 |
+| API | http://localhost:3000 |
+| MySQL | localhost:3307 |
+| Mailpit UI | http://localhost:8026 |
+| Mailpit SMTP | localhost:1026 |
+
+MySQL is published on 3307 and Mailpit on 1026/8026 rather than the upstream
+defaults (3306, 1025 and 8025) because those host ports are commonly claimed by
+another local stack (for example the Foundation project's MySQL and MailHog).
+Docker would otherwise fail to bind them while leaving the container running
+and unreachable.
 
 ## Running tests
 
