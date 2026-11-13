@@ -1,6 +1,7 @@
 services:
   mysql:
     image: mysql:8
+    restart: unless-stopped
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     environment:
       MYSQL_ROOT_PASSWORD: root
@@ -8,7 +9,7 @@ services:
       MYSQL_USER: bugzilla
       MYSQL_PASSWORD: bugzilla
     ports:
-      - "3306:3306"
+      - "3307:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
@@ -19,9 +20,13 @@ services:
 
   mailpit:
     image: axllent/mailpit
+    restart: unless-stopped
+    # Host ports 1025/8025 are commonly taken by another local stack (e.g. the
+    # Foundation project's MailHog). Publish on 1026/8026 to avoid a silent bind
+    # failure that leaves this container running but unreachable.
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "1026:1025"
+      - "8026:8025"
 
   server:
     build:

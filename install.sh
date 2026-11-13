@@ -59,7 +59,7 @@ else
   echo
 
   prompt DB_HOST     "Database host"     "localhost"
-  prompt DB_PORT     "Database port"     "3306"
+  prompt DB_PORT     "Database port"     "3307"
   prompt DB_NAME     "Database name"     "bugzilla"
   prompt DB_USER     "Database user"     "bugzilla"
   prompt DB_PASS     "Database password" "bugzilla"
@@ -156,7 +156,7 @@ if [[ "$DB_CHOICE" == "1" ]]; then
   echo "  Service URLs:"
   echo "    Web UI:  http://localhost:3100"
   echo "    API:     http://localhost:3000"
-  echo "    Mailpit: http://localhost:8025"
+  echo "    Mailpit: http://localhost:8026  (SMTP on localhost:1026)"
 
 else
   warn "Manual mode: make sure your MySQL instance is running and the credentials in .env are correct."
