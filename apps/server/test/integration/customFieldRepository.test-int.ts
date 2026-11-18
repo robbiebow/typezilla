@@ -125,6 +125,22 @@ describe('createCustomField', () => {
     expect(await prisma.customField.count()).toBe(1);
   });
 
+  it('maps a Prisma P2034 deadlock to ConflictError with a retry hint, writing no row', async () => {
+    const spy = vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(
+      Object.assign(new Error('deadlock'), { code: 'P2034' }),
+    );
+    try {
+      await expect(createCustomField(text({ name: 'cf_deadlock' }))).rejects.toMatchObject({
+        name: 'ConflictError',
+        message: 'concurrent modification — please retry',
+      });
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(await prisma.customField.count({ where: { name: 'cf_deadlock' } })).toBe(0);
+  });
+
   it.each(['Team', 'cf_', 'note', 'cf_has space'])('rejects the bad name %j with ValidationError', async (name) => {
     await expect(createCustomField(text({ name }))).rejects.toBeInstanceOf(ValidationError);
   });

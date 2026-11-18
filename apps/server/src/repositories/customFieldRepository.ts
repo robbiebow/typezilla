@@ -179,6 +179,8 @@ export async function createCustomField(input: CustomFieldInput): Promise<Custom
   } catch (err) {
     // A concurrent create can slip past the name pre-check; the unique index is the guard.
     if (prismaCode(err) === 'P2002') throw new ConflictError('custom field already exists');
+    // Transaction write conflicts/deadlocks (P2034) are retryable.
+    if (prismaCode(err) === 'P2034') throw new ConflictError('concurrent modification — please retry');
     throw err;
   }
   invalidate();

@@ -84,9 +84,11 @@ const cfActivity = async (bugId: number) =>
 describe('task 10: createBug stores typed custom field rows', () => {
   it('stores one typed row per field (and per option for multi-select)', async () => {
     const t = await createTaxonomy();
-    const [text, team, multi, due, flag] = await Promise.all([
-      mkText(), mkSelect(), mkMulti(), mkDate(), mkBool(),
-    ]);
+    const text = await mkText();
+    const team = await mkSelect();
+    const multi = await mkMulti();
+    const due = await mkDate();
+    const flag = await mkBool();
 
     const bug = await createBug(input(t, {
       customFields: { cf_text: 'hello', cf_team: 'B', cf_tags: ['X', 'Z'], cf_due: '2024-06-15', cf_flag: true },
@@ -175,7 +177,11 @@ describe('task 10: createBug stores typed custom field rows', () => {
 describe('task 11: updateBug sets, changes and clears custom fields', () => {
   it('sets every type and writes one activity row per changed field', async () => {
     const t = await createTaxonomy();
-    await Promise.all([mkText(), mkSelect(), mkMulti(), mkDate(), mkBool()]);
+    await mkText();
+    await mkSelect();
+    await mkMulti();
+    await mkDate();
+    await mkBool();
     const bug = await insertBug(t);
 
     await updateBug(bug.id, {

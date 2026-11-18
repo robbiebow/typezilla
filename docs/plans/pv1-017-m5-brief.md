@@ -109,7 +109,7 @@ All warnings and actionable suggestions above are implemented. Vote charts enfor
 
 Gate: **1009 unit / 1253 integration / 37 e2e passed**, typecheck clean. Commands: `corepack pnpm test`, `corepack pnpm test:integration`, `corepack pnpm e2e`, and `corepack pnpm typecheck`.
 
-Independent verification: **1015 unit / 1267 integration / 39 e2e passed**, typecheck clean. The higher counts include later unrelated suite additions; no voting implementation or test changes were required.
+Independent verification: **1015 unit / 1268 integration / 39 e2e passed**, typecheck clean. The higher counts include later suite additions and a deterministic custom-field deadlock-mapping regression test. Follow-ups also removed incidental fixture concurrency, avoided redundant viewer-email lookups, clarified conflict/proxy comments, and upgraded Next.js to 16.4.6.
 
 ## Risks
 

@@ -23,17 +23,16 @@ beforeEach(() => {
 
 const ACTOR = 'editor@x.io';
 
-const mkFields = async () =>
-  Promise.all([
-    createCustomField({ name: 'cf_text', label: 'Text', type: 'TEXT' }),
-    createCustomField({ name: 'cf_team', label: 'Team', type: 'SELECT', options: [{ value: 'A' }, { value: 'B' }] }),
-    createCustomField({
-      name: 'cf_tags', label: 'Tags', type: 'MULTI_SELECT',
-      options: [{ value: 'X' }, { value: 'Y' }, { value: 'Z' }],
-    }),
-    createCustomField({ name: 'cf_due', label: 'Due', type: 'DATE' }),
-    createCustomField({ name: 'cf_flag', label: 'Flag', type: 'BOOLEAN' }),
-  ]);
+const mkFields = async () => {
+  await createCustomField({ name: 'cf_text', label: 'Text', type: 'TEXT' });
+  await createCustomField({ name: 'cf_team', label: 'Team', type: 'SELECT', options: [{ value: 'A' }, { value: 'B' }] });
+  await createCustomField({
+    name: 'cf_tags', label: 'Tags', type: 'MULTI_SELECT',
+    options: [{ value: 'X' }, { value: 'Y' }, { value: 'Z' }],
+  });
+  await createCustomField({ name: 'cf_due', label: 'Due', type: 'DATE' });
+  await createCustomField({ name: 'cf_flag', label: 'Flag', type: 'BOOLEAN' });
+};
 
 describe('task 13: getBug returns customFields', () => {
   it('returns the set values for every type', async () => {

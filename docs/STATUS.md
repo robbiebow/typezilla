@@ -15,12 +15,12 @@ Post-v1 M5 (voting) is **done** — gate passed 2026-11-13. All milestones in th
 | pv1 M2 | Bugzilla 5 importer | Done | (see pv1-012 brief) |
 | pv1 M3 | Custom fields | Done | 843 / 1050 / 24 |
 | pv1 M4 | CSV export, reports, whining | Done | 935 / 1147 / 25 |
-| pv1 M5 | Voting | Done | 1015 / 1267 / 39 |
+| pv1 M5 | Voting | Done | 1015 / 1268 / 39 |
 
 ## Current suite state (latest independent M5 verification)
 
 - `corepack pnpm test` — 1015 passed, 0 failed
-- `corepack pnpm test:integration` — 1267 passed, 0 failed
+- `corepack pnpm test:integration` — 1268 passed, 0 failed
 - `corepack pnpm e2e` — 39 passed, 0 failed
 - `corepack pnpm typecheck` — clean
 
