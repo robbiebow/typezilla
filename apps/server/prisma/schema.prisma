@@ -24,6 +24,8 @@ model Product {
   bugs             Bug[]
   groupControls    ProductGroupControl[]
   customFields     CustomFieldProduct[]
+  votesPerUser     Int                   @default(0)
+  votesToConfirm   Int                   @default(0)
 }
 
 model Component {
@@ -95,6 +97,8 @@ model Bug {
   attachments   Attachment[]
   flags         Flag[]
   ccs           BugCc[]
+  votes         BugVote[]
+  votesTotal    Int          @default(0)
   assigneeEmail     String?    @db.VarChar(191)
   qaContactEmail    String?    @db.VarChar(191)
   alias             String?    @unique @db.VarChar(40)
@@ -345,6 +349,16 @@ model BugCc {
   bug   Bug    @relation(fields: [bugId], references: [id], onDelete: Cascade)
 
   @@id([bugId, email])
+}
+
+model BugVote {
+  bugId Int
+  email String @db.VarChar(191)
+  count Int    @default(1)
+  bug   Bug    @relation(fields: [bugId], references: [id], onDelete: Cascade)
+
+  @@id([bugId, email])
+  @@index([email])
 }
 
 model ImportMap {

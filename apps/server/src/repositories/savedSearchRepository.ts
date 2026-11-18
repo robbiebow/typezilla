@@ -9,7 +9,11 @@ export async function createSavedSearch(
   chart: BooleanChart,
   isShared = false,
 ) {
-  if (!booleanChartSchema.safeParse(chart).success) throw new ValidationError('invalid chart');
+  // The ValidationError names the first chart issue (not a generic 'invalid
+  // chart') so the API and UI can explain what was wrong.
+  const parsedChart = booleanChartSchema.safeParse(chart);
+  if (!parsedChart.success)
+    throw new ValidationError(parsedChart.error.issues[0]?.message ?? 'invalid chart');
   return prisma.savedSearch.create({ data: { userId, name, chart, isShared } });
 }
 

@@ -1,5 +1,6 @@
 'use server';
 import {
+  castVoteSchema,
   createBugSchema,
   createProductSchema,
   GROUP_CONTROLS,
@@ -7,6 +8,7 @@ import {
   parseQuickSearch,
   productGroupControlSchema,
   registerSchema,
+  votePolicySchema,
 } from '@typezilla/shared';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -15,6 +17,11 @@ import { customFieldsFromForm } from './customFields';
 import { whineFromForm } from './whines';
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? '');
+/** A numeric form field: empty or non-numeric input becomes NaN so Zod rejects it. */
+const numberField = (form: FormData, name: string) => {
+  const raw = field(form, name).trim();
+  return raw === '' ? NaN : Number(raw);
+};
 const fail = (path: string, message: string): never =>
   redirect(`${path}${path.includes('?') ? '&' : '?'}error=${encodeURIComponent(message)}`);
 
@@ -244,6 +251,34 @@ export async function createCustomFieldAction(form: FormData) {
   const res = await apiAuthed('/rest/field/custom', { method: 'POST', json });
   if (!res.ok) fail('/admin/custom-fields', errorMessage(res));
   redirect('/admin/custom-fields');
+}
+
+/** Sets the caller's vote count on a bug (M5); budget errors surface the server message. */
+export async function saveVoteAction(bugId: number, form: FormData) {
+  const input = castVoteSchema.safeParse({ count: numberField(form, 'count') });
+  if (!input.success) fail(`/bugs/${bugId}`, 'Enter a positive whole number of votes');
+  const res = await apiAuthed(`/rest/bug/${bugId}/vote`, { method: 'POST', json: input.data });
+  if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
+  redirect(`/bugs/${bugId}`);
+}
+
+/** Idempotently removes the caller's own vote (M5). */
+export async function removeVoteAction(bugId: number) {
+  const res = await apiAuthed(`/rest/bug/${bugId}/vote`, { method: 'DELETE' });
+  if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
+  redirect(`/bugs/${bugId}`);
+}
+
+/** Saves a product's vote policy (M5) via the hidden admin `PUT /rest/product/:id`. */
+export async function saveVotePolicyAction(productId: number, form: FormData) {
+  const input = votePolicySchema.safeParse({
+    votesPerUser: numberField(form, 'votesPerUser'),
+    votesToConfirm: numberField(form, 'votesToConfirm'),
+  });
+  if (!input.success) fail('/admin/products', 'Vote counts must be non-negative integers');
+  const res = await apiAuthed(`/rest/product/${productId}`, { method: 'PUT', json: input.data });
+  if (!res.ok) fail('/admin/products', errorMessage(res));
+  redirect('/admin/products');
 }
 
 export async function setCustomFieldActiveAction(id: number, isActive: boolean) {

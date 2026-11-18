@@ -517,3 +517,9 @@ describe('schema: BugCc (M7 task 5)', () => {
     expect(await prisma.bugCc.count({ where: { bugId: bug.id } })).toBe(0);
   });
 });
+
+describe('schema: BugVote (M5 wave 1)', () => {
+  it('starts empty (truncateAll clears it)', async () => {
+    expect(await prisma.bugVote.count()).toBe(0);
+  });
+});

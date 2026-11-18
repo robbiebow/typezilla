@@ -14,6 +14,7 @@ import { apiAuthed, applicableCustomFields, currentUser, errorMessage, type Page
 import { customFieldDisplay } from '../../../lib/customFields';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { CustomFieldInputs } from '../customFieldInputs';
+import { VoteControls } from './VoteControls';
 import { ErrorAlert } from '../../ErrorAlert';
 
 interface Bug {
@@ -34,8 +35,10 @@ interface Bug {
   targetMilestoneId: number | null;
   keywords: string[];
   customFields: Record<string, unknown>;
+  votesTotal: number;
+  myVote: number;
 }
-interface ProductWithMilestones { id: number; milestones: { id: number; name: string }[] }
+interface ProductWithMilestones { id: number; votesPerUser: number; milestones: { id: number; name: string }[] }
 interface Comment { id: number; authorEmail: string; text: string; createdAt: string }
 interface Attachment { id: number; filename: string; mimeType: string; size: number; authorEmail: string; isObsolete: boolean }
 interface Activity {
@@ -75,12 +78,14 @@ export default async function BugPage({
   const setCustomFields = Object.entries(bug.customFields ?? {}).filter(
     ([, v]) => v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0),
   );
-  const milestones = productsRes.body.data?.find((p) => p.id === bug.productId)?.milestones ?? [];
+  const product = productsRes.body.data?.find((p) => p.id === bug.productId);
+  const milestones = product?.milestones ?? [];
   const milestone = milestones.find((m) => m.id === bug.targetMilestoneId);
   const blocks = depsRes.body.blocks ?? [];
   const dependsOn = depsRes.body.dependsOn ?? [];
   const ccList = ccRes.body.data ?? [];
   const history = historyRes.body.data ?? [];
+  const myVote = bug.myVote ?? 0;
   const error = await firstParam(searchParams, 'error');
   const me = await currentUser();
 
@@ -90,6 +95,7 @@ export default async function BugPage({
       <h2>{bug.summary}</h2>
       <dl>
         <dt>Status</dt><dd>{bug.status}{bug.resolution ? ` ${bug.resolution}` : ''}</dd>
+        <dt>Votes</dt><dd>{bug.votesTotal}</dd>
         <dt>Severity</dt><dd>{bug.severity}</dd>
         <dt>Priority</dt><dd>{bug.priority}</dd>
         <dt>Reporter</dt><dd>{bug.reporterEmail}</dd>
@@ -106,6 +112,14 @@ export default async function BugPage({
         {bug.whiteboard && <><dt>Whiteboard</dt><dd>{bug.whiteboard}</dd></>}
         {milestone && <><dt>Target milestone</dt><dd>{milestone.name}</dd></>}
       </dl>
+
+      <h3>Vote</h3>
+      <VoteControls
+        bugId={bug.id}
+        productId={bug.productId}
+        myVote={myVote}
+        initialVotesPerUser={product ? product.votesPerUser : null}
+      />
 
       <h3>Edit bug</h3>
       <ErrorAlert message={error} />

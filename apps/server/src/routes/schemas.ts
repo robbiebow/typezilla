@@ -39,6 +39,8 @@ export const bugSchema = z.object({
   targetMilestoneId: z.number().int().nullable(),
   deadline: isoDate.nullable(),
   everconfirmed: z.boolean(),
+  votesTotal: z.number().int(),
+  myVote: z.number().int(),
   keywords: z.array(z.string()),
   customFields: z.record(z.string(), z.unknown()).nullable(),
   createdAt: isoDate,
@@ -52,6 +54,17 @@ export const bugSchema = z.object({
 export const bugRowSchema = z
   .object({ id: z.number().int(), customFields: z.record(z.string(), z.unknown()).nullable().optional() })
   .passthrough();
+
+// ── Product ────────────────────────────────────────────────────────────────
+
+/** Serialized product policy fields: future Product columns never leak into responses. */
+export const productSchema = z.object({
+  id: z.number().int(),
+  name: z.string(),
+  classificationId: z.number().int(),
+  votesPerUser: z.number().int(),
+  votesToConfirm: z.number().int(),
+});
 
 // ── Comment ──────────────────────────────────────────────────────────────────
 

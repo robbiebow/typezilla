@@ -283,6 +283,19 @@ describe('task 32: idempotence and failure recovery', () => {
     expect(second.entities).toMatchObject({ bug: { skipped: 4 }, attachment: { skipped: 2 }, flag: { skipped: 2 }, user: { skipped: 5 } });
   });
 
+  it('imports no votes: every bug has votesTotal 0 with no BugVote rows, preserving the SUM(count) invariant', async () => {
+    await fullImport();
+
+    expect(await prisma.bugVote.count()).toBe(0);
+    const bugs = await prisma.bug.findMany({ select: { id: true, votesTotal: true } });
+    expect(bugs).toHaveLength(4);
+    for (const bug of bugs) {
+      const usage = await prisma.bugVote.aggregate({ where: { bugId: bug.id }, _sum: { count: true } });
+      expect(bug.votesTotal).toBe(usage._sum.count ?? 0);
+      expect(bug.votesTotal).toBe(0);
+    }
+  });
+
   it('a second full run leaves the whole target state unchanged (no duplicate rows anywhere)', async () => {
     await fullImport();
     const before = await snapshotTarget();

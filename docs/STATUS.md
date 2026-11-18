@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M4 (reports and whining) is **done** — gate passed 2026-11-11. Next up: M5 (voting) is optional and not started; the parallel-integration-suite follow-up (pv1-016) is queued.
+Post-v1 M5 (voting) is **done** — gate passed 2026-11-13. All milestones in the post-v1 plan are complete. No new milestone is queued; non-blocking M5 review follow-ups are listed in `pv1-017`.
 
 ## Milestones
 
@@ -15,14 +15,18 @@ Post-v1 M4 (reports and whining) is **done** — gate passed 2026-11-11. Next up
 | pv1 M2 | Bugzilla 5 importer | Done | (see pv1-012 brief) |
 | pv1 M3 | Custom fields | Done | 843 / 1050 / 24 |
 | pv1 M4 | CSV export, reports, whining | Done | 935 / 1147 / 25 |
-| pv1 M5 | Voting | Optional, not started | — |
+| pv1 M5 | Voting | Done | 1015 / 1267 / 39 |
 
-## Current suite state (2026-11-11, M4 gate)
+## Current suite state (latest independent M5 verification)
 
-- `corepack pnpm test` — 935 passed, 0 failed
-- `corepack pnpm test:integration` — 1147 passed, 0 failed (~10.3 min, 4 parallel workers; see pv1-016)
-- `corepack pnpm e2e` — 25 passed, 0 failed
+- `corepack pnpm test` — 1015 passed, 0 failed
+- `corepack pnpm test:integration` — 1267 passed, 0 failed
+- `corepack pnpm e2e` — 39 passed, 0 failed
 - `corepack pnpm typecheck` — clean
+
+## Current review follow-ups
+
+The final M5 review warnings and actionable suggestions are resolved, including chart enforcement/range checks, aggregate-total overflow rollback, consistent total recomputation, vote-removal errors, sorting/pagination, non-empty policy updates, and disabled-voting UX. The follow-up reviewer approved with no critical findings or warnings; details and original recommendations remain in `docs/plans/pv1-017-m5-brief.md`.
 
 ## How to run the gates
 
@@ -41,7 +45,8 @@ Inside a wave, run only the test files a task touches (`corepack pnpm vitest run
 - `pv1-011` — post-v1 plan: M1–M5 overview.
 - `pv1-012` / `pv1-013` / `pv1-014` — M2 importer, M3 custom fields, M4 reports and whining (with outcome notes).
 - `ops-015` — harness and hygiene program this work ran under.
-- `pv1-016` — parallel integration suite (queued).
+- `pv1-016` — parallel integration suite (complete).
+- `pv1-017` — M5 voting (with outcome notes).
 
 ## Conventions worth knowing
 

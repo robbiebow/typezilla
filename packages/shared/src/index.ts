@@ -13,3 +13,5 @@ export * from './schemas/notification';
 export * from './schemas/pagination';
 export * from './schemas/product';
 export * from './schemas/customFields';
+export * from './schemas/vote';
+export * from './votes';

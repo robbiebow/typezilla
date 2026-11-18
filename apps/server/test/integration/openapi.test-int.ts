@@ -26,6 +26,7 @@ const EXPECTED: Record<string, string[]> = {
   '/rest/bug/{id}/dependency/{blockerId}': ['delete'],
   '/rest/bug/{id}/cc': ['get', 'post'],
   '/rest/bug/{id}/cc/{email}': ['delete'],
+  '/rest/bug/{id}/vote': ['get', 'post', 'delete'],
   '/rest/bug/{id}/history': ['get'],
   '/rest/saved-search': ['get', 'post'],
   '/rest/saved-search/{id}/run': ['get'],
@@ -40,6 +41,13 @@ async function spec() {
   const res = await app.inject({ method: 'GET', url: '/documentation/json' });
   expect(res.statusCode).toBe(200);
   return res.json();
+}
+
+function collectEnumValues(schema: unknown): unknown[] {
+  if (!schema || typeof schema !== 'object') return [];
+  return Object.entries(schema).flatMap(([key, value]) =>
+    key === 'enum' && Array.isArray(value) ? value : collectEnumValues(value),
+  );
 }
 
 describe('OpenAPI document', () => {
@@ -93,6 +101,17 @@ describe('OpenAPI document', () => {
     const commentList = doc.paths['/rest/bug/{id}/comment'].get.responses?.['200']?.content?.['application/json']?.schema;
     expect(commentList?.properties?.data,  'GET comments: data').toBeDefined();
     expect(commentList?.properties?.total, 'GET comments: total').toBeDefined();
+  });
+
+  it('documents the bug fields usable in chart conditions (Wave 2: includes votes)', async () => {
+    const doc = await spec();
+
+    const chartFields = doc.paths['/rest/saved-search']?.post?.requestBody?.content?.['application/json']?.schema?.properties?.chart;
+    const fieldEnum = collectEnumValues(chartFields?.items?.items?.properties?.field);
+    expect(fieldEnum).toContain('votes');
+    for (const existing of ['summary', 'status', 'priority', 'severity', 'everconfirmed']) {
+      expect(fieldEnum, `chart field ${existing}`).toContain(existing);
+    }
   });
 
   it('matches the committed snapshot (volatile fields stripped)', async () => {

@@ -48,6 +48,7 @@
       "targetMilestoneId": 2,
       "updatedAt": "2020-06-18T12:00:00.000Z",
       "versionId": 2,
+      "votesTotal": 0,
       "whiteboard": "wb"
     },
     {
@@ -72,6 +73,7 @@
       "targetMilestoneId": null,
       "updatedAt": "2020-06-15T12:30:00.000Z",
       "versionId": 1,
+      "votesTotal": 0,
       "whiteboard": null
     },
     {
@@ -96,6 +98,7 @@
       "targetMilestoneId": null,
       "updatedAt": "2020-06-19T12:00:00.000Z",
       "versionId": 1,
+      "votesTotal": 0,
       "whiteboard": null
     },
     {
@@ -120,6 +123,7 @@
       "targetMilestoneId": null,
       "updatedAt": "2020-06-16T12:00:00.000Z",
       "versionId": 1,
+      "votesTotal": 0,
       "whiteboard": null
     }
   ],
@@ -374,6 +378,7 @@
       "keywordId": 2
     }
   ],
+  "BugVote": [],
   "Classification": [
     {
       "id": 1,
@@ -859,12 +864,16 @@
     {
       "classificationId": 1,
       "id": 1,
-      "name": "Widgets"
+      "name": "Widgets",
+      "votesPerUser": 0,
+      "votesToConfirm": 0
     },
     {
       "classificationId": 1,
       "id": 2,
-      "name": "Gadgets"
+      "name": "Gadgets",
+      "votesPerUser": 0,
+      "votesToConfirm": 0
     }
   ],
   "ProductGroupControl": [

@@ -2,6 +2,7 @@ import {
   BugStatus,
   booleanChartSchema,
   bugsToCSV,
+  castVoteSchema,
   createBugSchema,
   createFlagTypeSchema,
   customFieldInputSchema,
@@ -12,6 +13,7 @@ import {
   paginationSchema,
   Resolution,
   setFlagSchema,
+  SORTABLE_COLUMNS,
   type BooleanChart,
 } from '@typezilla/shared';
 import multipart from '@fastify/multipart';
@@ -36,12 +38,14 @@ import {
   updateBug,
   withCustomFields,
   withKeywords,
+  withMyVote,
 } from '../repositories/bugRepository';
 import { addComment, editComment, listComments } from '../repositories/commentRepository';
 import { clearFlag, createFlagType, listFlags, listFlagTypes, setFlag } from '../repositories/flagRepository';
 import { runReport } from '../repositories/reportRepository';
 import { prisma } from '../db';
 import { addCc, listCc, removeCc } from '../repositories/bugCcRepository';
+import { castVote, getVoteState, removeVote } from '../repositories/voteRepository';
 import { addDependency, getDependencies, removeDependency } from '../repositories/dependencyRepository';
 import { getPreferences, setPreference } from '../repositories/emailPreferenceRepository';
 import {
@@ -94,6 +98,8 @@ const listBugsQuery = paginationSchema.extend({
   quicksearch: z.string().optional(),
   columns: z.string().optional(),
   chart: z.string().optional(),
+  sort: z.enum(SORTABLE_COLUMNS as [string, ...string[]]).optional(),
+  dir: z.enum(['asc', 'desc']).optional(),
 });
 
 /**
@@ -167,11 +173,17 @@ const createWhineBody = z.object({
 });
 
 function parseChart(raw: string): BooleanChart {
+  let parsed: unknown;
   try {
-    return JSON.parse(raw) as BooleanChart;
+    parsed = JSON.parse(raw);
   } catch {
     throw new ValidationError('chart must be valid JSON');
   }
+  const result = booleanChartSchema.safeParse(parsed);
+  // The 400 envelope names the first schema issue so callers can tell exactly
+  // what was wrong with their chart condition.
+  if (!result.success) throw new ValidationError(result.error.issues[0]?.message ?? 'invalid chart');
+  return result.data;
 }
 
 function page<T>(items: T[], { limit, offset }: { limit: number; offset: number }) {
@@ -192,11 +204,13 @@ export async function restRoutes(fastify: FastifyInstance) {
   };
 
   app.get('/rest/bug', { schema: { tags: ['bugs'], querystring: listBugsQuery, response: { 200: paginatedResponseSchema(bugRowSchema) } } }, async (request) => {
-    const { quicksearch, columns, chart, limit, offset } = request.query;
+    const { quicksearch, columns, chart, limit, offset, sort, dir } = request.query;
     const { bugs, total } = await listBugs(user(request).id, {
       quickSearch: quicksearch,
       columns: columns?.split(','),
       chart: chart === undefined ? undefined : parseChart(chart),
+      sort,
+      dir,
       limit,
       offset,
     });
@@ -209,9 +223,9 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   // Hidden from the OpenAPI document: it returns text/csv, not a schema-able JSON body.
   app.get('/rest/bug.csv', { schema: { hide: true, querystring: csvExportQuery } }, async (request, reply) => {
-    const { quicksearch, columns, chart, limit, offset, savedSearchId } = request.query;
+    const { quicksearch, columns, chart, limit, offset, savedSearchId, sort, dir } = request.query;
     const cols = columns === undefined ? DEFAULT_COLUMNS : columns.split(',');
-    const query = { columns: cols, limit: limit ?? CSV_ROW_CAP, offset };
+    const query = { columns: cols, limit: limit ?? CSV_ROW_CAP, offset, sort, dir };
     const { bugs, total } =
       savedSearchId === undefined
         ? await listBugs(
@@ -243,7 +257,10 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.post('/rest/bug', { schema: { tags: ['bugs'], body: createBugSchema, response: { 201: bugSchema } } }, async (request, reply) =>
     reply.code(201).send(
-      await withCustomFields(await withKeywords(await createBug(request.body, user(request).id))),
+      await withMyVote(
+        await withCustomFields(await withKeywords(await createBug(request.body, user(request).id))),
+        user(request).email,
+      ),
     ),
   );
 
@@ -252,10 +269,13 @@ export async function restRoutes(fastify: FastifyInstance) {
     { schema: { tags: ['bugs'], params: idParams, body: updateBugBody, response: { 200: bugSchema } } },
     async (request) => {
       const u = user(request);
-      return withCustomFields(
-        await withKeywords(
-          await updateBug(request.params.id, request.body as Parameters<typeof updateBug>[1], u.email, u.id),
+      return withMyVote(
+        await withCustomFields(
+          await withKeywords(
+            await updateBug(request.params.id, request.body as Parameters<typeof updateBug>[1], u.email, u.id),
+          ),
         ),
+        u.email,
       );
     },
   );
@@ -421,6 +441,7 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   const ccList = z.object({ data: z.array(z.string()) });
   const idList = z.object({ data: z.array(z.number().int()) });
+  const voteState = z.object({ data: z.object({ total: z.number().int(), mine: z.number().int() }) });
 
   app.get(
     '/rest/bug/:id/dependency',
@@ -495,6 +516,42 @@ export async function restRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const u = await authorizeBug(request);
       await removeCc(request.params.id, request.params.email, u.email);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.get(
+    '/rest/bug/:id/vote',
+    { schema: { tags: ['votes'], params: idParams, response: { 200: voteState } } },
+    async (request) => {
+      const u = await authorizeBug(request);
+      return { data: await getVoteState(request.params.id, u.email) };
+    },
+  );
+
+  app.post(
+    '/rest/bug/:id/vote',
+    {
+      schema: {
+        tags: ['votes'],
+        params: idParams,
+        body: castVoteSchema,
+        response: { 200: voteState, 201: voteState },
+      },
+    },
+    async (request, reply) => {
+      const u = await authorizeBug(request);
+      const { created, total, mine } = await castVote(request.params.id, u.email, request.body.count);
+      return reply.code(created ? 201 : 200).send({ data: { total, mine } });
+    },
+  );
+
+  app.delete(
+    '/rest/bug/:id/vote',
+    { schema: { tags: ['votes'], params: idParams, response: { 204: z.null() } } },
+    async (request, reply) => {
+      const u = await authorizeBug(request);
+      await removeVote(request.params.id, u.email);
       return reply.code(204).send(null);
     },
   );
