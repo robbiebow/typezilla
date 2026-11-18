@@ -295,7 +295,11 @@ export function listActivity(bugId: number) {
 }
 
 /** Fetches a bug by numeric id or (case-insensitive) alias; keywords is a sorted array of names. */
-export async function getBug(idOrAlias: number | string, viewerUserId: number) {
+export async function getBug(
+  idOrAlias: number | string,
+  viewerUserId: number,
+  viewerEmail?: string,
+) {
   const where =
     typeof idOrAlias === "number"
       ? { id: idOrAlias }
@@ -312,7 +316,12 @@ export async function getBug(idOrAlias: number | string, viewerUserId: number) {
     throw new NotFoundError("bug not found");
   const { keywords, customValues, ...bug } = found;
   const defs = await loadDefinitions();
-  const me = await prisma.user.findUnique({ where: { id: viewerUserId }, select: { email: true } });
+  // Callers that already know the viewer's email pass it in; the lookup below
+  // is a fallback for direct test callers that only have the user id.
+  const me =
+    viewerEmail !== undefined
+      ? { email: viewerEmail }
+      : await prisma.user.findUnique({ where: { id: viewerUserId }, select: { email: true } });
   return withMyVote(
     {
       ...bug,

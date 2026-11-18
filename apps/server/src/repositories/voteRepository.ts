@@ -30,6 +30,9 @@ function mapTxError(err: unknown): never {
   )
     throw err;
   const code = prismaCode(err);
+  // P2002 defensively covers a concurrent insert of the same (bugId, email)
+  // vote racing the upsert; both contenders get a retryable ConflictError.
+  // The bug-row lock usually serializes same-bug casts, so this is a safety net.
   if (code === "P2034" || code === "P2002")
     throw new ConflictError("concurrent modification — please retry");
   throw err;

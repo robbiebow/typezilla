@@ -199,7 +199,7 @@ export async function restRoutes(fastify: FastifyInstance) {
   /** Returns the caller after checking they can see the bug (404 otherwise). */
   const authorizeBug = async (request: { params: { id: number }; user?: { id: number; email: string } }) => {
     const u = user(request);
-    await getBug(request.params.id, u.id);
+    await getBug(request.params.id, u.id, u.email);
     return u;
   };
 
@@ -218,7 +218,7 @@ export async function restRoutes(fastify: FastifyInstance) {
   });
 
   app.get('/rest/bug/:id', { schema: { tags: ['bugs'], params: idOrAliasParams, response: { 200: bugSchema } } }, (request) =>
-    getBug(request.params.id, user(request).id),
+    getBug(request.params.id, user(request).id, user(request).email),
   );
 
   // Hidden from the OpenAPI document: it returns text/csv, not a schema-able JSON body.
@@ -392,7 +392,7 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.get('/rest/attachment/:id', { schema: { tags: ['attachments'], params: idParams } }, async (request, reply) => {
     const attachment = await getAttachment(request.params.id);
-    await getBug(attachment.bugId, user(request).id);
+    await getBug(attachment.bugId, user(request).id, user(request).email);
     const filename = attachment.filename.replace(/["\\\r\n]/g, '_');
     return reply
       .header('content-type', attachment.mimeType)
@@ -465,7 +465,7 @@ export async function restRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const u = await authorizeBug(request);
       const { blockerId } = request.body;
-      await getBug(blockerId, u.id);
+      await getBug(blockerId, u.id, u.email);
       await addDependency(blockerId, request.params.id, u.email);
       return reply.code(201).send(await getDependencies(request.params.id));
     },
