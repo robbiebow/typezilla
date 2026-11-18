@@ -28,7 +28,21 @@ export const CHART_FIELDS = [
   'keywords',
   'everconfirmed',
   'deadline',
+  'votes',
 ] as const;
+
+/** Operators meaningful for the numeric votes count (no string matching). */
+const VOTES_OPERATORS = [
+  'equals',
+  'notEquals',
+  'lessThan',
+  'greaterThan',
+  'isEmpty',
+  'isNotEmpty',
+] as const;
+
+/** Votes operators that take no value ("no votes" is the zero count). */
+const VOTES_EMPTY_OPERATORS = ['isEmpty', 'isNotEmpty'] as const;
 
 export type Operator = (typeof OPERATORS)[number];
 export type ChartField = (typeof CHART_FIELDS)[number];
@@ -40,7 +54,28 @@ const conditionSchema = z.object({
   operator: z.enum(OPERATORS),
   // Booleans are accepted alongside their '1'/'0' strings for BOOLEAN custom fields.
   value: z.union([z.string(), z.boolean()]).optional(),
-});
+})
+  // One issue per invalid votes condition, in check order (operator, then value
+  // shape, then range), so first-issue extraction downstream is deterministic.
+  .superRefine(({ field, operator, value }, ctx) => {
+    if (field !== 'votes') return;
+    const addIssue = (message: string) => ctx.addIssue({ code: 'custom', message });
+    if (!(VOTES_OPERATORS as readonly string[]).includes(operator)) {
+      addIssue('votes supports only numeric and empty operators');
+      return;
+    }
+    if ((VOTES_EMPTY_OPERATORS as readonly string[]).includes(operator)) return;
+    // Numeric comparisons take a canonical optional-negative integer string:
+    // no whitespace, hex, exponent, or decimal forms. Empty operators omit the value.
+    if (typeof value !== 'string' || !/^-?\d+$/.test(value)) {
+      addIssue('votes requires a canonical integer value');
+      return;
+    }
+    const numericValue = Number(value);
+    if (numericValue < -2147483648 || numericValue > 2147483647) {
+      addIssue('votes value must fit in a signed 32-bit integer');
+    }
+  });
 export const booleanChartSchema = z.array(z.array(conditionSchema).min(1));
 
 export type Condition = z.infer<typeof conditionSchema>;
@@ -68,6 +103,9 @@ function wrap(field: string, leaf: unknown): Record<string, unknown> {
       // "no keywords" has no name leaf: use the relation filter instead
       if (leaf === null) return { keywords: { none: {} } };
       return { keywords: { some: { keyword: { name: leaf } } } };
+    case 'votes':
+      // the count is never null: "no votes" is zero, on the denormalized total
+      return { votesTotal: leaf === null ? 0 : leaf };
     default:
       return { [field]: leaf };
   }
@@ -77,6 +115,7 @@ function wrap(field: string, leaf: unknown): Record<string, unknown> {
 function typed(field: string, value: string): unknown {
   if (field === 'everconfirmed') return value === 'true';
   if (field === 'deadline') return new Date(value);
+  if (field === 'votes') return Number(value);
   return value;
 }
 

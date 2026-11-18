@@ -301,6 +301,47 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
               "type": "string",
             },
           },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "enum": [
+                "id",
+                "summary",
+                "status",
+                "priority",
+                "severity",
+                "resolution",
+                "createdAt",
+                "updatedAt",
+                "assigneeEmail",
+                "qaContactEmail",
+                "alias",
+                "whiteboard",
+                "targetMilestoneId",
+                "deadline",
+                "everconfirmed",
+                "votes",
+                "assignee",
+                "product",
+                "component",
+              ],
+              "type": "string",
+            },
+          },
+          {
+            "in": "query",
+            "name": "dir",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc",
+              ],
+              "type": "string",
+            },
+          },
         ],
         "responses": {
           "200": {
@@ -524,6 +565,11 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       },
                       "type": "array",
                     },
+                    "myVote": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
                     "os": {
                       "nullable": true,
                       "type": "string",
@@ -571,6 +617,11 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "minimum": -9007199254740991,
                       "type": "integer",
                     },
+                    "votesTotal": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
                     "whiteboard": {
                       "nullable": true,
                       "type": "string",
@@ -597,6 +648,8 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "targetMilestoneId",
                     "deadline",
                     "everconfirmed",
+                    "votesTotal",
+                    "myVote",
                     "keywords",
                     "customFields",
                     "createdAt",
@@ -685,6 +738,11 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       },
                       "type": "array",
                     },
+                    "myVote": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
                     "os": {
                       "nullable": true,
                       "type": "string",
@@ -732,6 +790,11 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "minimum": -9007199254740991,
                       "type": "integer",
                     },
+                    "votesTotal": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
                     "whiteboard": {
                       "nullable": true,
                       "type": "string",
@@ -758,6 +821,8 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "targetMilestoneId",
                     "deadline",
                     "everconfirmed",
+                    "votesTotal",
+                    "myVote",
                     "keywords",
                     "customFields",
                     "createdAt",
@@ -941,6 +1006,11 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       },
                       "type": "array",
                     },
+                    "myVote": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
                     "os": {
                       "nullable": true,
                       "type": "string",
@@ -988,6 +1058,11 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "minimum": -9007199254740991,
                       "type": "integer",
                     },
+                    "votesTotal": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
                     "whiteboard": {
                       "nullable": true,
                       "type": "string",
@@ -1014,6 +1089,8 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "targetMilestoneId",
                     "deadline",
                     "everconfirmed",
+                    "votesTotal",
+                    "myVote",
                     "keywords",
                     "customFields",
                     "createdAt",
@@ -2247,6 +2324,206 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
         ],
       },
     },
+    "/rest/bug/{id}/vote": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "204": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "enum": [
+                    null,
+                  ],
+                  "nullable": true,
+                  "type": "string",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "votes",
+        ],
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "mine": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer",
+                        },
+                        "total": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer",
+                        },
+                      },
+                      "required": [
+                        "total",
+                        "mine",
+                      ],
+                      "type": "object",
+                    },
+                  },
+                  "required": [
+                    "data",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "votes",
+        ],
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "count": {
+                    "exclusiveMinimum": true,
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer",
+                  },
+                },
+                "required": [
+                  "count",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "mine": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer",
+                        },
+                        "total": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer",
+                        },
+                      },
+                      "required": [
+                        "total",
+                        "mine",
+                      ],
+                      "type": "object",
+                    },
+                  },
+                  "required": [
+                    "data",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "mine": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer",
+                        },
+                        "total": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer",
+                        },
+                      },
+                      "required": [
+                        "total",
+                        "mine",
+                      ],
+                      "type": "object",
+                    },
+                  },
+                  "required": [
+                    "data",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "votes",
+        ],
+      },
+    },
     "/rest/flag-type": {
       "get": {
         "parameters": [
@@ -2688,6 +2965,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                                   "keywords",
                                   "everconfirmed",
                                   "deadline",
+                                  "votes",
                                 ],
                                 "type": "string",
                               },

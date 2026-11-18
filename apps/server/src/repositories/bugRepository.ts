@@ -1,6 +1,8 @@
 import {
   compileChart,
   parseQuickSearch,
+  COLUMNS,
+  DEFAULT_COLUMNS,
   type BooleanChart,
   type Condition,
   type SearchClause,
@@ -310,11 +312,15 @@ export async function getBug(idOrAlias: number | string, viewerUserId: number) {
     throw new NotFoundError("bug not found");
   const { keywords, customValues, ...bug } = found;
   const defs = await loadDefinitions();
-  return {
-    ...bug,
-    keywords: keywordNames(keywords),
-    customFields: customFieldValues(defs, found.productId, customValues),
-  };
+  const me = await prisma.user.findUnique({ where: { id: viewerUserId }, select: { email: true } });
+  return withMyVote(
+    {
+      ...bug,
+      keywords: keywordNames(keywords),
+      customFields: customFieldValues(defs, found.productId, customValues),
+    },
+    me?.email,
+  );
 }
 
 type CustomValueRow = {
@@ -379,16 +385,38 @@ export async function withCustomFields<T extends { id: number; productId: number
   return { ...bug, customFields: customFieldValues(await loadDefinitions(), bug.productId, rows) };
 }
 
+/**
+ * Adds `myVote`, the viewer's own vote count (0 when they have none), to a bug
+ * response (M5 follow-up: the detail response folds the viewer's vote state in).
+ */
+export async function withMyVote<T extends { id: number }>(bug: T, viewerEmail: string | undefined) {
+  const mine =
+    viewerEmail === undefined
+      ? null
+      : await prisma.bugVote.findUnique({
+          where: { bugId_email: { bugId: bug.id, email: viewerEmail } },
+          select: { count: true },
+        });
+  return { ...bug, myVote: mine?.count ?? 0 };
+}
+
 function keywordNames(rows: { keyword: { name: string } }[]): string[] {
   return rows.map((r) => r.keyword.name).sort();
 }
 
+/**
+ * Public column names whose backing Prisma field differs (M5): `votes` is the
+ * API name for the denormalized `Bug.votesTotal`, always kept equal to
+ * `SUM(BugVote.count)` by the vote mutations.
+ */
+const COLUMN_DB_FIELD: Record<string, string> = { votes: "votesTotal" };
+
 const SCALAR_COLUMNS = [
   "id", "summary", "status", "priority", "severity", "resolution", "createdAt", "updatedAt",
   "assigneeEmail", "qaContactEmail", "alias", "whiteboard", "targetMilestoneId", "deadline", "everconfirmed",
+  "votes",
 ];
-export const COLUMNS = [...SCALAR_COLUMNS, "assignee", "product", "component", "keywords"];
-export const DEFAULT_COLUMNS = ["id", "summary", "status", "priority", "assignee", "product"];
+export { COLUMNS, DEFAULT_COLUMNS };
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 250;
 
@@ -398,9 +426,21 @@ export type BugListQuery = {
   quickSearch?: string;
   chart?: BooleanChart;
   columns?: string[];
+  sort?: string;
+  dir?: "asc" | "desc";
   limit?: number;
   offset?: number;
 };
+
+/** Maps a public column name to a Prisma orderBy input (`votes` sorts on votesTotal). */
+function orderByInput(column: string, dir: "asc" | "desc"): Prisma.BugOrderByWithRelationInput {
+  switch (column) {
+    case "assignee": return { assigneeEmail: dir };
+    case "product": return { product: { name: dir } };
+    case "component": return { component: { name: dir } };
+    default: return { [COLUMN_DB_FIELD[column] ?? column]: dir } as Prisma.BugOrderByWithRelationInput;
+  }
+}
 
 /** Raising the 250-row clamp (CSV export caps at CSV_ROW_CAP instead). */
 export type ListBugsOptions = { maxLimit?: number };
@@ -452,7 +492,7 @@ export async function listBugs(
   const where = await compileBugWhere(viewerUserId, query);
   const select: Prisma.BugSelect = {};
   for (const c of columns) {
-    if (SCALAR_COLUMNS.includes(c)) (select as Record<string, boolean>)[c] = true;
+    if (SCALAR_COLUMNS.includes(c)) (select as Record<string, boolean>)[COLUMN_DB_FIELD[c] ?? c] = true;
   }
   if (columns.includes("product")) select.product = { select: { name: true } };
   if (columns.includes("assignee")) (select as Record<string, boolean>).assigneeEmail = true;
@@ -480,8 +520,13 @@ export async function listBugs(
   }
 
   const limit = Math.min(query.limit ?? DEFAULT_LIMIT, options.maxLimit ?? MAX_LIMIT);
+  // Opt-in sort (M5): default remains id asc; ties on any other key fall back to id asc.
+  const sort = query.sort ?? "id";
+  const dir = query.sort === undefined ? "asc" : (query.dir ?? "asc");
+  const orderBy: Prisma.BugOrderByWithRelationInput[] = [orderByInput(sort, dir)];
+  if (sort !== "id") orderBy.push({ id: "asc" });
   const [rows, total] = await prisma.$transaction([
-    prisma.bug.findMany({ where, select, orderBy: { id: "asc" }, take: limit, skip: query.offset }),
+    prisma.bug.findMany({ where, select, orderBy, take: limit, skip: query.offset }),
     prisma.bug.count({ where }),
   ]);
   const bugs = rows.map((row: any) =>
@@ -497,7 +542,7 @@ export async function listBugs(
               cfDefs.get(c)!,
               (row.customValues ?? []).filter((v: CustomValueRow) => v.fieldId === cfDefs.get(c)!.id),
             )
-        : row[c],
+        : row[COLUMN_DB_FIELD[c] ?? c],
       ]),
     ),
   );

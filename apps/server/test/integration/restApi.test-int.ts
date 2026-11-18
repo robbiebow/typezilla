@@ -221,6 +221,48 @@ describe('GET /rest/bug/:id', () => {
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual(envelope(404));
   });
+
+  // M5 follow-up (item 7): the bug detail response folds the viewer's vote
+  // state into `myVote`, so the web reads one request instead of two.
+  describe('myVote (viewer-relative vote state)', () => {
+    async function votedBug() {
+      const voter = await createUser({ email: 'myvote-voter@x.io' });
+      const bug = await insertBug(await createTaxonomy('myvote'));
+      await prisma.bugVote.create({ data: { bugId: bug.id, email: voter.email, count: 3 } });
+      await prisma.bug.update({ where: { id: bug.id }, data: { votesTotal: 3 } });
+      const { key } = await createApiKeyFor(voter);
+      return { voterHeaders: { authorization: `ApiKey ${key}` }, bug };
+    }
+
+    it('returns the viewer’s own vote count as myVote', async () => {
+      const { voterHeaders, bug } = await votedBug();
+
+      const res = await req('GET', `/rest/bug/${bug.id}`, voterHeaders);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().myVote).toBe(3);
+    });
+
+    it('returns myVote 0 for a viewer who has not voted', async () => {
+      const { bug } = await votedBug();
+      const { headers } = await authed('myvote-other@x.io');
+
+      const res = await req('GET', `/rest/bug/${bug.id}`, headers);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().myVote).toBe(0);
+    });
+
+    it('resolves myVote through an alias lookup', async () => {
+      const { voterHeaders, bug } = await votedBug();
+      await prisma.bug.update({ where: { id: bug.id }, data: { alias: 'MyVoteAlias' } });
+
+      const res = await req('GET', '/rest/bug/myvotealias', voterHeaders);
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().myVote).toBe(3);
+    });
+  });
 });
 
 describe('POST /rest/bug', () => {
