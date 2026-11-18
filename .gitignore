@@ -4,3 +4,7 @@ coverage/
 .env
 *.tsbuildinfo
 apps/server/src/generated/
+graphify-out/cache/
+graphify-out/.graphify_*
+graphify-out/graph.html
+graphify-out/manifest.json
