@@ -1,8 +1,9 @@
-import type { NotificationEvent } from '@typezilla/shared';
+import { t, type NotificationEvent } from '@typezilla/shared';
 import { prisma } from '../db';
+import { runMailBeforeSendHooks, HookVetoError } from '../extensions/registry';
 import { getPreferencesForUsers } from '../repositories/emailPreferenceRepository';
 import { getWatchers } from '../repositories/watchUserRepository';
-import { resolveRecipients } from './recipients';
+import { resolveRecipients, type BugForRecipients } from './recipients';
 
 export interface BugChange {
   field: string;
@@ -12,21 +13,13 @@ export interface BugChange {
 
 export { resolveRecipients };
 
-const SUBJECT_LABEL: Record<NotificationEvent, string> = {
-  COMMENT: 'comment',
-  FIELD_CHANGE: 'changed',
-  ATTACHMENT: 'changed',
-  FLAG: 'changed',
-  // WHINE is not change-triggered (M4 decision 12); it never rides bugmail.
-  WHINE: 'whine',
-};
-
 export async function sendBugMail(
   bugId: number,
   actorEmail: string,
   changes: BugChange[],
   eventType: NotificationEvent,
   commentText?: string,
+  oldBug?: BugForRecipients,
 ): Promise<void> {
   const bug = await prisma.bug.findUnique({
     where: { id: bugId },
@@ -37,7 +30,7 @@ export async function sendBugMail(
   const actor = await prisma.user.findUnique({ where: { email: actorEmail } });
   const watchers = actor ? await getWatchers(actor.id) : [];
   const actorKey = actorEmail.toLowerCase();
-  const candidates = resolveRecipients(bug, actorEmail, watchers).filter(
+  const candidates = resolveRecipients(bug, actorEmail, watchers, oldBug).filter(
     (e) => e.toLowerCase() !== actorKey,
   );
   if (candidates.length === 0) return;
@@ -55,13 +48,39 @@ export async function sendBugMail(
     recipients.push(email);
   }
 
-  const subject = `[Bug ${bugId}] ${bug.summary} (${SUBJECT_LABEL[eventType]})`;
-  const lines = changes.map((c) => `${c.field}: ${c.oldValue ?? ''} → ${c.newValue ?? ''}`);
-  if (commentText !== undefined) lines.push('', commentText);
-  const text = lines.join('\n');
-
   // Resolved lazily so a per-file transport mock applies even when this module is cached.
   const { getTransport } = await import('./transport');
   const transport = getTransport();
-  for (const to of recipients) await transport.sendMail({ to, subject, text });
+  for (const to of recipients) {
+    // Localized per recipient: User.locale, defaulting to 'en' for a missing user.
+    const locale = userByEmail.get(to.toLowerCase())?.locale ?? 'en';
+    const subject = t(
+      'mail.bugmail.subject',
+      {
+        bugId: String(bugId),
+        summary: bug.summary,
+        event: t(`mail.bugmail.event.${eventType}`, undefined, locale),
+      },
+      locale,
+    );
+    const lines = changes.map((c) =>
+      t(
+        'mail.bugmail.changeLine',
+        { field: c.field, oldValue: c.oldValue ?? '', newValue: c.newValue ?? '' },
+        locale,
+      ),
+    );
+    if (commentText !== undefined)
+      lines.push('', t('mail.bugmail.comment', { comment: commentText }, locale));
+    const message = { to, subject, text: lines.join('\n') };
+    // Extension seam: onMailBeforeSend runs after body composition, before transport.
+    // Mutations apply to this message; a veto skips this recipient only.
+    try {
+      await runMailBeforeSendHooks(message);
+    } catch (err) {
+      if (err instanceof HookVetoError) continue;
+      throw err;
+    }
+    await transport.sendMail(message);
+  }
 }

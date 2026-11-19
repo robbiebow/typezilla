@@ -8,12 +8,15 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from 'fastify-type-provider-zod';
+import { getAuthProvider } from './auth';
 import { registerErrorEnvelope } from './middleware/errorEnvelope';
 import { resolveUser } from './middleware/auth';
 import { authRoutes } from './routes/auth';
+import { compatRoutes } from './routes/compat';
 import { groupRoutes } from './routes/groups';
 import { productRoutes } from './routes/products';
 import { restRoutes } from './routes/rest';
+import { xmlExportRoutes } from './routes/xmlExport';
 
 const AUTHED_RATE_LIMIT = 600;
 
@@ -25,6 +28,8 @@ export function loggerConfig(
 }
 
 export function buildApp(options: { logStream?: { write(line: string): void } } = {}) {
+  // Selected once at boot: an invalid AUTH_PROVIDER fails here with a ValidationError.
+  const authProvider = getAuthProvider();
   const config = loggerConfig();
   const logger: boolean | { level: string; stream?: { write(line: string): void } } =
     config === false
@@ -36,6 +41,7 @@ export function buildApp(options: { logStream?: { write(line: string): void } } 
         : false
       : { ...config, ...(options.logStream && { stream: options.logStream }) };
   const app = Fastify({ logger });
+  app.decorate('authProvider', authProvider);
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
@@ -69,5 +75,7 @@ export function buildApp(options: { logStream?: { write(line: string): void } } 
   app.register(groupRoutes);
   app.register(productRoutes);
   app.register(restRoutes);
+  app.register(compatRoutes);
+  app.register(xmlExportRoutes);
   return app;
 }

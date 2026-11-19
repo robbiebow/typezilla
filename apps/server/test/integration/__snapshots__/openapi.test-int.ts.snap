@@ -48,6 +48,15 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
         },
       },
     },
+    "/auth/impersonate": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+          },
+        },
+      },
+    },
     "/auth/login": {
       "post": {
         "responses": {
@@ -3447,10 +3456,14 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "isActive": {
                       "type": "boolean",
                     },
+                    "locale": {
+                      "type": "string",
+                    },
                   },
                   "required": [
                     "id",
                     "email",
+                    "locale",
                     "isActive",
                     "createdAt",
                   ],

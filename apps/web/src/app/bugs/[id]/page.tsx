@@ -12,6 +12,7 @@ import {
 } from '../../../lib/actions';
 import { apiAuthed, applicableCustomFields, currentUser, errorMessage, type Page } from '../../../lib/api';
 import { customFieldDisplay } from '../../../lib/customFields';
+import { getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { CustomFieldInputs } from '../customFieldInputs';
 import { VoteControls } from './VoteControls';
@@ -58,6 +59,7 @@ export default async function BugPage({
   params: Promise<{ id: string }>;
   searchParams: SearchParams;
 }) {
+  const t = await getT();
   const { id: idOrAlias } = await params;
   const bugRes = await apiAuthed<Bug>(`/rest/bug/${encodeURIComponent(idOrAlias)}`);
   if (bugRes.status === 404) notFound();
@@ -91,29 +93,29 @@ export default async function BugPage({
 
   return (
     <>
-      <h1>Bug {bug.id}</h1>
+      <h1>{t('bug.heading', { id: bug.id })}</h1>
       <h2>{bug.summary}</h2>
       <dl>
-        <dt>Status</dt><dd>{bug.status}{bug.resolution ? ` ${bug.resolution}` : ''}</dd>
-        <dt>Votes</dt><dd>{bug.votesTotal}</dd>
-        <dt>Severity</dt><dd>{bug.severity}</dd>
-        <dt>Priority</dt><dd>{bug.priority}</dd>
-        <dt>Reporter</dt><dd>{bug.reporterEmail}</dd>
-        {bug.alias && <><dt>Alias</dt><dd>{bug.alias}</dd></>}
-        {bug.keywords.length > 0 && <><dt>Keywords</dt><dd>{bug.keywords.join(', ')}</dd></>}
+        <dt>{t('bug.status')}</dt><dd>{bug.status}{bug.resolution ? ` ${bug.resolution}` : ''}</dd>
+        <dt>{t('bug.votes')}</dt><dd>{bug.votesTotal}</dd>
+        <dt>{t('bug.severity')}</dt><dd>{bug.severity}</dd>
+        <dt>{t('bug.priority')}</dt><dd>{bug.priority}</dd>
+        <dt>{t('bug.reporter')}</dt><dd>{bug.reporterEmail}</dd>
+        {bug.alias && <><dt>{t('bug.alias')}</dt><dd>{bug.alias}</dd></>}
+        {bug.keywords.length > 0 && <><dt>{t('bug.keywords')}</dt><dd>{bug.keywords.join(', ')}</dd></>}
         {setCustomFields.map(([name, value]) => (
           <Fragment key={name}>
             <dt>{customFieldLabels[name] ?? name}</dt>
             <dd>{customFieldDisplay(value)}</dd>
           </Fragment>
         ))}
-        {bug.assigneeEmail && <><dt>Assignee</dt><dd>{bug.assigneeEmail}</dd></>}
-        {bug.qaContactEmail && <><dt>QA contact</dt><dd>{bug.qaContactEmail}</dd></>}
-        {bug.whiteboard && <><dt>Whiteboard</dt><dd>{bug.whiteboard}</dd></>}
-        {milestone && <><dt>Target milestone</dt><dd>{milestone.name}</dd></>}
+        {bug.assigneeEmail && <><dt>{t('bug.assignee')}</dt><dd>{bug.assigneeEmail}</dd></>}
+        {bug.qaContactEmail && <><dt>{t('bug.qaContact')}</dt><dd>{bug.qaContactEmail}</dd></>}
+        {bug.whiteboard && <><dt>{t('bug.whiteboard')}</dt><dd>{bug.whiteboard}</dd></>}
+        {milestone && <><dt>{t('bug.targetMilestone')}</dt><dd>{milestone.name}</dd></>}
       </dl>
 
-      <h3>Vote</h3>
+      <h3>{t('bug.voteHeading')}</h3>
       <VoteControls
         bugId={bug.id}
         productId={bug.productId}
@@ -121,114 +123,114 @@ export default async function BugPage({
         initialVotesPerUser={product ? product.votesPerUser : null}
       />
 
-      <h3>Edit bug</h3>
+      <h3>{t('bug.editHeading')}</h3>
       <ErrorAlert message={error} />
       <form action={updateBugAction.bind(null, bug.id, bug.productId)} className="stack">
-        <label>Assignee <input name="assigneeEmail" type="email" defaultValue={bug.assigneeEmail ?? ''} /></label>
-        <label>QA contact <input name="qaContactEmail" type="email" defaultValue={bug.qaContactEmail ?? ''} /></label>
-        <label>Whiteboard <input name="whiteboard" defaultValue={bug.whiteboard ?? ''} /></label>
+        <label>{t('bug.assignee')} <input name="assigneeEmail" type="email" defaultValue={bug.assigneeEmail ?? ''} /></label>
+        <label>{t('bug.qaContact')} <input name="qaContactEmail" type="email" defaultValue={bug.qaContactEmail ?? ''} /></label>
+        <label>{t('bug.whiteboard')} <input name="whiteboard" defaultValue={bug.whiteboard ?? ''} /></label>
         <label>
-          Target milestone
+          {t('bug.targetMilestone')}
           <select name="targetMilestoneId" defaultValue={bug.targetMilestoneId ?? ''}>
-            <option value="">(none)</option>
+            <option value="">{t('bug.noMilestone')}</option>
             {milestones.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         </label>
         <CustomFieldInputs fields={customFieldDefs} values={bug.customFields} />
-        <button type="submit">Save changes</button>
+        <button type="submit">{t('bug.saveChanges')}</button>
       </form>
 
-      <h3>Comments</h3>
+      <h3>{t('bug.commentsHeading')}</h3>
       {comments.body.data?.map((c, i) => (
         <article key={c.id} className="comment">
-          <header>Comment {i + 1} by {c.authorEmail} on {new Date(c.createdAt).toISOString()}</header>
+          <header>{t('bug.commentMeta', { index: i + 1, author: c.authorEmail, date: new Date(c.createdAt).toISOString() })}</header>
           <pre>{c.text}</pre>
           {me?.email === c.authorEmail && (
             <form className="stack" action={editCommentAction.bind(null, bug.id, c.id)}>
-              <label>Edit <textarea name="text" defaultValue={c.text} /></label>
-              <button type="submit">Save</button>
+              <label>{t('bug.editLabel')} <textarea name="text" defaultValue={c.text} /></label>
+              <button type="submit">{t('bug.save')}</button>
             </form>
           )}
         </article>
       ))}
 
-      <h3>Attachments</h3>
+      <h3>{t('bug.attachmentsHeading')}</h3>
       <ul>
         {attachments.body.data?.map((a) => (
           <li key={a.id}>
-            <a href={`/api/attachment/${a.id}`}>{a.filename}</a> ({a.mimeType}, {a.size} bytes)
+            <a href={`/api/attachment/${a.id}`}>{a.filename}</a> ({a.mimeType}, {t('bug.attachmentSize', { size: a.size })})
             <form style={{ display: 'inline' }} action={toggleObsoleteAction.bind(null, bug.id, a.id, !a.isObsolete)}>
-              <button type="submit">{a.isObsolete ? 'Restore' : 'Obsolete'}</button>
+              <button type="submit">{a.isObsolete ? t('bug.restore') : t('bug.markObsolete')}</button>
             </form>
           </li>
         ))}
       </ul>
 
-      <h3>Flags</h3>
+      <h3>{t('bug.flagsHeading')}</h3>
       <ul>
         {flags.body.data?.map((f) => (
           <li key={f.id}>
-            Flag type {f.flagTypeId}: {f.status} set by {f.setterEmail}
-            {f.requesteeEmail ? ` (requestee ${f.requesteeEmail})` : ''}
+            {t('bug.flag', { flagTypeId: f.flagTypeId, status: f.status, setter: f.setterEmail })}
+            {f.requesteeEmail ? ` ${t('bug.flagRequestee', { email: f.requesteeEmail })}` : ''}
           </li>
         ))}
       </ul>
 
-      <h3>Add comment</h3>
+      <h3>{t('bug.addComment')}</h3>
       <form action={addCommentAction.bind(null, bug.id)} className="stack">
-        <label>Comment <textarea name="text" rows={4} required /></label>
-        <button type="submit">Add comment</button>
+        <label>{t('bug.commentLabel')} <textarea name="text" rows={4} required /></label>
+        <button type="submit">{t('bug.addComment')}</button>
       </form>
 
-      <h2>Dependencies</h2>
+      <h2>{t('bug.dependenciesHeading')}</h2>
       <dl>
-        <dt>Blocks</dt><dd>{blocks.join(', ') || 'none'}</dd>
-        <dt>Depends on</dt><dd>{dependsOn.join(', ') || 'none'}</dd>
+        <dt>{t('bug.blocks')}</dt><dd>{blocks.join(', ') || t('bug.none')}</dd>
+        <dt>{t('bug.dependsOn')}</dt><dd>{dependsOn.join(', ') || t('bug.none')}</dd>
       </dl>
-      <h3>Add dependency (this bug depends on)</h3>
+      <h3>{t('bug.addDependencyHeading')}</h3>
       <form className="stack" action={addDependencyAction.bind(null, bug.id)}>
-        <label>Blocker bug ID <input name="blockerId" type="number" min="1" required /></label>
-        <button type="submit">Add</button>
+        <label>{t('bug.blockerId')} <input name="blockerId" type="number" min="1" required /></label>
+        <button type="submit">{t('bug.add')}</button>
       </form>
       {dependsOn.length > 0 && (
         <ul>
           {dependsOn.map((dep) => (
             <li key={dep}>
-              Bug {dep}
+              {t('bug.depItem', { id: dep })}
               <form style={{ display: 'inline' }} action={removeDependencyAction.bind(null, bug.id, dep)}>
-                <button type="submit">Remove</button>
+                <button type="submit">{t('bug.remove')}</button>
               </form>
             </li>
           ))}
         </ul>
       )}
 
-      <h2>CC</h2>
+      <h2>{t('bug.ccHeading')}</h2>
       {ccList.length > 0 ? (
         <ul>
           {ccList.map((e) => (
             <li key={e}>
               {e}
               <form style={{ display: 'inline' }} action={removeCcAction.bind(null, bug.id, e)}>
-                <button type="submit">Remove</button>
+                <button type="submit">{t('bug.remove')}</button>
               </form>
             </li>
           ))}
         </ul>
       ) : (
-        <p>No-one CC&apos;d</p>
+        <p>{t('bug.noOneCc')}</p>
       )}
       <form className="stack" action={addCcAction.bind(null, bug.id)}>
-        <label>Add CC <input name="email" type="email" /></label>
-        <button type="submit">Add</button>
+        <label>{t('bug.addCc')} <input name="email" type="email" /></label>
+        <button type="submit">{t('bug.add')}</button>
       </form>
 
-      <h2>History</h2>
+      <h2>{t('bug.historyHeading')}</h2>
       {historyRes.body.total === 0 ? (
-        <p>No history</p>
+        <p>{t('bug.noHistory')}</p>
       ) : (
         <table>
-          <thead><tr><th>Field</th><th>From</th><th>To</th><th>By</th><th>When</th></tr></thead>
+          <thead><tr><th>{t('bug.colField')}</th><th>{t('bug.colFrom')}</th><th>{t('bug.colTo')}</th><th>{t('bug.colBy')}</th><th>{t('bug.colWhen')}</th></tr></thead>
           <tbody>
             {history.map((e) => (
               <tr key={e.id}>

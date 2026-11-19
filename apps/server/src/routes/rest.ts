@@ -132,7 +132,8 @@ const reportQuery = z.object({
  * `bugSchema`/`bugRowSchema` (routes/schemas.ts); SCALAR_COLUMNS/COLUMNS
  * (bugRepository); CHART_FIELDS (shared search). Activity goes through recordActivity.
  */
-const updateBugBody = z.object({
+/** Exported for the Bugzilla compat layer (routes/compat.ts), which validates its mapped patch with it. */
+export const updateBugBody = z.object({
   summary: z.string().min(1).optional(),
   status: z.enum(Object.values(BugStatus) as [string, ...string[]]).optional(),
   resolution: z.enum(Object.values(Resolution) as [string, ...string[]]).nullable().optional(),
@@ -357,7 +358,7 @@ export async function restRoutes(fastify: FastifyInstance) {
     async (request) => {
       const found = await prisma.user.findUnique({
         where: { email: decodeURIComponent(request.params.email) },
-        select: { id: true, email: true, isActive: true, createdAt: true },
+        select: { id: true, email: true, locale: true, isActive: true, createdAt: true },
       });
       if (!found) throw new NotFoundError('user not found');
       return found;

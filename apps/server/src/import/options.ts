@@ -5,6 +5,7 @@ export type SourceCharset = (typeof SOURCE_CHARSETS)[number];
 
 export interface ImportOptions {
   source: string;
+  fromXml: boolean;
   dryRun: boolean;
   report?: string;
   sourceCharset: SourceCharset;
@@ -27,6 +28,7 @@ export function parseImportArgs(argv: string[]): ImportOptions {
     strict: true,
     options: {
       source: { type: 'string' },
+      'from-xml': { type: 'boolean' },
       'dry-run': { type: 'boolean' },
       report: { type: 'string' },
       'source-charset': { type: 'string' },
@@ -43,6 +45,7 @@ export function parseImportArgs(argv: string[]): ImportOptions {
   }
   return {
     source: values.source,
+    fromXml: values['from-xml'] ?? false,
     dryRun: values['dry-run'] ?? false,
     report: values.report,
     sourceCharset: charset as SourceCharset,

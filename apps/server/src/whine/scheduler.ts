@@ -5,10 +5,17 @@
  *
  * Due/claim semantics (decision 14): a schedule's period slot is today's `hourUtc`:00 UTC
  * (daily) or the `dayOfWeek`@`hourUtc` slot of the current ISO week, Mon-Sun (weekly).
- * Each due schedule is claimed atomically — `UPDATE WhineSchedule SET lastRunAt=now
- * WHERE id=? AND (lastRunAt IS NULL OR lastRunAt < slot)` — and mailed only when the
- * claim wins, so overlapping ticks, re-runs and crash-restarts send at most once per
- * period. The singleton `WhineSchedulerState` row (id=1) is claimed for the tick
+ * Claim state and successful completion are separate (migration 30): each due schedule is
+ * claimed atomically — `UPDATE WhineSchedule SET lastRunAt=now, claimToken=t WHERE id=?
+ * AND (completedAt IS NULL OR completedAt < slot) AND (lastRunAt IS NULL OR lastRunAt <
+ * slot OR lastRunAt < now - CLAIM_TTL)` — and mailed only when the claim wins, so
+ * overlapping ticks and re-runs send at most once per period. `lastRunAt` doubles as the
+ * claim stamp: a claim younger than `CLAIM_TTL_MS` belongs to a tick that may still be
+ * sending, but an older one is a crashed tick's leftover and is reclaimed (and the period
+ * re-sent) by a competing tick. A send that completes stamps `completedAt` (and `lastRunAt`,
+ * guarded by `claimToken` so a superseded tick cannot), which makes the period final: a
+ * successful send is never re-sent, however stale its claim looks. The singleton
+ * `WhineSchedulerState` row (id=1) is claimed for the tick
  * (`lockedAt IS NULL OR lockedAt < now - 1h`, strict) and released when the run ends —
  * but only by the tick that owns it (`lockedBy` matches), so a stale tick's late release
  * cannot clear the lock of a newer tick that reclaimed it.
@@ -21,6 +28,13 @@ import { buildWhineMail, MAIL_ROW_CAP } from './mail';
 
 const LOCK_ID = 1;
 const LOCK_TTL_MS = 60 * 60 * 1000;
+/**
+ * Stale timeout for the per-schedule claim (the multi-instance token). A claim this old
+ * is reclaimed by the next tick; a younger one is respected. Strictly longer than the
+ * tick-lock TTL (61min+) so a slow-but-alive tick's claim outlives its lock, and well
+ * under a period so a crashed tick's period is re-delivered within the same slot.
+ */
+const CLAIM_TTL_MS = 90 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DEFAULT_INTERVAL_MS = 5 * 60 * 1000;
 const MAIL_COLUMNS = ['id', 'status', 'priority', 'summary'];
@@ -106,25 +120,48 @@ async function releaseTick(identity: string): Promise<void> {
 
 /**
  * Sends `schedule`'s whine for the current period: skips it when its slot has not
- * passed, the cadence is invalid (weekly without dayOfWeek), or the period was already
- * claimed (`lastRunAt` at or after the slot, including a future `lastRunAt`). A failed
- * send is logged and contained — one broken schedule must not block the rest of the
- * tick, and its period stays claimed (at-most-once, decision 14).
+ * passed, the cadence is invalid (weekly without dayOfWeek), the period is already
+ * completed (`completedAt` at or after the slot — a successful send is final), or the
+ * period is claimed (`lastRunAt` at or after the slot, including a future `lastRunAt`) by
+ * a claim younger than `CLAIM_TTL_MS`. A stale claim (a crashed tick's leftover) is
+ * reclaimed atomically and the period re-sent. A failed send is logged and contained —
+ * one broken schedule must not block the rest of the tick, and its period stays
+ * claimed-but-uncompleted (at-most-once within the claim TTL, decision 14; reclaimable
+ * once stale). The winning claim carries a `claimToken`; only the tick whose token still
+ * owns the row writes the completion (`lastRunAt` + `completedAt`), so a superseded tick
+ * cannot mark the period delivered.
  */
 async function runIfDue(schedule: WhineScheduleFields, now: Date): Promise<void> {
   if (schedule.cadence === 'weekly' && schedule.dayOfWeek === null) return;
   const cutoff = periodSlot(schedule, now);
   if (cutoff.getTime() > now.getTime()) return; // this period's slot has not passed
+  const staleBefore = new Date(now.getTime() - CLAIM_TTL_MS);
+  const claimToken = randomUUID();
   const won = await prisma.whineSchedule.updateMany({
-    where: { id: schedule.id, OR: [{ lastRunAt: null }, { lastRunAt: { lt: cutoff } }] },
-    data: { lastRunAt: now },
+    where: {
+      id: schedule.id,
+      AND: [
+        // not completed: a successful send for this period is final
+        { OR: [{ completedAt: null }, { completedAt: { lt: cutoff } }] },
+        // no live claim: none, from an earlier period, or a stale one (crashed tick)
+        { OR: [{ lastRunAt: null }, { lastRunAt: { lt: cutoff } }, { lastRunAt: { lt: staleBefore } }] },
+      ],
+    },
+    data: { lastRunAt: now, claimToken },
   });
-  if (won.count === 0) return; // this period was already claimed, or lastRunAt is in the future
+  if (won.count === 0) return; // claimed by a live tick, or the period is already delivered
   try {
     await sendWhine(schedule);
   } catch (err) {
     console.error(`whine schedule ${schedule.id} failed:`, err);
+    return; // stays claimed-but-uncompleted: reclaimable once stale
   }
+  // Completion, guarded by the claim token: only the owning tick may mark the period
+  // delivered (completedAt) and restamp lastRunAt with the completion time.
+  await prisma.whineSchedule.updateMany({
+    where: { id: schedule.id, claimToken },
+    data: { lastRunAt: now, completedAt: now },
+  });
 }
 
 async function sendWhine(schedule: WhineScheduleFields): Promise<void> {
@@ -137,35 +174,41 @@ async function sendWhine(schedule: WhineScheduleFields): Promise<void> {
     columns: MAIL_COLUMNS,
     limit: MAIL_ROW_CAP,
   });
-  const { subject, text } = buildWhineMail({
-    searchId: schedule.savedSearchId,
-    searchName: search.name,
-    total,
-    rows: bugs.map((b) => ({ id: b.id, status: b.status, priority: b.priority, summary: b.summary })),
-  });
-
-  const tos = await sendableRecipientEmails(schedule);
-  if (tos.length === 0) return;
+  const recipients = await sendableRecipients(schedule);
+  if (recipients.length === 0) return;
 
   // Resolved lazily so a per-file transport mock applies even when this module is cached.
   const { getTransport } = await import('../notifications/transport');
   const transport = getTransport();
-  for (const to of tos) await transport.sendMail({ to, subject, text });
+  for (const { email, locale } of recipients) {
+    const { subject, text } = buildWhineMail({
+      searchId: schedule.savedSearchId,
+      searchName: search.name,
+      total,
+      rows: bugs.map((b) => ({ id: b.id, status: b.status, priority: b.priority, summary: b.summary })),
+      locale,
+    });
+    await transport.sendMail({ to: email, subject, text });
+  }
 }
 
 /**
- * The schedule's recipient addresses that can still be mailed: the address's user exists
+ * The schedule's recipients that can still be mailed, each with its stored locale
+ * (User.locale, default 'en') for mail localization: the address's user exists
  * and has not disabled the WHINE email preference. Email matching is case-insensitive
  * (decision 11-12: a deleted user or an opted-out recipient is skipped).
  */
-async function sendableRecipientEmails(schedule: WhineScheduleFields): Promise<string[]> {
+async function sendableRecipients(
+  schedule: WhineScheduleFields,
+): Promise<{ email: string; locale: string }[]> {
   const emails = schedule.recipients.map((r) => r.email);
   const users = await prisma.user.findMany({ where: { email: { in: emails } } });
   const userByEmail = new Map(users.map((u) => [u.email.toLowerCase(), u]));
   const optedOut = await getPreferencesForUsers(users.map((u) => u.id), 'WHINE');
-  return emails.filter((email) => {
+  return emails.flatMap((email) => {
     const user = userByEmail.get(email.toLowerCase());
-    return user !== undefined && !optedOut.has(user.id);
+    if (user === undefined || optedOut.has(user.id)) return [];
+    return [{ email, locale: user.locale ?? 'en' }];
   });
 }
 

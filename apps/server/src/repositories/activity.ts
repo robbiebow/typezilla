@@ -1,5 +1,6 @@
 import type { Prisma } from "../generated/prisma/client";
 import type { prisma } from "../db";
+import { currentActor } from "../middleware/actorContext";
 
 /** Stringifies an activity value; dates use ISO format, null/undefined stay null. */
 function activityValue(value: unknown): string | null {
@@ -7,7 +8,10 @@ function activityValue(value: unknown): string | null {
   return value instanceof Date ? value.toISOString() : String(value);
 }
 
-/** Builds a `BugActivity` row; non-null values are stringified. */
+/**
+ * Builds a `BugActivity` row; non-null values are stringified. Changes made while
+ * impersonating are stamped with the acting admin and labelled on the row.
+ */
 export function activityEntry(
   bugId: number,
   actorEmail: string,
@@ -16,13 +20,15 @@ export function activityEntry(
   newValue: unknown,
   attachId?: number,
 ): Prisma.BugActivityUncheckedCreateInput {
+  const { impersonatedBy } = currentActor() ?? {};
   return {
     bugId,
-    actorEmail,
+    actorEmail: impersonatedBy ?? actorEmail,
     field,
     oldValue: activityValue(oldValue),
     newValue: activityValue(newValue),
     ...(attachId !== undefined && { attachId }),
+    ...(impersonatedBy !== undefined && { impersonatedBy }),
   };
 }
 

@@ -1,12 +1,14 @@
 import { createCustomFieldAction, setCustomFieldActiveAction } from '../../../lib/actions';
 import { apiAuthed, errorMessage, type Page } from '../../../lib/api';
 import type { CustomFieldDef } from '../../../lib/customFields';
+import { getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { ErrorAlert } from '../../ErrorAlert';
 
 interface Named { id: number; name: string }
 
 export default async function CustomFieldsPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
   const error = await firstParam(searchParams, 'error');
   const [fieldsRes, productsRes] = await Promise.all([
     apiAuthed<Page<CustomFieldDef>>('/rest/field/custom?includeInactive=1'),
@@ -17,10 +19,10 @@ export default async function CustomFieldsPage({ searchParams }: { searchParams:
   const productName = (id: number) => products.find((p) => p.id === id)?.name ?? String(id);
   return (
     <>
-      <h1>Custom fields</h1>
+      <h1>{t('admin.customFields.heading')}</h1>
       <table>
         <thead>
-          <tr><th>Name</th><th>Label</th><th>Type</th><th>Scope</th><th>Active</th><th></th></tr>
+          <tr><th>{t('admin.customFields.name')}</th><th>{t('admin.customFields.label')}</th><th>{t('admin.customFields.type')}</th><th>{t('admin.customFields.scope')}</th><th>{t('admin.customFields.active')}</th><th></th></tr>
         </thead>
         <tbody>
           {fieldsRes.body.data.map((f) => (
@@ -28,24 +30,24 @@ export default async function CustomFieldsPage({ searchParams }: { searchParams:
               <td>{f.name}</td>
               <td>{f.label}</td>
               <td>{f.type}</td>
-              <td>{f.productIds.length > 0 ? f.productIds.map(productName).join(', ') : 'All products'}</td>
-              <td>{f.isActive ? 'Yes' : 'No'}</td>
+              <td>{f.productIds.length > 0 ? f.productIds.map(productName).join(', ') : t('admin.customFields.allProducts')}</td>
+              <td>{f.isActive ? t('admin.customFields.yes') : t('admin.customFields.no')}</td>
               <td>
                 <form action={setCustomFieldActiveAction.bind(null, f.id, !f.isActive)}>
-                  <button type="submit">{f.isActive ? 'Deactivate' : 'Activate'}</button>
+                  <button type="submit">{f.isActive ? t('admin.customFields.deactivate') : t('admin.customFields.activate')}</button>
                 </form>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <h2>New custom field</h2>
+      <h2>{t('admin.customFields.newHeading')}</h2>
       <ErrorAlert message={error} />
       <form action={createCustomFieldAction} className="stack">
-        <label>Name <input name="name" required placeholder="cf_example" /></label>
-        <label>Label <input name="label" required /></label>
+        <label>{t('admin.customFields.name')} <input name="name" required placeholder="cf_example" /></label>
+        <label>{t('admin.customFields.label')} <input name="label" required /></label>
         <label>
-          Type
+          {t('admin.customFields.type')}
           <select name="type" defaultValue="TEXT">
             <option value="TEXT">TEXT</option>
             <option value="SELECT">SELECT</option>
@@ -54,17 +56,17 @@ export default async function CustomFieldsPage({ searchParams }: { searchParams:
             <option value="BOOLEAN">BOOLEAN</option>
           </select>
         </label>
-        <label>Options <input name="options" placeholder="comma-separated, for select types" /></label>
+        <label>{t('admin.customFields.options')} <input name="options" placeholder={t('admin.customFields.optionsHint')} /></label>
         <fieldset>
-          <legend>Products (none selected = all products)</legend>
+          <legend>{t('admin.customFields.productsLegend')}</legend>
           {products.map((p) => (
             <label key={p.id}>
               <input type="checkbox" name="productIds" value={p.id} /> {p.name}
             </label>
           ))}
         </fieldset>
-        <label>Required <input type="checkbox" name="isRequired" /></label>
-        <button type="submit">Create field</button>
+        <label>{t('admin.customFields.required')} <input type="checkbox" name="isRequired" /></label>
+        <button type="submit">{t('admin.customFields.create')}</button>
       </form>
     </>
   );
