@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { SORTABLE_COLUMNS } from '@typezilla/shared';
 import { apiAuthed, errorMessage, type Page } from '../../lib/api';
+import { getLocale, getT } from '../../lib/i18n';
 import { firstParam, type SearchParams } from '../../lib/search';
 
 interface BugRow {
@@ -18,6 +19,8 @@ const BUG_SORTS = new Set(SORTABLE_COLUMNS);
 const toInt = (v: string | undefined, fallback: number) => (v && /^\d+$/.test(v) ? Number(v) : fallback);
 
 export default async function BugListPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
+  const locale = await getLocale();
   const q = (await firstParam(searchParams, 'q')) ?? '';
   const limit = Math.max(1, toInt(await firstParam(searchParams, 'limit'), DEFAULT_LIMIT));
   const offset = toInt(await firstParam(searchParams, 'offset'), 0);
@@ -31,7 +34,7 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
   if (sort) query.set('sort', sort);
   if (dir) query.set('dir', dir);
   const res = await apiAuthed<Page<BugRow>>(`/rest/bug?${query}`);
-  if (!res.ok) return <p className="error">{errorMessage(res)}</p>;
+  if (!res.ok) return <p className="error">{errorMessage(res, locale)}</p>;
   const { data: bugs, total } = res.body;
 
   const href = (newOffset: number) => {
@@ -50,14 +53,14 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
 
   return (
     <>
-      <h1>Bugs</h1>
+      <h1>{t('bugs.list.heading')}</h1>
       <form action="/bugs" method="get">
-        <input type="search" name="q" defaultValue={q} placeholder="Quick search" aria-label="Quick search" />
-        <button type="submit">Search</button>
+        <input type="search" name="q" defaultValue={q} placeholder={t('bugs.list.quickSearch')} aria-label={t('bugs.list.quickSearch')} />
+        <button type="submit">{t('bugs.list.search')}</button>
       </form>
       <table>
         <thead>
-          <tr><th>ID</th><th>Summary</th><th>Status</th><th>Priority</th><th>Assignee</th><th><Link href={votesSortHref}>Votes</Link></th></tr>
+          <tr><th>{t('bugs.list.id')}</th><th>{t('bugs.list.summary')}</th><th>{t('bugs.list.status')}</th><th>{t('bugs.list.priority')}</th><th>{t('bugs.list.assignee')}</th><th><Link href={votesSortHref}>{t('bugs.list.votes')}</Link></th></tr>
         </thead>
         <tbody>
           {bugs.map((bug) => (
@@ -73,11 +76,11 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
         </tbody>
       </table>
       <p>
-        {total === 0 ? 'No bugs found.' : `Showing ${offset + 1}-${Math.min(offset + limit, total)} of ${total}`}
+        {total === 0 ? t('bugs.list.empty') : t('bugs.list.showing', { from: offset + 1, to: Math.min(offset + limit, total), total })}
       </p>
       <p>
-        {offset > 0 && <Link href={href(Math.max(0, offset - limit))}>Previous</Link>}{' '}
-        {offset + limit < total && <Link href={href(offset + limit)}>Next</Link>}
+        {offset > 0 && <Link href={href(Math.max(0, offset - limit))}>{t('bugs.list.previous')}</Link>}{' '}
+        {offset + limit < total && <Link href={href(offset + limit)}>{t('bugs.list.next')}</Link>}
       </p>
     </>
   );

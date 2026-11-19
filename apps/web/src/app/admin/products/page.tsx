@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { createProductAction, saveVotePolicyAction } from '../../../lib/actions';
 import { apiAuthed, errorMessage, type Page } from '../../../lib/api';
-import { getT } from '../../../lib/i18n';
+import { getLocale, getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { ErrorAlert } from '../../ErrorAlert';
 
@@ -9,9 +9,10 @@ interface Product { id: number; name: string; votesPerUser: number; votesToConfi
 
 export default async function ProductsPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
+  const locale = await getLocale();
   const error = await firstParam(searchParams, 'error');
   const res = await apiAuthed<Page<Product>>('/rest/product');
-  if (!res.ok) return <p className="error">{errorMessage(res)}</p>;
+  if (!res.ok) return <p className="error">{errorMessage(res, locale)}</p>;
   return (
     <>
       <h1>{t('admin.products.heading')}</h1>

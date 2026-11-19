@@ -1,3 +1,5 @@
+import { cache } from 'react';
+import { t } from '@typezilla/shared';
 import { cookies } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import type { CustomFieldDef } from './customFields';
@@ -67,10 +69,10 @@ export interface CurrentUser {
   impersonatedBy?: string;
 }
 
-export async function currentUser(): Promise<CurrentUser | null> {
+export const currentUser = cache(async (): Promise<CurrentUser | null> => {
   const res = await api<CurrentUser>('/auth/me');
   return res.ok ? res.body : null;
-}
+});
 
 /** Active custom-field definitions that apply to the product (for bug forms). */
 export async function applicableCustomFields(productId: number): Promise<CustomFieldDef[]> {
@@ -78,9 +80,13 @@ export async function applicableCustomFields(productId: number): Promise<CustomF
   return res.ok ? res.body.data : [];
 }
 
-export function errorMessage(res: ApiResult): string {
-  if (res.status === 403) return 'Forbidden';
-  return res.body?.message ?? `Request failed (${res.status})`;
+/**
+ * Display message for a failed API response. Raw server messages pass through
+ * untranslated; the built-in cases resolve through catalog keys.
+ */
+export function errorMessage(res: ApiResult, locale: string = 'en'): string {
+  if (res.status === 403) return t('error.forbidden', undefined, locale);
+  return res.body?.message ?? t('error.requestFailed', { status: res.status }, locale);
 }
 
 /** Parses a numeric route segment, rendering the 404 page when it is not one. */

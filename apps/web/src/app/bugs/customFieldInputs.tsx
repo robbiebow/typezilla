@@ -1,20 +1,24 @@
+import { t, type Locale } from '@typezilla/shared';
 import type { CustomFieldDef } from '../../lib/customFields';
 
 /**
  * One form control per custom-field type, labelled by the field's label so
  * `getByLabel` finds them. Each control is named `cf_*` like the definition.
  * A plain component: usable from the server-rendered edit form and the client
- * bug form alike.
+ * bug form alike. The `locale` selects the translations of the fixed
+ * placeholder strings.
  */
 export function CustomFieldInputs({
   fields,
   values = {},
   enforceRequired = false,
+  locale,
 }: {
   fields: CustomFieldDef[];
   values?: Record<string, unknown>;
   /** Only the create form blocks submission on required fields (no backfill). */
   enforceRequired?: boolean;
+  locale: Locale;
 }) {
   return (
     <>
@@ -32,7 +36,7 @@ export function CustomFieldInputs({
             )}
             {f.type === 'SELECT' && (
               <select name={f.name} defaultValue={current == null ? '' : String(current)}>
-                <option value="">(none)</option>
+                <option value="">{t('customFields.none', undefined, locale)}</option>
                 {f.options
                   .filter((o) => o.isActive)
                   .map((o) => (
@@ -50,7 +54,7 @@ export function CustomFieldInputs({
             {f.type === 'MULTI_SELECT' && (
               <input
                 name={f.name}
-                placeholder="comma-separated"
+                placeholder={t('customFields.commaSeparated', undefined, locale)}
                 defaultValue={Array.isArray(current) ? current.join(', ') : ''}
               />
             )}

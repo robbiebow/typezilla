@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { apiAuthed, errorMessage, type Page } from '../../lib/api';
 import { exportCsvHref } from '../../lib/exportCsv';
+import { getLocale, getT } from '../../lib/i18n';
 import { firstParam, type SearchParams } from '../../lib/search';
 
 interface BugRow { id: number; summary: string }
@@ -11,30 +12,32 @@ interface BugRow { id: number; summary: string }
  * `chart` takes built-in field names and `cf_*` custom-field names alike.
  */
 export default async function SearchPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
+  const locale = await getLocale();
   const chartField = await firstParam(searchParams, 'chart');
   const operator = (await firstParam(searchParams, 'operator')) ?? 'equals';
   const value = (await firstParam(searchParams, 'value')) ?? '';
-  if (!chartField) return <p className="error">Missing chart field</p>;
+  if (!chartField) return <p className="error">{t('search.missingChartField')}</p>;
 
   const chart = JSON.stringify([[{ field: chartField, operator, value }]]);
   const res = await apiAuthed<Page<BugRow>>(`/rest/bug?columns=id,summary&chart=${encodeURIComponent(chart)}`);
-  if (!res.ok) return <p className="error">{errorMessage(res)}</p>;
+  if (!res.ok) return <p className="error">{errorMessage(res, locale)}</p>;
   const { data: bugs, total } = res.body;
   return (
     <>
-      <h1>Search</h1>
+      <h1>{t('search.heading')}</h1>
       <p>
         {chartField} {operator} {value}
       </p>
       <p>
-        <a href={exportCsvHref({ chart })}>Export CSV</a>
+        <a href={exportCsvHref({ chart })}>{t('search.exportCsv')}</a>
       </p>
       {total === 0 ? (
-        <p>No bugs found.</p>
+        <p>{t('search.noBugs')}</p>
       ) : (
         <table>
           <thead>
-            <tr><th>ID</th><th>Summary</th></tr>
+            <tr><th>{t('search.colId')}</th><th>{t('search.colSummary')}</th></tr>
           </thead>
           <tbody>
             {bugs.map((bug) => (

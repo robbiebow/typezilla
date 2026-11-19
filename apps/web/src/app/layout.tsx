@@ -1,49 +1,50 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { logoutAction, stopImpersonatingAction } from '../lib/actions';
+import { logoutAction } from '../lib/actions';
 import { currentUser } from '../lib/api';
+import { getLocale, getT } from '../lib/i18n';
+import { ImpersonationBanner } from './ImpersonationBanner';
 import './globals.css';
 
 export const metadata = { title: 'Bugzilla' };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const user = await currentUser();
+  const [locale, t] = await Promise.all([getLocale(), getT()]);
   return (
-    <html lang="en">
+    <html lang={locale}>
       <body>
         <nav className="nav">
-          <Link href="/bugs">Bugs</Link>
+          <Link href="/bugs">{t('nav.bugs')}</Link>
           {user ? (
             <>
-              <Link href="/bugs/new">New bug</Link>
-              <Link href="/profile">Profile</Link>
-              <Link href="/saved-searches">Saved searches</Link>
-              <Link href="/admin/products">Products</Link>
-              <Link href="/admin/flag-types">Flag types</Link>
-              <Link href="/admin/keywords">Keywords</Link>
-              <Link href="/admin/custom-fields">Custom fields</Link>
-              <Link href="/admin/users">Users</Link>
+              <Link href="/bugs/new">{t('nav.newBug')}</Link>
+              <Link href="/profile">{t('nav.profile')}</Link>
+              <Link href="/saved-searches">{t('nav.savedSearches')}</Link>
+              <Link href="/admin/products">{t('admin.products.heading')}</Link>
+              <Link href="/admin/flag-types">{t('admin.flagTypes.heading')}</Link>
+              <Link href="/admin/keywords">{t('admin.keywords.heading')}</Link>
+              <Link href="/admin/custom-fields">{t('admin.customFields.heading')}</Link>
+              <Link href="/admin/users">{t('admin.users.heading')}</Link>
               <span className="spacer" />
               <span>{user.email}</span>
               <form action={logoutAction}>
-                <button type="submit">Log out</button>
+                <button type="submit">{t('nav.logout')}</button>
               </form>
             </>
           ) : (
             <>
               <span className="spacer" />
-              <Link href="/login">Log in</Link>
-              <Link href="/register">Register</Link>
+              <Link href="/login">{t('nav.login')}</Link>
+              <Link href="/register">{t('nav.register')}</Link>
             </>
           )}
         </nav>
         {user?.impersonatedBy ? (
-          <div role="status" className="impersonation-banner">
-            Impersonating {user.email}{' '}
-            <form action={stopImpersonatingAction}>
-              <button type="submit">Stop impersonating</button>
-            </form>
-          </div>
+          <ImpersonationBanner
+            message={t('impersonation.banner', { email: user.email })}
+            stopLabel={t('impersonation.stop')}
+          />
         ) : null}
         <main>{children}</main>
       </body>

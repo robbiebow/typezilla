@@ -1,4 +1,5 @@
 import { apiAuthed, errorMessage, type Page } from '../../lib/api';
+import { getLocale, getT } from '../../lib/i18n';
 import { barWidth } from '../../lib/reportBars';
 import { firstParam, type SearchParams } from '../../lib/search';
 
@@ -27,6 +28,8 @@ interface Report { groupBy: string; total: number; capped: boolean; groups: Repo
 interface SavedSearch { id: number; name: string }
 
 export default async function ReportsPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
+  const locale = await getLocale();
   const groupBy = (await firstParam(searchParams, 'groupBy')) ?? 'status';
   const savedSearchId = await firstParam(searchParams, 'savedSearchId');
   const quicksearch = await firstParam(searchParams, 'quicksearch');
@@ -51,16 +54,16 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
   if (source) {
     const res = await apiAuthed<Report>(`/rest/report?groupBy=${encodeURIComponent(groupBy)}&${source}`);
     if (res.ok) report = res.body;
-    else error = errorMessage(res);
+    else error = errorMessage(res, locale);
   }
   const max = report ? Math.max(0, ...report.groups.map((g) => g.count)) : 0;
 
   return (
     <>
-      <h1>Reports</h1>
+      <h1>{t('reports.heading')}</h1>
       <form className="stack" method="get">
         <label>
-          Group by{' '}
+          {t('reports.groupBy')}{' '}
           <select name="groupBy" defaultValue={groupBy}>
             {GROUP_BY_FIELDS.map((f) => (
               <option key={f} value={f}>{f}</option>
@@ -68,17 +71,17 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
           </select>
         </label>
         <label>
-          Saved search{' '}
+          {t('reports.savedSearch')}{' '}
           <select name="savedSearchId" defaultValue={savedSearchId ?? ''}>
-            <option value="">(none)</option>
+            <option value="">{t('reports.none')}</option>
             {searches.map((s) => (
               <option key={s.id} value={s.id}>{s.name}</option>
             ))}
           </select>
         </label>
         <label>
-          Quick search{' '}
-          <input name="quicksearch" defaultValue={quicksearch ?? ''} placeholder="search term" />
+          {t('reports.quickSearch')}{' '}
+          <input name="quicksearch" defaultValue={quicksearch ?? ''} placeholder={t('reports.queryHint')} />
         </label>
         {chartField ? (
           <>
@@ -87,21 +90,21 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
             <input type="hidden" name="value" value={value} />
           </>
         ) : null}
-        <button type="submit">Run report</button>
+        <button type="submit">{t('reports.run')}</button>
       </form>
       {error ? <p className="error">{error}</p> : null}
       {report ? (
         report.groups.length === 0 ? (
-          <p>No bugs found.</p>
+          <p>{t('reports.noBugs')}</p>
         ) : (
           <table>
             <thead>
-              <tr><th>Value</th><th>Count</th><th /></tr>
+              <tr><th>{t('reports.colValue')}</th><th>{t('reports.colCount')}</th><th /></tr>
             </thead>
             <tbody>
               {report.groups.map((g) => (
                 <tr key={g.value || '(none)'}>
-                  <td>{g.value || '(none)'}</td>
+                  <td>{g.value || t('reports.none')}</td>
                   <td>{g.count}</td>
                   <td>
                     <div style={{ width: barWidth(g.count, max), background: '#888', height: '1em' }} />
@@ -112,7 +115,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
           </table>
         )
       ) : null}
-      {report?.capped ? <p>Showing the first 10,000 matching bugs.</p> : null}
+      {report?.capped ? <p>{t('reports.capped')}</p> : null}
     </>
   );
 }

@@ -2,8 +2,11 @@ import { NOTIFICATION_EVENTS } from '@typezilla/shared';
 import { redirect } from 'next/navigation';
 import { removeWatchAction, savePreferenceAction } from '../../lib/actions';
 import { apiAuthed, currentUser } from '../../lib/api';
+import { getLocale, getT } from '../../lib/i18n';
 
 export default async function ProfilePage() {
+  const t = await getT();
+  const locale = await getLocale();
   const user = await currentUser();
   if (!user) redirect('/login');
   const [prefsRes, watchRes] = await Promise.all([
@@ -14,13 +17,13 @@ export default async function ProfilePage() {
   const watching = watchRes.body?.data ?? [];
   return (
     <>
-      <h1>Profile</h1>
-      <h2>Account</h2>
+      <h1>{t('profile.heading')}</h1>
+      <h2>{t('profile.accountHeading')}</h2>
       <p>{user!.email}</p>
 
-      <h2>Notification preferences</h2>
+      <h2>{t('profile.preferencesHeading')}</h2>
       <table>
-        <thead><tr><th>Event</th><th>Enabled</th></tr></thead>
+        <thead><tr><th>{t('profile.colEvent')}</th><th>{t('profile.colEnabled')}</th></tr></thead>
         <tbody>
           {NOTIFICATION_EVENTS.map((event) => {
             const enabled = prefs[event] ?? true;
@@ -29,7 +32,7 @@ export default async function ProfilePage() {
                 <td>{event}</td>
                 <td>
                   <form action={savePreferenceAction.bind(null, event, !enabled)}>
-                    <button type="submit">{enabled ? 'Disable' : 'Enable'}</button>
+                    <button type="submit">{enabled ? t('profile.disable') : t('profile.enable')}</button>
                   </form>
                 </td>
               </tr>
@@ -38,16 +41,16 @@ export default async function ProfilePage() {
         </tbody>
       </table>
 
-      <h2>Watching</h2>
+      <h2>{t('profile.watchingHeading')}</h2>
       {watching.length === 0 ? (
-        <p>Not watching anyone.</p>
+        <p>{t('profile.notWatching')}</p>
       ) : (
         <ul>
           {watching.map((id) => (
             <li key={id}>
-              User #{id}
+              {t('profile.userNumber', { id })}
               <form style={{ display: 'inline' }} action={removeWatchAction.bind(null, id)}>
-                <button type="submit">Unwatch</button>
+                <button type="submit">{t('profile.unwatch')}</button>
               </form>
             </li>
           ))}

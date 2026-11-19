@@ -12,7 +12,7 @@ import {
 } from '../../../lib/actions';
 import { apiAuthed, applicableCustomFields, currentUser, errorMessage, type Page } from '../../../lib/api';
 import { customFieldDisplay } from '../../../lib/customFields';
-import { getT } from '../../../lib/i18n';
+import { getLocale, getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { CustomFieldInputs } from '../customFieldInputs';
 import { VoteControls } from './VoteControls';
@@ -60,10 +60,11 @@ export default async function BugPage({
   searchParams: SearchParams;
 }) {
   const t = await getT();
+  const locale = await getLocale();
   const { id: idOrAlias } = await params;
   const bugRes = await apiAuthed<Bug>(`/rest/bug/${encodeURIComponent(idOrAlias)}`);
   if (bugRes.status === 404) notFound();
-  if (!bugRes.ok) return <p className="error">{errorMessage(bugRes)}</p>;
+  if (!bugRes.ok) return <p className="error">{errorMessage(bugRes, locale)}</p>;
   const bug = bugRes.body;
   const id = bug.id;
   const [comments, attachments, flags, depsRes, ccRes, historyRes, productsRes, customFieldDefs] = await Promise.all([
@@ -121,6 +122,7 @@ export default async function BugPage({
         productId={bug.productId}
         myVote={myVote}
         initialVotesPerUser={product ? product.votesPerUser : null}
+        locale={locale}
       />
 
       <h3>{t('bug.editHeading')}</h3>
@@ -136,7 +138,7 @@ export default async function BugPage({
             {milestones.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
         </label>
-        <CustomFieldInputs fields={customFieldDefs} values={bug.customFields} />
+        <CustomFieldInputs fields={customFieldDefs} values={bug.customFields} locale={locale} />
         <button type="submit">{t('bug.saveChanges')}</button>
       </form>
 

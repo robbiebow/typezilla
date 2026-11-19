@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { t, type Locale } from '@typezilla/shared';
 import { removeVoteAction, saveVoteAction } from '../../../lib/actions';
 
 /**
@@ -28,21 +29,23 @@ function productPolicy(productId: number): Promise<number | null> {
  * product's vote policy is known and enabled. `initialVotesPerUser` is the
  * server-rendered policy; the mount-time product-list lookup revalidates it,
  * so a product list that fails to load (or no longer contains this bug's
- * product) degrades to "Voting is unavailable for this product." instead of
- * defaulting to the cast form. `myVote` is the viewer's count from the bug
- * detail response. Removal is idempotent server-side, so it stays offered for
- * existing votes in every state.
+ * product) degrades to the voting-unavailable message instead of defaulting
+ * to the cast form. `myVote` is the viewer's count from the bug detail
+ * response. Removal is idempotent server-side, so it stays offered for
+ * existing votes in every state. `locale` selects the translations.
  */
 export function VoteControls({
   bugId,
   productId,
   myVote,
   initialVotesPerUser,
+  locale,
 }: {
   bugId: number;
   productId: number;
   myVote: number;
   initialVotesPerUser: number | null;
+  locale: Locale;
 }) {
   const [votesPerUser, setVotesPerUser] = useState<number | null>(initialVotesPerUser);
 
@@ -58,14 +61,14 @@ export function VoteControls({
 
   const remove = (
     <form action={removeVoteAction.bind(null, bugId)} className="stack">
-      <button type="submit">Remove my vote</button>
+      <button type="submit">{t('vote.removeMyVote', undefined, locale)}</button>
     </form>
   );
 
   if (votesPerUser === null) {
     return (
       <>
-        <p>Voting is unavailable for this product.</p>
+        <p>{t('vote.unavailable', undefined, locale)}</p>
         {myVote > 0 && remove}
       </>
     );
@@ -73,7 +76,7 @@ export function VoteControls({
   if (votesPerUser === 0) {
     return (
       <>
-        <p>Voting is disabled for this product.</p>
+        <p>{t('vote.disabled', undefined, locale)}</p>
         {myVote > 0 && remove}
       </>
     );
@@ -81,8 +84,8 @@ export function VoteControls({
   return (
     <>
       <form action={saveVoteAction.bind(null, bugId)} className="stack">
-        <label>Vote count <input name="count" type="number" min="1" defaultValue={myVote || ''} /></label>
-        <button type="submit">Save vote</button>
+        <label>{t('vote.count', undefined, locale)} <input name="count" type="number" min="1" defaultValue={myVote || ''} /></label>
+        <button type="submit">{t('vote.save', undefined, locale)}</button>
       </form>
       {remove}
     </>
