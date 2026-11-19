@@ -52,12 +52,20 @@ function fromAcceptLanguage(header: string | null | undefined): Locale {
 }
 
 /**
- * Server helper: resolves the locale from the session `User.locale`, then the
- * request's `Accept-Language` header, and returns a translator bound to it.
+ * Server helper: resolves the request locale — the session `User.locale`, then
+ * the request's `Accept-Language` header, then `'en'`.
  */
-export async function getT(): Promise<Translate> {
+export async function getLocale(): Promise<Locale> {
   const user: { locale?: unknown } | null = await currentUser();
   const acceptLanguage = (await headers()).get('accept-language');
-  const locale = resolveLocale({ user, acceptLanguage });
+  return resolveLocale({ user, acceptLanguage });
+}
+
+/**
+ * Server helper: returns a translator bound to the request locale resolved by
+ * `getLocale()`.
+ */
+export async function getT(): Promise<Translate> {
+  const locale = await getLocale();
   return (key: string, params?: TranslateParams) => translate(key, params, locale);
 }

@@ -14,6 +14,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { api, apiAuthed, applicableCustomFields, currentUser, errorMessage, SESSION_COOKIE } from './api';
 import { customFieldsFromForm } from './customFields';
+import { getLocale } from './i18n';
 import { whineFromForm } from './whines';
 
 const field = (form: FormData, name: string) => String(form.get(name) ?? '');
@@ -40,10 +41,13 @@ async function adoptSessionCookie(res: { headers: Headers }): Promise<string | u
 
 export async function loginAction(form: FormData) {
   const input = loginSchema.safeParse({ email: field(form, 'email'), password: field(form, 'password') });
-  if (!input.success) fail('/login', 'Enter a valid email and password');
+  if (!input.success) fail('/login', 'error.invalidCredentials');
   const res = await api('/auth/login', { method: 'POST', json: input.data });
-  if (!res.ok) fail('/login', errorMessage(res));
-  if (!(await adoptSessionCookie(res))) fail('/login', 'Login failed');
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail('/login', errorMessage(res, locale));
+  }
+  if (!(await adoptSessionCookie(res))) fail('/login', 'error.loginFailed');
   redirect('/bugs');
 }
 
@@ -57,7 +61,10 @@ export async function logoutAction() {
 export async function impersonateAction(form: FormData) {
   const email = field(form, 'email');
   const res = await api('/auth/impersonate', { method: 'POST', json: { email } });
-  if (!res.ok) fail('/admin/users', errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail('/admin/users', errorMessage(res, locale));
+  }
   await adoptSessionCookie(res);
   redirect('/admin/users');
 }
@@ -72,9 +79,12 @@ export async function stopImpersonatingAction() {
 
 export async function registerAction(form: FormData) {
   const input = registerSchema.safeParse({ email: field(form, 'email'), password: field(form, 'password') });
-  if (!input.success) fail('/register', 'Enter a valid email and a password of at least 8 characters');
+  if (!input.success) fail('/register', 'error.invalidRegistration');
   const res = await api('/auth/register', { method: 'POST', json: input.data });
-  if (!res.ok) fail('/register', errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail('/register', errorMessage(res, locale));
+  }
   redirect('/register?sent=1');
 }
 
@@ -93,25 +103,34 @@ export async function createBugAction(form: FormData) {
     keywords: field(form, 'keywords').split(',').map((k) => k.trim()).filter(Boolean),
     customFields: customFieldsFromForm(form, await applicableCustomFields(productId)),
   });
-  if (!input.success) fail('/bugs/new', 'Fill in product, component, version and summary');
+  if (!input.success) fail('/bugs/new', 'error.incompleteBug');
   const res = await apiAuthed('/rest/bug', { method: 'POST', json: input.data });
-  if (!res.ok) fail('/bugs/new', errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail('/bugs/new', errorMessage(res, locale));
+  }
   redirect(`/bugs/${res.body.id}`);
 }
 
 export async function addCommentAction(bugId: number, form: FormData) {
   const text = field(form, 'text').trim();
-  if (!text) fail(`/bugs/${bugId}`, 'Comment cannot be empty');
+  if (!text) fail(`/bugs/${bugId}`, 'error.commentEmpty');
   const res = await apiAuthed(`/rest/bug/${bugId}/comment`, { method: 'POST', json: { text } });
-  if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail(`/bugs/${bugId}`, errorMessage(res, locale));
+  }
   redirect(`/bugs/${bugId}`);
 }
 
 export async function createProductAction(form: FormData) {
   const input = createProductSchema.safeParse({ name: field(form, 'name').trim() });
-  if (!input.success) fail('/admin/products', 'Name is required');
+  if (!input.success) fail('/admin/products', 'error.nameRequired');
   const res = await apiAuthed('/rest/product', { method: 'POST', json: input.data });
-  if (!res.ok) fail('/admin/products', errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail('/admin/products', errorMessage(res, locale));
+  }
   redirect('/admin/products');
 }
 
@@ -129,20 +148,26 @@ export async function saveGroupControlAction(productId: number, groupId: number,
     canConfirm: form.get('canConfirm') === 'on',
     editBugs: form.get('editBugs') === 'on',
   });
-  if (!input.success) fail(path, 'Invalid group control');
+  if (!input.success) fail(path, 'error.invalidGroupControl');
   const res = await apiAuthed(`/rest/product/${productId}/group/${groupId}`, {
     method: 'PUT',
     json: input.data,
   });
-  if (!res.ok) fail(path, errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail(path, errorMessage(res, locale));
+  }
   redirect(path);
 }
 
 export async function addDependencyAction(bugId: number, form: FormData) {
   const blockerId = Number(field(form, 'blockerId'));
-  if (!blockerId || isNaN(blockerId)) fail(`/bugs/${bugId}`, 'Enter a valid bug ID');
+  if (!blockerId || isNaN(blockerId)) fail(`/bugs/${bugId}`, 'error.invalidBugId');
   const res = await apiAuthed(`/rest/bug/${bugId}/dependency`, { method: 'POST', json: { blockerId } });
-  if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail(`/bugs/${bugId}`, errorMessage(res, locale));
+  }
   redirect(`/bugs/${bugId}`);
 }
 
@@ -153,9 +178,12 @@ export async function removeDependencyAction(bugId: number, blockerId: number) {
 
 export async function addCcAction(bugId: number, form: FormData) {
   const email = field(form, 'email');
-  if (!email) fail(`/bugs/${bugId}`, 'Enter an email address');
+  if (!email) fail(`/bugs/${bugId}`, 'error.emailRequired');
   const res = await apiAuthed(`/rest/bug/${bugId}/cc`, { method: 'POST', json: { email } });
-  if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail(`/bugs/${bugId}`, errorMessage(res, locale));
+  }
   redirect(`/bugs/${bugId}`);
 }
 
@@ -178,55 +206,76 @@ export async function createSavedSearchAction(form: FormData) {
   const name = field(form, 'name');
   const q = field(form, 'q');
   const isShared = form.get('isShared') === '1';
-  if (!name) fail('/saved-searches', 'Name is required');
+  if (!name) fail('/saved-searches', 'error.nameRequired');
   // Each quicksearch clause becomes its own AND-ed group.
   const chart = parseQuickSearch(q).map(({ field, value }) => [{ field, operator: 'contains', value }]);
   const res = await apiAuthed('/rest/saved-search', { method: 'POST', json: { name, chart, isShared } });
-  if (!res.ok) fail('/saved-searches', errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail('/saved-searches', errorMessage(res, locale));
+  }
   redirect('/saved-searches');
 }
 
 export async function deleteSavedSearchAction(id: number) {
   const res = await apiAuthed(`/rest/saved-search/${id}`, { method: 'DELETE' });
-  if (!res.ok && res.status !== 403 && res.status !== 404) fail('/saved-searches', errorMessage(res));
+  if (!res.ok && res.status !== 403 && res.status !== 404) {
+    const locale = await getLocale();
+    fail('/saved-searches', errorMessage(res, locale));
+  }
   redirect('/saved-searches');
 }
 
 export async function createWhineAction(form: FormData) {
   const res = await apiAuthed('/rest/whine', { method: 'POST', json: whineFromForm(form) });
-  if (!res.ok) fail('/whines', errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail('/whines', errorMessage(res, locale));
+  }
   redirect('/whines');
 }
 
 export async function deleteWhineAction(id: number) {
   const res = await apiAuthed(`/rest/whine/${id}`, { method: 'DELETE' });
-  if (!res.ok && res.status !== 403 && res.status !== 404) fail('/whines', errorMessage(res));
+  if (!res.ok && res.status !== 403 && res.status !== 404) {
+    const locale = await getLocale();
+    fail('/whines', errorMessage(res, locale));
+  }
   redirect('/whines');
 }
 
 export async function editCommentAction(bugId: number, commentId: number, form: FormData) {
   const text = field(form, 'text');
-  if (!text) fail(`/bugs/${bugId}`, 'Comment text cannot be empty');
+  if (!text) fail(`/bugs/${bugId}`, 'error.commentTextEmpty');
   const res = await apiAuthed(`/rest/bug/${bugId}/comment/${commentId}`, {
     method: 'PUT',
     json: { text },
   });
-  if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail(`/bugs/${bugId}`, errorMessage(res, locale));
+  }
   redirect(`/bugs/${bugId}`);
 }
 
 export async function createFlagTypeAction(form: FormData) {
   const name = field(form, 'name');
   const description = field(form, 'description');
-  if (!name) fail('/admin/flag-types', 'Name is required');
+  if (!name) fail('/admin/flag-types', 'error.nameRequired');
   const res = await apiAuthed('/rest/flag-type', { method: 'POST', json: { name, description } });
-  if (!res.ok) fail('/admin/flag-types', errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail('/admin/flag-types', errorMessage(res, locale));
+  }
   redirect('/admin/flag-types');
 }
 
 export async function toggleObsoleteAction(bugId: number, attachmentId: number, isObsolete: boolean) {
   const res = await apiAuthed(`/rest/attachment/${attachmentId}`, { method: 'PUT', json: { isObsolete } });
-  if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail(`/bugs/${bugId}`, errorMessage(res, locale));
+  }
   redirect(`/bugs/${bugId}`);
 }
 
@@ -240,15 +289,21 @@ export async function updateBugAction(bugId: number, productId: number, form: Fo
     customFields: customFieldsFromForm(form, await applicableCustomFields(productId), { mode: 'update' }),
   };
   const res = await apiAuthed(`/rest/bug/${bugId}`, { method: 'PUT', json });
-  if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail(`/bugs/${bugId}`, errorMessage(res, locale));
+  }
   redirect(`/bugs/${bugId}`);
 }
 
 export async function createKeywordAction(form: FormData) {
   const name = field(form, 'name').trim();
-  if (!name) fail('/admin/keywords', 'Name is required');
+  if (!name) fail('/admin/keywords', 'error.nameRequired');
   const res = await apiAuthed('/rest/keyword', { method: 'POST', json: { name } });
-  if (!res.ok) fail('/admin/keywords', errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail('/admin/keywords', errorMessage(res, locale));
+  }
   redirect('/admin/keywords');
 }
 
@@ -256,7 +311,7 @@ export async function createCustomFieldAction(form: FormData) {
   const name = field(form, 'name').trim();
   const label = field(form, 'label').trim();
   const type = field(form, 'type');
-  if (!name || !label) fail('/admin/custom-fields', 'Name and label are required');
+  if (!name || !label) fail('/admin/custom-fields', 'error.nameAndLabelRequired');
   const productIds = form
     .getAll('productIds')
     .map((v) => Number(v))
@@ -276,23 +331,32 @@ export async function createCustomFieldAction(form: FormData) {
       .map((value) => ({ value }));
   }
   const res = await apiAuthed('/rest/field/custom', { method: 'POST', json });
-  if (!res.ok) fail('/admin/custom-fields', errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail('/admin/custom-fields', errorMessage(res, locale));
+  }
   redirect('/admin/custom-fields');
 }
 
 /** Sets the caller's vote count on a bug (M5); budget errors surface the server message. */
 export async function saveVoteAction(bugId: number, form: FormData) {
   const input = castVoteSchema.safeParse({ count: numberField(form, 'count') });
-  if (!input.success) fail(`/bugs/${bugId}`, 'Enter a positive whole number of votes');
+  if (!input.success) fail(`/bugs/${bugId}`, 'error.invalidVoteCount');
   const res = await apiAuthed(`/rest/bug/${bugId}/vote`, { method: 'POST', json: input.data });
-  if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail(`/bugs/${bugId}`, errorMessage(res, locale));
+  }
   redirect(`/bugs/${bugId}`);
 }
 
 /** Idempotently removes the caller's own vote (M5). */
 export async function removeVoteAction(bugId: number) {
   const res = await apiAuthed(`/rest/bug/${bugId}/vote`, { method: 'DELETE' });
-  if (!res.ok) fail(`/bugs/${bugId}`, errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail(`/bugs/${bugId}`, errorMessage(res, locale));
+  }
   redirect(`/bugs/${bugId}`);
 }
 
@@ -302,14 +366,20 @@ export async function saveVotePolicyAction(productId: number, form: FormData) {
     votesPerUser: numberField(form, 'votesPerUser'),
     votesToConfirm: numberField(form, 'votesToConfirm'),
   });
-  if (!input.success) fail('/admin/products', 'Vote counts must be non-negative integers');
+  if (!input.success) fail('/admin/products', 'error.invalidVoteCounts');
   const res = await apiAuthed(`/rest/product/${productId}`, { method: 'PUT', json: input.data });
-  if (!res.ok) fail('/admin/products', errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail('/admin/products', errorMessage(res, locale));
+  }
   redirect('/admin/products');
 }
 
 export async function setCustomFieldActiveAction(id: number, isActive: boolean) {
   const res = await apiAuthed(`/rest/field/custom/${id}`, { method: 'PUT', json: { isActive } });
-  if (!res.ok) fail('/admin/custom-fields', errorMessage(res));
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail('/admin/custom-fields', errorMessage(res, locale));
+  }
   redirect('/admin/custom-fields');
 }

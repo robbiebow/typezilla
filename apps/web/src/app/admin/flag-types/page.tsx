@@ -1,6 +1,6 @@
 import { createFlagTypeAction } from '../../../lib/actions';
 import { apiAuthed, errorMessage, type Page } from '../../../lib/api';
-import { getT } from '../../../lib/i18n';
+import { getLocale, getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { ErrorAlert } from '../../ErrorAlert';
 
@@ -8,9 +8,10 @@ interface FlagType { id: number; name: string; description: string; isActive: bo
 
 export default async function FlagTypesPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
+  const locale = await getLocale();
   const error = await firstParam(searchParams, 'error');
   const res = await apiAuthed<Page<FlagType>>('/rest/flag-type');
-  if (!res.ok) return <p className="error">{errorMessage(res)}</p>;
+  if (!res.ok) return <p className="error">{errorMessage(res, locale)}</p>;
   return (
     <>
       <h1>{t('admin.flagTypes.heading')}</h1>

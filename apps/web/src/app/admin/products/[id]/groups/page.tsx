@@ -2,7 +2,7 @@ import { GROUP_CONTROLS } from '@typezilla/shared';
 import { notFound } from 'next/navigation';
 import { saveGroupControlAction } from '../../../../../lib/actions';
 import { apiAuthed, numericIdOrNotFound, errorMessage, type Page } from '../../../../../lib/api';
-import { getT } from '../../../../../lib/i18n';
+import { getLocale, getT } from '../../../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../../../lib/search';
 import { ErrorAlert } from '../../../../ErrorAlert';
 
@@ -32,12 +32,13 @@ export default async function GroupControlsPage({
   searchParams: SearchParams;
 }) {
   const t = await getT();
+  const locale = await getLocale();
   const { id } = await params;
   const productId = numericIdOrNotFound(id);
   const error = await firstParam(searchParams, 'error');
   const res = await apiAuthed<Page<GroupControl>>(`/rest/product/${productId}/group`);
   if (res.status === 404) notFound();
-  if (!res.ok) return <p className="error">{errorMessage(res)}</p>;
+  if (!res.ok) return <p className="error">{errorMessage(res, locale)}</p>;
   return (
     <>
       <h1>{t('admin.groupControls.heading', { id })}</h1>

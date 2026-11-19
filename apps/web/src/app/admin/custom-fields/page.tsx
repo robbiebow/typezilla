@@ -1,7 +1,7 @@
 import { createCustomFieldAction, setCustomFieldActiveAction } from '../../../lib/actions';
 import { apiAuthed, errorMessage, type Page } from '../../../lib/api';
 import type { CustomFieldDef } from '../../../lib/customFields';
-import { getT } from '../../../lib/i18n';
+import { getLocale, getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { ErrorAlert } from '../../ErrorAlert';
 
@@ -9,12 +9,13 @@ interface Named { id: number; name: string }
 
 export default async function CustomFieldsPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
+  const locale = await getLocale();
   const error = await firstParam(searchParams, 'error');
   const [fieldsRes, productsRes] = await Promise.all([
     apiAuthed<Page<CustomFieldDef>>('/rest/field/custom?includeInactive=1'),
     apiAuthed<Page<Named>>('/rest/product'),
   ]);
-  if (!fieldsRes.ok) return <p className="error">{errorMessage(fieldsRes)}</p>;
+  if (!fieldsRes.ok) return <p className="error">{errorMessage(fieldsRes, locale)}</p>;
   const products = productsRes.ok ? productsRes.body.data : [];
   const productName = (id: number) => products.find((p) => p.id === id)?.name ?? String(id);
   return (

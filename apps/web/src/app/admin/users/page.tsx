@@ -1,5 +1,6 @@
 import { impersonateAction } from '../../../lib/actions';
 import { apiAuthed, errorMessage } from '../../../lib/api';
+import { getLocale, getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { ErrorAlert } from '../../ErrorAlert';
 
@@ -10,19 +11,21 @@ interface AdminUser {
 
 /** Admin user management: the user list and the impersonation target picker. */
 export default async function AdminUsersPage({ searchParams }: { searchParams: SearchParams }) {
+  const t = await getT();
+  const locale = await getLocale();
   const error = await firstParam(searchParams, 'error');
   const res = await apiAuthed<AdminUser[]>('/admin/users');
-  if (!res.ok) return <p className="error">{errorMessage(res)}</p>;
+  if (!res.ok) return <p className="error">{errorMessage(res, locale)}</p>;
   return (
     <>
-      <h1>Users</h1>
+      <h1>{t('admin.users.heading')}</h1>
       <ErrorAlert message={error} />
       <table>
         <thead>
           <tr>
-            <th>ID</th>
-            <th>Email</th>
-            <th>Actions</th>
+            <th>{t('admin.users.id')}</th>
+            <th>{t('admin.users.email')}</th>
+            <th>{t('admin.users.actions')}</th>
           </tr>
         </thead>
         <tbody>
@@ -33,7 +36,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
               <td>
                 <form action={impersonateAction}>
                   <input type="hidden" name="email" value={u.email} />
-                  <button type="submit">Impersonate</button>
+                  <button type="submit">{t('admin.users.impersonate')}</button>
                 </form>
               </td>
             </tr>

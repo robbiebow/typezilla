@@ -1,6 +1,6 @@
 import { createKeywordAction } from '../../../lib/actions';
 import { apiAuthed, errorMessage, type Page } from '../../../lib/api';
-import { getT } from '../../../lib/i18n';
+import { getLocale, getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { ErrorAlert } from '../../ErrorAlert';
 
@@ -8,9 +8,10 @@ interface Keyword { id: number; name: string }
 
 export default async function KeywordsPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
+  const locale = await getLocale();
   const error = await firstParam(searchParams, 'error');
   const res = await apiAuthed<Page<Keyword>>('/rest/keyword');
-  if (!res.ok) return <p className="error">{errorMessage(res)}</p>;
+  if (!res.ok) return <p className="error">{errorMessage(res, locale)}</p>;
   return (
     <>
       <h1>{t('admin.keywords.heading')}</h1>
