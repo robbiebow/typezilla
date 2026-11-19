@@ -194,6 +194,7 @@ export const flagTypeSchema = z.object({
 export const userSchema = z.object({
   id: z.number().int(),
   email: z.string(),
+  locale: z.string(),
   isActive: z.boolean(),
   createdAt: isoDate,
 });

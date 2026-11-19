@@ -135,6 +135,7 @@
       "createdAt": "2020-06-17T12:35:00.000Z",
       "field": "attachment.isobsolete",
       "id": 7,
+      "impersonatedBy": null,
       "newValue": "1",
       "oldValue": "0"
     },
@@ -145,6 +146,7 @@
       "createdAt": "2020-06-15T12:41:00.000Z",
       "field": "flag:blocking",
       "id": 2,
+      "impersonatedBy": null,
       "newValue": "+",
       "oldValue": null
     },
@@ -155,6 +157,7 @@
       "createdAt": "2020-06-15T12:42:00.000Z",
       "field": "cf_foo",
       "id": 3,
+      "impersonatedBy": null,
       "newValue": "bar",
       "oldValue": null
     },
@@ -165,6 +168,7 @@
       "createdAt": "2020-06-15T12:43:00.000Z",
       "field": "cf_team",
       "id": 4,
+      "impersonatedBy": null,
       "newValue": "B",
       "oldValue": "A"
     },
@@ -175,6 +179,7 @@
       "createdAt": "2020-06-17T12:05:00.000Z",
       "field": "assigneeEmail",
       "id": 5,
+      "impersonatedBy": null,
       "newValue": "bob@example.com",
       "oldValue": "alice@example.com"
     },
@@ -185,6 +190,7 @@
       "createdAt": "2020-06-17T12:06:00.000Z",
       "field": "cc",
       "id": 6,
+      "impersonatedBy": null,
       "newValue": "dave@example.com",
       "oldValue": null
     },
@@ -195,6 +201,7 @@
       "createdAt": "2020-06-15T12:05:00.000Z",
       "field": "status",
       "id": 1,
+      "impersonatedBy": null,
       "newValue": "NEW",
       "oldValue": "UNCONFIRMED"
     }
@@ -938,28 +945,40 @@
   "Session": [],
   "User": [
     {
+      "authProvider": "local",
       "email": "alice@example.com",
       "id": 1,
       "isActive": 1,
-      "passwordHash": "!imported"
+      "locale": "en",
+      "passwordHash": "!imported",
+      "role": "USER"
     },
     {
+      "authProvider": "local",
       "email": "bob@example.com",
       "id": 2,
       "isActive": 1,
-      "passwordHash": "!imported"
+      "locale": "en",
+      "passwordHash": "!imported",
+      "role": "USER"
     },
     {
+      "authProvider": "local",
       "email": "carol@example.com",
       "id": 3,
       "isActive": 0,
-      "passwordHash": "!imported"
+      "locale": "en",
+      "passwordHash": "!imported",
+      "role": "USER"
     },
     {
+      "authProvider": "local",
       "email": "dave@example.com",
       "id": 4,
       "isActive": 1,
-      "passwordHash": "!imported"
+      "locale": "en",
+      "passwordHash": "!imported",
+      "role": "USER"
     }
   ],
   "Version": [

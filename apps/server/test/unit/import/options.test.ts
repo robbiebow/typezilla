@@ -20,6 +20,14 @@ describe('parseImportArgs', () => {
     expect(parseImportArgs(['--source', SRC]).dryRun).toBe(false);
   });
 
+  it('defaults fromXml to false', () => {
+    expect(parseImportArgs(['--source', SRC]).fromXml).toBe(false);
+  });
+
+  it('parses --from-xml', () => {
+    expect(parseImportArgs(['--source', SRC, '--from-xml']).fromXml).toBe(true);
+  });
+
   it("defaults sourceCharset to 'utf8mb4'", () => {
     expect(parseImportArgs(['--source', SRC]).sourceCharset).toBe('utf8mb4');
   });

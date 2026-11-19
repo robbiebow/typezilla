@@ -61,6 +61,10 @@ export async function apiAuthed<T = any>(
 export interface CurrentUser {
   id: number;
   email: string;
+  /** Stored `User.locale`; consumed by `resolveLocale` once persisted server-side. */
+  locale?: unknown;
+  /** Acting admin's email while this session impersonates a user; absent otherwise. */
+  impersonatedBy?: string;
 }
 
 export async function currentUser(): Promise<CurrentUser | null> {

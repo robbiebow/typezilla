@@ -147,21 +147,25 @@ model BugComment {
 }
 
 model BugActivity {
-  id         Int      @id @default(autoincrement())
-  bugId      Int
-  actorEmail String
-  field      String
-  oldValue   String?  @db.Text
-  newValue   String?  @db.Text
-  attachId   Int?
-  createdAt  DateTime @default(now())
-  bug        Bug      @relation(fields: [bugId], references: [id])
+  id             Int      @id @default(autoincrement())
+  bugId          Int
+  actorEmail     String
+  field          String
+  oldValue       String?  @db.Text
+  newValue       String?  @db.Text
+  attachId       Int?
+  impersonatedBy String? // acting admin's email when the change was made while impersonating
+  createdAt      DateTime @default(now())
+  bug            Bug      @relation(fields: [bugId], references: [id])
 }
 
 model User {
   id               Int               @id @default(autoincrement())
   email            String            @unique
   passwordHash     String
+  authProvider     String            @default("local") // account provenance: 'local' (registered/imported) or 'ldap' (directory-provisioned)
+  locale           String            @default("en") // preferred locale for UI strings and mail
+  role             String            @default("USER") // role mapped from directory groups (LDAP); 'USER' when unmapped
   isActive         Boolean           @default(false)
   createdAt        DateTime          @default(now())
   sessions         Session[]
@@ -176,11 +180,13 @@ model User {
 }
 
 model Session {
-  id        String   @id
-  userId    Int
-  createdAt DateTime @default(now())
-  expiresAt DateTime
-  user      User     @relation(fields: [userId], references: [id])
+  id             String   @id
+  userId         Int
+  createdAt      DateTime @default(now())
+  expiresAt      DateTime
+  impersonatedBy String?  // acting admin's email while this session impersonates a user
+  actorSessionId String?  // the actor's own session id, retained so stopping can restore it
+  user           User     @relation(fields: [userId], references: [id])
 }
 
 model ActivationToken {
@@ -305,6 +311,8 @@ model WhineSchedule {
   hourUtc         Int             @default(9) @db.TinyInt
   isActive        Boolean         @default(true)
   lastRunAt       DateTime?
+  claimToken      String?         @db.VarChar(64)
+  completedAt     DateTime?
   createdAt       DateTime        @default(now())
   savedSearch     SavedSearch     @relation(fields: [savedSearchId], references: [id], onDelete: Cascade)
   createdBy       User            @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)

@@ -6,21 +6,41 @@ export interface BugForRecipients {
   ccs: { email: string }[];
 }
 
-/** Reporter, default assignee, bug assignee, QA contact, CCs and watchers, de-duplicated case-insensitively (first spelling wins); never the actor. */
-export function resolveRecipients(bug: BugForRecipients, actorEmail: string, watchers: string[]): string[] {
+/**
+ * Reporter, default assignee, bug assignee, QA contact, CCs and watchers, de-duplicated
+ * case-insensitively (first spelling wins); never the actor.
+ * With an old (pre-change) bug snapshot, the previous assignee/QA contact joins the list
+ * only when the respective field changed case-insensitively. Opted-out emails are dropped
+ * case-insensitively.
+ */
+export function resolveRecipients(
+  bug: BugForRecipients,
+  actorEmail: string,
+  watchers: string[],
+  oldBug?: BugForRecipients,
+  optedOutEmails?: string[],
+): string[] {
   const seen = new Map<string, string>();
   const actorKey = actorEmail.toLowerCase();
+  const optedOut = new Set((optedOutEmails ?? []).map((e) => e.toLowerCase()));
+  const previousIfChanged = (field: 'assigneeEmail' | 'qaContactEmail') => {
+    const before = oldBug?.[field];
+    if (!before) return undefined;
+    return before.toLowerCase() !== (bug[field] ?? '').toLowerCase() ? before : undefined;
+  };
   for (const email of [
     bug.reporterEmail,
     bug.component.defaultAssignee,
     bug.assigneeEmail,
+    previousIfChanged('assigneeEmail'),
     bug.qaContactEmail,
+    previousIfChanged('qaContactEmail'),
     ...bug.ccs.map((c) => c.email),
     ...watchers,
   ]) {
     if (!email) continue;
     const key = email.toLowerCase();
-    if (key !== actorKey && !seen.has(key)) seen.set(key, email);
+    if (key !== actorKey && !optedOut.has(key) && !seen.has(key)) seen.set(key, email);
   }
   return [...seen.values()];
 }

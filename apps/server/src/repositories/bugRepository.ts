@@ -29,6 +29,7 @@ import {
 } from "./customFieldRepository";
 import { prismaCode } from "./prismaErrors";
 import { sendBugMail } from "../notifications/bugmail";
+import { runBugAfterUpdateHooks, runBugBeforeUpdateHooks } from "../extensions/registry";
 import {
   ConflictError,
   ForbiddenError,
@@ -164,6 +165,28 @@ function assertOk(result: ValidationResult) {
   if (!result.ok) throw new WorkflowError(result.message);
 }
 
+/** The status/resolution/duplicateOfId a patch implies on top of the current bug. */
+function deriveBugState(
+  current: { status: string; resolution: unknown; duplicateOfId: number | null },
+  patch: BugPatch,
+) {
+  const status = (patch.status ?? current.status) as BugStatus;
+  const reopen = isReopen(current.status as BugStatus, status);
+  const resolution =
+    patch.resolution !== undefined
+      ? patch.resolution
+      : reopen
+        ? null
+        : (current.resolution as Resolution | null);
+  const duplicateOfId =
+    patch.duplicateOfId !== undefined
+      ? patch.duplicateOfId
+      : reopen
+        ? null
+        : current.duplicateOfId;
+  return { status, statusChanged: status !== current.status, resolution, duplicateOfId };
+}
+
 export async function updateBug(
   id: number,
   patch: BugPatch,
@@ -173,12 +196,16 @@ export async function updateBug(
   let result;
   try {
     result = await prisma.$transaction(async (tx) => {
-    const current = await tx.bug.findUnique({ where: { id } });
+    // Snapshot of the pre-update bug (with component/CCs) so old recipients
+    // can be notified on reassignment.
+    const current = await tx.bug.findUnique({
+      where: { id },
+      include: { component: true, ccs: true },
+    });
     if (!current) throw new NotFoundError("bug not found");
 
     const currentStatus = current.status as BugStatus;
-    const status = patch.status ?? currentStatus;
-    const statusChanged = status !== currentStatus;
+    let { status, statusChanged, resolution, duplicateOfId } = deriveBugState(current, patch);
 
     if (actorUserId !== undefined) {
       const [groupIds, controls] = await Promise.all([
@@ -197,20 +224,6 @@ export async function updateBug(
     }
 
     if (statusChanged) assertOk(validateTransition(currentStatus, status));
-
-    const reopen = isReopen(currentStatus, status);
-    const resolution =
-      patch.resolution !== undefined
-        ? patch.resolution
-        : reopen
-          ? null
-          : (current.resolution as Resolution | null);
-    const duplicateOfId =
-      patch.duplicateOfId !== undefined
-        ? patch.duplicateOfId
-        : reopen
-          ? null
-          : current.duplicateOfId;
 
     if (
       statusChanged ||
@@ -231,6 +244,18 @@ export async function updateBug(
 
     if (patch.targetMilestoneId != null)
       await assertMilestoneInProduct(patch.targetMilestoneId, current.productId);
+
+    // Extension seam: onBugBeforeUpdate runs after validation, before mutation.
+    // Handlers may mutate their patch view (writes persist) or throw HookVetoError
+    // to abort the update with no mutation.
+    await runBugBeforeUpdateHooks({
+      id,
+      patch: patch as Record<string, unknown>,
+      actorEmail,
+    });
+
+    // Recompute so hook mutations to the derived fields persist as well.
+    ({ status, statusChanged, resolution, duplicateOfId } = deriveBugState(current, patch));
 
     const deadline =
       patch.deadline == null ? patch.deadline : new Date(patch.deadline);
@@ -273,14 +298,16 @@ export async function updateBug(
         );
     }
 
-    return { bug: await tx.bug.update({ where: { id }, data }), activity };
+    return { bug: await tx.bug.update({ where: { id }, data }), activity, oldBug: current };
     });
   } catch (err) {
     throw mapAliasConflict(err);
   }
-  const { bug, activity } = result;
+  const { bug, activity, oldBug } = result;
+  // Extension seam: onBugAfterUpdate runs after the commit, before bugmail.
+  await runBugAfterUpdateHooks({ id, bug, activity, oldBug, actorEmail });
   if (activity.length > 0) {
-    await sendBugMail(id, actorEmail, activity, "FIELD_CHANGE").catch((err: unknown) => {
+    await sendBugMail(id, actorEmail, activity, "FIELD_CHANGE", undefined, oldBug).catch((err: unknown) => {
       console.error('[bugmail] failed to send field-change notification for bug %d: %s', id, err);
     });
   }

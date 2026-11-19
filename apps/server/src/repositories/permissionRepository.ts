@@ -20,9 +20,13 @@ export function getProductControls(
   return prisma.productGroupControl.findMany({ where: { productId } });
 }
 
-export async function getVisibleProductIds(userId: number): Promise<number[]> {
+/**
+ * Products the viewer may see. An anonymous viewer (`userId` omitted) is
+ * treated as a caller with no groups.
+ */
+export async function getVisibleProductIds(userId?: number): Promise<number[]> {
   const [groupIds, products] = await Promise.all([
-    getUserGroupIds(userId),
+    userId === undefined ? Promise.resolve<number[]>([]) : getUserGroupIds(userId),
     prisma.product.findMany({
       include: { groupControls: true },
       orderBy: { id: "asc" },

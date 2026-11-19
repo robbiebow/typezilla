@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { logoutAction } from '../lib/actions';
+import { logoutAction, stopImpersonatingAction } from '../lib/actions';
 import { currentUser } from '../lib/api';
 import './globals.css';
 
@@ -22,6 +22,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <Link href="/admin/flag-types">Flag types</Link>
               <Link href="/admin/keywords">Keywords</Link>
               <Link href="/admin/custom-fields">Custom fields</Link>
+              <Link href="/admin/users">Users</Link>
               <span className="spacer" />
               <span>{user.email}</span>
               <form action={logoutAction}>
@@ -36,6 +37,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             </>
           )}
         </nav>
+        {user?.impersonatedBy ? (
+          <div role="status" className="impersonation-banner">
+            Impersonating {user.email}{' '}
+            <form action={stopImpersonatingAction}>
+              <button type="submit">Stop impersonating</button>
+            </form>
+          </div>
+        ) : null}
         <main>{children}</main>
       </body>
     </html>

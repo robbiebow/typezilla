@@ -4,7 +4,8 @@
  * decision 10):
  * - WhineSchedule(id, savedSearchId FK CASCADE, createdByUserId FK CASCADE, cadence
  *   ENUM('daily','weekly'), dayOfWeek NULL, hourUtc TINYINT default 9, isActive BOOL default 1,
- *   lastRunAt DATETIME NULL, createdAt)
+ *   lastRunAt DATETIME NULL, createdAt; migration 30 adds claimToken VARCHAR(64) NULL and
+ *   completedAt DATETIME NULL — the multi-instance claim/completion split)
  * - WhineRecipient(scheduleId FK CASCADE, email VARCHAR(255), PK(scheduleId, email))
  * - WhineSchedulerState(id TINYINT PK, lockedAt DATETIME NULL, lockedBy VARCHAR(64) NULL)
  * Deleting a saved search deletes its schedules (cascade), and deleting a user deletes
@@ -121,11 +122,12 @@ describe('migration 24 (whining, scratch DB)', () => {
     ]);
   });
 
-  it('gives WhineSchedule the brief columns', async () => {
+  it('gives WhineSchedule the brief columns plus the migration 30 claim/completion columns', async () => {
     await migrateAll();
 
     expect((await columns('WhineSchedule')).map((c) => c.name)).toEqual([
       'id', 'savedSearchId', 'createdByUserId', 'cadence', 'dayOfWeek', 'hourUtc', 'isActive', 'lastRunAt', 'createdAt',
+      'claimToken', 'completedAt',
     ]);
   });
 

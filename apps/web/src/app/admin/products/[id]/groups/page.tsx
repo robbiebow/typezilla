@@ -2,6 +2,7 @@ import { GROUP_CONTROLS } from '@typezilla/shared';
 import { notFound } from 'next/navigation';
 import { saveGroupControlAction } from '../../../../../lib/actions';
 import { apiAuthed, numericIdOrNotFound, errorMessage, type Page } from '../../../../../lib/api';
+import { getT } from '../../../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../../../lib/search';
 import { ErrorAlert } from '../../../../ErrorAlert';
 
@@ -30,6 +31,7 @@ export default async function GroupControlsPage({
   params: Promise<{ id: string }>;
   searchParams: SearchParams;
 }) {
+  const t = await getT();
   const { id } = await params;
   const productId = numericIdOrNotFound(id);
   const error = await firstParam(searchParams, 'error');
@@ -38,11 +40,11 @@ export default async function GroupControlsPage({
   if (!res.ok) return <p className="error">{errorMessage(res)}</p>;
   return (
     <>
-      <h1>Group controls for product {id}</h1>
+      <h1>{t('admin.groupControls.heading', { id })}</h1>
       <ErrorAlert message={error} />
       <table>
         <thead>
-          <tr><th>Group</th><th>Member</th><th>Other</th><th>Entry</th><th>Can confirm</th><th>Edit bugs</th><th /></tr>
+          <tr><th>{t('admin.groupControls.group')}</th><th>{t('admin.groupControls.member')}</th><th>{t('admin.groupControls.other')}</th><th>{t('admin.groupControls.entry')}</th><th>{t('admin.groupControls.canConfirm')}</th><th>{t('admin.groupControls.editBugs')}</th><th /></tr>
         </thead>
         <tbody>
           {res.body.data.map((g) => (
@@ -52,10 +54,10 @@ export default async function GroupControlsPage({
                 <form action={saveGroupControlAction.bind(null, productId, g.groupId)}>
                   <ControlSelect name="memberControl" value={g.memberControl} />
                   <ControlSelect name="otherControl" value={g.otherControl} />
-                  <label><input type="checkbox" name="entry" defaultChecked={g.entry} /> Entry</label>
-                  <label><input type="checkbox" name="canConfirm" defaultChecked={g.canConfirm} /> Can confirm</label>
-                  <label><input type="checkbox" name="editBugs" defaultChecked={g.editBugs} /> Edit bugs</label>
-                  <button type="submit">Save</button>
+                  <label><input type="checkbox" name="entry" defaultChecked={g.entry} /> {t('admin.groupControls.entry')}</label>
+                  <label><input type="checkbox" name="canConfirm" defaultChecked={g.canConfirm} /> {t('admin.groupControls.canConfirm')}</label>
+                  <label><input type="checkbox" name="editBugs" defaultChecked={g.editBugs} /> {t('admin.groupControls.editBugs')}</label>
+                  <button type="submit">{t('admin.groupControls.save')}</button>
                 </form>
               </td>
             </tr>

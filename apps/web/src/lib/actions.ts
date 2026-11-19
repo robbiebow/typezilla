@@ -25,15 +25,25 @@ const numberField = (form: FormData, name: string) => {
 const fail = (path: string, message: string): never =>
   redirect(`${path}${path.includes('?') ? '&' : '?'}error=${encodeURIComponent(message)}`);
 
+/** Copies the API's new `sid` session cookie (if any) onto the browser session. */
+async function adoptSessionCookie(res: { headers: Headers }): Promise<string | undefined> {
+  const raw = res.headers.getSetCookie().find((c) => c.startsWith(`${SESSION_COOKIE}=`));
+  const value = raw?.split(';')[0]?.slice(SESSION_COOKIE.length + 1);
+  if (!value) return undefined;
+  (await cookies()).set(SESSION_COOKIE, decodeURIComponent(value), {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/',
+  });
+  return value;
+}
+
 export async function loginAction(form: FormData) {
   const input = loginSchema.safeParse({ email: field(form, 'email'), password: field(form, 'password') });
   if (!input.success) fail('/login', 'Enter a valid email and password');
   const res = await api('/auth/login', { method: 'POST', json: input.data });
   if (!res.ok) fail('/login', errorMessage(res));
-  const raw = res.headers.getSetCookie().find((c) => c.startsWith(`${SESSION_COOKIE}=`));
-  const value = raw?.split(';')[0]?.slice(SESSION_COOKIE.length + 1);
-  if (!value) fail('/login', 'Login failed');
-  (await cookies()).set(SESSION_COOKIE, decodeURIComponent(value!), { httpOnly: true, sameSite: 'lax', path: '/' });
+  if (!(await adoptSessionCookie(res))) fail('/login', 'Login failed');
   redirect('/bugs');
 }
 
@@ -41,6 +51,23 @@ export async function logoutAction() {
   await api('/auth/logout', { method: 'POST' });
   (await cookies()).delete(SESSION_COOKIE);
   redirect('/login');
+}
+
+/** Starts impersonating the given user (admin only, enforced by the API). */
+export async function impersonateAction(form: FormData) {
+  const email = field(form, 'email');
+  const res = await api('/auth/impersonate', { method: 'POST', json: { email } });
+  if (!res.ok) fail('/admin/users', errorMessage(res));
+  await adoptSessionCookie(res);
+  redirect('/admin/users');
+}
+
+/** Stops impersonating: the API restores the admin's own session cookie. */
+export async function stopImpersonatingAction() {
+  const res = await api('/auth/impersonate/stop', { method: 'POST' });
+  const restored = res.ok ? await adoptSessionCookie(res) : undefined;
+  if (!restored) (await cookies()).delete(SESSION_COOKIE);
+  redirect('/admin/users');
 }
 
 export async function registerAction(form: FormData) {

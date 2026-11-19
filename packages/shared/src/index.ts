@@ -15,3 +15,5 @@ export * from './schemas/product';
 export * from './schemas/customFields';
 export * from './schemas/vote';
 export * from './votes';
+export * from './i18n';
+export * from './import/xml';

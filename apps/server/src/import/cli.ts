@@ -6,6 +6,7 @@ import { PreflightError, type PreflightIssue } from './preflight';
 import { runImport as realRunImport, type RunReport } from './run';
 import { MysqlSourceReader } from './source/mysqlReader';
 import type { SourceReader } from './source/reader';
+import { XmlSourceReader } from './source/xmlReader';
 
 type Source = SourceReader & { open?(): Promise<void>; close(): Promise<void> };
 type Out = { write(s: string): unknown };
@@ -19,9 +20,19 @@ export interface CliDeps {
 }
 
 const defaultSource = async (o: ImportOptions): Promise<Source> =>
-  new MysqlSourceReader({ uri: o.source }, { charset: o.sourceCharset });
+  o.fromXml
+    ? new XmlSourceReader(o.source)
+    : new MysqlSourceReader({ uri: o.source }, { charset: o.sourceCharset });
 
 const issueLines = (issues: PreflightIssue[]) => issues.map((i) => `  ${i.code}: ${i.message}\n`).join('');
+
+/** Zod-style errors (XML parsing) print one line per issue with its path. */
+const errorText = (err: unknown): string => {
+  const issues = (err as { issues?: { path: (string | number)[]; message: string }[] }).issues;
+  if (Array.isArray(issues) && issues.length > 0 && typeof issues[0]?.message === 'string')
+    return issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
+  return err instanceof Error ? err.message : String(err);
+};
 
 function printReport(out: Out, report: RunReport): void {
   out.write(`${report.dryRun ? 'Dry run: nothing was written.\n' : ''}`);
@@ -57,7 +68,7 @@ export async function runCli(argv: string[], deps: CliDeps = {}): Promise<0 | 1 
     return options.dryRun && report.preflight.failures.length > 0 ? 2 : 0;
   } catch (err) {
     if (err instanceof PreflightError) stderr.write(`${err.message}\n${issueLines(err.result.failures)}`);
-    else stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+    else stderr.write(`${errorText(err)}\n`);
     return 1;
   } finally {
     await source?.close();
