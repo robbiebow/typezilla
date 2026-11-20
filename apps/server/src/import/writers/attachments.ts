@@ -14,21 +14,23 @@ export async function writeAttachment(ctx: WriterContext, input: AttachmentInput
     report.skipped('attachment');
     return 'skipped';
   }
-  if (input.row.isprivate === 1) {
-    report.warn({
-      code: 'PRIVATE_ATTACHMENT_DROPPED', entity: 'attachment', sourceId: a.id,
-      message: `Attachment ${a.id} is private in the source; Typezilla has no private attachments, so it imports as public`,
-    });
-  }
   const blob = await input.fetchBlob(a.id);
   if (blob === null) throw new Error(`Attachment ${a.id} has no data`);
   await prisma.$transaction(async (tx) => {
     await tx.attachment.create({
       data: {
         id: a.id, bugId: a.bugId, authorEmail: a.authorEmail as string, filename: a.filename,
-        mimeType: a.mimeType, size: blob.length, content: new Uint8Array(blob), isObsolete: a.isObsolete, createdAt: a.createdAt,
+        mimeType: a.mimeType, description: a.description, size: blob.length, content: new Uint8Array(blob),
+        isObsolete: a.isObsolete, isPrivate: a.isPrivate, isPatch: a.isPatch, createdAt: a.createdAt,
       },
     });
+    // The bug stage imported bugs_activity before this stage ran, so a private
+    // attachment flips the durable privacy marker onto every history row that
+    // references it — inside the same transaction so a failed import never
+    // leaves half-marked rows behind.
+    if (a.isPrivate) {
+      await tx.bugActivity.updateMany({ where: { attachId: a.id }, data: { isPrivate: true } });
+    }
     await recordMap(tx, 'attachment', a.id, a.id);
   });
   report.written('attachment');

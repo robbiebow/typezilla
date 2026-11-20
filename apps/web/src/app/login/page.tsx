@@ -7,10 +7,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   const t = await getT();
   const error = await firstParam(searchParams, 'error');
   const activated = await firstParam(searchParams, 'activated');
+  const mfaActivated = (await firstParam(searchParams, 'mfa')) === 'activated';
   return (
     <>
       <h1>{t('login.title')}</h1>
       {activated && <p>{t('login.activated')}</p>}
+      {mfaActivated && <p>{t('login.mfaActivated')}</p>}
       <ErrorAlert message={error} />
       <form action={loginAction} className="stack">
         <label>{t('login.email')} <input name="email" type="email" required /></label>

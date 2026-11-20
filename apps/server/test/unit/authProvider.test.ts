@@ -9,12 +9,19 @@ vi.mock('../../src/db', () => ({
     user: {
       findUnique: vi.fn(async () => null),
       create: vi.fn(async () => ({ id: 1 })),
+      // Login-lockout bookkeeping (M1 task 10b) writes through here.
+      update: vi.fn(async () => ({})),
+      updateMany: vi.fn(async () => ({ count: 1 })),
     },
     session: {
       create: vi.fn(),
       deleteMany: vi.fn(),
       findUnique: vi.fn(async () => null),
     },
+    // Group MFA policy is checked on every successful password login.
+    group: { findFirst: vi.fn(async () => null) },
+    // Retired-email reservations are checked on self-registration.
+    previousUserEmail: { findUnique: vi.fn(async () => null) },
   },
 }));
 

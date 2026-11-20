@@ -18,6 +18,13 @@ vi.mock('../../src/db', () => ({
       findUnique: vi.fn(),
       upsert: vi.fn(),
     },
+    group: {
+      // Group MFA policy is checked on every successful directory login.
+      findFirst: vi.fn(async () => null),
+    },
+    mfaChallenge: {
+      create: vi.fn(),
+    },
     session: {
       create: vi.fn(),
     },

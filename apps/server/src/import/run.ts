@@ -26,6 +26,7 @@ export class ImportStageError extends Error {
 const DRY_RUN_TABLES: Record<string, string> = {
   profiles: 'user', groups: 'group', products: 'product', components: 'component', bugs: 'bug',
   longdescs: 'comment', attachments: 'attachment', flagtypes: 'flagtype', flags: 'flag', namedqueries: 'savedSearch',
+  bug_group_map: 'bugGroup',
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -78,6 +79,14 @@ export async function runImport(args: {
   const emails = new Map<number, string>(profiles.map((p) => [p.userid, p.login_name]));
   const fields = new Map<number, string>(fielddefs.map((f) => [f.id, f.name]));
   const userLookups = { userEmail: (id: number) => emails.get(id) ?? null };
+  // Bugzilla 5.2: bugs_aliases (bug_id, alias) replaces the bugs.alias column.
+  const schema = await source.inspectSchema();
+  const hasBugsAliases = schema.columns.some((c) => c.table === 'bugs_aliases');
+  const bugAliases = new Map<number, string>(
+    hasBugsAliases
+      ? (await rows('bugs_aliases')).map((r) => [Number(r.bug_id), String(r.alias)])
+      : [],
+  );
 
   await stage('users', async () =>
     writeUsersAndGroups(ctx, {
@@ -97,6 +106,10 @@ export async function runImport(args: {
 
   await stage('customFields', async () => writeCustomFields(ctx, custom.definitions));
 
+  // Creation-comment -> attachment links collected during the bug stage; applied
+  // after the attachment stage (BugComment.attachId has a FK to Attachment).
+  const commentAttachLinks: { commentId: number; attachId: number }[] = [];
+
   await stage('bugs', async () => {
     const byBug = (all: any[], key: string) => {
       const m = new Map<number, any[]>();
@@ -107,6 +120,7 @@ export async function runImport(args: {
     const cc = byBug(await rows('cc'), 'bug_id');
     const keywords = byBug(await rows('keywords'), 'bug_id');
     const activity = byBug(await rows('bugs_activity'), 'bug_id');
+    const bugGroups = byBug(await rows('bug_group_map'), 'bug_id');
     // Group the planned custom-field values by bug once; each batch then takes only its own rows
     // (the alternative filters the full list per batch).
     const customValues = byBug(custom.values, 'bugId');
@@ -114,6 +128,7 @@ export async function runImport(args: {
       userEmail: userLookups.userEmail,
       fieldName: (id: number) => fields.get(id),
       importedCustomFields: new Set(custom.definitions.map((d) => d.name)),
+      bugAlias: (bugId: number) => bugAliases.get(bugId) ?? null,
     };
 
     let batch: any[] = [];
@@ -122,7 +137,7 @@ export async function runImport(args: {
       const of = (m: Map<number, any[]>) => batch.flatMap((b) => m.get(b.bug_id) ?? []);
       await writeBugBatch(ctx, {
         bugs: batch, comments: of(comments), cc: of(cc), keywords: of(keywords), activity: of(activity),
-        customValues: of(customValues), lookups,
+        bugGroups: of(bugGroups), customValues: of(customValues), lookups, commentAttachLinks,
       });
       batch = [];
     };
@@ -137,6 +152,40 @@ export async function runImport(args: {
     for await (const row of source.readTable('attachments'))
       await writeAttachment(ctx, { row: row as any, fetchBlob: (id) => source.fetchBlob(id), lookups: userLookups });
   });
+
+  // BugComment.attachId links the attachment-creation comments announced in
+  // longdescs.extra_data to their (now imported) attachments — the same
+  // explicit relation the runtime writes for createAttachment. A private
+  // attachment flips its creation comment private in the same backfill, so a
+  // privacy change always reaches the comment through the relation, never
+  // through text matching.
+  if (commentAttachLinks.length > 0) {
+    await stage('commentAttachLink', async () => {
+      const byAttachment = new Map<number, number[]>();
+      for (const link of commentAttachLinks) {
+        const ids = byAttachment.get(link.attachId) ?? [];
+        ids.push(link.commentId);
+        byAttachment.set(link.attachId, ids);
+      }
+      for (const [attachId, commentIds] of byAttachment) {
+        const attachment = await prisma.attachment.findUnique({
+          where: { id: attachId },
+          select: { isPrivate: true },
+        });
+        if (!attachment) {
+          report.warn({
+            code: 'COMMENT_ATTACH_MISSING', entity: 'comment', sourceId: attachId,
+            message: `Comment attachment link references missing attachment ${attachId}; link dropped`,
+          });
+          continue;
+        }
+        await prisma.bugComment.updateMany({
+          where: { id: { in: commentIds } },
+          data: attachment.isPrivate ? { attachId, isPrivate: true } : { attachId },
+        });
+      }
+    });
+  }
 
   await stage('flags', async () =>
     writeFlags(ctx, { flagTypes: await rows('flagtypes'), flags: await rows('flags'), lookups: userLookups }));

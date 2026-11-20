@@ -1,0 +1,14 @@
+{
+  "name": "rest/timezone",
+  "seed": "none",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "GET /rest/timezone returns {timezone: \"+0000\"} (login-exempt)",
+      "method": "GET",
+      "path": "/rest/timezone",
+      "auth": "none",
+      "expect": { "status": 200, "mode": "exact", "body": { "timezone": "+0000" } }
+    }
+  ]
+}

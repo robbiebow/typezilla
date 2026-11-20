@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { logoutAction } from '../lib/actions';
 import { currentUser } from '../lib/api';
 import { getLocale, getT } from '../lib/i18n';
+import { navItemsFor } from '../nav/registry';
 import { ImpersonationBanner } from './ImpersonationBanner';
 import './globals.css';
 
@@ -10,35 +11,32 @@ export const metadata = { title: 'Bugzilla' };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const user = await currentUser();
-  const [locale, t] = await Promise.all([getLocale(), getT()]);
+  const [locale, t, navItems] = await Promise.all([getLocale(), getT(), navItemsFor(Boolean(user))]);
+  const startItems = navItems.filter((item) => item.align !== 'end');
+  const endItems = navItems.filter((item) => item.align === 'end');
   return (
     <html lang={locale}>
       <body>
         <nav className="nav">
-          <Link href="/bugs">{t('nav.bugs')}</Link>
+          {startItems.map((item) => (
+            <Link key={item.href} href={item.href}>
+              {t(item.labelKey)}
+            </Link>
+          ))}
+          <span className="spacer" />
           {user ? (
             <>
-              <Link href="/bugs/new">{t('nav.newBug')}</Link>
-              <Link href="/profile">{t('nav.profile')}</Link>
-              <Link href="/saved-searches">{t('nav.savedSearches')}</Link>
-              <Link href="/admin/products">{t('admin.products.heading')}</Link>
-              <Link href="/admin/flag-types">{t('admin.flagTypes.heading')}</Link>
-              <Link href="/admin/keywords">{t('admin.keywords.heading')}</Link>
-              <Link href="/admin/custom-fields">{t('admin.customFields.heading')}</Link>
-              <Link href="/admin/users">{t('admin.users.heading')}</Link>
-              <span className="spacer" />
               <span>{user.email}</span>
               <form action={logoutAction}>
                 <button type="submit">{t('nav.logout')}</button>
               </form>
             </>
-          ) : (
-            <>
-              <span className="spacer" />
-              <Link href="/login">{t('nav.login')}</Link>
-              <Link href="/register">{t('nav.register')}</Link>
-            </>
-          )}
+          ) : null}
+          {endItems.map((item) => (
+            <Link key={item.href} href={item.href}>
+              {t(item.labelKey)}
+            </Link>
+          ))}
         </nav>
         {user?.impersonatedBy ? (
           <ImpersonationBanner

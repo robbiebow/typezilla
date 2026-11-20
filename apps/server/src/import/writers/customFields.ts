@@ -101,7 +101,7 @@ export async function planCustomFields(source: SourceReader, warn?: Warn): Promi
       type: Number(row.type ?? 0),
       description: row.description == null ? null : String(row.description),
       sortkey: Number(row.sortkey ?? 0),
-      mandatory: Number(row.mandatory ?? 0) === 1,
+      mandatory: Number(row.mandatory ?? row.is_mandatory ?? 0) === 1,
       obsolete: Number(obsolete ?? 0) === 1,
     });
   };

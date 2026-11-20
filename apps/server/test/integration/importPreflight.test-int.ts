@@ -2,9 +2,9 @@
  * M2 task 29: runPreflight({ source, prisma, options }) -> Promise<{ ok, failures, warnings }>
  * (src/import/preflight.ts). Each issue is { code, message, entity?, ids?, table?, column? }.
  * Codes: ID_COLLISION (failure; entity 'bug'|'comment'|'attachment', ids = colliding source ids, ascending),
- * UNMAPPED_BUG_GROUPS (failure, or warning with allowUnmappedBugGroups; ids = bug ids ascending: every
- * bug_group_map row is unmapped because Typezilla has no per-bug group model),
- * MISSING_SOURCE_TABLE (failure; table), MISSING_SOURCE_COLUMN (failure; table, column),
+ * MISSING_SOURCE_TABLE (failure; table), MISSING_SOURCE_COLUMN (failure; table, column — with
+ * Bugzilla 5.2 alternate shapes accepted: bugs.alias via the bugs_aliases table and
+ * fielddefs.mandatory via fielddefs.is_mandatory),
  * CHARSET_MISMATCH (warning), MAX_ALLOWED_PACKET_LOW (warning, packet < maxAttachmentMb MiB).
  * ok === (failures.length === 0). Also exports PreflightError(result) with name 'PreflightError' and `.result`.
  * The source supplies information_schema data through source.inspectSchema() (see helpers/fakeSource.ts).
@@ -78,17 +78,15 @@ describe('preflight id collisions', () => {
 describe('preflight bug_group_map', () => {
   const groups = { bug_group_map: [{ bug_id: 2, group_id: 3 }, { bug_id: 1, group_id: 3 }, { bug_id: 1, group_id: 4 }] };
 
-  it('fails listing the affected bug ids when bug_group_map has rows and the flag is not set', async () => {
-    const r = await preflight(fakeSource({ tables: groups }));
+  it('is ok with bug_group_map rows: they import as BugGroup, with or without the legacy flag', async () => {
+    for (const over of [{}, { allowUnmappedBugGroups: true }]) {
+      const r = await preflight(fakeSource({ tables: groups }), over);
 
-    expect(r.ok).toBe(false);
-    expect(issue(r, 'failures', 'UNMAPPED_BUG_GROUPS')).toMatchObject({ ids: [1, 2] });
-  });
-
-  it('only warns with --allow-unmapped-bug-groups', async () => {
-    const r = await preflight(fakeSource({ tables: groups }), { allowUnmappedBugGroups: true });
-
-    expect([r.ok, r.failures, issue(r, 'warnings', 'UNMAPPED_BUG_GROUPS')?.ids]).toEqual([true, [], [1, 2]]);
+      expect([r.ok, r.failures]).toEqual([true, []]);
+      expect(
+        issue(r, 'failures', 'UNMAPPED_BUG_GROUPS') ?? issue(r, 'warnings', 'UNMAPPED_BUG_GROUPS'),
+      ).toBeUndefined();
+    }
   });
 
   it('reports nothing when bug_group_map is empty', async () => {
@@ -107,10 +105,28 @@ describe('preflight source schema', () => {
   });
 
   it('fails naming a missing column', async () => {
+    // (bugs.alias is a poor probe since M1: a missing bugs.alias passes when the 5.2
+    // bugs_aliases alternate shape supplies it, so probe a column with no alternate.)
+    const columns = fullColumns().filter((c) => !(c.table === 'bugs' && c.column === 'short_desc'));
+    const r = await preflight(fakeSource({ columns }));
+
+    expect(issue(r, 'failures', 'MISSING_SOURCE_COLUMN')).toMatchObject({ table: 'bugs', column: 'short_desc' });
+  });
+
+  it('accepts the Bugzilla 5.2 bugs_aliases table in place of the bugs.alias column', async () => {
     const columns = fullColumns().filter((c) => !(c.table === 'bugs' && c.column === 'alias'));
     const r = await preflight(fakeSource({ columns }));
 
-    expect(issue(r, 'failures', 'MISSING_SOURCE_COLUMN')).toMatchObject({ table: 'bugs', column: 'alias' });
+    expect(r.failures).toEqual([]);
+  });
+
+  it('accepts fielddefs.is_mandatory in place of fielddefs.mandatory', async () => {
+    const columns = fullColumns()
+      .filter((c) => !(c.table === 'fielddefs' && c.column === 'mandatory'))
+      .concat([{ table: 'fielddefs', column: 'is_mandatory', charset: 'utf8mb4' }]);
+    const r = await preflight(fakeSource({ columns }));
+
+    expect(r.failures).toEqual([]);
   });
 
   it('does not report a missing column for a table that is missing entirely', async () => {

@@ -1,6 +1,6 @@
 import type { prisma as prismaClient } from '../db';
 import type { ImportOptions } from './options';
-import { SOURCE_COLUMNS } from './source/columns';
+import { COLUMN_ALTERNATES, OPTIONAL_SOURCE_TABLES, SOURCE_COLUMNS } from './source/columns';
 import type { SourceReader } from './source/reader';
 
 export interface PreflightIssue {
@@ -62,15 +62,25 @@ export async function runPreflight(args: {
   for (const [table, columns] of Object.entries(SOURCE_COLUMNS)) {
     const have = present.get(table);
     if (!have) {
-      // M3: `customfields` is optional (a fork-only fallback; real Bugzilla 5 keeps the
-      // definitions in fielddefs, custom=1).
-      if (table === 'customfields') continue;
+      // Optional tables: `customfields` is a fork-only fallback (real Bugzilla 5 keeps the
+      // definitions in fielddefs, custom=1) and `bugs_aliases` is the 5.2 alias table.
+      if (OPTIONAL_SOURCE_TABLES.has(table)) continue;
       failures.push({ code: 'MISSING_SOURCE_TABLE', table, message: `Source table ${table} is missing` });
       continue;
     }
-    for (const column of columns)
-      if (!have.has(column))
-        failures.push({ code: 'MISSING_SOURCE_COLUMN', table, column, message: `Source column ${table}.${column} is missing` });
+    for (const column of columns) {
+      if (have.has(column)) continue;
+      // Bugzilla 5.2 alternate shapes: bugs.alias lives in bugs_aliases and fielddefs.mandatory
+      // is fielddefs.is_mandatory (COLUMN_ALTERNATES).
+      const alternates = COLUMN_ALTERNATES[`${table}.${column}`];
+      if (
+        alternates?.every((alt) =>
+          present.get(alt.slice(0, alt.indexOf('.')))?.has(alt.slice(alt.indexOf('.') + 1)),
+        ) === true
+      )
+        continue;
+      failures.push({ code: 'MISSING_SOURCE_COLUMN', table, column, message: `Source column ${table}.${column} is missing` });
+    }
   }
 
   /**
@@ -101,16 +111,7 @@ export async function runPreflight(args: {
   await collisions('attachment', 'attachments', 'attach_id', async () =>
     (await prisma.attachment.findMany({ select: { id: true } })).map((r) => r.id));
 
-  if (present.has('bug_group_map')) {
-    const bugIds = [...new Set(await ids(source, 'bug_group_map', 'bug_id'))].sort((a, b) => a - b);
-    if (bugIds.length) {
-      const allowed = options.allowUnmappedBugGroups;
-      (allowed ? warnings : failures).push({
-        code: 'UNMAPPED_BUG_GROUPS', entity: 'bug', ids: bugIds,
-        message: `Bugs ${bugIds.join(', ')} are restricted by bug_group_map, which Typezilla cannot represent; they would become visible${allowed ? '' : ' (use --allow-unmapped-bug-groups to proceed)'}`,
-      });
-    }
-  }
+  // M1: bug_group_map rows import as BugGroup (writers/bugs.ts), so they no longer gate preflight.
 
   const expected = EXPECTED_CHARSET[options.sourceCharset];
   const mismatched = schema.columns.filter(

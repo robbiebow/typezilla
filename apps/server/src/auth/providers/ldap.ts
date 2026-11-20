@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { prisma } from '../../db';
-import { UnauthorizedError, ValidationError } from '../../errors';
+import { MfaRequiredError, UnauthorizedError, ValidationError } from '../../errors';
+import { isMfaRequiredByPolicy, requireMfaChallenge } from '../../repositories/mfaRepository';
 import type { AuthUser } from '../../repositories/authRepository';
 import { AUTH_PROVIDER_LDAP, logout, resolveSessionUser } from '../../repositories/authRepository';
 import { bind, search } from '../ldapClient';
@@ -150,6 +151,21 @@ export class LdapAuthProvider {
       },
       update: { role, authProvider: AUTH_PROVIDER_LDAP },
     });
+
+    // Directory logins enforce the same MFA policy as local ones: an enrolled
+    // account gets a login challenge, and a member of an MFA-required group
+    // that has not enrolled gets an enrollment-required challenge. In neither
+    // case may the password step create a session directly.
+    if (user.mfaSecret) {
+      throw new MfaRequiredError('mfa verification required', { mfaToken: await requireMfaChallenge(user.id) });
+    }
+    if (await isMfaRequiredByPolicy(user.id)) {
+      throw new MfaRequiredError('mfa enrollment required', {
+        mfaToken: await requireMfaChallenge(user.id),
+        enrollmentRequired: true,
+      });
+    }
+
     const session = await prisma.session.create({
       data: {
         id: randomBytes(32).toString('hex'),

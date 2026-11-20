@@ -1,6 +1,6 @@
 import { NOTIFICATION_EVENTS } from '@typezilla/shared';
 import { redirect } from 'next/navigation';
-import { removeWatchAction, savePreferenceAction } from '../../lib/actions';
+import { mfaEnrollAction, removeWatchAction, savePreferenceAction } from '../../lib/actions';
 import { apiAuthed, currentUser } from '../../lib/api';
 import { getLocale, getT } from '../../lib/i18n';
 
@@ -15,11 +15,24 @@ export default async function ProfilePage() {
   ]);
   const prefs = prefsRes.body ?? {};
   const watching = watchRes.body?.data ?? [];
+  const mfaRes = await apiAuthed<{ enrolled: boolean }>('/auth/mfa/status');
+  const mfaEnrolled = mfaRes.body?.enrolled ?? false;
   return (
     <>
       <h1>{t('profile.heading')}</h1>
       <h2>{t('profile.accountHeading')}</h2>
       <p>{user!.email}</p>
+
+      <h2>{t('profile.mfaHeading')}</h2>
+      <p>
+        {t('profile.mfaStatus')}: {mfaEnrolled ? t('profile.mfaEnabled') : t('profile.mfaDisabled')}
+      </p>
+      {!mfaEnrolled && (
+        <form action={mfaEnrollAction}>
+          <input type="hidden" name="from" value="profile" />
+          <button type="submit">{t('profile.mfaEnroll')}</button>
+        </form>
+      )}
 
       <h2>{t('profile.preferencesHeading')}</h2>
       <table>

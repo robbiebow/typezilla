@@ -17,6 +17,7 @@ import { groupRoutes } from './routes/groups';
 import { productRoutes } from './routes/products';
 import { restRoutes } from './routes/rest';
 import { xmlExportRoutes } from './routes/xmlExport';
+import { featureRoutes } from './routes/features';
 
 const AUTHED_RATE_LIMIT = 600;
 
@@ -77,5 +78,6 @@ export function buildApp(options: { logStream?: { write(line: string): void } } 
   app.register(restRoutes);
   app.register(compatRoutes);
   app.register(xmlExportRoutes);
+  app.register(featureRoutes);
   return app;
 }

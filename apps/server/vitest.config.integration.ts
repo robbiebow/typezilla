@@ -1,9 +1,26 @@
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
+// Pinned to this file's directory so focused runs work from any cwd (repo root
+// included): vitest resolves include/globalSetup/setupFiles relative to root,
+// which otherwise defaults to the process cwd.
+const root = dirname(fileURLToPath(import.meta.url));
+
 export default defineConfig({
+  root,
   test: {
     env: { BCRYPT_ROUNDS: '1', NODE_ENV: 'test' },
-    include: ['test/integration/**/*.test-int.ts', 'test/integration/**/*.test.ts'],
+    // Future-milestone parity specifications are an explicit suite: they stay
+    // red until their owning milestone without blocking earlier green gates.
+    // Run them with TYPEZILLA_PARITY_SPECS=1 (pnpm test:contract/test:fidelity).
+    include: [
+      'test/integration/**/*.test-int.ts',
+      'test/integration/**/*.test.ts',
+      ...(process.env.TYPEZILLA_PARITY_SPECS === '1'
+        ? ['test/contract/**/*.test-int.ts', 'test/fidelity/**/*.test-int.ts']
+        : []),
+    ],
     setupFiles: ['test/setup/integration.ts'],
     // Boots the MySQL server once and passes its port to workers (see test/setup/global.ts).
     globalSetup: ['test/setup/global.ts'],

@@ -1,0 +1,40 @@
+import { readdirSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import type { NavItem } from './types';
+import { navItems as coreNavItems } from './items/core';
+
+type NavItemModule = { navItems: NavItem[] };
+
+/**
+ * Discovers and loads every nav-item module in `directory` (default:
+ * `src/nav/items/`). Every `.ts` file must export `navItems: NavItem[]`;
+ * anything else fails fast. Modules load in sorted filename order and their
+ * items are concatenated.
+ */
+export async function loadNavItems(directory?: URL): Promise<NavItem[]> {
+  // Next.js cannot bundle a runtime filesystem directory URL. Production uses
+  // the static core module; explicit directories remain useful for Node tests
+  // and for embedders validating additional item modules.
+  if (!directory) return coreNavItems;
+  const files = readdirSync(fileURLToPath(directory))
+    .filter((file) => file.endsWith('.ts') && !file.endsWith('.d.ts'))
+    .sort();
+  const modules = await Promise.all(
+    files.map(async (file) => {
+      const moduleUrl = pathToFileURL(fileURLToPath(new URL(file, directory))).href;
+      const module = (await import(moduleUrl)) as Partial<NavItemModule>;
+      if (!Array.isArray(module.navItems)) {
+        throw new Error(`nav item module ${file} must export navItems: NavItem[]`);
+      }
+      return module.navItems;
+    }),
+  );
+  return modules.flat();
+}
+
+/** All nav items visible for the given session state, in render order. */
+export async function navItemsFor(signedIn: boolean): Promise<NavItem[]> {
+  return (await loadNavItems()).filter(
+    (item) => item.audience === 'all' || (signedIn ? 'signed-in' : 'signed-out') === item.audience,
+  );
+}

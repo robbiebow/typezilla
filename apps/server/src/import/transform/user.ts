@@ -11,7 +11,9 @@ export function mapUser(row: ProfileRow) {
   return {
     sourceId: row.userid,
     email: foldEmail(row.login_name),
-    realname: row.realname,
+    realName: row.realname,
+    // Bugzilla's disabledtext: non-empty disables the account; Typezilla keeps the reason.
+    disabledText: row.disabledtext || null,
     isActive: !row.disabledtext,
     passwordHash: '!imported',
   };

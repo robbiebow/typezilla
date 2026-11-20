@@ -1,0 +1,42 @@
+{
+  "name": "rest/user-get",
+  "seed": "contract-user",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "get user by email",
+      "method": "GET",
+      "path": "/rest/user/contract@x.io",
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "subset",
+        "body": {
+          "users": [
+            {
+              "email": "contract@x.io",
+              "id": 2,
+              "name": "contract@x.io",
+              "saved_reports": [],
+              "saved_searches": [],
+              "real_name": "Contract User",
+              "can_login": true,
+              "groups": [
+                {
+                  "id": 11,
+                  "name": "bz_canusewhines",
+                  "description": "User can configure whine reports for self"
+                },
+                {
+                  "id": 8,
+                  "name": "editbugs",
+                  "description": "Can edit all bug fields"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

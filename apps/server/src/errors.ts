@@ -19,6 +19,20 @@ export class UnauthorizedError extends Error {
   }
 }
 
+/**
+ * Password login succeeded but MFA must be completed first: the response carries
+ * `mfaRequired` plus the challenge token (enrolled users) or `enrollmentRequired`
+ * (members of an MFA-required group that have not enrolled yet).
+ */
+export class MfaRequiredError extends UnauthorizedError {
+  readonly extras: { mfaToken?: string; enrollmentRequired?: boolean };
+  constructor(message: string, extras: { mfaToken?: string; enrollmentRequired?: boolean } = {}) {
+    super(message);
+    this.name = 'MfaRequiredError';
+    this.extras = extras;
+  }
+}
+
 export class ConflictError extends Error {
   constructor(message: string) {
     super(message);

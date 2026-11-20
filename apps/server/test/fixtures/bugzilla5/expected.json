@@ -7,9 +7,12 @@
       "bugId": 3,
       "content": "00ff80410a00c3a9fe",
       "createdAt": "2020-06-17T12:30:00.000Z",
+      "description": "binary dump",
       "filename": "dump.bin",
       "id": 2,
       "isObsolete": 1,
+      "isPatch": 0,
+      "isPrivate": 0,
       "mimeType": "application/octet-stream",
       "size": 9
     },
@@ -18,9 +21,12 @@
       "bugId": 1,
       "content": "68656c6c6f",
       "createdAt": "2020-06-15T12:20:00.000Z",
+      "description": "log",
       "filename": "log.txt",
       "id": 1,
       "isObsolete": 0,
+      "isPatch": 0,
+      "isPrivate": 0,
       "mimeType": "text/plain",
       "size": 5
     }
@@ -29,6 +35,7 @@
     {
       "alias": "bug-three",
       "assigneeEmail": "bob@example.com",
+      "cclist_accessible": 1,
       "componentId": 2,
       "createdAt": "2020-06-17T12:00:00.000Z",
       "deadline": "2020-06-30T00:00:00.000Z",
@@ -40,6 +47,7 @@
       "priority": "P1",
       "productId": 2,
       "qaContactEmail": "dave@example.com",
+      "reporter_accessible": 1,
       "reporterEmail": "alice@example.com",
       "resolution": "FIXED",
       "severity": "critical",
@@ -54,6 +62,7 @@
     {
       "alias": null,
       "assigneeEmail": "alice@example.com",
+      "cclist_accessible": 1,
       "componentId": 1,
       "createdAt": "2020-06-15T12:00:00.000Z",
       "deadline": null,
@@ -65,6 +74,7 @@
       "priority": "P3",
       "productId": 1,
       "qaContactEmail": null,
+      "reporter_accessible": 1,
       "reporterEmail": "bob@example.com",
       "resolution": null,
       "severity": "major",
@@ -79,6 +89,7 @@
     {
       "alias": null,
       "assigneeEmail": "alice@example.com",
+      "cclist_accessible": 1,
       "componentId": 1,
       "createdAt": "2020-06-19T12:00:00.000Z",
       "deadline": null,
@@ -90,6 +101,7 @@
       "priority": "P2",
       "productId": 1,
       "qaContactEmail": null,
+      "reporter_accessible": 1,
       "reporterEmail": "dave@example.com",
       "resolution": "DUPLICATE",
       "severity": "normal",
@@ -104,6 +116,7 @@
     {
       "alias": null,
       "assigneeEmail": "dave@example.com",
+      "cclist_accessible": 1,
       "componentId": 1,
       "createdAt": "2020-06-16T12:00:00.000Z",
       "deadline": null,
@@ -115,6 +128,7 @@
       "priority": "P4",
       "productId": 1,
       "qaContactEmail": null,
+      "reporter_accessible": 1,
       "reporterEmail": "alice@example.com",
       "resolution": "WONTFIX",
       "severity": "minor",
@@ -136,6 +150,7 @@
       "field": "attachment.isobsolete",
       "id": 7,
       "impersonatedBy": null,
+      "isPrivate": 0,
       "newValue": "1",
       "oldValue": "0"
     },
@@ -147,6 +162,7 @@
       "field": "flag:blocking",
       "id": 2,
       "impersonatedBy": null,
+      "isPrivate": 0,
       "newValue": "+",
       "oldValue": null
     },
@@ -158,6 +174,7 @@
       "field": "cf_foo",
       "id": 3,
       "impersonatedBy": null,
+      "isPrivate": 0,
       "newValue": "bar",
       "oldValue": null
     },
@@ -169,6 +186,7 @@
       "field": "cf_team",
       "id": 4,
       "impersonatedBy": null,
+      "isPrivate": 0,
       "newValue": "B",
       "oldValue": "A"
     },
@@ -180,6 +198,7 @@
       "field": "assigneeEmail",
       "id": 5,
       "impersonatedBy": null,
+      "isPrivate": 0,
       "newValue": "bob@example.com",
       "oldValue": "alice@example.com"
     },
@@ -191,6 +210,7 @@
       "field": "cc",
       "id": 6,
       "impersonatedBy": null,
+      "isPrivate": 0,
       "newValue": "dave@example.com",
       "oldValue": null
     },
@@ -202,6 +222,7 @@
       "field": "status",
       "id": 1,
       "impersonatedBy": null,
+      "isPrivate": 0,
       "newValue": "NEW",
       "oldValue": "UNCONFIRMED"
     }
@@ -222,6 +243,7 @@
   ],
   "BugComment": [
     {
+      "attachId": null,
       "authorEmail": "alice@example.com",
       "bugId": 1,
       "createdAt": "2020-06-15T12:10:00.000Z",
@@ -230,6 +252,7 @@
       "text": "insider only note"
     },
     {
+      "attachId": null,
       "authorEmail": "alice@example.com",
       "bugId": 2,
       "createdAt": "2020-06-16T12:00:00.000Z",
@@ -238,6 +261,7 @@
       "text": "description of bug 2"
     },
     {
+      "attachId": null,
       "authorEmail": "alice@example.com",
       "bugId": 3,
       "createdAt": "2020-06-17T12:00:00.000Z",
@@ -246,6 +270,7 @@
       "text": "description of bug 3"
     },
     {
+      "attachId": null,
       "authorEmail": "bob@example.com",
       "bugId": 1,
       "createdAt": "2020-06-15T12:00:00.000Z",
@@ -254,6 +279,7 @@
       "text": "description of bug 1"
     },
     {
+      "attachId": null,
       "authorEmail": "bob@example.com",
       "bugId": 3,
       "createdAt": "2020-06-18T12:00:00.000Z",
@@ -262,6 +288,7 @@
       "text": "fixed in M1"
     },
     {
+      "attachId": null,
       "authorEmail": "dave@example.com",
       "bugId": 4,
       "createdAt": "2020-06-19T12:00:00.000Z",
@@ -368,6 +395,7 @@
       "blocksId": 2
     }
   ],
+  "BugGroup": [],
   "BugKeyword": [
     {
       "bugId": 1,
@@ -513,6 +541,7 @@
     }
   ],
   "CustomFieldProduct": [],
+  "EmailChangeToken": [],
   "EmailPreference": [],
   "Flag": [
     {
@@ -563,23 +592,28 @@
   "Group": [
     {
       "id": 1,
-      "name": "admin"
+      "name": "admin",
+      "requireMfa": 0
     },
     {
       "id": 2,
-      "name": "editbugs"
+      "name": "editbugs",
+      "requireMfa": 0
     },
     {
       "id": 3,
-      "name": "insider"
+      "name": "insider",
+      "requireMfa": 0
     },
     {
       "id": 4,
-      "name": "groupA"
+      "name": "groupA",
+      "requireMfa": 0
     },
     {
       "id": 5,
-      "name": "groupB"
+      "name": "groupB",
+      "requireMfa": 0
     }
   ],
   "GroupMember": [
@@ -850,6 +884,8 @@
       "name": "crash"
     }
   ],
+  "MfaChallenge": [],
+  "MfaRecoveryCode": [],
   "Milestone": [
     {
       "id": 1,
@@ -867,6 +903,8 @@
       "productId": 2
     }
   ],
+  "PasswordResetToken": [],
+  "PreviousUserEmail": [],
   "Product": [
     {
       "classificationId": 1,
@@ -943,41 +981,78 @@
     }
   ],
   "Session": [],
+  "SystemParameter": [],
   "User": [
     {
       "authProvider": "local",
-      "email": "alice@example.com",
-      "id": 1,
-      "isActive": 1,
-      "locale": "en",
-      "passwordHash": "!imported",
-      "role": "USER"
-    },
-    {
-      "authProvider": "local",
-      "email": "bob@example.com",
-      "id": 2,
-      "isActive": 1,
-      "locale": "en",
-      "passwordHash": "!imported",
-      "role": "USER"
-    },
-    {
-      "authProvider": "local",
+      "disabledText": "left the company",
       "email": "carol@example.com",
       "id": 3,
       "isActive": 0,
       "locale": "en",
+      "lockedUntil": null,
+      "loginFailureCount": 0,
+      "mfaFailureCount": 0,
+      "mfaLastUsedStep": null,
+      "mfaLockedUntil": null,
+      "mfaPendingSecret": null,
+      "mfaSecret": null,
       "passwordHash": "!imported",
+      "realName": "Carol",
       "role": "USER"
     },
     {
       "authProvider": "local",
+      "disabledText": null,
+      "email": "alice@example.com",
+      "id": 1,
+      "isActive": 1,
+      "locale": "en",
+      "lockedUntil": null,
+      "loginFailureCount": 0,
+      "mfaFailureCount": 0,
+      "mfaLastUsedStep": null,
+      "mfaLockedUntil": null,
+      "mfaPendingSecret": null,
+      "mfaSecret": null,
+      "passwordHash": "!imported",
+      "realName": "Alice",
+      "role": "USER"
+    },
+    {
+      "authProvider": "local",
+      "disabledText": null,
+      "email": "bob@example.com",
+      "id": 2,
+      "isActive": 1,
+      "locale": "en",
+      "lockedUntil": null,
+      "loginFailureCount": 0,
+      "mfaFailureCount": 0,
+      "mfaLastUsedStep": null,
+      "mfaLockedUntil": null,
+      "mfaPendingSecret": null,
+      "mfaSecret": null,
+      "passwordHash": "!imported",
+      "realName": "Bob",
+      "role": "USER"
+    },
+    {
+      "authProvider": "local",
+      "disabledText": null,
       "email": "dave@example.com",
       "id": 4,
       "isActive": 1,
       "locale": "en",
+      "lockedUntil": null,
+      "loginFailureCount": 0,
+      "mfaFailureCount": 0,
+      "mfaLastUsedStep": null,
+      "mfaLockedUntil": null,
+      "mfaPendingSecret": null,
+      "mfaSecret": null,
       "passwordHash": "!imported",
+      "realName": "Dave Café",
       "role": "USER"
     }
   ],

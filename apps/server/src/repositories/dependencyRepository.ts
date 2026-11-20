@@ -3,6 +3,7 @@ import { prisma } from '../db';
 import { ConflictError, NotFoundError, WorkflowError } from '../errors';
 import { prismaCode } from './prismaErrors';
 import { recordActivity } from './activity';
+import { canViewBug } from './permissionRepository';
 
 /** Minimal duck type for the parts of the transaction client that reaches() uses. */
 type TX = Pick<typeof prisma, 'bugDependency'>;
@@ -75,10 +76,20 @@ export async function removeDependency(blockerId: number, blocksId: number, acto
   }
 }
 
-export async function getDependencies(bugId: number) {
+export async function getDependencies(bugId: number, viewerUserId?: number) {
   const [blocks, dependsOn] = await Promise.all([
     prisma.bugDependency.findMany({ where: { blockerId: bugId }, orderBy: { blocksId: 'asc' } }),
     prisma.bugDependency.findMany({ where: { blocksId: bugId }, orderBy: { blockerId: 'asc' } }),
   ]);
-  return { blocks: blocks.map((d) => d.blocksId), dependsOn: dependsOn.map((d) => d.blockerId) };
+  // A restricted bug id must not leak through a visible bug's dependency
+  // listing; the viewer sees only endpoints they may see themselves.
+  const filterVisible = async (ids: number[]) => {
+    if (viewerUserId === undefined) return ids;
+    const visible = await Promise.all(ids.map((id) => canViewBug(id, viewerUserId)));
+    return ids.filter((_, i) => visible[i]);
+  };
+  return {
+    blocks: await filterVisible(blocks.map((d) => d.blocksId)),
+    dependsOn: await filterVisible(dependsOn.map((d) => d.blockerId)),
+  };
 }

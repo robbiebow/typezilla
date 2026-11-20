@@ -216,7 +216,7 @@ describe('auth provider dispatch through getAuthProvider (boot-selected)', () =>
 
       const me = await app.inject({ method: 'GET', url: '/auth/me', cookies: { sid } });
       expect(me.statusCode).toBe(200);
-      expect(me.json()).toEqual({ id: expect.any(Number), email: 'ldap-user@x.io' });
+      expect(me.json()).toEqual({ id: expect.any(Number), email: 'ldap-user@x.io', realName: null });
 
       const logout = await app.inject({ method: 'POST', url: '/auth/logout', cookies: { sid } });
       expect(logout.statusCode).toBe(204);
@@ -262,7 +262,7 @@ describe('local behavior is preserved behind the provider seam', () => {
         payload: { email: 'local@x.io', password: 'password123' },
       });
       expect(login.statusCode).toBe(200);
-      expect(login.json()).toEqual({ user: { id: expect.any(Number), email: 'local@x.io' } });
+      expect(login.json()).toEqual({ user: { id: expect.any(Number), email: 'local@x.io', realName: null } });
       expect(mocks.bind).not.toHaveBeenCalled();
     } finally {
       await app.close();

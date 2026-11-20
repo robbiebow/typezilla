@@ -1,6 +1,10 @@
 import { prisma } from '../db';
 import { NotFoundError } from '../errors';
-import { getInsiderGroupId, getVisibleProductIds } from './permissionRepository';
+import {
+  canViewBug,
+  getInsiderGroupId,
+  getVisibleProductIds,
+} from './permissionRepository';
 import type {
   XmlExportActivity,
   XmlExportAttachment,
@@ -27,6 +31,7 @@ type AttachmentRow = {
   mimeType: string;
   size: number;
   isObsolete: boolean;
+  isPrivate: boolean;
   authorEmail: string;
   createdAt: Date;
 };
@@ -38,6 +43,8 @@ type ActivityRow = {
   field: string;
   oldValue: string | null;
   newValue: string | null;
+  /** Durable insider-only marker (private-attachment history). */
+  isPrivate: boolean;
 };
 
 /**
@@ -81,6 +88,8 @@ export async function loadBugExport(
   // even leak its existence (same rule as `getBug`).
   const visible = await getVisibleProductIds(viewerUserId);
   if (!visible.includes(bug.productId)) throw new NotFoundError('bug not found');
+  // Per-bug group restriction: same 404, existence not leaked.
+  if (!(await canViewBug(bug.id, viewerUserId))) throw new NotFoundError('bug not found');
   const insider = viewerUserId === undefined ? false : await isInsider(viewerUserId);
   const [comments, attachments, activity]: [CommentRow[], AttachmentRow[], ActivityRow[]] =
     await Promise.all([
@@ -112,18 +121,26 @@ export async function loadBugExport(
           isPrivate: c.isPrivate,
         }),
       ),
-    attachments: attachments.map(
-      (a): XmlExportAttachment => ({
-        id: a.id,
-        filename: a.filename,
-        mimeType: a.mimeType,
-        size: a.size,
-        isObsolete: a.isObsolete,
-        attacher: a.authorEmail,
-        when: a.createdAt.toISOString(),
-      }),
-    ),
-    activity: activity.map(
+    attachments: attachments
+      // A private attachment is omitted entirely for non-insiders.
+      .filter((a) => insider || !a.isPrivate)
+      .map(
+        (a): XmlExportAttachment => ({
+          id: a.id,
+          filename: a.filename,
+          mimeType: a.mimeType,
+          size: a.size,
+          isObsolete: a.isObsolete,
+          isPrivate: a.isPrivate,
+          attacher: a.authorEmail,
+          when: a.createdAt.toISOString(),
+        }),
+      ),
+    activity: activity
+      // Private activity rows (e.g. a private attachment's history) stay
+      // insider-only in the export, like the attachment element itself.
+      .filter((h) => insider || !h.isPrivate)
+      .map(
       (h): XmlExportActivity => ({
         id: h.id,
         who: h.actorEmail,

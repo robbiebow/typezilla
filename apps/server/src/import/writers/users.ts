@@ -40,7 +40,12 @@ export async function writeUsersAndGroups(ctx: WriterContext, input: UsersInput)
     const existing = await prisma.user.findUnique({ where: { email: u.email } });
     const user =
       existing ??
-      (await prisma.user.create({ data: { email: u.email, passwordHash: u.passwordHash, isActive: u.isActive } }));
+      (await prisma.user.create({
+        data: {
+          email: u.email, passwordHash: u.passwordHash, isActive: u.isActive,
+          realName: u.realName, disabledText: u.disabledText,
+        },
+      }));
     await recordMap(prisma, 'user', profile.userid, user.id);
     if (existing) report.skipped('user');
     else report.written('user');

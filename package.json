@@ -7,6 +7,8 @@
     "test": "vitest run",
     "typecheck": "corepack pnpm -r exec tsc --noEmit",
     "test:integration": "corepack pnpm --filter @typezilla/server test:integration",
+    "test:contract": "TYPEZILLA_PARITY_SPECS=1 corepack pnpm --filter @typezilla/server exec vitest run --config vitest.config.integration.ts test/contract",
+    "test:fidelity": "TYPEZILLA_PARITY_SPECS=1 corepack pnpm --filter @typezilla/server exec vitest run --config vitest.config.integration.ts test/fidelity",
     "seed": "corepack pnpm --filter @typezilla/server seed",
     "e2e": "corepack pnpm --filter @typezilla/web exec playwright test"
   },

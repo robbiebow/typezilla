@@ -42,6 +42,7 @@ import { castVote, getVoteState, removeVote } from '../repositories/voteReposito
 import { listCustomFields } from '../repositories/customFieldRepository';
 import { getVisibleProductIds } from '../repositories/permissionRepository';
 import { HIDDEN } from './adminGuard';
+import { readAttachmentUpload } from './attachmentUpload';
 import { parseId, setSidCookie } from './auth';
 import { updateBugBody } from './rest';
 import {
@@ -243,23 +244,22 @@ export async function compatRoutes(app: FastifyInstance) {
 
   app.get('/rest/v1/bug/:id/attachment', { preHandler: requireAuth, ...HIDDEN }, async (request) => {
     const id = parseId((request.params as { id: string }).id);
-    await authorizeBug(request, id);
+    const u = await authorizeBug(request, id);
     return wrapAttachments(
       id,
-      (await listAttachments(id)).map((meta) => toBugzillaAttachment(meta)),
+      (await listAttachments(id, { viewerId: u.id })).map((meta) => toBugzillaAttachment(meta)),
     );
   });
 
   app.post('/rest/v1/bug/:id/attachment', { preHandler: requireAuth, ...HIDDEN }, async (request, reply) => {
     const id = parseId((request.params as { id: string }).id);
     const u = await authorizeBug(request, id);
-    const file = await request.file();
-    if (!file) throw new ValidationError('file part is required');
-    const content = await file.toBuffer();
+    const { filename, mimeType, content, isPrivate } = await readAttachmentUpload(request, u.id);
     const attachmentId = await createAttachment(id, u.email, {
-      filename: file.filename,
-      mimeType: file.mimetype,
-      content: new Uint8Array(content),
+      filename,
+      mimeType,
+      content,
+      isPrivate,
     });
     return reply.code(201).send({ ids: [attachmentId] });
   });
@@ -283,8 +283,8 @@ export async function compatRoutes(app: FastifyInstance) {
 
   app.get('/rest/v1/bug/:id/history', { preHandler: requireAuth, ...HIDDEN }, async (request) => {
     const id = parseId((request.params as { id: string }).id);
-    await authorizeBug(request, id);
-    return wrapBugs([toBugzillaHistory(id, await listActivity(id))]);
+    const u = await authorizeBug(request, id);
+    return wrapBugs([toBugzillaHistory(id, await listActivity(id, u.id))]);
   });
 
   // ── cc / votes verb adapters ─────────────────────────────────────────────

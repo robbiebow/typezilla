@@ -4,11 +4,17 @@ import { ValidationError } from '../errors';
 import { requireAuth } from '../middleware/auth';
 import {
   activateUser,
+  confirmEmailChange,
   createApiKey,
+  forgotPassword,
   impersonate,
+  listApiKeys,
   listUsers,
+  requestEmailChange,
+  resetPassword,
   revokeApiKey,
   stopImpersonation,
+  unlockAccount,
 } from '../repositories/authRepository';
 import { HIDDEN } from './adminGuard';
 
@@ -45,6 +51,35 @@ export async function authRoutes(app: FastifyInstance) {
     return reply.send({ user });
   });
 
+  // Admin-only: clears a login lockout for an account.
+  app.post('/auth/unlock', { preHandler: requireAuth, ...HIDDEN }, async (request) => {
+    await unlockAccount(request.user!.id, request.body);
+    return { ok: true };
+  });
+
+  // Account recovery: email change, forgotten and reset password.
+  app.post('/auth/email/change', { preHandler: requireAuth }, async (request, reply) => {
+    await requestEmailChange(request.user!, request.body);
+    return reply.code(202).send({ ok: true });
+  });
+
+  app.post('/auth/email/confirm', async (request) => {
+    const { token } = activateSchema.parse(request.body);
+    await confirmEmailChange(token);
+    return { ok: true };
+  });
+
+  app.post('/auth/forgot-password', async (request, reply) => {
+    // Identical 202 body whether or not the account exists (no enumeration).
+    await forgotPassword(request.body);
+    return reply.code(202).send({ ok: true });
+  });
+
+  app.post('/auth/reset-password', async (request) => {
+    await resetPassword(request.body);
+    return { ok: true };
+  });
+
   app.post('/auth/impersonate', { preHandler: requireAuth }, async (request, reply) => {
     const actor = request.user!;
     const { user, session } = await impersonate(actor, request.body, request.cookies.sid);
@@ -70,6 +105,10 @@ export async function authRoutes(app: FastifyInstance) {
   });
 
   app.get('/auth/me', { preHandler: requireAuth }, async (request) => request.user);
+
+  app.get('/auth/api-keys', { preHandler: requireAuth }, async (request) =>
+    listApiKeys(request.user!.id),
+  );
 
   app.post('/auth/api-keys', { preHandler: requireAuth }, async (request, reply) => {
     const created = await createApiKey(request.user!.id, request.body);

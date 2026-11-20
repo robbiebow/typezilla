@@ -109,6 +109,20 @@ End-to-end tests (starts both apps against a temporary database):
 corepack pnpm e2e
 ```
 
+Parity harnesses (integration config, MySQL via `mysql-memory-server`):
+
+- `test:contract` replays recorded Bugzilla 5.2 REST request/response pairs
+  against Typezilla and diffs the responses (volatile values normalized) — see
+  `apps/server/test/contract/README.md`.
+- `test:fidelity` imports a Bugzilla 5.2-shaped dump into a scratch database and
+  compares every entity and field against the imported Typezilla database — see
+  `apps/server/test/fidelity/README.md`.
+
+```sh
+corepack pnpm test:contract
+corepack pnpm test:fidelity
+```
+
 ## Importing from Bugzilla
 
 Imports a Bugzilla 5.0 or 5.2 database into Typezilla. The importer reads from a MySQL or MariaDB source (read-only) and writes to the configured Typezilla database.
@@ -127,7 +141,7 @@ Flags:
 | `--report <path>` | Writes the report as JSON, also for a dry run that finds blockers. |
 | `--source-charset <utf8mb4\|latin1\|latin1-utf8-bytes>` | How the source text is encoded. Default `utf8mb4`. |
 | `--insider-group <name>` | Bugzilla group that becomes the Typezilla `insider` group. Default `insidergroup`. |
-| `--allow-unmapped-bug-groups` | Proceeds although `bug_group_map` has rows (see below). |
+| `--allow-unmapped-bug-groups` | Deprecated no-op, accepted for compatibility: `bug_group_map` rows now import as per-bug groups. |
 | `--batch-size <n>` | Bugs per transaction. Default 500. |
 | `--max-attachment-mb <n>` | Largest expected attachment, checked against `max_allowed_packet`. Default 64. |
 
@@ -136,13 +150,17 @@ The import is idempotent: ids are preserved and a second run skips what's alread
 ### Caveats
 
 - **Custom fields.** `cf_*` columns import as custom fields (see below). A column that can't be
-  imported keeps its `CF_FIELD_IGNORED` warning with its count of non-null values.
-- **Per-bug groups.** Typezilla has no per-bug group model, so every `bug_group_map` row is unmapped and those bugs would become visible to everyone. The preflight fails unless you pass `--allow-unmapped-bug-groups`; the report then lists the affected bugs as a warning.
-- **Logins.** Imported users can't log in until they reset their password or an administrator activates them. Passwords aren't imported.
+  imported keeps its `CF_FIELD_IGNORED` warning with its count of non-null values. Definitions
+  read `fielddefs.is_mandatory` on Bugzilla 5.2 sources and the older `fielddefs.mandatory` on 5.0-era sources.
+- **Per-bug groups.** `bug_group_map` rows import as Typezilla per-bug groups (`BugGroup`),
+  preserving the bug and group ids; the source group names map through as groups. Bug aliases
+  import from the `bugs.alias` column or, on Bugzilla 5.2 sources, from the `bugs_aliases` table.
+- **Logins.** Imported users can't log in until they reset their password or an administrator activates them. Passwords aren't imported. User real names and disable reasons (`profiles.realname`, `profiles.disabledtext`) are preserved as `realName` and `disabledText`.
 - **No mail.** The importer sends no notifications.
 - **Memory.** The importer loads the child tables (comments, CCs, keywords and activity) into memory for each run. `--batch-size` bounds the bug batches, not the child rows, so very large sources need enough RAM.
-- **Dropped fields.** Attachment descriptions and user real names aren't imported, because the target has no columns for them.
-- **Private attachments.** Typezilla has no private attachments, so they import as public. The report lists each one as a `PRIVATE_ATTACHMENT_DROPPED` warning.
+- **Attachment fields.** Attachment descriptions, privacy (`isprivate` → `isPrivate`) and patch
+  flags (`ispatch` → `isPatch`) are imported. Older sources without an `attachments.ispatch`
+  column import as non-patch.
 - **Charsets.** `--source-charset latin1` decodes text as latin1. `latin1-utf8-bytes` handles legacy databases that store UTF-8 bytes in latin1 columns: it reads the text as raw bytes and decodes it as UTF-8. All modes strip NUL bytes from text. Attachment data is never decoded.
 
 ### Importing from a dump
@@ -179,6 +197,56 @@ pnpm --filter @typezilla/server import --source mysql://user@localhost/bz_scratc
 | Flags | Requestable and non-requestable flag types with multiplicable option |
 | Notifications | nodemailer-based bugmail with per-event preferences, own-change suppression, and user watches |
 | REST API | Bugzilla-style error envelope `{ error, code, message }`, pagination, rate limiting, OpenAPI spec via `@fastify/swagger` |
+
+## Security and visibility
+
+### Per-bug groups
+
+A bug can be restricted to one or more **bug groups** (`BugGroup`, imported from
+Bugzilla's `bug_group_map`). A user sees a group-restricted bug only when product
+group controls let them see the product **and** they belong to *every* mandatory
+bug group. Two per-bug overrides can let others through: the reporter when the
+bug's `reporter_accessible` flag is set, and users on the CC list when
+`cclist_accessible` is set. Visibility is enforced consistently across search,
+CSV export, reports, XML export, whine mails, and notifications.
+
+### Accounts
+
+- **Real names and disabled users.** Users carry a `realName`, and an
+  administrator can disable an account with a `disabledText` reason — disabled
+  users cannot log in or use existing sessions/API keys.
+- **Password policy.** Passwords must be at least 8 characters, mix letters and
+  digits, and not contain the account's email address.
+- **Lockout.** Five consecutive password failures (configurable via
+  `LOGIN_MAX_FAILURES`) lock the account for 30 minutes (`LOGIN_LOCKOUT_MINUTES`).
+  An administrator can unlock it early.
+- **Email change.** Changing an email address mails a single-use confirmation
+  token to the new address. On confirmation every email-keyed reference (CCs,
+  assignee, comments, votes, …) migrates to the new address atomically, and the old
+  address stays **reserved** so no other account can ever claim it.
+- **Forgot/reset password.** Forgotten-password requests always report
+  acceptance (no account enumeration) and mail a single-use reset token; setting
+  a new password requires the token and a policy-compliant password.
+
+### MFA and API keys
+
+Users can enroll a TOTP authenticator (verified before activation) and receive
+single-use recovery codes. Login becomes a two-step flow — password, then a
+time-based or recovery code — and groups can be marked `requireMfa` so members
+must enroll before login completes. Failed TOTP and recovery attempts share a
+persistent per-account limit and lock, and accepted TOTP timesteps cannot be
+replayed across server processes. Enrollment requires recent password
+reauthentication. API keys carry a description and can be revoked by their
+owner (revocation is immediate).
+
+### Attachments
+
+Attachments have descriptions and a patch flag, and can be marked **private** —
+private attachments (content and metadata) are visible only to members of the
+`insider` group. Attachment deletion is gated by the `allow_attachment_deletion`
+system parameter and is refused while it is off. Imported attachment-created and
+attachment-updated comments (`longdescs` types 5 and 6) retain their attachment
+link, so their privacy follows the attachment during import and later edits.
 
 ## Custom fields
 

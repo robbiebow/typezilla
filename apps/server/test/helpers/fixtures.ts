@@ -35,7 +35,10 @@ export function insertBug(
     status?: string;
     severity?: string;
     priority?: string;
+    reporterEmail?: string;
     resolution?: string | null;
+    assigneeEmail?: string | null;
+    qaContactEmail?: string | null;
   } = {},
 ) {
   return prisma.bug.create({
@@ -71,7 +74,10 @@ export async function createUser(
 export type TestUser = Awaited<ReturnType<typeof createUser>>;
 
 /** Logs in through POST /auth/login and returns the cookie header value, e.g. `sid=<id>`. */
-export async function loginAs(app: ReturnType<typeof buildApp>, user: TestUser): Promise<string> {
+export async function loginAs(
+  app: ReturnType<typeof buildApp>,
+  user: Pick<TestUser, 'email' | 'password'>,
+): Promise<string> {
   const res = await app.inject({
     method: 'POST',
     url: '/auth/login',
