@@ -1,0 +1,8 @@
+{
+  "en": {
+    "fixture.sample.greeting": "Hello from the fixture"
+  },
+  "no": {
+    "fixture.sample.greeting": "Hei fra fiksturen"
+  }
+}

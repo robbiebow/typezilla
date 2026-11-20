@@ -2,6 +2,7 @@ import { foldEmail } from '../transform/email';
 import { mapActivity, type ActivityRow } from '../transform/activity';
 import { mapBug, type BugRow } from '../transform/bug';
 import { mapComment, type CommentRow } from '../transform/comment';
+import { mapBugGroupMap, type BugGroupMapRow } from '../transform/groups';
 import type { CustomValuePlan } from './customFields';
 import { loadMap, type WriterContext } from './context';
 
@@ -11,13 +12,27 @@ export interface BugBatchInput {
   cc: { bug_id: number; who: number }[];
   keywords: { bug_id: number; keywordid: number }[];
   activity: ActivityRow[];
+  /** M1: bug_group_map rows -> BugGroup (bug and group ids preserved/remapped). */
+  bugGroups?: BugGroupMapRow[];
   /** M3: typed custom-field values (planCustomFields), written in the batch transaction. */
   customValues?: CustomValuePlan[];
   lookups: {
     userEmail(id: number): string | null;
     fieldName(id: number): string | undefined;
     importedCustomFields?: ReadonlySet<string>;
+    /** M1 (Bugzilla 5.2): alias from bugs_aliases when the bugs.alias column is absent. */
+    bugAlias?(bugId: number): string | null;
   };
+  /** Out-param: creation-comment -> attachment links (longdescs.extra_data) of
+   *  this batch's fresh comments. The caller applies them after the attachment
+   *  stage, because BugComment.attachId has a FK to Attachment. */
+  commentAttachLinks?: CommentAttachLink[];
+}
+
+/** A BugComment.attachId link deferred until the attachment row exists (FK ordering). */
+export interface CommentAttachLink {
+  commentId: number;
+  attachId: number;
 }
 
 export async function writeBugBatch(
@@ -48,10 +63,18 @@ export async function writeBugBatch(
     componentId: (id: number) => components.get(id) ?? null,
     versionId: (productId: number, name: string) => versions.get(`${productId}:${name}`) ?? null,
     milestoneId: (productId: number, name: string) => milestones.get(`${productId}:${name}`) ?? null,
+    bugAlias: input.lookups.bugAlias,
   };
 
   const bugs = fresh.map((b) => mapBug(b, lookups, warn));
   const comments = input.comments.filter((c) => ids.has(c.bug_id)).map((c) => mapComment(c, input.lookups));
+  // longdescs.extra_data links a creation comment to its attachment, but the
+  // attachment rows are imported in a later stage: the FK would fail here, so
+  // the link is returned to the caller and applied after the attachments exist.
+  const commentAttachLinks = comments
+    .filter((c) => c.attachId !== null)
+    .map((c) => ({ commentId: c.id, attachId: c.attachId as number }));
+  input.commentAttachLinks?.push(...commentAttachLinks);
   const ccs = new Map<string, { bugId: number; email: string }>();
   for (const row of input.cc.filter((c) => ids.has(c.bug_id))) {
     const email = input.lookups.userEmail(row.who);
@@ -64,13 +87,31 @@ export async function writeBugBatch(
     .filter((k): k is { bugId: number; keywordId: number } => k.keywordId !== undefined);
   const activity = input.activity.filter((a) => ids.has(a.bug_id)).map((a) => mapActivity(a, input.lookups, warn));
 
+  // M1: bug_group_map rows for this batch's bugs, with the source group id remapped to the
+  // target group (groups are imported before bugs; rows of unmapped bugs are orphans elsewhere).
+  const groupMap = await loadMap(prisma, 'group');
+  const mappedGroupRows = mapBugGroupMap(input.bugGroups?.filter((g) => ids.has(g.bug_id)) ?? []);
+  const bugGroups = mappedGroupRows.map((g) => {
+    const groupId = groupMap.get(g.groupId);
+    // M1: an unmapped group must fail loudly rather than dropping a restriction.
+    if (groupId === undefined) {
+      throw new Error(
+        `bug ${g.bugId} references unmapped group ${g.groupId}; refusing to write bug batch with a dropped group`,
+      );
+    }
+    return { bugId: g.bugId, groupId };
+  });
+
   const customValues = await buildCustomValues(prisma, input.customValues ?? [], ids);
 
   await prisma.$transaction(
     async (tx) => {
       await tx.bug.createMany({ data: bugs as never });
       await tx.bugComment.createMany({
-        data: comments.map((c) => ({ ...c, authorEmail: c.authorEmail as string })),
+        data: comments.map((c) => {
+          const { attachId: _deferred, ...rest } = c;
+          return { ...rest, authorEmail: c.authorEmail as string };
+        }),
       });
       await tx.bugCc.createMany({ data: [...ccs.values()] });
       await tx.bugKeyword.createMany({ data: bugKeywords });
@@ -78,6 +119,7 @@ export async function writeBugBatch(
         data: activity.map((a) => ({ ...a, actorEmail: a.actorEmail as string })),
       });
       await tx.bugCustomValue.createMany({ data: customValues });
+      if (bugGroups.length > 0) await tx.bugGroup.createMany({ data: bugGroups, skipDuplicates: true });
       await tx.importMap.createMany({
         data: [
           ...bugs.map((b) => ({ entity: 'bug', sourceId: b.id, targetId: b.id })),
@@ -93,6 +135,7 @@ export async function writeBugBatch(
   report.written('cc', ccs.size);
   report.written('bugKeyword', bugKeywords.length);
   report.written('activity', activity.length);
+  report.written('bugGroup', bugGroups.length);
   report.written('customFieldValue', customValues.length);
   return { written: bugs.length, skipped };
 }
@@ -117,7 +160,11 @@ async function buildCustomValues(
     const row = { bugId: v.bugId, fieldId: field.id };
     if (field.type === 'TEXT') rows.push({ ...row, valueText: v.value });
     else if (field.type === 'BOOLEAN') rows.push({ ...row, value: v.value });
-    else if (field.type === 'DATE') rows.push({ ...row, valueDate: new Date(`${v.value}T00:00:00.000Z`) });
+    else if (field.type === 'DATE') {
+      // Bugzilla's zero-date '0000-00-00' (and any other unparseable value) means unset.
+      const date = new Date(`${v.value}T00:00:00.000Z`);
+      if (!Number.isNaN(date.getTime())) rows.push({ ...row, valueDate: date });
+    }
     else {
       const option = field.options.find((o) => o.value === v.value);
       if (option) rows.push({ ...row, optionId: option.id });

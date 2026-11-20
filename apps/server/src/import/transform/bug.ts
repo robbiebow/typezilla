@@ -3,7 +3,7 @@ import { mapResolution, mapStatus, type Warn } from './workflow';
 
 export interface BugRow {
   bug_id: number;
-  assigned_to: number;
+  assigned_to: number | null;
   bug_status: string;
   resolution: string | null;
   short_desc: string;
@@ -15,12 +15,16 @@ export interface BugRow {
   component_id: number;
   version: string;
   target_milestone: string;
-  reporter: number;
+  reporter: number | null;
   qa_contact: number | null;
   status_whiteboard: string | null;
   everconfirmed: number;
   deadline: Date | null;
-  alias: string | null;
+  /** Bugzilla 5.2 per-bug accessibility flags (tinyint; default 1 when absent/null). */
+  reporter_accessible?: number | null;
+  cclist_accessible?: number | null;
+  /** Legacy bugs.alias column; absent on Bugzilla 5.2, where aliases live in bugs_aliases. */
+  alias?: string | null;
   creation_ts: Date;
   delta_ts: Date;
 }
@@ -31,6 +35,8 @@ export interface BugLookups {
   componentId(sourceId: number): number | null;
   versionId(targetProductId: number, value: string): number | null;
   milestoneId(targetProductId: number, name: string): number | null;
+  /** Bugzilla 5.2 bugs_aliases lookup: the alias of a bug when bugs.alias is absent. */
+  bugAlias?(bugId: number): string | null;
 }
 
 export function mapBug(row: BugRow, lookups: BugLookups, warn?: Warn) {
@@ -68,7 +74,9 @@ export function mapBug(row: BugRow, lookups: BugLookups, warn?: Warn) {
     whiteboard: row.status_whiteboard || null,
     deadline: row.deadline ?? null,
     everconfirmed: row.everconfirmed === 1,
-    alias: row.alias || null,
+    reporterAccessible: row.reporter_accessible !== 0,
+    cclistAccessible: row.cclist_accessible !== 0,
+    alias: row.alias || lookups.bugAlias?.(row.bug_id) || null,
     createdAt: row.creation_ts,
     updatedAt: row.delta_ts,
   };

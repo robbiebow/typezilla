@@ -38,8 +38,42 @@ export const SOURCE_COLUMNS: Record<string, readonly string[]> = {
   fielddefs: ['id', 'name', 'type', 'description', 'sortkey', 'mandatory', 'obsolete', 'custom'],
   namedqueries: ['id', 'userid', 'name', 'query'],
   bug_group_map: ['bug_id', 'group_id'],
+  // Bugzilla 5.2 shape: the bugs.alias column moved into the bugs_aliases table
+  // (alias, bug_id). Optional on 5.0-era sources that keep bugs.alias.
+  bugs_aliases: ['alias', 'bug_id'],
   // Fork-only fallback definition table (some forks); used only when fielddefs has no `custom` column.
   customfields: ['id', 'name', 'type', 'description', 'sortkey', 'mandatory'],
+};
+
+/** Optional source columns: selected only when present, never required by preflight. */
+export const OPTIONAL_SOURCE_COLUMNS: Record<string, readonly string[]> = {
+  // attachments.ispatch is absent from some 5.0-era databases (and the fork fixture).
+  attachments: ['ispatch'],
+  // Bugzilla longdescs.extra_data: numeric attachment ids on comment types 5/6;
+  // absent on older sources.
+  longdescs: ['extra_data'],
+};
+
+/** Source tables that may be absent: `customfields` (fork fallback) and `bugs_aliases` (Bugzilla 5.2). */
+export const OPTIONAL_SOURCE_TABLES = new Set(['customfields', 'bugs_aliases']);
+
+/**
+ * Alternate forms accepted when a SOURCE_COLUMNS entry is missing: the preflight passes when
+ * every listed `table.column` is present. Bugzilla 5.2 moved `bugs.alias` into `bugs_aliases`
+ * and renamed `fielddefs.mandatory` to `fielddefs.is_mandatory`.
+ */
+export const COLUMN_ALTERNATES: Record<string, readonly string[]> = {
+  'bugs.alias': ['bugs_aliases.alias', 'bugs_aliases.bug_id'],
+  'fielddefs.mandatory': ['fielddefs.is_mandatory'],
+};
+
+/**
+ * Same-table column replacements used by the MySQL reader when building its SELECT list:
+ * `null` means the column moved to another table and is read separately (bugs_aliases).
+ */
+export const SELECT_ALTERNATES: Record<string, Record<string, string | null>> = {
+  bugs: { alias: null },
+  fielddefs: { mandatory: 'is_mandatory' },
 };
 
 /** Matches a Bugzilla `cf_*` custom-field column (and value-table) name. */
@@ -76,5 +110,6 @@ export const SOURCE_KEYS: Record<string, readonly string[]> = {
   fielddefs: ['id'],
   namedqueries: ['id'],
   bug_group_map: ['bug_id', 'group_id'],
+  bugs_aliases: ['bug_id', 'alias'],
   customfields: ['id'],
 };

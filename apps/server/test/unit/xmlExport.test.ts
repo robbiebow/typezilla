@@ -103,7 +103,12 @@ vi.mock('../../src/db', () => {
   return {
     prisma: {
       bug: {
-        findUnique: vi.fn(async () => null),
+        findUnique: vi.fn(async () => ({
+          productId: 1,
+          reporterEmail: 'bob@example.com',
+          groups: [],
+          ccs: [],
+        })),
         findFirst: vi.fn(async ({ where }: { where: { OR?: unknown[]; alias?: unknown } }) => {
           const byAlias = where?.alias !== undefined && where.alias === null && !where.OR;
           if (byAlias) return null;
@@ -114,6 +119,7 @@ vi.mock('../../src/db', () => {
       attachment: { findMany: vi.fn(async () => attachments) },
       bugActivity: { findMany: vi.fn(async () => activity) },
       session: { findUnique: vi.fn(async () => null) },
+      user: { findUnique: vi.fn(async () => ({ id: 2, email: 'alice@example.com' })) },
       apiKey: { findUnique: vi.fn(async () => null) },
       groupMember: { findMany: vi.fn(async () => []) },
       group: { findUnique: vi.fn(async () => null) },

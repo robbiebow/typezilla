@@ -52,6 +52,18 @@ export function flattenGroups(
   return result;
 }
 
+export interface BugGroupMapRow {
+  bug_id: number;
+  group_id: number;
+}
+
+/** bug_group_map rows -> BugGroup (bugId, groupId); the source group id is remapped by the writer. */
+export function mapBugGroupMap(
+  rows: BugGroupMapRow[],
+): { bugId: number; groupId: number }[] {
+  return rows.map((r) => ({ bugId: r.bug_id, groupId: r.group_id }));
+}
+
 export function mapGroupName(name: string, insiderGroup = 'insidergroup'): string {
   return name === insiderGroup ? 'insider' : name;
 }

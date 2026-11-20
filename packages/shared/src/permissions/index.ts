@@ -74,3 +74,6 @@ export function canSeeComment(
     (insiderGroupId !== null && isMemberOf(userGroupIds, insiderGroupId))
   );
 }
+
+export { canSeeBug } from './bugVisibility';
+export type { BugVisibilityContext } from './bugVisibility';

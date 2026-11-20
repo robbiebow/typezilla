@@ -10,6 +10,7 @@ export interface AttachmentRow {
   creation_ts: Date;
   isobsolete: number;
   isprivate: number;
+  ispatch?: number;
 }
 
 export function mapAttachment(row: AttachmentRow, lookups: { userEmail(id: number): string | null }) {
@@ -21,6 +22,9 @@ export function mapAttachment(row: AttachmentRow, lookups: { userEmail(id: numbe
     mimeType: row.mimetype,
     authorEmail: email === null ? null : foldEmail(email),
     isObsolete: row.isobsolete === 1,
+    isPrivate: row.isprivate === 1,
+    isPatch: row.ispatch === 1,
+    description: row.description,
     createdAt: row.creation_ts,
   };
 }

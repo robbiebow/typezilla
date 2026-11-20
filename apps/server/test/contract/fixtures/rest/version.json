@@ -1,0 +1,20 @@
+{
+  "name": "rest/version",
+  "seed": "none",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "server version (login-exempt)",
+      "method": "GET",
+      "path": "/rest/version",
+      "auth": "none",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "version": "5.2"
+        }
+      }
+    }
+  ]
+}

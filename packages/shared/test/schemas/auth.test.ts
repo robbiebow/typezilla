@@ -22,7 +22,7 @@ describe('registerSchema', () => {
   });
 
   it('accepts a password of exactly 8 characters', () => {
-    expect(registerSchema.safeParse({ ...valid, password: '12345678' }).success).toBe(true);
+    expect(registerSchema.safeParse({ ...valid, password: 'abcd1234' }).success).toBe(true);
   });
 
   it('rejects a missing password', () => {

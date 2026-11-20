@@ -58,19 +58,19 @@ describe('source charset modes, end to end', () => {
 });
 
 describe('private attachments', () => {
-  it('warns PRIVATE_ATTACHMENT_DROPPED per private attachment and still imports it', async () => {
+  it('imports a private attachment with isPrivate preserved and no dropped warning', async () => {
     await fixtureSql(fixture.config, 'UPDATE attachments SET isprivate = 1 WHERE attach_id = 1');
     const report = await runFixtureImport(fixture.config);
 
-    const warnings = report.warnings.filter((w: any) => w.code === 'PRIVATE_ATTACHMENT_DROPPED');
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatchObject({ entity: 'attachment', sourceId: 1 });
+    expect(report.warnings.filter((w: any) => w.code === 'PRIVATE_ATTACHMENT_DROPPED')).toEqual([]);
     expect(await prisma.attachment.count()).toBe(2);
+    await expect(prisma.attachment.findUniqueOrThrow({ where: { id: 1 } })).resolves.toMatchObject({ isPrivate: true });
   });
 
   it('emits no warning when no attachment is private', async () => {
     const report = await runFixtureImport(fixture.config);
 
     expect(report.warningCounts.PRIVATE_ATTACHMENT_DROPPED).toBeUndefined();
+    await expect(prisma.attachment.findUniqueOrThrow({ where: { id: 1 } })).resolves.toMatchObject({ isPrivate: false });
   });
 });

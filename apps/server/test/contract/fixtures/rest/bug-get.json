@@ -1,0 +1,75 @@
+{
+  "name": "rest/bug-get",
+  "seed": "one-bug",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "get bug 1",
+      "method": "GET",
+      "path": "/rest/bug/1",
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "subset",
+        "body": {
+          "faults": [],
+          "bugs": [
+            {
+              "whiteboard": "",
+              "version": "vcontract",
+              "cc": [],
+              "product": "Pcontract",
+              "last_change_time": "<volatile>",
+              "creation_time": "<volatile>",
+              "remaining_time": 0,
+              "url": "",
+              "flags": [],
+              "is_confirmed": true,
+              "creator": "contract@x.io",
+              "priority": "Normal",
+              "op_sys": "All",
+              "update_token": "1795159815-fQlQ_RRoC0DTFmobkXBifvAa4UH05-KaHCoh7ac5FjE",
+              "estimated_time": 0,
+              "classification": "Unclassified",
+              "assigned_to": "contract@x.io",
+              "creator_detail": {
+                "name": "contract@x.io",
+                "id": 2,
+                "email": "contract@x.io",
+                "real_name": "Contract User"
+              },
+              "is_cc_accessible": true,
+              "groups": [],
+              "severity": "normal",
+              "is_creator_accessible": true,
+              "id": 1,
+              "status": "CONFIRMED",
+              "summary": "first contract bug",
+              "qa_contact": "",
+              "keywords": [],
+              "resolution": "",
+              "dupe_of": null,
+              "depends_on": [],
+              "cc_detail": [],
+              "actual_time": 0,
+              "alias": [],
+              "assigned_to_detail": {
+                "real_name": "Contract User",
+                "id": 2,
+                "name": "contract@x.io",
+                "email": "contract@x.io"
+              },
+              "component": "General",
+              "see_also": [],
+              "is_open": true,
+              "platform": "All",
+              "deadline": "<volatile>",
+              "blocks": [],
+              "target_milestone": "---"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

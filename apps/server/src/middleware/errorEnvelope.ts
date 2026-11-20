@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import {
   ConflictError,
   ForbiddenError,
+  MfaRequiredError,
   NotFoundError,
   UnauthorizedError,
   ValidationError,
@@ -44,7 +45,10 @@ export function registerErrorEnvelope(app: FastifyInstance): void {
         statusCode: status,
       }, error.message);
     }
-    return reply.code(status).send(errorEnvelope(status, status === 500 ? 'internal server error' : error.message));
+    const body = errorEnvelope(status, status === 500 ? 'internal server error' : error.message);
+    // MFA-required logins extend the envelope with the challenge/enrollment fields.
+    if (error instanceof MfaRequiredError) Object.assign(body, { mfaRequired: true, ...error.extras });
+    return reply.code(status).send(body);
   });
   app.setNotFoundHandler((_request, reply) => reply.code(404).send(errorEnvelope(404, 'route not found')));
 }

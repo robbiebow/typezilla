@@ -21,6 +21,13 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
       },
     },
     "/auth/api-keys": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+          },
+        },
+      },
       "post": {
         "responses": {
           "200": {
@@ -41,6 +48,33 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
             },
           },
         ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+          },
+        },
+      },
+    },
+    "/auth/email/change": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+          },
+        },
+      },
+    },
+    "/auth/email/confirm": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+          },
+        },
+      },
+    },
+    "/auth/forgot-password": {
+      "post": {
         "responses": {
           "200": {
             "description": "Default Response",
@@ -84,7 +118,61 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
         },
       },
     },
+    "/auth/mfa/activate": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+          },
+        },
+      },
+    },
+    "/auth/mfa/enroll": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+          },
+        },
+      },
+    },
+    "/auth/mfa/recovery": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+          },
+        },
+      },
+    },
+    "/auth/mfa/status": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+          },
+        },
+      },
+    },
+    "/auth/mfa/verify": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+          },
+        },
+      },
+    },
     "/auth/register": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Default Response",
+          },
+        },
+      },
+    },
+    "/auth/reset-password": {
       "post": {
         "responses": {
           "200": {
@@ -149,6 +237,28 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
       },
     },
     "/rest/attachment/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "attachments",
+        ],
+      },
       "get": {
         "parameters": [
           {
@@ -163,6 +273,115 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
         ],
         "responses": {
           "200": {
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "attachments",
+        ],
+      },
+      "patch": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maximum": 9007199254740991,
+              "minimum": -9007199254740991,
+              "type": "integer",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "description": {
+                    "maxLength": 255,
+                    "type": "string",
+                  },
+                  "filename": {
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                  "isObsolete": {
+                    "type": "boolean",
+                  },
+                  "isPatch": {
+                    "type": "boolean",
+                  },
+                  "isPrivate": {
+                    "type": "boolean",
+                  },
+                  "mimeType": {
+                    "minLength": 1,
+                    "type": "string",
+                  },
+                },
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "bugId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "description": {
+                      "type": "string",
+                    },
+                    "filename": {
+                      "type": "string",
+                    },
+                    "id": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "isObsolete": {
+                      "type": "boolean",
+                    },
+                    "isPatch": {
+                      "type": "boolean",
+                    },
+                    "isPrivate": {
+                      "type": "boolean",
+                    },
+                    "mimeType": {
+                      "type": "string",
+                    },
+                    "size": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "bugId",
+                    "filename",
+                    "description",
+                    "mimeType",
+                    "size",
+                    "isObsolete",
+                    "isPrivate",
+                    "isPatch",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
             "description": "Default Response",
           },
         },
@@ -359,6 +578,28 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "bugs": {
+                      "items": {
+                        "additionalProperties": {},
+                        "properties": {
+                          "customFields": {
+                            "additionalProperties": {},
+                            "nullable": true,
+                            "type": "object",
+                          },
+                          "id": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                        },
+                        "required": [
+                          "id",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
                     "data": {
                       "items": {
                         "additionalProperties": {},
@@ -402,6 +643,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "total",
                     "limit",
                     "offset",
+                    "bugs",
                   ],
                   "type": "object",
                 },
@@ -890,6 +1132,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "minimum": -9007199254740991,
                     "nullable": true,
                     "type": "integer",
+                  },
+                  "groups": {
+                    "items": {
+                      "type": "string",
+                    },
+                    "type": "array",
                   },
                   "keywords": {
                     "items": {

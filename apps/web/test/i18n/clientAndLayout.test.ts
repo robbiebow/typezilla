@@ -45,20 +45,33 @@ describe('root layout resolves locale/t from lib/i18n', () => {
 });
 
 describe('root layout has no raw user-visible literals', () => {
+  /** Nav label strings live in `src/nav/items` (registry seam) — this is where
+   * the previous inline layout checks moved to, with the same intent. */
+  const navItemsSource = readFileSync(join(process.cwd(), 'apps/web/src/nav/items/core.ts'), 'utf8');
+  const labelKeys = [...navItemsSource.matchAll(/labelKey: '([a-zA-Z0-9_.]+)'/g)].map((m) => m[1]!);
+
   it('renders nav, log in/out and register strings via t()', () => {
     const source = src('app/layout.tsx');
     for (const literal of ['>Bugs<', '>New bug<', '>Profile<', '>Saved searches<', '>Log out<', '>Log in<', '>Register<']) {
       expect(source).not.toContain(literal);
     }
-    expect(source).toMatch(/t\('nav\./);
+    expect(source).toMatch(/t\(item\.labelKey\)/);
+    expect(labelKeys.length).toBeGreaterThan(0);
   });
 
-  it('renders admin nav links via t()', () => {
+  it('renders admin nav links via catalog keys from the nav registry', () => {
     const source = src('app/layout.tsx');
     for (const literal of ['>Products<', '>Flag types<', '>Keywords<', '>Custom fields<', '>Users<']) {
       expect(source).not.toContain(literal);
     }
-    expect(source).toMatch(/t\('admin\./);
+    expect(source).toMatch(/t\(item\.labelKey\)/);
+    expect(labelKeys).toEqual(expect.arrayContaining([
+      'admin.products.heading',
+      'admin.flagTypes.heading',
+      'admin.keywords.heading',
+      'admin.customFields.heading',
+      'admin.users.heading',
+    ]));
   });
 
   it('renders the impersonation banner via t()', () => {

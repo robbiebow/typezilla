@@ -1,14 +1,19 @@
 import { createHash, randomBytes } from 'node:crypto';
 import {
   createApiKeySchema,
+  emailChangeSchema,
+  forgotPasswordSchema,
   loginSchema,
   registerSchema,
+  resetPasswordSchema,
+  unlockSchema,
 } from '@typezilla/shared';
 import bcrypt from 'bcrypt';
 import { z } from 'zod';
 import { prisma } from '../db';
-import { ConflictError, NotFoundError, UnauthorizedError, ValidationError } from '../errors';
+import { ConflictError, MfaRequiredError, NotFoundError, UnauthorizedError, ValidationError } from '../errors';
 import { requireAdmin } from '../routes/adminGuard';
+import { isMfaRequiredByPolicy, requireMfaChallenge } from './mfaRepository';
 import { prismaCode } from './prismaErrors';
 
 const DEFAULT_BCRYPT_ROUNDS = 10;
@@ -16,6 +21,11 @@ const DEFAULT_BCRYPT_ROUNDS = 10;
 const bcryptRounds = () => Number(process.env.BCRYPT_ROUNDS) || DEFAULT_BCRYPT_ROUNDS;
 const ACTIVATION_TTL_MS = 24 * 3_600_000;
 const SESSION_TTL_MS = 7 * 24 * 3_600_000;
+const TOKEN_TTL_MS = 24 * 3_600_000;
+/** Login lockout: after this many consecutive password failures the account locks. */
+const loginMaxFailures = () => Number(process.env.LOGIN_MAX_FAILURES) || 5;
+/** Login lockout window in minutes. */
+const loginLockoutMs = () => (Number(process.env.LOGIN_LOCKOUT_MINUTES) || 30) * 60_000;
 /** Compared against when the user does not exist, so login timing does not reveal account existence. */
 let dummyHash: { rounds: number; hash: Promise<string> } | undefined;
 /** Generated lazily at the current bcryptRounds() cost so it matches real hashes; cached per cost. */
@@ -27,6 +37,7 @@ const getDummyHash = (): Promise<string> => {
   return dummyHash.hash;
 };
 const INVALID_TOKEN = 'invalid or expired activation token';
+const INVALID_RECOVERY_TOKEN = 'invalid or expired token';
 const impersonateSchema = z.object({ email: z.email() });
 
 /** User.authProvider values: explicit account provenance. */
@@ -36,6 +47,8 @@ export const AUTH_PROVIDER_LDAP = 'ldap';
 export interface AuthUser {
   id: number;
   email: string;
+  /** Display name (profiles.realname). */
+  realName?: string | null;
   /** Acting admin's email when this user is being impersonated; absent otherwise. */
   impersonatedBy?: string;
 }
@@ -48,7 +61,12 @@ const hex = () => randomBytes(32).toString('hex');
 const hashKey = (key: string) => createHash('sha256').update(key).digest('hex');
 
 export async function registerUser(input: unknown): Promise<{ userId: number; activationToken: string }> {
-  const { email, password } = registerSchema.parse(input);
+  const { email, password, realName } = registerSchema.parse(input);
+  // Retired addresses stay reserved: a retired email keeps pointing at the
+  // account that used it, so a new self-registration may never claim it.
+  if (await prisma.previousUserEmail.findUnique({ where: { email }, select: { id: true } })) {
+    throw new ConflictError('email already registered');
+  }
   const passwordHash = await bcrypt.hash(password, bcryptRounds());
   const activationToken = hex();
   try {
@@ -56,6 +74,7 @@ export async function registerUser(input: unknown): Promise<{ userId: number; ac
       data: {
         email,
         passwordHash,
+        ...(realName !== undefined ? { realName } : {}),
         // Self-registered accounts are local: a directory entry must never claim one.
         authProvider: AUTH_PROVIDER_LOCAL,
         activationTokens: {
@@ -93,14 +112,65 @@ export async function login(
   const { email, password } = loginSchema.parse(input);
   const user = await prisma.user.findUnique({
     where: { email },
-    select: { id: true, email: true, isActive: true, passwordHash: true },
+    select: {
+      id: true,
+      email: true,
+      realName: true,
+      isActive: true,
+      disabledText: true,
+      passwordHash: true,
+      loginFailureCount: true,
+      lockedUntil: true,
+      mfaSecret: true,
+    },
   });
+  // The lockout is checked before the password comparison and reported with the
+  // same generic message as any other failure: a locked account must not act as
+  // an oracle revealing whether a password guess was correct.
+  const locked = user?.lockedUntil != null && user.lockedUntil.getTime() > Date.now();
   const matches = await bcrypt.compare(password, user?.passwordHash ?? (await getDummyHash()));
-  if (!user || !user.isActive || !matches) throw new UnauthorizedError('invalid credentials');
+  // A disabled account (disabledText set) can never log in, even with the right password.
+  if (!user || !user.isActive || user.disabledText || locked || !matches) {
+    // Consecutive-failure lockout counts only real password misses on a usable,
+    // unlocked account; a locked login never extends its own lock window.
+    if (!locked && user && user.isActive && !user.disabledText && !matches) {
+      // Atomic increment-and-lock: a conditional counter bump on the row itself
+      // so concurrent failures cannot lose increments, and a lock that fires
+      // only once (the lockedUntil-null guard) so a burst past the threshold
+      // never extends its own lock window.
+      await prisma.user.updateMany({
+        where: { id: user.id },
+        data: { loginFailureCount: { increment: 1 } },
+      });
+      await prisma.user.updateMany({
+        where: { id: user.id, lockedUntil: null, loginFailureCount: { gte: loginMaxFailures() } },
+        data: { loginFailureCount: 0, lockedUntil: new Date(Date.now() + loginLockoutMs()) },
+      });
+    }
+    throw new UnauthorizedError('invalid credentials');
+  }
+  if ((user.loginFailureCount ?? 0) !== 0 || user.lockedUntil) {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { loginFailureCount: 0, lockedUntil: null },
+    });
+  }
+
+  // MFA-enabled accounts and members of MFA-required groups do not get a session
+  // from the password step: a single-use challenge must be completed first.
+  if (user.mfaSecret) {
+    throw new MfaRequiredError('mfa verification required', { mfaToken: await requireMfaChallenge(user.id) });
+  }
+  if (await isMfaRequiredByPolicy(user.id)) {
+    throw new MfaRequiredError('mfa enrollment required', {
+      mfaToken: await requireMfaChallenge(user.id),
+      enrollmentRequired: true,
+    });
+  }
 
   const session = { id: hex(), expiresAt: new Date(Date.now() + SESSION_TTL_MS) };
   await prisma.session.create({ data: { ...session, userId: user.id } });
-  return { user: { id: user.id, email: user.email }, session };
+  return { user: { id: user.id, email: user.email, realName: user.realName }, session };
 }
 
 export async function logout(sessionId: string): Promise<void> {
@@ -122,14 +192,14 @@ export async function impersonate(
   const { email } = impersonateSchema.parse(input);
   const user = await prisma.user.findUnique({
     where: { email },
-    select: { id: true, email: true },
+    select: { id: true, email: true, realName: true },
   });
   if (!user) throw new NotFoundError('user not found');
   const session = { id: hex(), expiresAt: new Date(Date.now() + SESSION_TTL_MS) };
   await prisma.session.create({
     data: { ...session, userId: user.id, impersonatedBy: actor.email, actorSessionId: actorSessionId ?? null },
   });
-  return { user: { id: user.id, email: user.email }, session };
+  return { user: { id: user.id, email: user.email, realName: user.realName }, session };
 }
 
 /**
@@ -179,13 +249,16 @@ export async function resolveSessionUser(sessionId: string): Promise<AuthUser | 
     select: {
       expiresAt: true,
       impersonatedBy: true,
-      user: { select: { id: true, email: true, isActive: true } },
+      user: { select: { id: true, email: true, realName: true, isActive: true, disabledText: true } },
     },
   });
-  if (!session || session.expiresAt.getTime() <= Date.now() || !session.user.isActive) return null;
+  if (!session || session.expiresAt.getTime() <= Date.now() || !session.user.isActive || session.user.disabledText) {
+    return null;
+  }
   return {
     id: session.user.id,
     email: session.user.email,
+    realName: session.user.realName,
     ...(session.impersonatedBy ? { impersonatedBy: session.impersonatedBy } : {}),
   };
 }
@@ -193,29 +266,223 @@ export async function resolveSessionUser(sessionId: string): Promise<AuthUser | 
 export async function resolveApiKeyUser(key: string): Promise<AuthUser | null> {
   const row = await prisma.apiKey.findUnique({
     where: { keyHash: hashKey(key) },
-    select: { revokedAt: true, user: { select: { id: true, email: true, isActive: true } } },
+    select: {
+      revoked: true,
+      revokedAt: true,
+      user: { select: { id: true, email: true, realName: true, isActive: true, disabledText: true, mfaSecret: true } },
+    },
   });
-  if (!row || row.revokedAt || !row.user.isActive) return null;
-  return { id: row.user.id, email: row.user.email };
+  if (!row || row.revoked || row.revokedAt || !row.user.isActive || row.user.disabledText) return null;
+  // API keys are the noninteractive path: they remain usable for MFA-enabled users,
+  // but a group MFA policy is never bypassed for a member that has not enrolled.
+  if (!row.user.mfaSecret && (await isMfaRequiredByPolicy(row.user.id))) return null;
+  return { id: row.user.id, email: row.user.email, realName: row.user.realName };
 }
 
 export async function createApiKey(
   userId: number,
   input: unknown,
-): Promise<{ id: number; name: string; key: string }> {
-  const { name } = createApiKeySchema.parse(input);
+): Promise<{ id: number; name: string; description?: string | null; key: string }> {
+  const { name, description } = createApiKeySchema.parse(input);
   const key = hex();
   const row = await prisma.apiKey.create({
-    data: { userId, name, keyHash: hashKey(key) },
+    data: { userId, name, description: description ?? null, keyHash: hashKey(key) },
     select: { id: true, name: true },
   });
-  return { id: row.id, name: row.name, key };
+  // Preserve the pre-5.2 response shape when no description was supplied.
+  return { id: row.id, name: row.name, ...(description !== undefined ? { description } : {}), key };
+}
+
+/** Lists the caller's API keys: metadata only — never the key or its hash. */
+export async function listApiKeys(
+  userId: number,
+): Promise<Array<{ id: number; name: string; description: string | null; revoked: boolean }>> {
+  return prisma.apiKey.findMany({
+    where: { userId },
+    select: { id: true, name: true, description: true, revoked: true },
+    orderBy: { id: 'asc' },
+  });
 }
 
 export async function revokeApiKey(userId: number, id: number): Promise<void> {
   const row = await prisma.apiKey.findFirst({ where: { id, userId } });
   if (!row) throw new NotFoundError('api key not found');
-  if (!row.revokedAt) {
-    await prisma.apiKey.update({ where: { id }, data: { revokedAt: new Date() } });
+  if (!row.revokedAt && !row.revoked) {
+    await prisma.apiKey.update({ where: { id }, data: { revoked: true, revokedAt: new Date() } });
   }
+}
+
+/** Sends a simple transactional mail through the configured transport. */
+async function sendAccountMail(to: string, subject: string, text: string): Promise<void> {
+  // Resolved lazily so a per-file transport mock applies even when this module is cached.
+  const { getTransport } = await import('../notifications/transport');
+  await getTransport().sendMail({ to, subject, text });
+}
+
+/** Admin-only unlock of a login-lockout: clears the failure counter and lock. */
+export async function unlockAccount(actorId: number, input: unknown): Promise<void> {
+  await requireAdmin(actorId);
+  const { email } = unlockSchema.parse(input);
+  const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
+  if (!user) throw new NotFoundError('user not found');
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { loginFailureCount: 0, lockedUntil: null },
+  });
+}
+
+/**
+ * Starts an email change: re-verifies the password, stores a single-use token
+ * (hashed) for the NEW address and mails the plaintext token there only. The
+ * account email is unchanged until /auth/email/confirm.
+ */
+export async function requestEmailChange(actor: AuthUser, input: unknown): Promise<void> {
+  const { password, newEmail } = emailChangeSchema.parse(input);
+  const user = await prisma.user.findUnique({
+    where: { id: actor.id },
+    select: { id: true, email: true, passwordHash: true },
+  });
+  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+    throw new UnauthorizedError('invalid credentials');
+  }
+  const existing = await prisma.user.findUnique({ where: { email: newEmail }, select: { id: true } });
+  if (existing) throw new ConflictError('email already registered');
+  const reserved = await prisma.previousUserEmail.findUnique({
+    where: { email: newEmail },
+    select: { id: true },
+  });
+  if (reserved) throw new ConflictError('email already registered');
+
+  const token = hex();
+  await prisma.emailChangeToken.create({
+    data: {
+      token: hashKey(token),
+      userId: user.id,
+      newEmail,
+      expiresAt: new Date(Date.now() + TOKEN_TTL_MS),
+    },
+  });
+  await sendAccountMail(
+    newEmail,
+    'Confirm your email change',
+    // The body is the bare token so clients can extract it unambiguously.
+    token,
+  );
+}
+
+/**
+ * Rewrites every email-keyed reference to the account from `from` to `to`,
+ * inside the caller's transaction: history and visibility move with the person.
+ */
+async function migrateEmailReferences(
+  tx: Pick<typeof prisma, 'bug' | 'bugCc' | 'bugComment' | 'bugActivity' | 'attachment' | 'bugVote' | 'whineRecipient' | 'flag' | 'componentCc' | 'component' | 'session'>,
+  from: string,
+  to: string,
+): Promise<void> {
+  await tx.bug.updateMany({ where: { reporterEmail: from }, data: { reporterEmail: to } });
+  await tx.bug.updateMany({ where: { assigneeEmail: from }, data: { assigneeEmail: to } });
+  await tx.bug.updateMany({ where: { qaContactEmail: from }, data: { qaContactEmail: to } });
+  // Impersonation audit trails move with the identity too: the admin's email
+  // is recorded on every history row and session they impersonated through.
+  await tx.bugActivity.updateMany({ where: { impersonatedBy: from }, data: { impersonatedBy: to } });
+  await tx.session.updateMany({ where: { impersonatedBy: from }, data: { impersonatedBy: to } });
+  // Merge duplicate CCs first: a bug CC'd on both addresses keeps a single row
+  // for the new one, so rewriting the rest cannot collide on unique(bugId, email).
+  await tx.bugCc.deleteMany({
+    where: { email: from, bug: { ccs: { some: { email: to } } } },
+  });
+  await tx.bugCc.updateMany({ where: { email: from }, data: { email: to } });
+  await tx.bugComment.updateMany({ where: { authorEmail: from }, data: { authorEmail: to } });
+  await tx.bugActivity.updateMany({ where: { actorEmail: from }, data: { actorEmail: to } });
+  await tx.attachment.updateMany({ where: { authorEmail: from }, data: { authorEmail: to } });
+  await tx.bugVote.updateMany({ where: { email: from }, data: { email: to } });
+  await tx.whineRecipient.updateMany({ where: { email: from }, data: { email: to } });
+  await tx.flag.updateMany({ where: { setterEmail: from }, data: { setterEmail: to } });
+  await tx.flag.updateMany({ where: { requesteeEmail: from }, data: { requesteeEmail: to } });
+  await tx.componentCc.updateMany({ where: { email: from }, data: { email: to } });
+  await tx.component.updateMany({ where: { defaultAssignee: from }, data: { defaultAssignee: to } });
+}
+
+/**
+ * Confirms an email change with the mailed token; single-use. An email change
+ * is an identity migration: the account moves to the new address and every
+ * email-keyed reference moves with it, atomically, while the old address is
+ * reserved (PreviousUserEmail) so no other account may ever claim it.
+ */
+export async function confirmEmailChange(token: string): Promise<void> {
+  const row = await prisma.emailChangeToken.findUnique({ where: { token: hashKey(token) } });
+  if (!row || row.usedAt || row.expiresAt.getTime() <= Date.now()) {
+    throw new ValidationError(INVALID_RECOVERY_TOKEN);
+  }
+  try {
+    await prisma.$transaction(async (tx) => {
+      // The usedAt filter makes concurrent confirmations single-use.
+      const claimed = await tx.emailChangeToken.updateMany({
+        where: { id: row.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+      if (claimed.count === 0) throw new ValidationError(INVALID_RECOVERY_TOKEN);
+      const user = await tx.user.findUniqueOrThrow({
+        where: { id: row.userId },
+        select: { email: true },
+      });
+      await migrateEmailReferences(tx, user.email, row.newEmail);
+      await tx.user.update({ where: { id: row.userId }, data: { email: row.newEmail } });
+      // Reserve the retired address under this account: registration and any
+      // other account's email change must reject it (409).
+      await tx.previousUserEmail.deleteMany({ where: { email: user.email } });
+      await tx.previousUserEmail.create({
+        data: { email: user.email, userId: row.userId },
+      });
+    });
+  } catch (err) {
+    if (prismaCode(err) === 'P2002') throw new ConflictError('email already registered');
+    throw err;
+  }
+}
+
+/**
+ * Forgotten password: always reports acceptance (no account enumeration) and
+ * mails a single-use reset token only for a known, usable account.
+ */
+export async function forgotPassword(input: unknown): Promise<void> {
+  const { email } = forgotPasswordSchema.parse(input);
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, isActive: true, disabledText: true },
+  });
+  if (!user || !user.isActive || user.disabledText) return;
+  const token = hex();
+  await prisma.passwordResetToken.create({
+    data: {
+      token: hashKey(token),
+      userId: user.id,
+      expiresAt: new Date(Date.now() + TOKEN_TTL_MS),
+    },
+  });
+  await sendAccountMail(
+    email,
+    'Reset your password',
+    // The body is the bare token so clients can extract it unambiguously.
+    token,
+  );
+}
+
+/** Resets a password with a mailed token; single-use, revokes existing sessions. */
+export async function resetPassword(input: unknown): Promise<void> {
+  const { token, password } = resetPasswordSchema.parse(input);
+  const row = await prisma.passwordResetToken.findUnique({ where: { token: hashKey(token) } });
+  if (!row || row.usedAt || row.expiresAt.getTime() <= Date.now()) {
+    throw new ValidationError(INVALID_RECOVERY_TOKEN);
+  }
+  const passwordHash = await bcrypt.hash(password, bcryptRounds());
+  await prisma.$transaction(async (tx) => {
+    const claimed = await tx.passwordResetToken.updateMany({
+      where: { id: row.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+    if (claimed.count === 0) throw new ValidationError(INVALID_RECOVERY_TOKEN);
+    await tx.user.update({ where: { id: row.userId }, data: { passwordHash } });
+    await tx.session.deleteMany({ where: { userId: row.userId } });
+  });
 }

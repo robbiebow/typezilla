@@ -1,0 +1,125 @@
+{
+  "name": "rest/bug-list",
+  "seed": "two-bugs",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "list bugs",
+      "method": "GET",
+      "path": "/rest/bug",
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "subset",
+        "body": {
+          "bugs": [
+            {
+              "groups": [],
+              "severity": "normal",
+              "is_creator_accessible": true,
+              "id": 1,
+              "priority": "Normal",
+              "op_sys": "All",
+              "estimated_time": 0,
+              "is_confirmed": true,
+              "creator": "contract@x.io",
+              "is_cc_accessible": true,
+              "creator_detail": {
+                "name": "contract@x.io",
+                "id": 2,
+                "email": "contract@x.io",
+                "real_name": "Contract User"
+              },
+              "assigned_to": "contract@x.io",
+              "classification": "Unclassified",
+              "remaining_time": 0,
+              "creation_time": "<volatile>",
+              "product": "Pcontract",
+              "last_change_time": "<volatile>",
+              "flags": [],
+              "url": "",
+              "whiteboard": "",
+              "cc": [],
+              "version": "vcontract",
+              "platform": "All",
+              "deadline": "<volatile>",
+              "is_open": true,
+              "target_milestone": "---",
+              "blocks": [],
+              "see_also": [],
+              "component": "General",
+              "alias": [],
+              "actual_time": 0,
+              "cc_detail": [],
+              "assigned_to_detail": {
+                "email": "contract@x.io",
+                "id": 2,
+                "name": "contract@x.io",
+                "real_name": "Contract User"
+              },
+              "dupe_of": null,
+              "depends_on": [],
+              "status": "CONFIRMED",
+              "qa_contact": "",
+              "summary": "first contract bug",
+              "resolution": "",
+              "keywords": []
+            },
+            {
+              "whiteboard": "",
+              "version": "vcontract",
+              "cc": [],
+              "last_change_time": "<volatile>",
+              "creation_time": "<volatile>",
+              "product": "Pcontract",
+              "remaining_time": 0,
+              "url": "",
+              "flags": [],
+              "creator": "contract@x.io",
+              "is_confirmed": true,
+              "op_sys": "All",
+              "priority": "Normal",
+              "estimated_time": 0,
+              "classification": "Unclassified",
+              "creator_detail": {
+                "real_name": "Contract User",
+                "email": "contract@x.io",
+                "id": 2,
+                "name": "contract@x.io"
+              },
+              "assigned_to": "contract@x.io",
+              "is_cc_accessible": true,
+              "groups": [],
+              "is_creator_accessible": true,
+              "severity": "normal",
+              "id": 2,
+              "status": "CONFIRMED",
+              "qa_contact": "",
+              "summary": "second contract bug",
+              "keywords": [],
+              "resolution": "",
+              "dupe_of": null,
+              "depends_on": [],
+              "cc_detail": [],
+              "alias": [],
+              "actual_time": 0,
+              "assigned_to_detail": {
+                "real_name": "Contract User",
+                "email": "contract@x.io",
+                "name": "contract@x.io",
+                "id": 2
+              },
+              "see_also": [],
+              "component": "General",
+              "is_open": true,
+              "deadline": "<volatile>",
+              "platform": "All",
+              "target_milestone": "---",
+              "blocks": []
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

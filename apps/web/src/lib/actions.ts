@@ -43,12 +43,70 @@ export async function loginAction(form: FormData) {
   const input = loginSchema.safeParse({ email: field(form, 'email'), password: field(form, 'password') });
   if (!input.success) fail('/login', 'error.invalidCredentials');
   const res = await api('/auth/login', { method: 'POST', json: input.data });
+  // MFA-required logins continue on the dedicated two-factor step page.
+  if (res.status === 401 && (res.body as { mfaRequired?: boolean })?.mfaRequired) {
+    const body = res.body as { mfaToken?: string; enrollmentRequired?: boolean };
+    const params = new URLSearchParams({ token: body.mfaToken ?? '' });
+    if (body.enrollmentRequired) params.set('enroll', '1');
+    redirect(`/login/mfa?${params.toString()}`);
+  }
   if (!res.ok) {
     const locale = await getLocale();
     fail('/login', errorMessage(res, locale));
   }
   if (!(await adoptSessionCookie(res))) fail('/login', 'error.loginFailed');
   redirect('/bugs');
+}
+
+/** Starts TOTP enrollment (session or policy-guided mfaToken) and shows the secret. */
+export async function mfaEnrollAction(form: FormData) {
+  const mfaToken = field(form, 'mfaToken') || undefined;
+  const from = field(form, 'from') || undefined;
+  const res = await api('/auth/mfa/enroll', { method: 'POST', json: { mfaToken } });
+  if (!res.ok) fail(mfaPath(mfaToken, from), 'login.mfaInvalid');
+  const { secret, otpauthUrl } = res.body as { secret: string; otpauthUrl: string };
+  const params = new URLSearchParams({ token: mfaToken ?? '', secret, url: otpauthUrl });
+  if (from) params.set('from', from);
+  redirect(`/login/mfa?${params.toString()}`);
+}
+
+/** Activates the pending enrollment with the current TOTP code. */
+export async function mfaActivateAction(form: FormData) {
+  const mfaToken = field(form, 'mfaToken') || undefined;
+  const from = field(form, 'from') || undefined;
+  const res = await api('/auth/mfa/activate', { method: 'POST', json: { code: field(form, 'code'), mfaToken } });
+  if (!res.ok) {
+    const params = new URLSearchParams({ token: mfaToken ?? '', error: 'login.mfaInvalid' });
+    if (from) params.set('from', from);
+    fail(`/login/mfa?${params.toString()}`, 'login.mfaInvalid');
+  }
+  // Policy-guided users must log in again with their new second factor; session users stay logged in.
+  redirect(from === 'profile' ? '/profile' : '/login?mfa=activated');
+}
+
+/** Completes an MFA login with a TOTP code. */
+export async function mfaVerifyAction(form: FormData) {
+  const mfaToken = field(form, 'mfaToken');
+  const res = await api('/auth/mfa/verify', { method: 'POST', json: { mfaToken, code: field(form, 'code') } });
+  if (!res.ok) fail(mfaPath(mfaToken), 'login.mfaInvalid');
+  if (!(await adoptSessionCookie(res))) fail(mfaPath(mfaToken), 'login.mfaInvalid');
+  redirect('/bugs');
+}
+
+/** Completes an MFA login with a single-use recovery code. */
+export async function mfaRecoveryAction(form: FormData) {
+  const mfaToken = field(form, 'mfaToken');
+  const res = await api('/auth/mfa/recovery', { method: 'POST', json: { mfaToken, code: field(form, 'code') } });
+  if (!res.ok) fail(mfaPath(mfaToken), 'login.mfaInvalid');
+  if (!(await adoptSessionCookie(res))) fail(mfaPath(mfaToken), 'login.mfaInvalid');
+  redirect('/bugs');
+}
+
+/** Path of the two-factor step page for redirecting back after a failure. */
+function mfaPath(mfaToken: string | undefined, from?: string): string {
+  const params = new URLSearchParams({ token: mfaToken ?? '' });
+  if (from) params.set('from', from);
+  return `/login/mfa?${params.toString()}`;
 }
 
 export async function logoutAction() {

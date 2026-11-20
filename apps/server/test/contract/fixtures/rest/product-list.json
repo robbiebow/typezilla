@@ -1,0 +1,23 @@
+{
+  "name": "rest/product-list",
+  "seed": "taxonomy",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "list products",
+      "method": "GET",
+      "path": "/rest/product",
+      "auth": "apiKey",
+      "expect": {
+        "status": 400,
+        "mode": "subset",
+        "body": {
+          "error": true,
+          "code": 50,
+          "message": "The function Product.get requires that you set one of the following parameters: ids, names, type",
+          "documentation": "https://bugzilla.readthedocs.org/en/5.0/api/"
+        }
+      }
+    }
+  ]
+}

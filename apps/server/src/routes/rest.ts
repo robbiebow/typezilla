@@ -21,10 +21,12 @@ import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { NotFoundError, ValidationError } from '../errors';
+import { readAttachmentUpload } from './attachmentUpload';
 import { requireAuth } from '../middleware/auth';
 import {
   createAttachment,
   getAttachment,
+  isInsider as isInsiderMember,
   listAttachments,
   markObsolete,
   unmarkObsolete,
@@ -147,6 +149,7 @@ export const updateBugBody = z.object({
   targetMilestoneId: z.number().int().nullable().optional(),
   deadline: createBugSchema.shape.deadline,
   keywords: createBugSchema.shape.keywords,
+  groups: z.array(z.string()).optional(),
   customFields: createBugSchema.shape.customFields,
 });
 
@@ -204,7 +207,7 @@ export async function restRoutes(fastify: FastifyInstance) {
     return u;
   };
 
-  app.get('/rest/bug', { schema: { tags: ['bugs'], querystring: listBugsQuery, response: { 200: paginatedResponseSchema(bugRowSchema) } } }, async (request) => {
+  app.get('/rest/bug', { schema: { tags: ['bugs'], querystring: listBugsQuery, response: { 200: paginatedResponseSchema(bugRowSchema).extend({ bugs: z.array(bugRowSchema) }) } } }, async (request) => {
     const { quicksearch, columns, chart, limit, offset, sort, dir } = request.query;
     const { bugs, total } = await listBugs(user(request).id, {
       quickSearch: quicksearch,
@@ -215,7 +218,10 @@ export async function restRoutes(fastify: FastifyInstance) {
       limit,
       offset,
     });
-    return paginated(bugs, total, { limit, offset });
+    const result = paginated(bugs, total, { limit, offset });
+    // Bugzilla's /rest/bug envelope names the array `bugs`; keep `data` for the
+    // paginated envelope used across the rest of the API.
+    return { ...result, bugs: result.data };
   });
 
   app.get('/rest/bug/:id', { schema: { tags: ['bugs'], params: idOrAliasParams, response: { 200: bugSchema } } }, (request) =>
@@ -369,8 +375,9 @@ export async function restRoutes(fastify: FastifyInstance) {
     '/rest/bug/:id/attachment',
     { schema: { tags: ['attachments'], params: idParams, querystring: paginationSchema, response: { 200: paginatedResponseSchema(attachmentMetaSchema) } } },
     async (request) => {
-      await authorizeBug(request);
-      return page(await listAttachments(request.params.id), request.query);
+      const u = user(request);
+      await getBug(request.params.id, u.id, u.email);
+      return page(await listAttachments(request.params.id, { viewerId: u.id }), request.query);
     },
   );
 
@@ -379,21 +386,25 @@ export async function restRoutes(fastify: FastifyInstance) {
     { schema: { tags: ['attachments'], consumes: ['multipart/form-data'], params: idParams, response: { 201: attachmentCreatedSchema } } },
     async (request, reply) => {
       const u = await authorizeBug(request);
-      const file = await request.file();
-      if (!file) throw new ValidationError('file part is required');
-      const content = await file.toBuffer();
+      const { filename, mimeType, content, isPrivate } = await readAttachmentUpload(request, u.id);
       const attachmentId = await createAttachment(request.params.id, u.email, {
-        filename: file.filename,
-        mimeType: file.mimetype,
-        content: new Uint8Array(content),
+        filename,
+        mimeType,
+        content,
+        isPrivate,
       });
       return reply.code(201).send({ id: attachmentId });
     },
   );
 
   app.get('/rest/attachment/:id', { schema: { tags: ['attachments'], params: idParams } }, async (request, reply) => {
+    const u = user(request);
     const attachment = await getAttachment(request.params.id);
-    await getBug(attachment.bugId, user(request).id, user(request).email);
+    await getBug(attachment.bugId, u.id, u.email);
+    // A private attachment must not leak its existence or bytes to non-insiders.
+    if (attachment.isPrivate && !(await isInsiderMember(u.id))) {
+      throw new NotFoundError('attachment not found');
+    }
     const filename = attachment.filename.replace(/["\\\r\n]/g, '_');
     return reply
       .header('content-type', attachment.mimeType)
@@ -449,7 +460,7 @@ export async function restRoutes(fastify: FastifyInstance) {
     { schema: { tags: ['dependencies'], params: idParams, response: { 200: dependencySchema } } },
     async (request) => {
       await authorizeBug(request);
-      return getDependencies(request.params.id);
+      return getDependencies(request.params.id, user(request).id);
     },
   );
 
@@ -468,7 +479,7 @@ export async function restRoutes(fastify: FastifyInstance) {
       const { blockerId } = request.body;
       await getBug(blockerId, u.id, u.email);
       await addDependency(blockerId, request.params.id, u.email);
-      return reply.code(201).send(await getDependencies(request.params.id));
+      return reply.code(201).send(await getDependencies(request.params.id, u.id));
     },
   );
 
@@ -647,8 +658,8 @@ export async function restRoutes(fastify: FastifyInstance) {
       },
     },
     async (request) => {
-      await authorizeBug(request);
-      return page(await listActivity(request.params.id), request.query);
+      const u = await authorizeBug(request);
+      return page(await listActivity(request.params.id, u.id), request.query);
     },
   );
 

@@ -99,6 +99,9 @@ model Bug {
   ccs           BugCc[]
   votes         BugVote[]
   votesTotal    Int          @default(0)
+  // Per-bug group-visibility overrides (Bugzilla cclist_accessible / reporter_accessible).
+  reporterAccessible Boolean @default(true) @map("reporter_accessible") // bug's reporter may see group-restricted bugs
+  cclistAccessible   Boolean @default(true) @map("cclist_accessible") // CC'd users may see group-restricted bugs
   assigneeEmail     String?    @db.VarChar(191)
   qaContactEmail    String?    @db.VarChar(191)
   alias             String?    @unique @db.VarChar(40)
@@ -109,6 +112,7 @@ model Bug {
   targetMilestone   Milestone? @relation(fields: [targetMilestoneId], references: [id])
   keywords          BugKeyword[]
   customValues      BugCustomValue[]
+  groups            BugGroup[]
 }
 
 model Keyword {
@@ -143,7 +147,13 @@ model BugComment {
   text        String   @db.Text
   isPrivate   Boolean  @default(false)
   createdAt   DateTime @default(now())
+  // Explicit link from an attachment-creation comment to its attachment:
+  // privacy flips retarget the comment via this relation, never via text.
+  attachId    Int?
   bug         Bug      @relation(fields: [bugId], references: [id])
+  attachment  Attachment? @relation(fields: [attachId], references: [id])
+
+  @@index([attachId])
 }
 
 model BugActivity {
@@ -155,8 +165,11 @@ model BugActivity {
   newValue       String?  @db.Text
   attachId       Int?
   impersonatedBy String? // acting admin's email when the change was made while impersonating
+  isPrivate      Boolean  @default(false) // insider-group-only visibility (attachment activities)
   createdAt      DateTime @default(now())
   bug            Bug      @relation(fields: [bugId], references: [id])
+
+  @@index([attachId])
 }
 
 model User {
@@ -167,6 +180,15 @@ model User {
   locale           String            @default("en") // preferred locale for UI strings and mail
   role             String            @default("USER") // role mapped from directory groups (LDAP); 'USER' when unmapped
   isActive         Boolean           @default(false)
+  realName         String?           @db.VarChar(191) // profiles.realname
+  disabledText     String?           @db.Text // profiles.disabledtext; non-null disables the account and blocks login
+  loginFailureCount Int              @default(0) // consecutive failed password logins
+  lockedUntil      DateTime?         // login lockout expiry after LOGIN_MAX_FAILURES failures
+  mfaFailureCount  Int              @default(0) // consecutive failed MFA verifications (codes and recovery codes share the limit)
+  mfaLockedUntil   DateTime?        // MFA lockout expiry; password login issues no challenge while set
+  mfaLastUsedStep  Int?             // last accepted TOTP timestep (30s steps); prevents code replay across challenges
+  mfaPendingSecret String?           @db.VarChar(64) // base32 TOTP secret awaiting activation
+  mfaSecret        String?           @db.VarChar(64) // enabled base32 TOTP secret
   createdAt        DateTime          @default(now())
   sessions         Session[]
   activationTokens ActivationToken[]
@@ -177,6 +199,22 @@ model User {
   emailPreferences EmailPreference[]
   watching         WatchUser[]       @relation("Watcher")
   watchedBy        WatchUser[]       @relation("Watched")
+  emailChangeTokens EmailChangeToken[]
+  passwordResetTokens PasswordResetToken[]
+  mfaChallenges    MfaChallenge[]
+  mfaRecoveryCodes MfaRecoveryCode[]
+  previousEmails   PreviousUserEmail[]
+}
+
+// A retired email address reserved against re-registration after an email change.
+model PreviousUserEmail {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique @db.VarChar(191)
+  userId    Int
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Session {
@@ -198,21 +236,85 @@ model ActivationToken {
   user      User      @relation(fields: [userId], references: [id])
 }
 
+// Single-use token mailed to the NEW address to confirm an email change.
+model EmailChangeToken {
+  id        Int       @id @default(autoincrement())
+  token     String    @unique @db.VarChar(64)
+  userId    Int
+  newEmail  String    @db.VarChar(191)
+  expiresAt DateTime
+  usedAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Single-use token mailed for a forgotten-password reset.
+model PasswordResetToken {
+  id        Int       @id @default(autoincrement())
+  token     String    @unique @db.VarChar(64)
+  userId    Int
+  expiresAt DateTime
+  usedAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Single-use login challenge issued between password check and MFA verification.
+model MfaChallenge {
+  token          String    @id @db.VarChar(64)
+  userId         Int
+  expiresAt      DateTime
+  usedAt         DateTime?
+  failedAttempts Int       @default(0) // failed code/recovery attempts against this challenge
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Hashed TOTP recovery codes; usedAt marks a consumed code.
+model MfaRecoveryCode {
+  id        Int       @id @default(autoincrement())
+  userId    Int
+  codeHash  String    @db.VarChar(191)
+  usedAt    DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// Minimal system parameter persistence (e.g. allow_attachment_deletion).
+model SystemParameter {
+  name  String @id @db.VarChar(64)
+  value String @db.Text
+}
+
 model ApiKey {
   id        Int       @id @default(autoincrement())
   keyHash   String    @unique
   userId    Int
   name      String
+  description String? @db.VarChar(255)
+  revoked   Boolean   @default(false)
   createdAt DateTime  @default(now())
   revokedAt DateTime?
   user      User      @relation(fields: [userId], references: [id])
 }
 
 model Group {
-  id              Int                   @id @default(autoincrement())
-  name            String                @unique
-  members         GroupMember[]
-  productControls ProductGroupControl[]
+  id                Int                   @id @default(autoincrement())
+  name              String                @unique
+  requireMfa        Boolean               @default(false) // members must enroll MFA before login completes
+  members           GroupMember[]
+  productControls   ProductGroupControl[]
+  bugs              BugGroup[]
+}
+
+// Per-bug group restriction (Bugzilla "bug groups", bug_group_map).
+// Column names are snake_case to match the Bugzilla source/importer shape.
+model BugGroup {
+  bugId   Int   @map("bug_id")
+  groupId Int   @map("group_id")
+  bug     Bug   @relation(fields: [bugId], references: [id], onDelete: Cascade)
+  group   Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([bugId, groupId])
+  @@map("BugGroup")
 }
 
 model GroupMember {
@@ -250,12 +352,16 @@ model Attachment {
   bugId       Int
   authorEmail String
   filename    String
+  description String   @default("") @db.VarChar(255)
   mimeType    String
   size        Int
   content     Bytes
   isObsolete  Boolean  @default(false)
+  isPrivate   Boolean  @default(false) // insider-group-only visibility
+  isPatch     Boolean  @default(false)
   createdAt   DateTime @default(now())
   bug         Bug      @relation(fields: [bugId], references: [id])
+  comments    BugComment[]
   flags       Flag[]
 }
 

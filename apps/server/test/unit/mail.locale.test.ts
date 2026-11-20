@@ -55,6 +55,8 @@ vi.mock('../../src/db', () => {
   return {
     prisma: {
       bug: { findUnique: vi.fn(async () => state.bug) },
+      groupMember: { findMany: vi.fn(async () => []) },
+      productGroupControl: { findMany: vi.fn(async () => []) },
       user: {
         findUnique: vi.fn(async ({ where }: any) => find(where.email)),
         findFirst: vi.fn(async ({ where }: any) => find(where.email)),
@@ -76,6 +78,8 @@ const baseBug = () => ({
   id: 5,
   summary: 'Summary',
   reporterEmail: 'reporter@x.io',
+  productId: 1,
+  groups: [] as { group: { id: number } }[],
   component: { defaultAssignee: 'assignee@x.io' },
   product: { name: 'P' },
   ccs: [] as { email: string }[],

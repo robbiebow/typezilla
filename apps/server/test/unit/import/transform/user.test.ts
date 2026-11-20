@@ -12,8 +12,8 @@ describe('mapUser', () => {
     expect(mapUser(row).email).toBe('alice@example.com');
   });
 
-  it('keeps realname', () => {
-    expect(mapUser(row).realname).toBe('Alice A');
+  it('keeps realname as realName', () => {
+    expect(mapUser(row).realName).toBe('Alice A');
   });
 
   it('treats an empty disabledtext as active', () => {

@@ -19,7 +19,7 @@ const EXPECTED: Record<string, string[]> = {
   '/rest/whine/{id}': ['delete'],
   '/rest/user/{email}': ['get'],
   '/rest/bug/{id}/attachment': ['get', 'post'],
-  '/rest/attachment/{id}': ['get', 'put'],
+  '/rest/attachment/{id}': ['get', 'put', 'patch', 'delete'],
   '/rest/bug/{id}/flag': ['get', 'post'],
   '/rest/bug/{id}/flag/{flagId}': ['delete'],
   '/rest/bug/{id}/dependency': ['get', 'post'],

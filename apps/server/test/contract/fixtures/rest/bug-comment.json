@@ -1,0 +1,63 @@
+{
+  "name": "rest/bug-comment",
+  "seed": "one-bug",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "add comment",
+      "method": "POST",
+      "path": "/rest/bug/1/comment",
+      "auth": "apiKey",
+      "expect": {
+        "status": 201,
+        "mode": "subset",
+        "body": {
+          "id": 3
+        }
+      }
+    },
+    {
+      "name": "list comments",
+      "method": "GET",
+      "path": "/rest/bug/1/comment",
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "subset",
+        "body": {
+          "bugs": {
+            "1": {
+              "comments": [
+                {
+                  "count": 0,
+                  "time": "<volatile>",
+                  "creator": "contract@x.io",
+                  "is_private": false,
+                  "bug_id": 1,
+                  "attachment_id": null,
+                  "tags": [],
+                  "text": "first contract bug",
+                  "id": 1,
+                  "creation_time": "<volatile>"
+                },
+                {
+                  "time": "<volatile>",
+                  "count": 1,
+                  "attachment_id": null,
+                  "bug_id": 1,
+                  "is_private": false,
+                  "creator": "contract@x.io",
+                  "id": 3,
+                  "text": "contract comment",
+                  "tags": [],
+                  "creation_time": "<volatile>"
+                }
+              ]
+            }
+          },
+          "comments": {}
+        }
+      }
+    }
+  ]
+}

@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M5 (voting) and pv2 (`pv2-018`) are **done**, approved, and committed, including the remaining web-localization follow-up. All gates are green and the repository is ready for the next milestone; non-blocking follow-ups are listed below.
+Post-v1 M5 (voting), pv2 (`pv2-018`) and pv3 M1 are **done**, approved, and committed. M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. The repository is ready for pv3 M2; non-blocking follow-ups are listed below.
 
 ## Milestones
 
@@ -17,8 +17,17 @@ Post-v1 M5 (voting) and pv2 (`pv2-018`) are **done**, approved, and committed, i
 | pv1 M4 | CSV export, reports, whining | Done | 935 / 1147 / 25 |
 | pv1 M5 | Voting | Done | 1015 / 1268 / 39 |
 | pv2 (pv2-018) | Parity gaps: impersonation, XML import/export, localization, LDAP, reassign mail, whine multi-instance, extension hooks, /rest/v1 compat | Done (approved) | 1248 / 1337 / 41 |
+| pv3 M1 | Per-bug groups, account security/recovery, MFA, private attachments, M1 importer | Done (approved) | 1369 / 1551 / 41 |
 
-## Current suite state (pv2 final gate)
+## Current suite state (pv3 M1 gate)
+
+- `corepack pnpm test` — 112 files, 1369 passed, 0 failed
+- `corepack pnpm test:integration` — 106 files, 1551 passed, 0 failed
+- `corepack pnpm e2e` — 41 passed, 0 failed
+- `corepack pnpm typecheck` — clean
+- Future parity suites: `corepack pnpm test:contract` and `corepack pnpm test:fidelity` remain explicitly separate and red for M6/M7.
+
+## pv2 final gate
 
 - `corepack pnpm test` — 97 files, 1248 passed, 0 failed
 - `corepack pnpm test:integration` — 82 files, 1337 passed, 0 failed

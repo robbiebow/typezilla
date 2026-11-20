@@ -1,0 +1,55 @@
+# Test-only: pinned Bugzilla 5.2 reference for API contract RECORDING (M0 task 2).
+#
+# Built from the pinned reference source at /tmp/bugzilla-5.2 (commit 276673a).
+# Never used by replay — apps/server/test/contract/replay.contract.test-int.ts
+# runs offline against committed fixtures. See apps/server/test/contract/README.md.
+#
+#   docker compose -f docker-compose.bz52.yml up -d --build   # record
+#   docker compose -f docker-compose.bz52.yml down -v          # reset for a fresh recording
+name: typezilla-bz52-reference
+
+services:
+  bz52.web:
+    build:
+      context: /tmp/bugzilla-5.2
+      dockerfile: Dockerfile
+    image: typezilla/bz52-reference:5.2
+    command: /root/docker/startup.sh
+    volumes:
+      - bz52-data-dir:/var/www/html/data
+    tmpfs:
+      - /tmp
+      - /run/lock
+    ports:
+      - "8090:80"
+    depends_on:
+      - bz52.db
+    environment: &bz52_env
+      - BZ_ADMIN_EMAIL=admin@bugzilla.test
+      - BZ_ADMIN_PASSWORD=password01!
+      - BZ_ADMIN_REALNAME=Test Admin
+      - BZ_URLBASE=http://127.0.0.1:8090/
+      - BZ_DB_HOST=bz52.db
+      - BZ_DB_PORT=3306
+      - BZ_DB_USER=bugs
+      - BZ_DB_NAME=bugs
+      - BZ_DB_PASS=bugzilla
+      - MARIADB_ROOT_HOST=%
+      - MARIADB_ROOT_PASSWORD=bugzilla
+      - TZ=UTC
+
+  bz52.db:
+    build:
+      context: /tmp/bugzilla-5.2
+      dockerfile: Dockerfile.mariadb
+    image: typezilla/bz52-reference-db:5.2
+    volumes:
+      - bz52-mysql-db:/var/lib/mysql
+    tmpfs:
+      - /tmp
+      - /var/lock
+    environment: *bz52_env
+
+volumes:
+  bz52-mysql-db:
+  bz52-data-dir:

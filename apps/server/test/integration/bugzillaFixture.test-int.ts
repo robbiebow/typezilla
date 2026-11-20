@@ -11,7 +11,7 @@
  */
 import { createConnection, type Connection } from 'mysql2/promise';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SOURCE_COLUMNS } from '../../src/import/source/columns';
+import { OPTIONAL_SOURCE_TABLES, SOURCE_COLUMNS } from '../../src/import/source/columns';
 import { loadBugzillaFixture } from '../helpers/bugzillaFixture';
 import { startMysqlOnceForWorker } from '../helpers/db';
 
@@ -136,10 +136,12 @@ describe('SOURCE_COLUMNS drift', () => {
     );
     const present = new Set((rows as { t: string; c: string }[]).map((r) => `${r.t}.${r.c}`));
 
-    // `customfields` is the fork-only fallback table (absent from real Bugzilla 5 and from the
-    // fixture), so its columns are the one documented exception to this check.
+    // Tables absent from real legacy Bugzilla 5.0-era databases are read as empty by the
+    // importer (mysqlReader OPTIONAL_SOURCE_TABLES): `customfields` is the fork-only fallback
+    // and `bugs_aliases` is the Bugzilla 5.2 alias table. Their columns are the documented
+    // exceptions to this check; every other column must exist in the fixture DDL.
     const missing = Object.entries(SOURCE_COLUMNS).flatMap(([table, cols]) =>
-      (table === 'customfields' ? [] : cols).filter((col) => !present.has(`${table}.${col}`)).map((col) => `${table}.${col}`),
+      (OPTIONAL_SOURCE_TABLES.has(table) ? [] : cols).filter((col) => !present.has(`${table}.${col}`)).map((col) => `${table}.${col}`),
     );
 
     expect(missing).toEqual([]);

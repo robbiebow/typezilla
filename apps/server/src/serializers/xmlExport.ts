@@ -31,6 +31,8 @@ export interface XmlExportAttachment {
   mimeType: string;
   size: number;
   isObsolete: boolean;
+  /** Private attachments are insider-only and exported with isprivate="1". */
+  isPrivate?: boolean;
   attacher: string;
   /** ISO-8601 timestamp. */
   when: string;
@@ -89,7 +91,7 @@ export function serializeBugExport(data: XmlExportData): string {
     out.push('  </long_desc>');
   }
   for (const a of attachments) {
-    out.push(`  <attachment isobsolete="${a.isObsolete ? 1 : 0}">`);
+    out.push(`  <attachment isprivate="${a.isPrivate ? 1 : 0}" isobsolete="${a.isObsolete ? 1 : 0}">`);
     out.push('    ' + el('attach_id', String(a.id)));
     out.push('    ' + el('filename', a.filename));
     out.push('    ' + el('mimetype', a.mimeType));

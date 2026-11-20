@@ -2,13 +2,21 @@ import { createConnection, type Connection, type ConnectionOptions } from 'mysql
 import type { SourceCharset } from '../options';
 import type { SchemaInfo } from './reader';
 import { decodeText } from '../transform/charset';
-import { isCfName, SOURCE_COLUMNS, SOURCE_KEYS } from './columns';
+import {
+  isCfName,
+  OPTIONAL_SOURCE_COLUMNS,
+  OPTIONAL_SOURCE_TABLES,
+  SELECT_ALTERNATES,
+  SOURCE_COLUMNS,
+  SOURCE_KEYS,
+} from './columns';
 
 const DEFAULT_BATCH = 500;
 const q = (id: string) => `\`${id}\``;
 
 export class MysqlSourceReader {
   private conn: Connection | undefined;
+  private schemaCache?: SchemaInfo;
 
   constructor(
     private readonly config: ConnectionOptions,
@@ -31,9 +39,44 @@ export class MysqlSourceReader {
     await this.conn.query('START TRANSACTION WITH CONSISTENT SNAPSHOT');
   }
 
+  /** Cached schema (inspectSchema result); readTable uses it to adapt its SELECT list. */
+  private async schemaInfo(): Promise<SchemaInfo> {
+    return (this.schemaCache ??= await this.inspectSchema());
+  }
+
+  /**
+   * Effective SELECT columns for a table: SOURCE_COLUMNS adjusted to the source's shape.
+   * Bugzilla 5.2 moved bugs.alias into bugs_aliases (read separately) and renamed
+   * fielddefs.mandatory to is_mandatory; optional columns (attachments.ispatch) are
+   * selected only when present. Preflight gates genuinely missing columns.
+   */
+  private async selectColumns(table: string): Promise<string[]> {
+    const base = SOURCE_COLUMNS[table]!;
+    const alternates = SELECT_ALTERNATES[table];
+    const optional = OPTIONAL_SOURCE_COLUMNS[table];
+    if (!alternates && !optional) return [...base];
+    const present = new Set(
+      (await this.schemaInfo()).columns.filter((c) => c.table === table).map((c) => c.column),
+    );
+    const out: string[] = [];
+    for (const column of base) {
+      if (present.has(column)) {
+        out.push(column);
+        continue;
+      }
+      const replacement = alternates?.[column];
+      if (replacement != null && present.has(replacement)) out.push(replacement);
+    }
+    for (const extra of optional ?? []) if (present.has(extra)) out.push(extra);
+    return out;
+  }
+
   async *readTable(table: string, opts: { batchSize?: number } = {}): AsyncGenerator<Record<string, unknown>> {
     if (!Object.hasOwn(SOURCE_COLUMNS, table)) throw new Error(`Unknown source table: ${table}`);
-    const columns = SOURCE_COLUMNS[table]!;
+    // Optional tables (bugs_aliases, customfields) read as empty when absent, so legacy 5.0-era
+    // sources that keep bugs.alias / fielddefs.mandatory import without the 5.2 shapes.
+    if (OPTIONAL_SOURCE_TABLES.has(table) && !(await this.tableExists(table))) return;
+    const columns = await this.selectColumns(table);
     const keys = SOURCE_KEYS[table]!;
     const limit = opts.batchSize ?? DEFAULT_BATCH;
     const keyList = keys.map(q).join(', ');
