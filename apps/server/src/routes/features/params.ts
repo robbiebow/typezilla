@@ -14,6 +14,18 @@ import { HIDDEN, requireAdmin } from '../adminGuard';
 const nameParams = z.object({ name: z.string().min(1) });
 const putBody = z.object({ value: z.unknown() });
 
+/**
+ * Placeholder returned for `type: 'p'` (password) parameters. Bugzilla renders these as
+ * asterisks; the value never leaves the server. Writing the mask back means "unchanged".
+ */
+export const MASKED_SECRET = '********';
+
+const isSecret = (name: string): boolean => PARAM_REGISTRY[name]?.type === 'p';
+
+/** The value as returned by the REST/HTML read surfaces. */
+const readableValue = (name: string, value: string): string =>
+  isSecret(name) ? MASKED_SECRET : value;
+
 /** HTML-escapes a string for the server-rendered admin page. */
 const esc = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -29,14 +41,18 @@ const paramsFeatureRoutes: FastifyPluginAsync = async (app) => {
 
   app.get('/rest/param', HIDDEN, async (request) => {
     await requireAdmin(request.user!.id);
-    return { data: { params: await listSystemParameters(), total: PARAM_NAMES.length } };
+    const params = (await listSystemParameters()).map(({ name, value }) => ({
+      name,
+      value: readableValue(name, value),
+    }));
+    return { data: { params, total: PARAM_NAMES.length } };
   });
 
   app.get('/rest/param/:name', HIDDEN, async (request) => {
     await requireAdmin(request.user!.id);
     const { name } = nameParams.parse(request.params);
     if (!isKnownParam(name)) throw new NotFoundError('parameter not found');
-    return { data: { name, value: await getSystemParameterValue(name) } };
+    return { data: { name, value: readableValue(name, await getSystemParameterValue(name)) } };
   });
 
   app.put('/rest/param/:name', HIDDEN, async (request) => {
@@ -46,8 +62,12 @@ const paramsFeatureRoutes: FastifyPluginAsync = async (app) => {
     const { value } = putBody.parse(request.body ?? {});
     const result = validateParameterValue(name, value);
     if (!result.ok) throw new ValidationError(result.error);
-    await setSystemParameter(name, result.value);
-    return { data: { name, value: await getSystemParameterValue(name) } };
+    // Echoing the mask back means "leave the secret alone", so a read-modify-write
+    // round trip through this endpoint cannot erase it.
+    if (!(isSecret(name) && result.value === MASKED_SECRET)) {
+      await setSystemParameter(name, result.value);
+    }
+    return { data: { name, value: readableValue(name, await getSystemParameterValue(name)) } };
   });
 
   app.get('/admin/params', HIDDEN, async (request, reply) => {
@@ -59,7 +79,9 @@ const paramsFeatureRoutes: FastifyPluginAsync = async (app) => {
           select: { locale: true },
         })
       )?.locale ?? 'en';
-    const values = new Map((await listSystemParameters()).map((p) => [p.name, p.value]));
+    const values = new Map(
+      (await listSystemParameters()).map(({ name, value }) => [name, readableValue(name, value)]),
+    );
 
     const sections = PARAM_PANELS.map((panel) => {
       const items = PARAM_NAMES.filter((name) => PARAM_REGISTRY[name].panel === panel)

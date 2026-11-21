@@ -257,7 +257,7 @@ describe('validateParameterValue — validation per type', () => {
     expect(validateParameterValue('ssl_redirect', null)).toMatchObject({ ok: false });
   });
 
-  it('accepts strings for t, p, l, r and s params and echoes the string', async () => {
+  it('accepts strings for t, p, l and r params and echoes the string', async () => {
     const { validateParameterValue } = await load();
     expect(validateParameterValue('urlbase', 'https://bz.example.com/')).toEqual({
       ok: true,
@@ -265,10 +265,45 @@ describe('validateParameterValue — validation per type', () => {
     });
     expect(validateParameterValue('smtp_password', 'hunter2')).toEqual({ ok: true, value: 'hunter2' });
     expect(validateParameterValue('shutdownhtml', '<p>down</p>')).toEqual({ ok: true, value: '<p>down</p>' });
-    expect(validateParameterValue('upgrade_notification', 'development_tree')).toEqual({
+  });
+
+  it('accepts only the Bugzilla 5.2 choices for select (s) params', async () => {
+    const { validateParameterValue } = await load();
+    for (const value of [
+      'development_snapshot',
+      'latest_stable_release',
+      'stable_branch_release',
+      'disabled',
+    ]) {
+      expect(validateParameterValue('upgrade_notification', value)).toEqual({ ok: true, value });
+    }
+    expect(validateParameterValue('password_complexity', 'letters_numbers_specialchars')).toEqual({
       ok: true,
-      value: 'development_tree',
+      value: 'letters_numbers_specialchars',
     });
+    expect(validateParameterValue('rememberlogin', 'defaultoff')).toEqual({ ok: true, value: 'defaultoff' });
+    expect(validateParameterValue('mail_delivery_method', 'SMTP')).toEqual({ ok: true, value: 'SMTP' });
+    expect(validateParameterValue('quip_list_entry_control', 'moderated')).toEqual({
+      ok: true,
+      value: 'moderated',
+    });
+    expect(validateParameterValue('strict_transport_security', 'include_subdomains')).toEqual({
+      ok: true,
+      value: 'include_subdomains',
+    });
+    expect(validateParameterValue('user_info_class', 'Env,CGI')).toEqual({ ok: true, value: 'Env,CGI' });
+    expect(validateParameterValue('utf8', 'utf8mb3')).toEqual({ ok: true, value: 'utf8mb3' });
+  });
+
+  it('rejects a value outside the choices for select (s) params', async () => {
+    const { validateParameterValue } = await load();
+    // Previously accepted (the registry only checked the JS type), and a wrong
+    // password_complexity silently falls back to the legacy policy.
+    expect(validateParameterValue('upgrade_notification', 'development_tree')).toMatchObject({ ok: false });
+    expect(validateParameterValue('password_complexity', 'not_a_real_rule')).toMatchObject({ ok: false });
+    expect(validateParameterValue('rememberlogin', 'yes')).toMatchObject({ ok: false });
+    expect(validateParameterValue('mail_delivery_method', 'smtp')).toMatchObject({ ok: false });
+    expect(validateParameterValue('quip_list_entry_control', 'open,closed')).toMatchObject({ ok: false });
   });
 
   it('rejects non-string values for text params', async () => {

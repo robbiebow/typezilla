@@ -25,7 +25,7 @@ import {
   type CustomFieldType,
   type MergedOption,
 } from '../transform/customField';
-import { loadMap, lookupMap, recordMap, type WriterContext } from './context';
+import { loadMap, recordMap, type WriterContext } from './context';
 
 export interface CustomFieldPlan {
   name: string;
@@ -250,10 +250,13 @@ export async function planCustomFields(source: SourceReader, warn?: Warn): Promi
  */
 export async function writeCustomFields(ctx: WriterContext, definitions: CustomFieldPlan[]): Promise<void> {
   const { prisma, report } = ctx;
-  const mapped = await loadMap(prisma, 'customfield');
+  // One snapshot of the custom-field mapping serves the whole loop: it is already fully
+  // populated when this writer runs (definitions are written after every entity they
+  // reference), and entries for definitions created below are added as we go.
+  const fieldMap = await loadMap(prisma, 'customfield');
   const existing = await prisma.customField.findMany({ select: { id: true, name: true } });
   const byName = new Map(existing.map((f) => [f.name, f.id]));
-  const taken = new Set(mapped.keys());
+  const taken = new Set(fieldMap.keys());
 
   for (const def of definitions) {
     if (byName.has(def.name)) {
@@ -264,12 +267,7 @@ export async function writeCustomFields(ctx: WriterContext, definitions: CustomF
     const step = sourceId < 0 ? -1 : 1;
     while (taken.has(sourceId)) sourceId += step;
     taken.add(sourceId);
-    // Mapping rows cannot be read back inside the transaction above: the fake clients used by
-    // the unit specs serve `importMap.findUnique` outside it, and the mapping is fully
-    // populated by the time this writer runs (definitions are written after every entity they
-    // reference). Snapshot the rows once instead of one round trip per reference.
-    const fieldMap = await loadMap(prisma, 'customfield');
-    const resolve = async (id: number | null | undefined, what: string) => {
+    const resolve = (id: number | null | undefined, what: string) => {
       if (id == null) return null;
       const target = fieldMap.get(id) ?? null;
       if (target === null)
@@ -279,10 +277,10 @@ export async function writeCustomFields(ctx: WriterContext, definitions: CustomF
         });
       return target;
     };
-    const visibilityFieldId = await resolve(def.visibilityFieldId, 'visibility controller');
+    const visibilityFieldId = resolve(def.visibilityFieldId, 'visibility controller');
     // Bugzilla 5.2: fielddefs.value_field_id REFERENCES fielddefs(id), so it resolves
     // through the custom-field mapping like the visibility controller — never as an option.
-    const valueFieldId = await resolve(def.valueFieldId, 'value controller');
+    const valueFieldId = resolve(def.valueFieldId, 'value controller');
     const created = await prisma.$transaction(async (tx) => {
       const field = await tx.customField.create({
         data: {

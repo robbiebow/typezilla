@@ -1,6 +1,6 @@
 import { addMemberSchema, createGroupSchema } from '@typezilla/shared';
 import { prisma } from '../db';
-import { ConflictError, NotFoundError, ValidationError } from '../errors';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors';
 import { requireAdmin } from '../routes/adminGuard';
 import { prismaCode } from './prismaErrors';
 
@@ -14,8 +14,15 @@ export async function createGroup(input: unknown): Promise<{ id: number; name: s
   }
 }
 
-/** Admins and members holding a bless row may manage a group's membership. */
-export async function requireBless(actorId: number, groupId: number): Promise<void> {
+/**
+ * Admins and members holding a bless row may manage a group's membership.
+ *
+ * Returns whether the actor is an admin. Bless-grant changes are admin-only
+ * (Bugzilla 5.2 manages `isbless` rows through admin/users -> editusers and never
+ * lets a blesser create, or revoke, a bless grant), so callers that touch the
+ * bless flag must require the admin result rather than bless-holder status.
+ */
+export async function requireBless(actorId: number, groupId: number): Promise<{ admin: boolean }> {
   if (!(await prisma.group.findUnique({ where: { id: groupId } }))) {
     throw new NotFoundError('group not found');
   }
@@ -23,8 +30,9 @@ export async function requireBless(actorId: number, groupId: number): Promise<vo
     where: { userId_groupId: { userId: actorId, groupId } },
     select: { isBless: true },
   });
-  if (blessed?.isBless) return;
+  if (blessed?.isBless) return { admin: false };
   await requireAdmin(actorId);
+  return { admin: true };
 }
 
 export async function addMember(groupId: number, userId: number, bless = false): Promise<void> {
@@ -43,12 +51,28 @@ export async function addMember(groupId: number, userId: number, bless = false):
   }
 }
 
-/** Adds the member, or updates the bless flag when already a member (bless route semantics). */
-export async function grantMembership(groupId: number, userId: number, bless = false): Promise<void> {
+/**
+ * Sets the bless flag on an existing membership, creating the row when needed.
+ *
+ * Bless grants are admin-only: Bugzilla 5.2 manages `isbless` rows through
+ * admin/users -> editusers (`set_bless_groups` requires `editusers`) and never lets a
+ * blesser create another blesser (`can_bless` only widens what an admin may change).
+ * A non-admin bless-holder therefore may not grant bless, nor revoke an existing one —
+ * including its own. Plain membership changes stay available to them.
+ */
+export async function grantMembership(
+  groupId: number,
+  userId: number,
+  bless = false,
+  options: { admin?: boolean } = {},
+): Promise<void> {
   const existing = await prisma.groupMember.findUnique({
     where: { userId_groupId: { userId, groupId } },
-    select: { userId: true },
+    select: { userId: true, isBless: true },
   });
+  if (!options.admin && (bless || existing?.isBless)) {
+    throw new ForbiddenError('only an admin may grant or revoke bless rights');
+  }
   if (!existing) return addMember(groupId, userId, bless);
   if (!(await prisma.user.findUnique({ where: { id: userId } }))) throw new NotFoundError('user not found');
   await prisma.groupMember.update({

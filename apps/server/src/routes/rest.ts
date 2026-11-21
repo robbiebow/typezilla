@@ -64,7 +64,6 @@ import { getWorkflowDefinition, saveWorkflowDefinition } from '../repositories/w
 import { editableFieldNameSchema, fieldValueInputSchema, type WorkflowDefinition } from '@typezilla/shared';
 import { createKeyword, listKeywords, removeKeyword } from '../repositories/keywordRepository';
 import { getUserGroupIds, getVisibleProductIds } from '../repositories/permissionRepository';
-import { applySearchDefaults } from '../repositories/searchParams';
 import { inGroupParam } from '../repositories/paramEffects';
 import {
   addCustomFieldOption,
@@ -234,18 +233,16 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.get('/rest/bug', { schema: { tags: ['bugs'], querystring: listBugsQuery, response: { 200: paginatedResponseSchema(bugRowSchema).extend({ bugs: z.array(bugRowSchema), columns: z.array(z.string()).optional() }) } } }, async (request) => {
     const { quicksearch, columns, chart, limit, offset, sort, dir } = request.query;
-    const { bugs, total, limit: effectiveLimit } = await listBugs(
-      request.user?.id ?? 0,
-      await applySearchDefaults({
-        quickSearch: quicksearch,
-        columns: columns?.split(','),
-        chart: chart === undefined ? undefined : parseChart(chart),
-        sort,
-        dir,
-        limit,
-        offset,
-      }),
-    );
+    // listBugs applies the query-panel defaults (search_allow_no_criteria, defaultquery).
+    const { bugs, total, limit: effectiveLimit } = await listBugs(request.user?.id ?? 0, {
+      quickSearch: quicksearch,
+      columns: columns?.split(','),
+      chart: chart === undefined ? undefined : parseChart(chart),
+      sort,
+      dir,
+      limit,
+      offset,
+    });
     const result = paginated(bugs, total, { limit: effectiveLimit, offset });
     // Bugzilla's /rest/bug envelope names the array `bugs`; keep `data` for the
     // paginated envelope used across the rest of the API.

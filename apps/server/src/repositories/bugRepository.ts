@@ -31,6 +31,7 @@ import {
 } from "./customFieldRepository";
 import { prismaCode } from "./prismaErrors";
 import { paramFlag, paramInt, paramText } from "./paramEffects";
+import { applySearchDefaults } from "./searchParams";
 import { getSystemParameter } from "./systemParameterRepository";
 import { setBugGroups } from "./groupRepository";
 import { sendBugMail } from "../notifications/bugmail";
@@ -953,7 +954,11 @@ export async function listBugs(
   );
   if (unknown) throw new ValidationError(`unknown column: ${unknown}`);
 
-  const where = await compileBugWhere(viewerUserId, query);
+  // Query-panel rules apply to every surface (/rest/bug, /rest/v1/bug, CSV, saved
+  // searches): a criteria-less search is refused unless search_allow_no_criteria is on,
+  // and is otherwise narrowed by the defaultquery parameter.
+  const effectiveQuery = await applySearchDefaults(query);
+  const where = await compileBugWhere(viewerUserId, effectiveQuery);
   const select: Prisma.BugSelect = {};
   for (const c of columns) {
     if (SCALAR_COLUMNS.includes(c))

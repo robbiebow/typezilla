@@ -25,6 +25,11 @@
  *   /groups/:id/members/:userId → 204. Both are permitted only for an actor who is
  *   an admin or holds a bless membership in the group; everyone else (including a
  *   plain, non-blessed member of the group) → 403.
+ *
+ * Bless grants themselves are ADMIN-ONLY (Bugzilla 5.2 manages isbless rows through
+ * admin/users -> editusers and never lets a blesser create another blesser): a
+ * bless-holder may add and remove ordinary members, but `bless: true` is 403 for them.
+ * They may also not clear their own bless, since that is a bless-grant change too.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app';
@@ -236,11 +241,10 @@ describe('bless rights and delegation on group membership routes', () => {
     expect(remove.statusCode).toBe(204);
   });
 
-  it('delegation: a blessed member may grant bless rights to another member', async () => {
-    const group = await createGroup('blessed-delegate');
+  it('a blessed member cannot grant bless rights (admin-only)', async () => {
+    const group = await createGroup('blessed-escalation');
     const { user: blessed, headers } = await authed();
     const deputy = await createUser();
-    const outsider = await createUser();
     await prisma.groupMember.create({ data: { userId: blessed.id, groupId: group.id, isBless: true } });
 
     const grant = await app.inject({
@@ -250,6 +254,61 @@ describe('bless rights and delegation on group membership routes', () => {
       payload: { userId: deputy.id, bless: true },
     });
 
+    expect(grant.statusCode).toBe(403);
+    expect(
+      await prisma.groupMember.findUnique({
+        where: { userId_groupId: { userId: deputy.id, groupId: group.id } },
+      }),
+    ).toBeNull();
+
+    // The blessed actor keeps their own bless and still manages ordinary membership.
+    const plainAdd = await app.inject({
+      method: 'POST',
+      url: `/groups/${group.id}/members`,
+      headers,
+      payload: { userId: deputy.id },
+    });
+    expect(plainAdd.statusCode).toBe(201);
+    expect(
+      await prisma.groupMember.findUnique({
+        where: { userId_groupId: { userId: deputy.id, groupId: group.id } },
+        select: { isBless: true },
+      }),
+    ).toMatchObject({ isBless: false });
+  });
+
+  it('a blessed member cannot strip their own bless', async () => {
+    const group = await createGroup('blessed-selfdemote');
+    const { user: blessed, headers } = await authed();
+    await prisma.groupMember.create({ data: { userId: blessed.id, groupId: group.id, isBless: true } });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: `/groups/${group.id}/members`,
+      headers,
+      payload: { userId: blessed.id, bless: false },
+    });
+
+    expect(res.statusCode).toBe(403);
+    expect(
+      await prisma.groupMember.findUnique({
+        where: { userId_groupId: { userId: blessed.id, groupId: group.id } },
+        select: { isBless: true },
+      }),
+    ).toMatchObject({ isBless: true });
+  });
+
+  it('an admin may grant and revoke bless', async () => {
+    const group = await createGroup('blessed-by-admin');
+    const { user: admin, headers } = await authed(true);
+    const deputy = await createUser();
+
+    const grant = await app.inject({
+      method: 'POST',
+      url: `/groups/${group.id}/members`,
+      headers,
+      payload: { userId: deputy.id, bless: true },
+    });
     expect(grant.statusCode).toBe(201);
     expect(
       await prisma.groupMember.findUnique({
@@ -258,22 +317,21 @@ describe('bless rights and delegation on group membership routes', () => {
       }),
     ).toMatchObject({ isBless: true });
 
-    // The delegated deputy can now bless in turn; a plain member still cannot.
-    const byDeputy = await app.inject({
+    const revoke = await app.inject({
       method: 'POST',
       url: `/groups/${group.id}/members`,
-      headers: { authorization: `ApiKey ${(await createApiKeyFor(deputy)).key}` },
-      payload: { userId: outsider.id },
+      headers,
+      payload: { userId: deputy.id, bless: false },
     });
-    const byPlain = await app.inject({
-      method: 'POST',
-      url: `/groups/${group.id}/members`,
-      headers: { authorization: `ApiKey ${(await createApiKeyFor(await createUser())).key}` },
-      payload: { userId: outsider.id },
-    });
-
-    expect(byDeputy.statusCode).toBe(201);
-    expect(byPlain.statusCode).toBe(403);
+    expect(revoke.statusCode).toBe(201);
+    expect(
+      await prisma.groupMember.findUnique({
+        where: { userId_groupId: { userId: deputy.id, groupId: group.id } },
+        select: { isBless: true },
+      }),
+    ).toMatchObject({ isBless: false });
+    // `admin` is only needed to prove the actor could grant; keep the reference used.
+    expect(admin.id).toBeGreaterThan(0);
   });
 
   it('keeps the unknown group / unknown user 404s for a blessed actor', async () => {
