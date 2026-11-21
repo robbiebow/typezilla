@@ -22,6 +22,11 @@
  * Admin UI:
  *   GET  /admin/params (session cookie) → 200 text/html listing every panel
  *   and every parameter name; 403 for non-admins, 401 unauthenticated.
+ *
+ * Secret parameters (`type: 'p'`, e.g. smtp_password) are never returned or rendered
+ * in plaintext: reads yield MASKED_SECRET, and the admin page shows the mask. Writing
+ * the mask back means "unchanged", so a read-modify-write round trip cannot erase the
+ * stored secret.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app';
@@ -204,6 +209,18 @@ describe('GET /rest/param', () => {
     const res = await app.inject({ method: 'GET', url: '/rest/param' });
     expect(res.statusCode).toBe(401);
   });
+
+  it('masks secret (type p) parameters in the listing', async () => {
+    const { setSystemParameter } = await repo();
+    await setSystemParameter('smtp_password', 'sup3r-s3cret');
+    const res = await app.inject({ method: 'GET', url: '/rest/param', headers: await adminHeaders() });
+
+    expect(res.statusCode).toBe(200);
+    expect(JSON.stringify(res.json())).not.toContain('sup3r-s3cret');
+    expect(
+      res.json().data.params.find((p: { name: string }) => p.name === 'smtp_password').value,
+    ).toBe('********');
+  });
 });
 
 describe('GET /rest/param/:name', () => {
@@ -228,9 +245,61 @@ describe('GET /rest/param/:name', () => {
     const res = await app.inject({ method: 'GET', url: '/rest/param/mailfrom' });
     expect(res.statusCode).toBe(401);
   });
+
+  it('masks a secret parameter read', async () => {
+    const { setSystemParameter } = await repo();
+    await setSystemParameter('smtp_password', 'sup3r-s3cret');
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/param/smtp_password',
+      headers: await adminHeaders(),
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ data: { name: 'smtp_password', value: '********' } });
+  });
+
+  it('never masks a non-secret parameter', async () => {
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/param/smtp_username',
+      headers: await adminHeaders(),
+    });
+    expect(res.json().data.value).toBe('');
+  });
 });
 
 describe('PUT /rest/param/:name', () => {
+  it('treats writing the secret mask back as unchanged', async () => {
+    const { setSystemParameter, getSystemParameter } = await repo();
+    await setSystemParameter('smtp_password', 'sup3r-s3cret');
+
+    const res = await app.inject({
+      method: 'PUT',
+      url: '/rest/param/smtp_password',
+      headers: await adminHeaders(),
+      payload: { value: '********' },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ data: { name: 'smtp_password', value: '********' } });
+    expect(await getSystemParameter('smtp_password')).toBe('sup3r-s3cret');
+  });
+
+  it('stores a real secret and stops echoing it in plaintext', async () => {
+    const { getSystemParameter } = await repo();
+    const res = await app.inject({
+      method: 'PUT',
+      url: '/rest/param/smtp_password',
+      headers: await adminHeaders(),
+      payload: { value: 'n3w-s3cret' },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data.value).toBe('********');
+    expect(await getSystemParameter('smtp_password')).toBe('n3w-s3cret');
+  });
+
   it('stores the value and echoes it back', async () => {
     const res = await app.inject({
       method: 'PUT',
@@ -323,5 +392,18 @@ describe('GET /admin/params (admin UI)', () => {
   it('rejects unauthenticated requests with 401', async () => {
     const res = await app.inject({ method: 'GET', url: '/admin/params' });
     expect(res.statusCode).toBe(401);
+  });
+
+  it('renders secrets masked, never in plaintext', async () => {
+    const { setSystemParameter } = await repo();
+    await setSystemParameter('smtp_password', 'sup3r-s3cret');
+    const admin = await adminUser();
+    const cookie = await loginAs(app, admin);
+
+    const res = await app.inject({ method: 'GET', url: '/admin/params', headers: { cookie } });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).not.toContain('sup3r-s3cret');
+    expect(res.body).toContain('<code>smtp_password</code>: <code>********</code>');
   });
 });

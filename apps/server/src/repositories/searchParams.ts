@@ -31,6 +31,10 @@ export function parseDefaultQuery(query: string): BooleanChart {
 /**
  * Query-panel rules for a search without criteria: refused when
  * `search_allow_no_criteria` is off, otherwise narrowed by `defaultquery`.
+ *
+ * Applied inside `listBugs` so EVERY bug-list surface inherits it (/rest/bug,
+ * /rest/v1/bug, /rest/bug.csv, saved searches). Only call it directly in code
+ * paths that build a list without going through `listBugs`.
  */
 export async function applySearchDefaults<T extends { quickSearch?: string; chart?: BooleanChart }>(
   query: T,

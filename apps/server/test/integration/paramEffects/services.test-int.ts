@@ -1065,6 +1065,25 @@ describe('parameter effects: Query', () => {
       const allowed = await app.inject({ method: 'GET', url: '/rest/bug', headers: { cookie } });
       expect(allowed.statusCode).toBe(200);
     });
+
+    it('applies to every bug-list surface, not just /rest/bug', async () => {
+      const user = await createUser({ email: 'nocriteria-surfaces@x.io' });
+      const cookie = await loginAs(app, user);
+      const tax = await createTaxonomy('nocriteria');
+      await insertBug(tax, { summary: 'nocriteria probe' });
+
+      await set('search_allow_no_criteria', '0');
+      for (const url of ['/rest/v1/bug', '/rest/bug.csv']) {
+        const res = await app.inject({ method: 'GET', url, headers: { cookie } });
+        expect(res.statusCode, url).toBe(400);
+      }
+
+      // The same surfaces keep working when a criterion is supplied.
+      for (const url of ['/rest/v1/bug?quicksearch=nocriteria', '/rest/bug.csv?quicksearch=nocriteria']) {
+        const res = await app.inject({ method: 'GET', url, headers: { cookie } });
+        expect(res.statusCode, url).toBe(200);
+      }
+    });
   });
 
   describe('default_search_limit', () => {
@@ -1493,7 +1512,7 @@ describe('parameter effects: Advanced', () => {
       const cookie = await loginAs(app, user);
       const httpsHeaders = { cookie, 'x-forwarded-proto': 'https' };
 
-      await set('strict_transport_security', 'max_age');
+      await set('strict_transport_security', 'this_domain_only');
       const on = await app.inject({
         method: 'GET',
         url: '/rest/bug',

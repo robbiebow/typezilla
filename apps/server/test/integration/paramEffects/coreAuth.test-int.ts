@@ -318,7 +318,7 @@ describe("parameter effects: Core / General / Admin / Attachment / Auth", () => 
 
   describe("upgrade_notification", () => {
     it("reports available release info when enabled and stays silent when off", async () => {
-      await set("upgrade_notification", "off");
+      await set("upgrade_notification", "disabled");
       const off = await app.inject({ method: "GET", url: "/rest/version" });
       expect(off.statusCode).toBe(200);
       expect(JSON.stringify(off.json())).not.toMatch(/upgrade|release/i);
@@ -812,7 +812,7 @@ describe("parameter effects: Core / General / Admin / Attachment / Auth", () => 
       });
       expect(weak.statusCode).toBe(201);
 
-      await set("password_complexity", "has_numbers");
+      await set("password_complexity", "letters_numbers");
       const rejected = await app.inject({
         method: "POST",
         url: "/auth/register",
@@ -830,7 +830,7 @@ describe("parameter effects: Core / General / Admin / Attachment / Auth", () => 
         email: "stale-pw@x.io",
         password: "plainsecret",
       });
-      await set("password_complexity", "has_numbers");
+      await set("password_complexity", "letters_numbers");
 
       await set("password_check_on_login", "1");
       const flagged = await app.inject({

@@ -31,8 +31,8 @@ export async function groupRoutes(app: FastifyInstance) {
   app.post<{ Params: { id: string } }>('/groups/:id/members', async (request, reply) => {
     const groupId = parseId(request.params.id);
     const { userId, bless } = addMemberBody.parse(request.body);
-    await requireBless(request.user!.id, groupId);
-    await grantMembership(groupId, userId, bless);
+    const { admin } = await requireBless(request.user!.id, groupId);
+    await grantMembership(groupId, userId, bless, { admin });
     return reply.code(201).send({ groupId, userId });
   });
 

@@ -19,7 +19,8 @@ const coreParamRoutes: FastifyPluginAsync = async (app) => {
     const { upgrade_notification: notification } = await getSystemParameterValues(['upgrade_notification']);
     return {
       version: BUGZILLA_VERSION,
-      ...(notification !== 'disabled' && notification !== 'off' ? { upgrade_notification: notification } : {}),
+      // 5.2: only `disabled` suppresses the notice (the registry rejects any other value).
+      ...(notification !== 'disabled' ? { upgrade_notification: notification } : {}),
     };
   });
 

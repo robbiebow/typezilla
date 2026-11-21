@@ -41,7 +41,8 @@ The initial review found four blockers: XML-export product visibility, duplicate
 
 ## Current review follow-ups
 
-- pv3 M2 (resolved 2026-11-21): `fielddefs.value_field_id` now follows 5.2 (`REFERENCES fielddefs(id)`). Schema, migration 37, repository validation, importer mapping and the task-29 specs were corrected red-first; controller options that show a field moved to `CustomFieldVisibilityValue`. M2 still needs the blocking reviewer pass that OpenRouter rejected.
+- pv3 M2 (resolved 2026-11-21): `fielddefs.value_field_id` now follows 5.2 (`REFERENCES fielddefs(id)`). Schema, migration 37, repository validation, importer mapping and the task-29 specs were corrected red-first; controller options that show a field moved to `CustomFieldVisibilityValue`.
+- pv3 M2 review findings (fixed 2026-11-21, red-first, full gate re-run): bless grants are admin-only (a bless-holder can no longer grant or revoke bless, including its own); `search_allow_no_criteria` now applies to every bug-list surface via `listBugs` instead of only `/rest/bug`; secret (`type: 'p'`) parameters are masked in `/rest/param*` and `/admin/params`, and writing the mask back means "unchanged"; `type: 's'` parameters validate against their 5.2 `choices`; and `writeCustomFields` reads the import mapping once instead of per definition.
 - pv3 M2: delegated reviewer was unavailable because OpenRouter rejected the prompt against its key limit. Local review also noted that the MTA queue and once-per-day stale-assignee guard are process-local; persistence/deduplication needs review.
 - pv2: whine delivery is at-least-once if a send exceeds the 90-minute claim TTL or crashes after partial delivery; failed sends may retry every 90 minutes within the period.
 

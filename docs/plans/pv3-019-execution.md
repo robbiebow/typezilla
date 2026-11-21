@@ -86,6 +86,18 @@ No full integration/e2e gate was run because M0 intentionally ends with red pari
   - `import/writers/customFields`: `value_field_id` resolves through the `customfield` mapping (never `customfieldoption`), via a single snapshot of the mapping.
   - Task-29 specs now specify the 5.2 semantics; two importer fixtures were corrected because they looked mappings up entity-agnostically, which is what hid the bug. `expected.json` was regenerated (it was already stale for M2's columns).
 - Normal gate after the fix: `corepack pnpm test` 118 files / 1,570 passed; `corepack pnpm test:integration` 118 files / 1,859 passed; `corepack pnpm e2e` 46 passed; `corepack pnpm typecheck` clean.
+
+### M2 reviewer pass (2026-11-21)
+
+The blocking review ran locally (the OpenRouter reviewer was unavailable for the initial pass). Suite was green; no tests had been deleted and the only removed assertions were renames, envelope-shape additions or documented contract changes. Five findings were fixed red-first:
+
+- **Critical — bless privilege escalation.** A non-admin blessing could POST `bless: true` for any user and could clear its own bless. Bugzilla 5.2 manages `isbless` rows only through admin/users -> editusers and never lets a blesser mint another. `requireBless` now reports admin status and `grantMembership` refuses non-admin bless grants and revocations; plain membership changes stay available to bless-holders. The old `delegation` test had encoded the escalation and was corrected.
+- **Critical — `search_allow_no_criteria` bypass.** The gate lived in the `/rest/bug` handler, so `/rest/v1/bug` and `/rest/bug.csv` returned the full list with criteria-less searches. Moved into `listBugs` (which applies `defaultquery` too).
+- **Critical — secrets in plaintext.** `smtp_password` (`type: 'p'`) was returned by `/rest/param*` and rendered on `/admin/params`. Both surfaces now emit `********`, and writing the mask back means "unchanged" so a read-modify-write cannot erase the secret.
+- **Warning — `type: 's'` accepted any string.** An unknown `password_complexity` silently degraded to the legacy policy (`COMPLEXITY_RULES[name] ?? null`). Values now validate against each parameter's 5.2 `choices`; group-name, field-value and status parameters stay free-form as in 5.2.
+- **Warning — mapping loaded per definition.** `writeCustomFields` re-read the custom-field import mapping inside the definition loop; it now snapshots once and adds new entries as it goes.
+
+Gate after the fixes: `corepack pnpm test` 1,572 passed; `corepack pnpm test:integration` 1,869 passed; `corepack pnpm e2e` 46 passed; `corepack pnpm typecheck` clean.
 - Additional review follow-up: the MTA queue and once-per-day stale-assignee guard are process-local; assess persistence and multi-instance deduplication.
 
 ### Next work

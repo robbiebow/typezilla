@@ -13,7 +13,39 @@ export interface ParamSpec {
   type: ParamType;
   /** Literal 5.2 default; boolean defaults normalized to JS booleans. */
   default: string | boolean;
+  /** Allowed values for a select (`s`) parameter, taken from its 5.2 `choices`. */
+  choices?: readonly string[];
 }
+
+/**
+ * Allowed `s` (select) values, from each parameter's Bugzilla 5.2 `choices`.
+ *
+ * Values that 5.2 validates dynamically are deliberately absent: the group-name
+ * parameters (chartgroup, insidergroup, timetrackinggroup, querysharegroup,
+ * comment_taggers_group, debug_group) name a group, the default* field parameters
+ * name a value of an administrable list, and duplicate_or_move_bug_status names a
+ * closed status. Those accept any string, as in 5.2's own checkers.
+ */
+const SELECT_CHOICES: Record<string, readonly string[]> = {
+  utf8: ['1', 'utf8', 'utf8mb3', 'utf8mb4'],
+  upgrade_notification: [
+    'development_snapshot',
+    'latest_stable_release',
+    'stable_branch_release',
+    'disabled',
+  ],
+  user_info_class: ['CGI', 'Env', 'Env,CGI'],
+  rememberlogin: ['on', 'defaulton', 'defaultoff', 'off'],
+  password_complexity: [
+    'no_constraints',
+    'mixed_letters',
+    'letters_numbers',
+    'letters_numbers_specialchars',
+  ],
+  mail_delivery_method: ['Sendmail', 'SMTP', 'Test', 'None'],
+  quip_list_entry_control: ['open', 'moderated', 'closed'],
+  strict_transport_security: ['off', 'this_domain_only', 'include_subdomains'],
+};
 
 /** The full 5.2 inventory, grouped by panel in sortkey order. */
 const PARAMS: readonly ParamSpec[] = [
@@ -185,8 +217,21 @@ export function validateParameterValue(name: string, value: unknown): ValidatedP
       }
       return { ok: false, error: `Parameter ${name} expects a comma-separated string or string array` };
     }
+    case 's': {
+      if (typeof value !== 'string') {
+        return { ok: false, error: `Parameter ${name} expects a string` };
+      }
+      const choices = SELECT_CHOICES[name];
+      if (choices && !choices.includes(value)) {
+        return {
+          ok: false,
+          error: `Parameter ${name} expects one of: ${choices.join(', ')}`,
+        };
+      }
+      return { ok: true, value };
+    }
     default: {
-      // 't', 'p', 'l', 'r', 's' — strings only.
+      // 't', 'p', 'l', 'r' — strings only.
       if (typeof value === 'string') return { ok: true, value };
       return { ok: false, error: `Parameter ${name} expects a string` };
     }
