@@ -11,7 +11,9 @@ import {
   WorkflowError,
 } from '../../src/errors';
 
-vi.mock('../../src/db', () => ({ prisma: {} }));
+// The app site-parameter hook reads the parameter table on every request;
+// it gets an empty one and falls back to registry defaults.
+vi.mock('../../src/db', () => ({ prisma: { systemParameter: { findMany: vi.fn(async () => []) } } }));
 
 describe('error classes', () => {
   it.each([

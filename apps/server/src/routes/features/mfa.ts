@@ -46,14 +46,14 @@ const mfaFeatureRoutes: FastifyPluginAsync = async (app) => {
   app.post('/auth/mfa/verify', async (request, reply) => {
     const { mfaToken, code } = verifySchema.parse(request.body);
     const { user, session } = await verifyMfaChallenge(mfaToken, code);
-    setSidCookie(reply, session);
+    await setSidCookie(reply, session);
     return reply.send({ user });
   });
 
   app.post('/auth/mfa/recovery', async (request, reply) => {
     const { mfaToken, code } = verifySchema.parse(request.body);
     const { user, session } = await redeemRecoveryCode(mfaToken, code);
-    setSidCookie(reply, session);
+    await setSidCookie(reply, session);
     return reply.send({ user });
   });
 

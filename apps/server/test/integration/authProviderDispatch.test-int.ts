@@ -137,7 +137,10 @@ describe('auth provider dispatch through getAuthProvider (boot-selected)', () =>
         payload: { email: 'fake@x.io', password: 'password123' },
       });
       expect(res.statusCode).toBe(201);
-      expect(provider.register).toHaveBeenCalledWith({ email: 'fake@x.io', password: 'password123' });
+      expect(provider.register).toHaveBeenCalledWith(
+        { email: 'fake@x.io', password: 'password123' },
+        { passwordChecked: false },
+      );
     } finally {
       await app.close();
     }

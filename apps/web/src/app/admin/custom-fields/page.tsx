@@ -51,6 +51,9 @@ export default async function CustomFieldsPage({ searchParams }: { searchParams:
           {t('admin.customFields.type')}
           <select name="type" defaultValue="TEXT">
             <option value="TEXT">TEXT</option>
+            <option value="LARGE_TEXT">LARGE_TEXT</option>
+            <option value="BUG_ID">BUG_ID</option>
+            <option value="BUG_URLS">BUG_URLS</option>
             <option value="SELECT">SELECT</option>
             <option value="MULTI_SELECT">MULTI_SELECT</option>
             <option value="DATE">DATE</option>
@@ -67,6 +70,9 @@ export default async function CustomFieldsPage({ searchParams }: { searchParams:
           ))}
         </fieldset>
         <label>{t('admin.customFields.required')} <input type="checkbox" name="isRequired" /></label>
+        <label>Enter bug <input type="checkbox" name="enterBug" defaultChecked /></label>
+        <label>Mailhead <input type="checkbox" name="isMailhead" /></label>
+        <label>Bug list <input type="checkbox" name="isBuglist" defaultChecked /></label>
         <button type="submit">{t('admin.customFields.create')}</button>
       </form>
     </>

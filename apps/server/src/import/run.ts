@@ -10,8 +10,15 @@ import { planCustomFields, writeCustomFields } from './writers/customFields';
 import { writeFlags } from './writers/flags';
 import { writeRelations } from './writers/relations';
 import { writeSavedSearches } from './writers/savedSearches';
+import { writeGroupInheritance } from './writers/groups';
+import { writeParameters } from './writers/params';
 import { writeGroupControls, writeTaxonomy } from './writers/taxonomy';
 import { writeUsersAndGroups } from './writers/users';
+import { writeFieldValues, writeWorkflowTransitions } from './writers/values';
+import { mapGroupInheritance } from './transform/groups';
+import { mapFlagTarget } from './transform/flag';
+import { planParameters } from './transform/params';
+import { mapStatusWorkflow, mapValueListRow, VALUE_LIST_TABLES, type ValueListRow } from './transform/values';
 
 export type RunReport = ImportReport & { preflight: { failures: PreflightIssue[]; warnings: PreflightIssue[] } };
 
@@ -102,7 +109,42 @@ export async function runImport(args: {
       keywords: await rows('keyworddefs'), lookups: userLookups,
     }));
 
+  await stage('groupInheritance', async () =>
+    writeGroupInheritance(ctx, { rows: mapGroupInheritance(await rows('group_group_map')) }));
+
   await stage('groupControls', async () => writeGroupControls(ctx, { controls: await rows('group_control_map') }));
+
+  await stage('parameters', async () => {
+    const raw = await source.readParameters?.();
+    if (!raw) return;
+    const { parameters, unknown } = planParameters(raw);
+    for (const name of unknown)
+      report.warn({
+        code: 'PARAM_UNKNOWN', entity: 'parameter', sourceId: 0,
+        message: `Parameter '${name}' is not in the parameter registry; not imported`,
+      });
+    await writeParameters(ctx, { parameters });
+  });
+
+  await stage('values', async () => {
+    const warn = (w: Parameters<typeof report.warn>[0]) => report.warn(w);
+    let statusRows: ValueListRow[] = [];
+    for (const [table, field] of Object.entries(VALUE_LIST_TABLES)) {
+      const list: ValueListRow[] = await rows(table);
+      if (field === 'status') statusRows = list;
+      const valueById = new Map(list.map((r) => [r.id, r.value]));
+      await writeFieldValues(ctx, list.map((r) => mapValueListRow(field, r, (id) => valueById.get(id) ?? null, warn)));
+    }
+    const statusById = new Map(statusRows.map((r) => [r.id, r.value]));
+    await writeWorkflowTransitions(
+      ctx,
+      mapStatusWorkflow(
+        await rows('status_workflow'),
+        (id) => (id === null ? '' : statusById.get(id) ?? null),
+        warn,
+      ),
+    );
+  });
 
   await stage('customFields', async () => writeCustomFields(ctx, custom.definitions));
 
@@ -187,8 +229,20 @@ export async function runImport(args: {
     });
   }
 
-  await stage('flags', async () =>
-    writeFlags(ctx, { flagTypes: await rows('flagtypes'), flags: await rows('flags'), lookups: userLookups }));
+  await stage('flags', async () => {
+    const productNames = new Map<number, string>((await rows('products')).map((p) => [p.id, p.name]));
+    const componentNames = new Map<number, string>((await rows('components')).map((c) => [c.id, c.name]));
+    const targetLookups = {
+      productName: (id: number) => productNames.get(id) ?? null,
+      componentName: (id: number) => componentNames.get(id) ?? null,
+    };
+    const targets = async (table: string) =>
+      (await rows(table)).flatMap((r) => mapFlagTarget(r, targetLookups, (w) => report.warn(w)) ?? []);
+    await writeFlags(ctx, {
+      flagTypes: await rows('flagtypes'), flags: await rows('flags'), lookups: userLookups,
+      targets: { inclusions: await targets('flaginclusions'), exclusions: await targets('flagexclusions') },
+    });
+  });
 
   await stage('relations', async () =>
     writeRelations(ctx, { dependencies: await rows('dependencies'), duplicates: await rows('duplicates') }));

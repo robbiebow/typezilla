@@ -21,13 +21,19 @@ vi.mock('../../src/repositories/emailPreferenceRepository', () => ({
 vi.mock('../../src/db', () => {
   const find = (email: string) =>
     state.users.find((u) => u.email.toLowerCase() === email.toLowerCase()) ?? null;
+  const findById = (id: number) => state.users.find((u) => u.id === id) ?? null;
   return {
     prisma: {
       bug: { findUnique: vi.fn(async () => state.bug) },
       groupMember: { findMany: vi.fn(async () => []) },
+      group: { findMany: vi.fn(async () => []) },
+      groupInheritance: { findMany: vi.fn(async () => []) },
       productGroupControl: { findMany: vi.fn(async () => []) },
+      // Parameter effects (permission checks) fall back to registry defaults.
+      systemParameter: { findUnique: vi.fn(async () => null) },
       user: {
-        findUnique: vi.fn(async ({ where }: any) => find(where.email)),
+        findUnique: vi.fn(async ({ where }: any) =>
+          where.email !== undefined ? find(where.email) : findById(where.id)),
         findFirst: vi.fn(async ({ where }: any) => find(where.email)),
         findMany: vi.fn(async ({ where }: any) =>
           state.users.filter((u) =>

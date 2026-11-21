@@ -52,6 +52,16 @@ export function flattenGroups(
   return result;
 }
 
+/**
+ * group_group_map -> GroupInheritance pairs (SOURCE ids): membership grants (grant_type 0) only,
+ * without the self-edges Bugzilla seeds for system groups.
+ */
+export function mapGroupInheritance(rows: GroupGroupRow[]): { groupId: number; memberGroupId: number }[] {
+  return rows
+    .filter((r) => r.grant_type === 0 && r.member_id !== r.grantor_id)
+    .map((r) => ({ groupId: r.grantor_id, memberGroupId: r.member_id }));
+}
+
 export interface BugGroupMapRow {
   bug_id: number;
   group_id: number;

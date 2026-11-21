@@ -110,6 +110,6 @@ describe('listBugs', () => {
     const { user, hidden } = await hiddenAndVisible();
     await insertBug(hidden);
 
-    expect(await listBugs(user.id)).toEqual({ bugs: [], total: 0 });
+    expect(await listBugs(user.id)).toEqual({ bugs: [], total: 0, limit: 50 });
   });
 });

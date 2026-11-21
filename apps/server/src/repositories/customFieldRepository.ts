@@ -29,6 +29,13 @@ export type CustomFieldView = {
   sortkey: number;
   isRequired: boolean;
   isActive: boolean;
+  enterBug: boolean;
+  isMailhead: boolean;
+  isBuglist: boolean;
+  visibilityFieldId: number | null;
+  valueFieldId: number | null;
+  /** Controller option ids that show this field; empty means every controller value. */
+  visibilityValues: number[];
   productIds: number[];
   options: CustomFieldOptionView[];
 };
@@ -43,6 +50,12 @@ const customFieldPatchSchema = z
     sortkey: z.number().int().optional(),
     isRequired: z.boolean().optional(),
     isActive: z.boolean().optional(),
+    enterBug: z.boolean().optional(),
+    isMailhead: z.boolean().optional(),
+    isBuglist: z.boolean().optional(),
+    visibilityFieldId: z.number().int().nullable().optional(),
+    valueFieldId: z.number().int().nullable().optional(),
+    visibilityValues: z.array(z.number().int()).optional(),
     productIds: z.array(z.number().int()).optional(),
   })
   .strict();
@@ -63,6 +76,7 @@ export type CustomFieldOptionPatch = z.input<typeof customFieldOptionPatchSchema
 const relations = {
   options: { orderBy: [{ sortkey: 'asc' as const }, { id: 'asc' as const }] },
   products: { orderBy: { productId: 'asc' as const } },
+  visibilityValues: true,
 };
 
 type FieldRow = {
@@ -74,6 +88,12 @@ type FieldRow = {
   sortkey: number;
   isRequired: boolean;
   isActive: boolean;
+  enterBug: boolean;
+  isMailhead: boolean;
+  isBuglist: boolean;
+  visibilityFieldId: number | null;
+  valueFieldId: number | null;
+  visibilityValues?: { optionId: number }[];
   options: { id: number; fieldId: number; value: string; sortkey: number; isActive: boolean }[];
   products: { productId: number }[];
 };
@@ -88,6 +108,12 @@ function toView(field: FieldRow): CustomFieldView {
     sortkey: field.sortkey,
     isRequired: field.isRequired,
     isActive: field.isActive,
+    enterBug: field.enterBug,
+    isMailhead: field.isMailhead,
+    isBuglist: field.isBuglist,
+    visibilityFieldId: field.visibilityFieldId,
+    valueFieldId: field.valueFieldId,
+    visibilityValues: (field.visibilityValues ?? []).map((v) => v.optionId).sort((a, b) => a - b),
     productIds: field.products.map((p) => p.productId),
     options: field.options.map((o) => ({
       id: o.id,
@@ -144,9 +170,53 @@ async function assertField(id: number) {
 
 const SELECT_TYPES = ['SELECT', 'MULTI_SELECT'];
 
+/**
+ * Validate the 5.2 visibility/value control columns.
+ *
+ * Bugzilla 5.2 (Bugzilla::Field::_check_visibility_field_id / _check_value_field_id):
+ * both `visibility_field_id` and `value_field_id` reference `fielddefs(id)`, so both name
+ * FIELD definitions. Each must be a select field. `value_field_id` additionally requires a
+ * visibility controller and may not name the field itself (`field_cant_control_self`).
+ * `visibilityValues` must be options of the controlling field.
+ */
+async function assertVisibilityControl(
+  selfId: number | null,
+  visibilityFieldId: number | null | undefined,
+  valueFieldId: number | null | undefined,
+  visibilityValues: readonly number[] | undefined,
+): Promise<void> {
+  if (visibilityFieldId == null) {
+    if (valueFieldId != null) throw new ValidationError('valueFieldId needs a visibilityFieldId');
+    if (visibilityValues !== undefined && visibilityValues.length > 0)
+      throw new ValidationError('visibilityValues need a visibilityFieldId');
+    return;
+  }
+  const controller = await prisma.customField.findUnique({ where: { id: visibilityFieldId } });
+  if (!controller || !SELECT_TYPES.includes(controller.type))
+    throw new ValidationError('visibility field must be a select field');
+  if (selfId != null && visibilityFieldId === selfId)
+    throw new ValidationError('a field cannot control itself');
+  if (visibilityValues !== undefined && visibilityValues.length > 0) {
+    const options = await prisma.customFieldOption.findMany({
+      where: { id: { in: [...visibilityValues] }, fieldId: visibilityFieldId },
+      select: { id: true },
+    });
+    if (options.length !== new Set(visibilityValues).size)
+      throw new ValidationError('visibility values must be options of the visibility field');
+  }
+  if (valueFieldId == null) return;
+  if (selfId != null && valueFieldId === selfId)
+    throw new ValidationError('a field cannot control itself');
+  const valueField = await prisma.customField.findUnique({ where: { id: valueFieldId } });
+  if (!valueField) throw new ValidationError('value field must be an existing custom field');
+  if (!SELECT_TYPES.includes(valueField.type))
+    throw new ValidationError('value field must be a select field');
+}
+
 export async function createCustomField(input: CustomFieldInput): Promise<CustomFieldView> {
   const data = parse(customFieldInputSchema, input);
   const productIds = await assertProductsExist(data.productIds);
+  await assertVisibilityControl(null, data.visibilityFieldId, data.valueFieldId, data.visibilityValues);
   const values = data.options?.map((o) => o.value) ?? [];
   if (new Set(values).size !== values.length) throw new ValidationError('duplicate option value');
   if (await prisma.customField.findUnique({ where: { name: data.name } }))
@@ -162,11 +232,22 @@ export async function createCustomField(input: CustomFieldInput): Promise<Custom
         type: data.type,
         sortkey: data.sortkey,
         isRequired: data.isRequired,
+        enterBug: data.enterBug,
+        isMailhead: data.isMailhead,
+        // Existing admin-created fields have always been list columns; keep that unless opted out.
+        isBuglist: data.isBuglist ?? true,
+        visibilityFieldId: data.visibilityFieldId,
+        valueFieldId: data.valueFieldId,
       },
     });
     if (data.options && data.options.length > 0) {
       await tx.customFieldOption.createMany({
         data: data.options.map((o) => ({ fieldId: field.id, value: o.value, sortkey: o.sortkey ?? 0 })),
+      });
+    }
+    if (data.visibilityValues && data.visibilityValues.length > 0) {
+      await tx.customFieldVisibilityValue.createMany({
+        data: [...new Set(data.visibilityValues)].map((optionId) => ({ fieldId: field.id, optionId })),
       });
     }
     if (productIds.length > 0) {
@@ -193,6 +274,15 @@ export async function updateCustomField(id: number, patch: CustomFieldPatch): Pr
     throw new ValidationError('name and type are immutable');
   await assertField(id);
   const productIds = await assertProductsExist(data.productIds);
+  if (data.visibilityFieldId !== undefined || data.valueFieldId !== undefined) {
+    const existing = await assertField(id);
+    await assertVisibilityControl(
+      id,
+      data.visibilityFieldId !== undefined ? data.visibilityFieldId : existing.visibilityFieldId,
+      data.valueFieldId !== undefined ? data.valueFieldId : existing.valueFieldId,
+      data.visibilityValues,
+    );
+  }
   await prisma.$transaction(async (tx) => {
     const scalars: {
       label?: string;
@@ -200,13 +290,32 @@ export async function updateCustomField(id: number, patch: CustomFieldPatch): Pr
       sortkey?: number;
       isRequired?: boolean;
       isActive?: boolean;
+      enterBug?: boolean;
+      isMailhead?: boolean;
+      isBuglist?: boolean;
+      visibilityFieldId?: number | null;
+      valueFieldId?: number | null;
     } = {};
     if (data.label !== undefined) scalars.label = data.label;
     if (data.description !== undefined) scalars.description = data.description;
     if (data.sortkey !== undefined) scalars.sortkey = data.sortkey;
     if (data.isRequired !== undefined) scalars.isRequired = data.isRequired;
     if (data.isActive !== undefined) scalars.isActive = data.isActive;
+    if (data.enterBug !== undefined) scalars.enterBug = data.enterBug;
+    if (data.isMailhead !== undefined) scalars.isMailhead = data.isMailhead;
+    if (data.isBuglist !== undefined) scalars.isBuglist = data.isBuglist;
+    if (data.visibilityFieldId !== undefined) scalars.visibilityFieldId = data.visibilityFieldId;
+    if (data.valueFieldId !== undefined) scalars.valueFieldId = data.valueFieldId;
     if (Object.keys(scalars).length > 0) await tx.customField.update({ where: { id }, data: scalars });
+    if (data.visibilityValues !== undefined) {
+      await tx.customFieldVisibilityValue.deleteMany({ where: { fieldId: id } });
+      const optionIds = [...new Set(data.visibilityValues)];
+      if (optionIds.length > 0) {
+        await tx.customFieldVisibilityValue.createMany({
+          data: optionIds.map((optionId) => ({ fieldId: id, optionId })),
+        });
+      }
+    }
     if (data.productIds !== undefined) {
       await tx.customFieldProduct.deleteMany({ where: { fieldId: id } });
       if (productIds.length > 0) {
@@ -284,7 +393,9 @@ export async function listCustomFields(opts: { includeInactive?: boolean } = {})
 
 export async function listApplicableCustomFields(productId: number): Promise<CustomFieldView[]> {
   const fields = await listCustomFields();
-  return fields.filter((f) => f.productIds.length === 0 || f.productIds.includes(productId));
+  return fields.filter(
+    (f) => f.enterBug && (f.productIds.length === 0 || f.productIds.includes(productId)),
+  );
 }
 
 // Definitions change rarely; cached in-process and cleared by invalidate() after admin
@@ -307,13 +418,14 @@ export async function loadDefinitions(): Promise<CustomFieldView[]> {
 
 // ── bug value write path (M3 Wave B) ─────────────────────────────────────────
 
-type CustomValueTx = Pick<typeof prisma, 'bugCustomValue' | '$queryRaw'>;
+type CustomValueTx = Pick<typeof prisma, 'bugCustomValue' | 'bug' | '$queryRaw'>;
 
 type ValueRow = {
   fieldId: number;
   value: string | null;
   valueText: string | null;
   valueDate: Date | null;
+  valueInt: number | null;
   option: { value: string } | null;
 };
 
@@ -336,9 +448,10 @@ async function readValueRows(tx: CustomValueTx, bugId: number, lock: boolean): P
     value: string | null;
     valueText: string | null;
     valueDate: string | null;
+    valueInt: number | null;
     optionValue: string | null;
   }[]>`
-    SELECT v.fieldId AS fieldId, v.value AS value, v.valueText AS valueText,
+    SELECT v.fieldId AS fieldId, v.value AS value, v.valueText AS valueText, v.valueInt AS valueInt,
            DATE_FORMAT(v.valueDate, '%Y-%m-%d') AS valueDate, o.value AS optionValue
     FROM BugCustomValue v LEFT JOIN CustomFieldOption o ON o.id = v.optionId
     WHERE v.bugId = ${bugId}
@@ -349,6 +462,7 @@ async function readValueRows(tx: CustomValueTx, bugId: number, lock: boolean): P
     value: r.value,
     valueText: r.valueText,
     valueDate: r.valueDate ? new Date(`${r.valueDate}T00:00:00.000Z`) : null,
+    valueInt: r.valueInt == null ? null : Number(r.valueInt),
     option: r.optionValue == null ? null : { value: String(r.optionValue) },
   }));
 }
@@ -356,10 +470,14 @@ async function readValueRows(tx: CustomValueTx, bugId: number, lock: boolean): P
 export type CustomValueChange = { name: string; before: string | null; after: string | null };
 
 /** The stored-value representation of one field's rows, as activity strings. */
-function beforeValue(def: CustomFieldView, rows: { value: string | null; valueText: string | null; valueDate: Date | null; option: { value: string } | null }[]): string | null {
+function beforeValue(def: CustomFieldView, rows: { value: string | null; valueText: string | null; valueDate: Date | null; valueInt: number | null; option: { value: string } | null }[]): string | null {
   switch (def.type) {
     case 'TEXT':
+    case 'LARGE_TEXT':
+    case 'BUG_URLS':
       return rows[0]?.valueText ?? null;
+    case 'BUG_ID':
+      return rows[0]?.valueInt == null ? null : String(rows[0].valueInt);
     case 'SELECT':
       return rows[0]?.option?.value ?? null;
     case 'MULTI_SELECT':
@@ -376,7 +494,12 @@ function afterValue(def: CustomFieldView, value: unknown): string | null {
   if (value == null) return null;
   switch (def.type) {
     case 'TEXT':
+    case 'LARGE_TEXT':
       return value === '' ? null : String(value);
+    case 'BUG_ID':
+      return String(value);
+    case 'BUG_URLS':
+      return (value as string[]).length === 0 ? null : (value as string[]).join(URL_SEPARATOR);
     case 'SELECT':
       return String(value);
     case 'MULTI_SELECT': {
@@ -391,11 +514,19 @@ function afterValue(def: CustomFieldView, value: unknown): string | null {
 }
 
 /** The typed rows to store for a new input value; `[]` means "clear". */
-function valueRows(def: CustomFieldView, value: unknown): { valueText?: string; optionId?: number; valueDate?: Date; value?: string }[] {
+/** BUG_URLS lists are stored in `valueText`, one URL per line. */
+export const URL_SEPARATOR = '\n';
+
+function valueRows(def: CustomFieldView, value: unknown): { valueText?: string; optionId?: number; valueDate?: Date; value?: string; valueInt?: number }[] {
   if (value == null) return [];
   switch (def.type) {
     case 'TEXT':
+    case 'LARGE_TEXT':
       return value === '' ? [] : [{ valueText: String(value) }];
+    case 'BUG_ID':
+      return [{ valueInt: Number(value) }];
+    case 'BUG_URLS':
+      return (value as string[]).length === 0 ? [] : [{ valueText: (value as string[]).join(URL_SEPARATOR) }];
     case 'SELECT': {
       const option = def.options.find((o) => o.value === value);
       return option ? [{ optionId: option.id }] : [];
@@ -453,6 +584,30 @@ export async function setBugCustomValues(
     );
   }
   const byName = new Map(defs.map((d) => [d.name, d]));
+  const byId = new Map(defs.map((d) => [d.id, d]));
+  const effective = (name: string): unknown => (name in parsed.data ? parsed.data[name] : stored[name]);
+  for (const [name, value] of Object.entries(parsed.data)) {
+    const def = byName.get(name)!;
+    if (value == null) continue;
+    if (def.visibilityFieldId != null) {
+      // Bugzilla 5.2: the controlling field must currently hold a value that shows this
+      // field. `visibilityValues` names the controller options that show it; with none
+      // set the field is visible for every value, and never when the controller is unset.
+      const controller = byId.get(def.visibilityFieldId);
+      const held = controller ? effective(controller.name) : undefined;
+      const heldValues = Array.isArray(held) ? held : held == null ? [] : [String(held)];
+      const allowed = new Set(
+        (controller?.options ?? [])
+          .filter((o) => (def.visibilityValues ?? []).includes(o.id))
+          .map((o) => o.value),
+      );
+      const visible =
+        heldValues.length > 0 && (allowed.size === 0 || heldValues.some((v) => allowed.has(v)));
+      if (!visible) throw new ValidationError(`invalid custom field ${name}: not visible for the controlling field value`);
+    }
+    if (def.type === 'BUG_ID' && (await tx.bug.count({ where: { id: Number(value) } })) === 0)
+      throw new ValidationError(`invalid custom field ${name}: bug ${String(value)} does not exist`);
+  }
   const changes: CustomValueChange[] = [];
   for (const [name, value] of Object.entries(parsed.data)) {
     const def = byName.get(name)!;

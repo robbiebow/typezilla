@@ -122,7 +122,8 @@ vi.mock('../../src/db', () => {
       user: { findUnique: vi.fn(async () => ({ id: 2, email: 'alice@example.com' })) },
       apiKey: { findUnique: vi.fn(async () => null) },
       groupMember: { findMany: vi.fn(async () => []) },
-      group: { findUnique: vi.fn(async () => null) },
+      group: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
+      groupInheritance: { findMany: vi.fn(async () => []) },
       product: {
         findMany: vi.fn(async () => [
           { id: 1, groupControls: [] },
@@ -130,6 +131,9 @@ vi.mock('../../src/db', () => {
         ]),
       },
       productGroupControl: { findMany: vi.fn(async () => []) },
+      // Site-parameter hook (findMany) and permission param effects (findUnique)
+      // fall back to registry defaults.
+      systemParameter: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => null) },
     },
   };
 });

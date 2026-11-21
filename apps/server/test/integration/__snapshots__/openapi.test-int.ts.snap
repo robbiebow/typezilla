@@ -190,6 +190,25 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
         },
       },
     },
+    "/groups/{id}": {
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+          },
+        },
+      },
+    },
     "/groups/{id}/members": {
       "post": {
         "parameters": [
@@ -223,6 +242,25 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
           {
             "in": "path",
             "name": "userId",
+            "required": true,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+          },
+        },
+      },
+    },
+    "/groups/{id}/visibility": {
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
             "required": true,
             "schema": {
               "type": "string",
@@ -488,7 +526,6 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
             "name": "limit",
             "required": false,
             "schema": {
-              "default": 50,
               "maximum": 250,
               "minimum": 0,
               "type": "integer",
@@ -597,6 +634,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                           "id",
                         ],
                         "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "columns": {
+                      "items": {
+                        "type": "string",
                       },
                       "type": "array",
                     },
@@ -717,6 +760,14 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "minLength": 1,
                     "type": "string",
                   },
+                  "seeAlso": {
+                    "items": {
+                      "format": "uri",
+                      "maxLength": 255,
+                      "type": "string",
+                    },
+                    "type": "array",
+                  },
                   "severity": {
                     "default": "normal",
                     "type": "string",
@@ -798,6 +849,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "nullable": true,
                       "type": "integer",
                     },
+                    "estimatedTime": {
+                      "nullable": true,
+                      "type": "number",
+                    },
                     "everconfirmed": {
                       "type": "boolean",
                     },
@@ -843,6 +898,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "resolution": {
                       "nullable": true,
                       "type": "string",
+                    },
+                    "seeAlso": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
                     },
                     "severity": {
                       "type": "string",
@@ -971,6 +1032,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "nullable": true,
                       "type": "integer",
                     },
+                    "estimatedTime": {
+                      "nullable": true,
+                      "type": "number",
+                    },
                     "everconfirmed": {
                       "type": "boolean",
                     },
@@ -1016,6 +1081,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "resolution": {
                       "nullable": true,
                       "type": "string",
+                    },
+                    "seeAlso": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
                     },
                     "severity": {
                       "type": "string",
@@ -1245,6 +1316,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "nullable": true,
                       "type": "integer",
                     },
+                    "estimatedTime": {
+                      "nullable": true,
+                      "type": "number",
+                    },
                     "everconfirmed": {
                       "type": "boolean",
                     },
@@ -1290,6 +1365,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "resolution": {
                       "nullable": true,
                       "type": "string",
+                    },
+                    "seeAlso": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
                     },
                     "severity": {
                       "type": "string",
@@ -1716,7 +1797,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
-                    "data": {
+                    "comments": {
                       "items": {
                         "additionalProperties": false,
                         "properties": {
@@ -1727,6 +1808,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                             "maximum": 9007199254740991,
                             "minimum": -9007199254740991,
                             "type": "integer",
+                          },
+                          "collapsed": {
+                            "type": "boolean",
                           },
                           "createdAt": {
                             "format": "date-time",
@@ -1739,6 +1823,61 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                           },
                           "isPrivate": {
                             "type": "boolean",
+                          },
+                          "tags": {
+                            "items": {
+                              "type": "string",
+                            },
+                            "type": "array",
+                          },
+                          "text": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "id",
+                          "bugId",
+                          "authorEmail",
+                          "text",
+                          "isPrivate",
+                          "createdAt",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "authorEmail": {
+                            "type": "string",
+                          },
+                          "bugId": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "collapsed": {
+                            "type": "boolean",
+                          },
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string",
+                          },
+                          "id": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "isPrivate": {
+                            "type": "boolean",
+                          },
+                          "tags": {
+                            "items": {
+                              "type": "string",
+                            },
+                            "type": "array",
                           },
                           "text": {
                             "type": "string",
@@ -1777,6 +1916,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "total",
                     "limit",
                     "offset",
+                    "comments",
                   ],
                   "type": "object",
                 },
@@ -1838,6 +1978,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "minimum": -9007199254740991,
                       "type": "integer",
                     },
+                    "collapsed": {
+                      "type": "boolean",
+                    },
                     "createdAt": {
                       "format": "date-time",
                       "type": "string",
@@ -1849,6 +1992,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     },
                     "isPrivate": {
                       "type": "boolean",
+                    },
+                    "tags": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
                     },
                     "text": {
                       "type": "string",
@@ -1904,6 +2053,15 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                   "isPrivate": {
                     "type": "boolean",
                   },
+                  "tags": {
+                    "items": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "maxItems": 32,
+                    "type": "array",
+                  },
                   "text": {
                     "minLength": 1,
                     "type": "string",
@@ -1930,6 +2088,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "minimum": -9007199254740991,
                       "type": "integer",
                     },
+                    "collapsed": {
+                      "type": "boolean",
+                    },
                     "createdAt": {
                       "format": "date-time",
                       "type": "string",
@@ -1941,6 +2102,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     },
                     "isPrivate": {
                       "type": "boolean",
+                    },
+                    "tags": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
                     },
                     "text": {
                       "type": "string",

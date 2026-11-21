@@ -147,7 +147,7 @@ export async function compatRoutes(app: FastifyInstance) {
     const password = source.password;
     if (!email || !password) throw new ValidationError('login and password are required');
     const { user: loggedIn, session } = await login({ email, password });
-    setSidCookie(reply, session);
+    await setSidCookie(reply, session);
     const { key } = await createApiKey(loggedIn.id, { name: 'bugzilla-rest-v1-login' });
     return reply.send({ id: loggedIn.id, token: key });
   };

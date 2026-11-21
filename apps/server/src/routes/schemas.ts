@@ -41,7 +41,10 @@ export const bugSchema = z.object({
   everconfirmed: z.boolean(),
   votesTotal: z.number().int(),
   myVote: z.number().int(),
+  /** Time-tracking field: present only for members of `timetrackinggroup`. */
+  estimatedTime: z.number().nullable().optional(),
   keywords: z.array(z.string()),
+  seeAlso: z.array(z.string()).optional(),
   customFields: z.record(z.string(), z.unknown()).nullable(),
   createdAt: isoDate,
   updatedAt: isoDate,
@@ -64,6 +67,8 @@ export const productSchema = z.object({
   classificationId: z.number().int(),
   votesPerUser: z.number().int(),
   votesToConfirm: z.number().int(),
+  allowsUnconfirmed: z.boolean(),
+  defaultMilestone: z.string().nullable(),
 });
 
 // ── Comment ──────────────────────────────────────────────────────────────────
@@ -75,6 +80,8 @@ export const commentSchema = z.object({
   text: z.string(),
   isPrivate: z.boolean(),
   createdAt: isoDate,
+  tags: z.array(z.string()).optional(),
+  collapsed: z.boolean().optional(),
   // BugComment has no updatedAt column
 });
 

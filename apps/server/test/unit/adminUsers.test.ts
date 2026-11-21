@@ -12,8 +12,12 @@ const db = vi.hoisted(() => {
   const prisma = {
     user: { findUnique: vi.fn(), findMany: vi.fn() },
     session: { findUnique: vi.fn() },
-    group: { findUnique: vi.fn() },
+    group: { findUnique: vi.fn(), findMany: vi.fn(async () => []) },
+    groupInheritance: { findMany: vi.fn(async () => []) },
     groupMember: { findMany: vi.fn() },
+    // Site-parameter hook (findMany) and permission param effects (findUnique)
+    // fall back to registry defaults.
+    systemParameter: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => null) },
   };
   return { prisma };
 });

@@ -11,6 +11,7 @@
     "./votes": "./src/votes/index.ts",
     "./workflow": "./src/workflow/index.ts",
     "./import/xml": "./src/import/xml.ts",
+    "./params": "./src/params/registry.ts",
     "./whine/cadence": "./src/whine/cadence.ts"
   },
   "dependencies": {

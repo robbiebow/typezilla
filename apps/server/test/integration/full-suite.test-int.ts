@@ -92,6 +92,13 @@ describe('M2 end-to-end: register, activate, login, api key, group, revoke, logo
     expect(groupRes.statusCode).toBe(201);
     const groupId = groupRes.json().id;
 
+    // M2: managing group membership requires an admin or bless membership;
+    // give the e2e user an admin group membership.
+    const adminGroup =
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await prisma.group.create({ data: { name: 'admin' } }));
+    await prisma.groupMember.create({ data: { userId, groupId: adminGroup.id } });
+
     const member = await app.inject({
       method: 'POST',
       url: `/groups/${groupId}/members`,

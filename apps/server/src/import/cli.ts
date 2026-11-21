@@ -22,7 +22,7 @@ export interface CliDeps {
 const defaultSource = async (o: ImportOptions): Promise<Source> =>
   o.fromXml
     ? new XmlSourceReader(o.source)
-    : new MysqlSourceReader({ uri: o.source }, { charset: o.sourceCharset });
+    : new MysqlSourceReader({ uri: o.source }, { charset: o.sourceCharset, paramsFile: o.paramsFile });
 
 const issueLines = (issues: PreflightIssue[]) => issues.map((i) => `  ${i.code}: ${i.message}\n`).join('');
 

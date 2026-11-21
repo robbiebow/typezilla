@@ -1,3 +1,4 @@
+import { mapClassification, type ClassificationRow } from '../transform/taxonomy';
 import { foldEmail } from '../transform/email';
 import { mapGroupControl, diffVisibility, type GroupControlRow } from '../transform/permissions';
 import { lookupMap, recordMap, type WriterContext } from './context';
@@ -8,7 +9,7 @@ interface Named {
 }
 
 export interface TaxonomyInput {
-  classifications: Named[];
+  classifications: ClassificationRow[];
   products: { id: number; name: string; classification_id: number }[];
   components: { id: number; name: string; product_id: number; initialowner: number }[];
   componentCcs: { user_id: number; component_id: number }[];
@@ -46,9 +47,11 @@ export async function writeTaxonomy(ctx: WriterContext, input: TaxonomyInput): P
     return id;
   };
 
-  for (const c of input.classifications)
-    await upsert('classification', c.id, () => prisma.classification.findUnique({ where: { name: c.name } }),
-      () => prisma.classification.create({ data: { name: c.name } }));
+  for (const row of input.classifications) {
+    const c = mapClassification(row);
+    await upsert('classification', row.id, () => prisma.classification.findUnique({ where: { name: c.name } }),
+      () => prisma.classification.create({ data: { name: c.name, description: c.description, sortKey: c.sortkey } }));
+  }
 
   for (const p of input.products) {
     const classificationId = await target('classification', p.classification_id);

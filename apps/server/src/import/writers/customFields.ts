@@ -25,7 +25,7 @@ import {
   type CustomFieldType,
   type MergedOption,
 } from '../transform/customField';
-import { loadMap, recordMap, type WriterContext } from './context';
+import { loadMap, lookupMap, recordMap, type WriterContext } from './context';
 
 export interface CustomFieldPlan {
   name: string;
@@ -41,6 +41,13 @@ export interface CustomFieldPlan {
   sourceId: number;
   /** Options for select types: the value table plus bug values (CF_OPTION_ADDED). */
   options: MergedOption[];
+  /** fielddefs.enter_bug / mailhead / buglist (false when the source lacks the column). */
+  enterBug?: boolean;
+  isMailhead?: boolean;
+  isBuglist?: boolean;
+  /** Source fielddefs ids of the controlling field / value (controlled visibility); null when absent. */
+  visibilityFieldId?: number | null;
+  valueFieldId?: number | null;
 }
 
 /** One typed value for one bug: TEXT/BOOLEAN string, 'YYYY-MM-DD', or the option value. */
@@ -65,6 +72,11 @@ interface MetaRow {
   sortkey: number;
   mandatory: boolean;
   obsolete: boolean;
+  enterBug: boolean | undefined;
+  isMailhead: boolean;
+  isBuglist: boolean;
+  visibilityFieldId: number | null;
+  valueFieldId: number | null;
 }
 
 /** Formats a raw source DATE value ('YYYY-MM-DD' string or Date) as 'YYYY-MM-DD'. */
@@ -103,6 +115,12 @@ export async function planCustomFields(source: SourceReader, warn?: Warn): Promi
       sortkey: Number(row.sortkey ?? 0),
       mandatory: Number(row.mandatory ?? row.is_mandatory ?? 0) === 1,
       obsolete: Number(obsolete ?? 0) === 1,
+      // Absent column (older source): undefined, so the target keeps its default (shown on entry).
+      enterBug: row.enter_bug === undefined ? undefined : Number(row.enter_bug) === 1,
+      isMailhead: Number(row.mailhead ?? 0) === 1,
+      isBuglist: Number(row.buglist ?? 0) === 1,
+      visibilityFieldId: row.visibility_field_id == null ? null : Number(row.visibility_field_id),
+      valueFieldId: row.value_field_id == null ? null : Number(row.value_field_id),
     });
   };
   if (has('fielddefs', 'custom')) {
@@ -131,6 +149,11 @@ export async function planCustomFields(source: SourceReader, warn?: Warn): Promi
       isActive: !row.obsolete,
       sourceId: row.id,
       options: [],
+      enterBug: row.enterBug,
+      isMailhead: row.isMailhead,
+      isBuglist: row.isBuglist,
+      visibilityFieldId: row.visibilityFieldId,
+      valueFieldId: row.valueFieldId,
     };
     definitions.push(def);
     byName.set(def.name, def);
@@ -152,6 +175,11 @@ export async function planCustomFields(source: SourceReader, warn?: Warn): Promi
       isActive: true,
       sourceId: -(index + 1),
       options: [],
+      enterBug: undefined,
+      isMailhead: false,
+      isBuglist: false,
+      visibilityFieldId: null,
+      valueFieldId: null,
     };
     definitions.push(def);
     byName.set(def.name, def);
@@ -236,7 +264,26 @@ export async function writeCustomFields(ctx: WriterContext, definitions: CustomF
     const step = sourceId < 0 ? -1 : 1;
     while (taken.has(sourceId)) sourceId += step;
     taken.add(sourceId);
-    await prisma.$transaction(async (tx) => {
+    // Mapping rows cannot be read back inside the transaction above: the fake clients used by
+    // the unit specs serve `importMap.findUnique` outside it, and the mapping is fully
+    // populated by the time this writer runs (definitions are written after every entity they
+    // reference). Snapshot the rows once instead of one round trip per reference.
+    const fieldMap = await loadMap(prisma, 'customfield');
+    const resolve = async (id: number | null | undefined, what: string) => {
+      if (id == null) return null;
+      const target = fieldMap.get(id) ?? null;
+      if (target === null)
+        report.warn({
+          code: 'ORPHAN_ROW', entity: 'customfield', sourceId: def.sourceId,
+          message: `Custom field ${def.name} ${what} ${id} was not imported; stored as null`,
+        });
+      return target;
+    };
+    const visibilityFieldId = await resolve(def.visibilityFieldId, 'visibility controller');
+    // Bugzilla 5.2: fielddefs.value_field_id REFERENCES fielddefs(id), so it resolves
+    // through the custom-field mapping like the visibility controller — never as an option.
+    const valueFieldId = await resolve(def.valueFieldId, 'value controller');
+    const created = await prisma.$transaction(async (tx) => {
       const field = await tx.customField.create({
         data: {
           name: def.name,
@@ -246,14 +293,27 @@ export async function writeCustomFields(ctx: WriterContext, definitions: CustomF
           sortkey: def.sortkey,
           isRequired: def.isRequired,
           isActive: def.isActive,
+          enterBug: def.enterBug,
+          isMailhead: def.isMailhead,
+          isBuglist: def.isBuglist,
+          visibilityFieldId,
+          valueFieldId,
         },
       });
-      if (def.options.length > 0)
-        await tx.customFieldOption.createMany({
-          data: def.options.map((o) => ({ fieldId: field.id, value: o.value, sortkey: o.sortkey, isActive: true })),
+      for (const option of def.options) {
+        const created = await tx.customFieldOption.create({
+          data: { fieldId: field.id, value: option.value, sortkey: option.sortkey, isActive: true },
         });
+        if (typeof option.sourceId === 'number') {
+          await recordMap(tx, `customfieldoption:${def.sourceId}`, option.sourceId, created.id);
+        }
+      }
       await recordMap(tx, 'customfield', sourceId, field.id);
+      return field.id;
     });
+    // A definition earlier in the plan may reference this one as its value controller, so the
+    // snapshot taken before the loop has to see the new mapping too.
+    fieldMap.set(sourceId, created);
     report.written('customfield');
   }
 }

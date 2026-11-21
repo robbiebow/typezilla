@@ -236,6 +236,7 @@ describe('writeCustomFields', () => {
     const options: Record<string, unknown>[] = [];
     const maps: { entity: string; sourceId: number; targetId: number }[] = [];
     let nextId = 100;
+    let nextOptionId = 500;
     const tx = {
       customField: {
         create: async ({ data }: { data: Record<string, unknown> }) => {
@@ -245,9 +246,9 @@ describe('writeCustomFields', () => {
         },
       },
       customFieldOption: {
-        createMany: async ({ data }: { data: Record<string, unknown>[] }) => {
-          options.push(...data);
-          return { count: data.length };
+        create: async ({ data }: { data: Record<string, unknown> }) => {
+          options.push(data);
+          return { id: nextOptionId++, ...data };
         },
       },
       importMap: {

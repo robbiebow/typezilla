@@ -5,6 +5,8 @@ export interface FlagsInput {
   flagTypes: FlagTypeRow[];
   flags: FlagRow[];
   lookups: { userEmail(id: number): string | null };
+  /** Source-id inclusion/exclusion rows, written once the flag types are mapped. */
+  targets?: FlagTargetsInput;
 }
 
 export async function writeFlags(ctx: WriterContext, input: FlagsInput): Promise<void> {
@@ -22,6 +24,8 @@ export async function writeFlags(ctx: WriterContext, input: FlagsInput): Promise
     if (existing) report.skipped('flagtype');
     else report.written('flagtype');
   }
+
+  if (input.targets) await writeFlagTargets(ctx, input.targets);
 
   for (const row of input.flags) {
     if ((await lookupMap(prisma, 'flag', row.id)) !== null) {
@@ -50,5 +54,37 @@ export async function writeFlags(ctx: WriterContext, input: FlagsInput): Promise
       await recordMap(tx, 'flag', f.id, f.id);
     });
     report.written('flag');
+  }
+}
+
+export interface FlagTargetsInput {
+  inclusions: { flagTypeId: number; target: string }[];
+  exclusions: { flagTypeId: number; target: string }[];
+}
+
+/** Creates FlagInclusion/FlagExclusion rows; the source flag type id resolves through the 'flagtype' ImportMap. */
+export async function writeFlagTargets(ctx: WriterContext, input: FlagTargetsInput): Promise<void> {
+  const { prisma, report } = ctx;
+  const lists = [
+    ['flagInclusion', input.inclusions],
+    ['flagExclusion', input.exclusions],
+  ] as const;
+  for (const [entity, rows] of lists) {
+    if (rows.length === 0) continue;
+    const data: { flagTypeId: number; target: string }[] = [];
+    for (const row of rows) {
+      const flagTypeId = await lookupMap(prisma, 'flagtype', row.flagTypeId);
+      if (flagTypeId === null) {
+        report.warn({
+          code: 'ORPHAN_ROW', entity, sourceId: row.flagTypeId,
+          message: `${entity} for flag type ${row.flagTypeId} references a flag type that was not imported`,
+        });
+        continue;
+      }
+      data.push({ flagTypeId, target: row.target });
+    }
+    const { count } = await prisma[entity].createMany({ data, skipDuplicates: true });
+    report.written(entity, count);
+    report.skipped(entity, data.length - count);
   }
 }

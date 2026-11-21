@@ -55,13 +55,24 @@ describe('migration 22 (custom fields, scratch DB)', () => {
       VALUES (7, 1, 1, 1, 'kept', 'NEW', 'r@x.io');
   `;
 
-  async function migrateAll(populate = false) {
+  async function migrateAll(populate = false, extra = '') {
     const all = dirs();
     await apply(all.filter((d) => d < FIRST_NEW));
-    if (populate) await conn.query(POPULATE);
+    if (populate) await conn.query(POPULATE + extra);
     const newer = all.filter((d) => d >= FIRST_NEW);
     expect(newer.length, 'expected a migration directory starting with 20260101000022_').toBeGreaterThan(0);
     await apply(newer);
+  }
+
+  /**
+   * Apply migrations up to `through` (inclusive), seed, then apply the rest. Needed when a
+   * seed writes columns that a later migration introduces.
+   */
+  async function migrateThrough(through: string, sql: string) {
+    const all = dirs();
+    await apply(all.filter((d) => d <= through));
+    await conn.query(sql);
+    await apply(all.filter((d) => d > through));
   }
 
   const columns = async (table: string) => {
@@ -114,12 +125,64 @@ describe('migration 22 (custom fields, scratch DB)', () => {
     ]);
   });
 
-  it('gives CustomField the brief columns', async () => {
+  it('gives CustomField the brief columns plus the M2 5.2 parity columns', async () => {
     await migrateAll();
 
     expect((await columns('CustomField')).map((c) => c.name)).toEqual([
       'id', 'name', 'label', 'description', 'type', 'sortkey', 'isRequired', 'isActive', 'createdAt',
+      // M2 (migration 36): fielddefs enter_bug / mailhead / buglist and the
+      // visibility_field_id / value_field_id controlling-field columns.
+      'enterBug', 'isMailhead', 'isBuglist', 'visibilityFieldId', 'valueFieldId',
     ]);
+  });
+
+  it('carries an M2 option-based valueFieldId into the visibility values and clears the column', async () => {
+    // M2 modelled value_field_id as an option of the controller. Migration 37 must keep that
+    // visibility (the option becomes a visibility value) and must not leave an option id in a
+    // column that now references CustomField(id). Seed as M2 left it, then apply 37.
+    await migrateThrough(
+      '20260101000036_m2_admin_configuration',
+      `
+        INSERT INTO CustomField (id, name, label, type, valueFieldId, visibilityFieldId)
+          VALUES (2, 'cf_ctrl', 'Ctrl', 'SELECT', NULL, NULL);
+        INSERT INTO CustomFieldOption (id, fieldId, value) VALUES (10, 2, 'A');
+        INSERT INTO CustomField (id, name, label, type, valueFieldId, visibilityFieldId)
+          VALUES (3, 'cf_kid', 'Kid', 'TEXT', 10, 2);
+      `,
+    );
+
+    const [kid] = await conn.query('SELECT valueFieldId, visibilityFieldId FROM CustomField WHERE id = 3');
+    expect((kid as { valueFieldId: number | null; visibilityFieldId: number }[])[0]).toEqual({
+      valueFieldId: null,
+      visibilityFieldId: 2,
+    });
+
+    const [vis] = await conn.query('SELECT fieldId, optionId FROM CustomFieldVisibilityValue WHERE fieldId = 3');
+    expect(vis as { fieldId: number; optionId: number }[]).toEqual([{ fieldId: 3, optionId: 10 }]);
+  });
+
+  it('stores visibility values in their own table and points valueFieldId at a field', async () => {
+    await migrateAll();
+
+    const [tables] = await conn.query(
+      `SELECT TABLE_NAME AS name FROM information_schema.TABLES
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'CustomFieldVisibilityValue'`,
+      [SCRATCH_DB],
+    );
+    expect((tables as { name: string }[]).map((r) => r.name)).toEqual(['CustomFieldVisibilityValue']);
+
+    // Bugzilla 5.2: fielddefs.value_field_id REFERENCES fielddefs(id), never an option.
+    const [fks] = await conn.query(
+      `SELECT COLUMN_NAME AS columnName, REFERENCED_TABLE_NAME AS refTable
+       FROM information_schema.KEY_COLUMN_USAGE
+       WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'CustomField' AND REFERENCED_TABLE_NAME IS NOT NULL`,
+      [SCRATCH_DB],
+    );
+    const byColumn = Object.fromEntries(
+      (fks as { columnName: string; refTable: string }[]).map((r) => [r.columnName, r.refTable]),
+    );
+    expect(byColumn.valueFieldId).toBe('CustomField');
+    expect(byColumn.visibilityFieldId).toBe('CustomField');
   });
 
   it('sizes CustomField.name VARCHAR(64), label VARCHAR(100), description nullable VARCHAR(255)', async () => {
@@ -131,11 +194,14 @@ describe('migration 22 (custom fields, scratch DB)', () => {
     ]);
   });
 
-  it('makes CustomField.type an ENUM of the five types', async () => {
+  it('makes CustomField.type an ENUM of the real Bugzilla 5.2 types', async () => {
     await migrateAll();
 
     const type = (await columns('CustomField')).find((c) => c.name === 'type')!;
-    expect(type.columnType).toBe("enum('TEXT','SELECT','MULTI_SELECT','DATE','BOOLEAN')");
+    // M2 (migration 36): LARGE_TEXT, BUG_ID and BUG_URLS join the pre-M2 five types.
+    expect(type.columnType).toBe(
+      "enum('TEXT','LARGE_TEXT','SELECT','MULTI_SELECT','DATE','BOOLEAN','BUG_ID','BUG_URLS')",
+    );
   });
 
   it('defaults sortkey 0, isRequired false, isActive true', async () => {
@@ -216,15 +282,17 @@ describe('migration 22 (custom fields, scratch DB)', () => {
     );
   });
 
-  it('gives BugCustomValue the brief columns', async () => {
+  it('gives BugCustomValue the brief columns plus the M2 valueInt column', async () => {
     await migrateAll();
 
     expect((await columns('BugCustomValue')).map((c) => c.name)).toEqual([
       'id', 'bugId', 'fieldId', 'value', 'valueText', 'valueDate', 'optionId',
+      // M2 (migration 36): BUG_ID custom fields store the referenced bug id.
+      'valueInt',
     ]);
   });
 
-  it('types BugCustomValue value VARCHAR(255) NULL, valueText TEXT NULL, valueDate DATE NULL, optionId INT NULL', async () => {
+  it('types BugCustomValue value VARCHAR(255) NULL, valueText LONGTEXT NULL, valueDate DATE NULL, optionId INT NULL, valueInt INT NULL', async () => {
     await migrateAll();
 
     const by = Object.fromEntries((await columns('BugCustomValue')).map((c) => [c.name, c]));
@@ -233,10 +301,13 @@ describe('migration 22 (custom fields, scratch DB)', () => {
       [by.valueText!.type, by.valueText!.nullable],
       [by.valueDate!.type, by.valueDate!.nullable],
       [by.optionId!.type, by.optionId!.nullable],
+      [by.valueInt!.type, by.valueInt!.nullable],
     ]).toEqual([
       ['varchar', 255, 'YES'],
-      ['text', 'YES'],
+      // M2 (migration 36): LARGE_TEXT round-trips beyond the TEXT bound, so valueText is LONGTEXT.
+      ['longtext', 'YES'],
       ['date', 'YES'],
+      ['int', 'YES'],
       ['int', 'YES'],
     ]);
   });

@@ -15,6 +15,7 @@ import { ConflictError, MfaRequiredError, NotFoundError, UnauthorizedError, Vali
 import { requireAdmin } from '../routes/adminGuard';
 import { isMfaRequiredByPolicy, requireMfaChallenge } from './mfaRepository';
 import { prismaCode } from './prismaErrors';
+import { getSystemParameterValues } from './systemParameterRepository';
 
 const DEFAULT_BCRYPT_ROUNDS = 10;
 /** Read per call so tests can lower the cost via BCRYPT_ROUNDS. */
@@ -43,6 +44,8 @@ const impersonateSchema = z.object({ email: z.email() });
 /** User.authProvider values: explicit account provenance. */
 export const AUTH_PROVIDER_LOCAL = 'local';
 export const AUTH_PROVIDER_LDAP = 'ldap';
+export const AUTH_PROVIDER_RADIUS = 'radius';
+export const AUTH_PROVIDER_ENV = 'env';
 
 export interface AuthUser {
   id: number;
@@ -60,8 +63,20 @@ const hex = () => randomBytes(32).toString('hex');
  */
 const hashKey = (key: string) => createHash('sha256').update(key).digest('hex');
 
-export async function registerUser(input: unknown): Promise<{ userId: number; activationToken: string }> {
-  const { email, password, realName } = registerSchema.parse(input);
+/** Schema used when the configured password policy was already enforced by the caller. */
+const registerSchemaPolicyChecked = z.object({
+  email: z.string().email(),
+  password: z.string().min(8),
+  realName: z.string().min(1).max(191).optional(),
+});
+
+export async function registerUser(
+  input: unknown,
+  options: { passwordChecked?: boolean } = {},
+): Promise<{ userId: number; activationToken: string }> {
+  const { email, password, realName } = (options.passwordChecked ? registerSchemaPolicyChecked : registerSchema).parse(
+    input,
+  );
   // Retired addresses stay reserved: a retired email keeps pointing at the
   // account that used it, so a new self-registration may never claim it.
   if (await prisma.previousUserEmail.findUnique({ where: { email }, select: { id: true } })) {
@@ -170,6 +185,15 @@ export async function login(
 
   const session = { id: hex(), expiresAt: new Date(Date.now() + SESSION_TTL_MS) };
   await prisma.session.create({ data: { ...session, userId: user.id } });
+  await prisma.user.update({ where: { id: user.id }, data: { lastSeenAt: new Date() } });
+  const { last_visit_keep_days: retention } = await getSystemParameterValues(['last_visit_keep_days']);
+  const days = Number(retention);
+  if (Number.isFinite(days) && days >= 0) {
+    await prisma.user.updateMany({
+      where: { lastVisitAt: { lt: new Date(Date.now() - days * 24 * 3_600_000) } },
+      data: { lastVisitAt: null },
+    });
+  }
   return { user: { id: user.id, email: user.email, realName: user.realName }, session };
 }
 
@@ -312,6 +336,16 @@ export async function revokeApiKey(userId: number, id: number): Promise<void> {
   }
 }
 
+/**
+ * Mail body for a single-use token: the bare token while `urlbase` is unset
+ * (clients extract it), else an absolute link under `urlbase`.
+ */
+async function tokenMailBody(path: string, token: string): Promise<string> {
+  const { urlbase } = await getSystemParameterValues(['urlbase']);
+  const base = urlbase.trim().replace(/\/+$/, '');
+  return base ? `${base}/${path}?token=${token}` : token;
+}
+
 /** Sends a simple transactional mail through the configured transport. */
 async function sendAccountMail(to: string, subject: string, text: string): Promise<void> {
   // Resolved lazily so a per-file transport mock applies even when this module is cached.
@@ -365,8 +399,7 @@ export async function requestEmailChange(actor: AuthUser, input: unknown): Promi
   await sendAccountMail(
     newEmail,
     'Confirm your email change',
-    // The body is the bare token so clients can extract it unambiguously.
-    token,
+    await tokenMailBody('confirm-email', token),
   );
 }
 
@@ -463,8 +496,7 @@ export async function forgotPassword(input: unknown): Promise<void> {
   await sendAccountMail(
     email,
     'Reset your password',
-    // The body is the bare token so clients can extract it unambiguously.
-    token,
+    await tokenMailBody('reset-password', token),
   );
 }
 

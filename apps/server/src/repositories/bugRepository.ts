@@ -12,22 +12,26 @@ import {
   canEnterBug,
   createBugSchema,
   isReopen,
+  RESOLVED_STATUSES,
   validateResolution,
-  validateTransition,
   type CreateBugInput,
   type Resolution,
   type ValidationResult,
 } from "@typezilla/shared";
 import type { Prisma } from "../generated/prisma/client";
+import { findTransition } from "./workflowRepository";
 import { prisma } from "../db";
 import { recordActivity, type ActivityChange } from "./activity";
 import { setBugKeywords } from "./keywordRepository";
 import {
   loadDefinitions,
   setBugCustomValues,
+  URL_SEPARATOR,
   type CustomFieldView,
 } from "./customFieldRepository";
 import { prismaCode } from "./prismaErrors";
+import { paramFlag, paramInt, paramText } from "./paramEffects";
+import { getSystemParameter } from "./systemParameterRepository";
 import { setBugGroups } from "./groupRepository";
 import { sendBugMail } from "../notifications/bugmail";
 import {
@@ -77,15 +81,55 @@ async function assertReferencesExist({
     throw new InvalidReferenceError("version not found");
 }
 
+/** Field defaults and submitter-choice switches driven by the BugFields/BugChange parameters. */
+async function applyCreateParams(
+  input: CreateBugInput,
+  parsed: ReturnType<typeof createBugSchema.parse>,
+) {
+  const [
+    choosePriority,
+    chooseMilestone,
+    useMilestone,
+    useQa,
+    defaultPriority,
+    defaultSeverity,
+    platform,
+    opsys,
+  ] = await Promise.all([
+    paramFlag("letsubmitterchoosepriority"),
+    paramFlag("letsubmitterchoosemilestone"),
+    getSystemParameter("usetargetmilestone").then((value) => value !== "0"),
+    getSystemParameter("useqacontact").then((value) => value !== "0"),
+    paramText("defaultpriority"),
+    paramText("defaultseverity"),
+    paramText("defaultplatform"),
+    paramText("defaultopsys"),
+  ]);
+  const out = { ...parsed } as typeof parsed & {
+    hardware?: string;
+    os?: string;
+  };
+  if (input.priority === undefined || !choosePriority)
+    out.priority = defaultPriority ?? "P3";
+  if (input.severity === undefined && defaultSeverity !== null)
+    out.severity = defaultSeverity;
+  if (platform !== null) out.hardware = platform;
+  if (opsys !== null) out.os = opsys;
+  if (!chooseMilestone || !useMilestone) out.targetMilestoneId = undefined;
+  if (!useQa) out.qaContactEmail = undefined;
+  return out;
+}
+
 export async function createBug(input: CreateBugInput, actorUserId?: number) {
   const {
     description,
     keywords,
+    seeAlso,
     deadline,
     targetMilestoneId,
     customFields,
     ...rest
-  } = createBugSchema.parse(input);
+  } = await applyCreateParams(input, createBugSchema.parse(input));
   const data = { ...rest, deadline: deadline ? new Date(deadline) : deadline };
 
   await assertReferencesExist(data);
@@ -118,6 +162,11 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
         },
       });
       if (keywords?.length) await setBugKeywords(tx, bug.id, keywords);
+      if (seeAlso?.length && (await paramFlag("use_see_also"))) {
+        await tx.bugSeeAlso.createMany({
+          data: seeAlso.map((url) => ({ bugId: bug.id, url })),
+        });
+      }
       await setBugCustomValues(tx, bug.id, data.productId, customFields ?? {}, {
         mode: "create",
       });
@@ -130,7 +179,9 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
           },
         });
       }
-      return bug;
+      return seeAlso?.length && (await paramFlag("use_see_also"))
+        ? { ...bug, seeAlso }
+        : bug;
     });
   } catch (err) {
     throw mapAliasConflict(err);
@@ -192,6 +243,8 @@ export type BugPatch = Partial<
   keywords?: string[];
   groups?: string[];
   customFields?: Record<string, unknown>;
+  /** Comment stored with the update; required by comment-required transitions. */
+  comment?: string;
 };
 
 function assertOk(result: ValidationResult) {
@@ -286,9 +339,69 @@ async function assertGroupChangeAllowed(
     }
   }
   for (const group of changed) {
+    if (
+      "visibleToGroupId" in group &&
+      typeof group.visibleToGroupId === "number" &&
+      !actorGroupIds.has(group.visibleToGroupId) &&
+      (await paramFlag("usevisibilitygroups")) &&
+      !(await isAdmin())
+    ) {
+      throw new ForbiddenError(`not allowed to change group ${group.name}`);
+    }
     if (group.id !== undefined && actorGroupIds.has(group.id)) continue;
     if (await isAdmin()) continue;
     throw new ForbiddenError(`not allowed to change group ${group.name}`);
+  }
+}
+
+/** BugChange-panel rules: required comments, milestone-on-accept and open-blocker guards. */
+async function assertChangeParams(
+  tx: Pick<typeof prisma, "bugDependency">,
+  current: {
+    id: number;
+    status: string;
+    resolution: string | null;
+    targetMilestoneId: number | null;
+  },
+  patch: BugPatch,
+  next: { status: BugStatus; statusChanged: boolean; resolution: unknown },
+): Promise<void> {
+  const hasComment = !!patch.comment?.trim();
+  const resolutionChanged = next.resolution !== current.resolution;
+  if (
+    next.resolution === "DUPLICATE" &&
+    resolutionChanged &&
+    !hasComment &&
+    (await paramFlag("commentonduplicate"))
+  )
+    throw new WorkflowError("marking a bug as a duplicate requires a comment");
+  if (
+    resolutionChanged &&
+    next.resolution != null &&
+    !hasComment &&
+    (await paramFlag("commentonchange_resolution"))
+  )
+    throw new WorkflowError("changing the resolution requires a comment");
+  if (
+    next.statusChanged &&
+    next.status === BugStatus.IN_PROGRESS &&
+    (patch.targetMilestoneId ?? current.targetMilestoneId) == null &&
+    (await paramFlag("musthavemilestoneonaccept"))
+  )
+    throw new WorkflowError("a target milestone is required to accept a bug");
+  if (
+    next.statusChanged &&
+    RESOLVED_STATUSES.includes(next.status) &&
+    (await paramFlag("noresolveonopenblockers"))
+  ) {
+    const open = await tx.bugDependency.count({
+      where: {
+        blocksId: current.id,
+        blocker: { status: { notIn: [...RESOLVED_STATUSES] } },
+      },
+    });
+    if (open > 0)
+      throw new WorkflowError("cannot resolve a bug with open blockers");
   }
 }
 
@@ -308,6 +421,22 @@ export async function updateBug(
         include: { component: true, ccs: true },
       });
       if (!current) throw new NotFoundError("bug not found");
+
+      if (patch.whiteboard !== undefined && (await getSystemParameter("usestatuswhiteboard")) === "0")
+        patch = { ...patch, whiteboard: undefined };
+      // Marking a still-open bug DUPLICATE moves it to the configured status.
+      let duplicateMove = false;
+      if (
+        patch.resolution === "DUPLICATE" &&
+        patch.status === undefined &&
+        !RESOLVED_STATUSES.includes(current.status as BugStatus)
+      ) {
+        patch = {
+          ...patch,
+          status: (await paramText("duplicate_or_move_bug_status")) as BugStatus,
+        };
+        duplicateMove = true;
+      }
 
       const currentStatus = current.status as BugStatus;
       let { status, statusChanged, resolution, duplicateOfId } = deriveBugState(
@@ -331,7 +460,29 @@ export async function updateBug(
         }
       }
 
-      if (statusChanged) assertOk(validateTransition(currentStatus, status));
+      if (statusChanged) {
+        const transition = duplicateMove
+          ? { commentRequired: false }
+          : await findTransition(tx, currentStatus, status);
+        if (!transition)
+          throw new WorkflowError(
+            `invalid status transition: ${currentStatus} -> ${status}`,
+          );
+        if (transition.commentRequired && !patch.comment?.trim())
+          throw new WorkflowError(
+            `transition ${currentStatus} -> ${status} requires a comment`,
+          );
+      }
+      await assertChangeParams(tx, current, patch, {
+        status,
+        statusChanged,
+        resolution,
+      });
+      if (patch.comment?.trim()) {
+        await tx.bugComment.create({
+          data: { bugId: id, authorEmail: actorEmail, text: patch.comment },
+        });
+      }
 
       if (
         statusChanged ||
@@ -530,6 +681,7 @@ export async function getBug(
     where,
     include: {
       keywords: { select: { keyword: { select: { name: true } } } },
+      seeAlso: { select: { url: true }, orderBy: { id: "asc" } },
       customValues: {
         include: { option: { select: { value: true } } },
         orderBy: { id: "asc" },
@@ -546,7 +698,7 @@ export async function getBug(
     !(await canViewBug(found.duplicateOfId, viewerUserId, viewerEmail))
   )
     found.duplicateOfId = null;
-  const { keywords, customValues, ...bug } = found;
+  const { keywords, customValues, seeAlso, ...bug } = found;
   const defs = await loadDefinitions();
   // Callers that already know the viewer's email pass it in; the lookup below
   // is a fallback for direct test callers that only have the user id.
@@ -561,6 +713,7 @@ export async function getBug(
     {
       ...bug,
       keywords: keywordNames(keywords),
+      ...(seeAlso.length > 0 ? { seeAlso: seeAlso.map((row) => row.url) } : {}),
       customFields: customFieldValues(defs, found.productId, customValues),
     },
     me?.email,
@@ -572,6 +725,7 @@ type CustomValueRow = {
   value: string | null;
   valueText: string | null;
   valueDate: Date | null;
+  valueInt: number | null;
   option: { value: string } | null;
 };
 
@@ -607,7 +761,12 @@ function customFieldValue(
         .filter(Boolean)
         .sort();
     case "TEXT":
+    case "LARGE_TEXT":
       return rows[0]?.valueText ?? null;
+    case "BUG_ID":
+      return rows[0]?.valueInt ?? null;
+    case "BUG_URLS":
+      return rows[0]?.valueText ? rows[0].valueText.split(URL_SEPARATOR) : [];
     case "SELECT":
       return rows[0]?.option?.value ?? null;
     case "DATE":
@@ -770,7 +929,9 @@ export async function compileBugWhere(
   return {
     AND: [
       { productId: { in: await getVisibleProductIds(viewerUserId) } },
-      bugGroupVisibilityCondition(await getViewer(viewerUserId)),
+      bugGroupVisibilityCondition(await getViewer(viewerUserId), {
+        orGroups: await paramFlag("or_groups"),
+      }),
       compiled.where,
     ],
   } as Prisma.BugWhereInput;
@@ -783,8 +944,13 @@ export async function listBugs(
 ) {
   const defs = await loadDefinitions();
   const cfDefs = new Map(defs.map((d) => [d.name, d]));
-  const columns = query.columns ?? DEFAULT_COLUMNS;
-  const unknown = columns.find((c) => !COLUMNS.includes(c) && !cfDefs.has(c));
+  // `bug_id` is Bugzilla's name for the `id` column.
+  const columns = (query.columns ?? DEFAULT_COLUMNS).map((c) =>
+    c === "bug_id" ? "id" : c,
+  );
+  const unknown = columns.find(
+    (c) => !COLUMNS.includes(c) && !cfDefs.get(c)?.isBuglist,
+  );
   if (unknown) throw new ValidationError(`unknown column: ${unknown}`);
 
   const where = await compileBugWhere(viewerUserId, query);
@@ -814,14 +980,20 @@ export async function listBugs(
         value: true,
         valueText: true,
         valueDate: true,
+        valueInt: true,
         option: { select: { value: true } },
       },
     };
   }
 
+  const [defaultSearchLimit, maxSearchResults] = await Promise.all([
+    paramInt("default_search_limit"),
+    paramInt("max_search_results"),
+  ]);
   const limit = Math.min(
-    query.limit ?? DEFAULT_LIMIT,
+    query.limit ?? defaultSearchLimit ?? DEFAULT_LIMIT,
     options.maxLimit ?? MAX_LIMIT,
+    maxSearchResults ?? Infinity,
   );
   // Opt-in sort (M5): default remains id asc; ties on any other key fall back to id asc.
   const sort = query.sort ?? "id";
@@ -863,5 +1035,5 @@ export async function listBugs(
       ]),
     ),
   );
-  return { bugs: bugs as BugRow[], total };
+  return { bugs: bugs as BugRow[], total, limit };
 }

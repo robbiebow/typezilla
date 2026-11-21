@@ -12,6 +12,8 @@ export interface SourceReader {
   inspectSchema(): Promise<SchemaInfo>;
   /** Optional: number of non-null values in a column (used to report ignored cf_* fields). */
   countNonNull?(table: string, column: string): Promise<number>;
+  /** Optional (M2): Bugzilla `data/params` as a name -> value record; absent when no params file was given. */
+  readParameters?(): Promise<Record<string, unknown> | undefined>;
   /** Optional (M3): bugs rows with the `cf_*` value columns included, keyed by bug_id. */
   readBugCustomValues?(): Promise<SourceRow[]>;
   /** Optional (M3): the `<name>` select value table (id, value, sortkey); empty when absent. */

@@ -10,6 +10,8 @@ datasource db {
 model Classification {
   id       Int       @id @default(autoincrement())
   name     String    @unique
+  description String? @db.Text
+  sortKey  Int       @default(0)
   products Product[]
 }
 
@@ -26,16 +28,22 @@ model Product {
   customFields     CustomFieldProduct[]
   votesPerUser     Int                   @default(0)
   votesToConfirm   Int                   @default(0)
+  // editproducts settings (Bugzilla products.allows_unconfirmed / defaultmilestone).
+  allowsUnconfirmed Boolean  @default(true)
+  defaultMilestone  String?  @db.VarChar(64)
 }
 
 model Component {
-  id              Int           @id @default(autoincrement())
-  name            String
-  productId       Int
-  defaultAssignee String
-  product         Product       @relation(fields: [productId], references: [id])
-  ccs             ComponentCc[]
-  bugs            Bug[]
+  id               Int           @id @default(autoincrement())
+  name             String
+  productId        Int
+  defaultAssignee  String
+  defaultQaContact String?       @db.VarChar(191) // editcomponents default QA contact
+  sortKey          Int           @default(0)
+  isActive         Boolean       @default(true)
+  product          Product       @relation(fields: [productId], references: [id])
+  ccs              ComponentCc[]
+  bugs             Bug[]
 
   @@unique([productId, name])
 }
@@ -50,20 +58,24 @@ model ComponentCc {
 }
 
 model Version {
-  id        Int     @id @default(autoincrement())
+  id        Int      @id @default(autoincrement())
   name      String
   productId Int
-  product   Product @relation(fields: [productId], references: [id])
+  sortKey   Int      @default(0)
+  isActive  Boolean  @default(true)
+  product   Product  @relation(fields: [productId], references: [id])
   bugs      Bug[]
 
   @@unique([productId, name])
 }
 
 model Milestone {
-  id        Int     @id @default(autoincrement())
+  id        Int      @id @default(autoincrement())
   name      String
   productId Int
-  product   Product @relation(fields: [productId], references: [id])
+  sortKey   Int      @default(0)
+  isActive  Boolean  @default(true)
+  product   Product  @relation(fields: [productId], references: [id])
   bugs      Bug[]
 
   @@unique([productId, name])
@@ -113,6 +125,16 @@ model Bug {
   keywords          BugKeyword[]
   customValues      BugCustomValue[]
   groups            BugGroup[]
+  seeAlso           BugSeeAlso[]
+}
+
+model BugSeeAlso {
+  id    Int    @id @default(autoincrement())
+  bugId Int
+  url   String @db.VarChar(255)
+  bug   Bug    @relation(fields: [bugId], references: [id], onDelete: Cascade)
+
+  @@unique([bugId, url])
 }
 
 model Keyword {
@@ -152,8 +174,17 @@ model BugComment {
   attachId    Int?
   bug         Bug      @relation(fields: [bugId], references: [id])
   attachment  Attachment? @relation(fields: [attachId], references: [id])
+  tags        BugCommentTag[]
 
   @@index([attachId])
+}
+
+model BugCommentTag {
+  commentId Int
+  tag       String     @db.VarChar(64)
+  comment   BugComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, tag])
 }
 
 model BugActivity {
@@ -180,7 +211,9 @@ model User {
   locale           String            @default("en") // preferred locale for UI strings and mail
   role             String            @default("USER") // role mapped from directory groups (LDAP); 'USER' when unmapped
   isActive         Boolean           @default(false)
-  realName         String?           @db.VarChar(191) // profiles.realname
+  realName         String?           @db.VarChar(191) // profiles.realname; NOTE: the M2 usersAdmin spec asks for a `realname` field, but MySQL column names are case-insensitive, so it is the same column as M1's realName — the direct `stored.realname` prisma access in the M2 test needs an M1-rename decision at the M2 gate (kept as realName to preserve M1)
+  lastSeenAt       DateTime? // editusers "last seen date"; set on login
+  lastVisitAt      DateTime? // bug_user_last_visit timestamp retained for last_visit_keep_days
   disabledText     String?           @db.Text // profiles.disabledtext; non-null disables the account and blocks login
   loginFailureCount Int              @default(0) // consecutive failed password logins
   lockedUntil      DateTime?         // login lockout expiry after LOGIN_MAX_FAILURES failures
@@ -204,6 +237,7 @@ model User {
   mfaChallenges    MfaChallenge[]
   mfaRecoveryCodes MfaRecoveryCode[]
   previousEmails   PreviousUserEmail[]
+  settingPreferences UserSettingPreference[]
 }
 
 // A retired email address reserved against re-registration after an email change.
@@ -299,10 +333,29 @@ model ApiKey {
 model Group {
   id                Int                   @id @default(autoincrement())
   name              String                @unique
+  description       String?               @db.VarChar(255) // editgroups description
+  userRegexp        String?               @db.VarChar(255) // membership regexp matched against the user email (case-insensitive)
+  visibleToGroupId  Int?
   requireMfa        Boolean               @default(false) // members must enroll MFA before login completes
   members           GroupMember[]
   productControls   ProductGroupControl[]
   bugs              BugGroup[]
+  // Groups whose members are also members of this one (Bugzilla group_group_map).
+  inheritedFrom     GroupInheritance[]    @relation("InheritingGroup")
+  inherits          GroupInheritance[]    @relation("MemberGroup")
+  grantFlagTypes    FlagType[]            @relation("FlagGrantGroup")
+  requestFlagTypes  FlagType[]            @relation("FlagRequestGroup")
+}
+
+// Membership in `memberGroupId` also grants membership in `groupId` (Bugzilla
+// group_group_map). The closure is transitive: parents of parents apply too.
+model GroupInheritance {
+  groupId       Int
+  memberGroupId Int
+  group         Group  @relation("InheritingGroup", fields: [groupId], references: [id], onDelete: Cascade)
+  memberGroup   Group  @relation("MemberGroup", fields: [memberGroupId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, memberGroupId])
 }
 
 // Per-bug group restriction (Bugzilla "bug groups", bug_group_map).
@@ -320,6 +373,7 @@ model BugGroup {
 model GroupMember {
   userId  Int
   groupId Int
+  isBless Boolean @default(false) // bless delegation: the member may add/remove members of the group
   user    User  @relation(fields: [userId], references: [id])
   group   Group @relation(fields: [groupId], references: [id])
 
@@ -366,15 +420,43 @@ model Attachment {
 }
 
 model FlagType {
-  id                Int     @id @default(autoincrement())
-  name              String  @unique
-  description       String  @default("")
-  isActive          Boolean @default(true)
-  isRequestable     Boolean @default(false)
-  isMultiplicable   Boolean @default(false)
-  targetBugs        Boolean @default(true)
-  targetAttachments Boolean @default(true)
+  id                Int      @id @default(autoincrement())
+  name              String   @unique
+  description       String   @default("")
+  isActive          Boolean  @default(true)
+  isRequestable     Boolean  @default(false)
+  isMultiplicable   Boolean  @default(false)
+  isRequesteeEnabled Boolean @default(true) // a requestee may accompany '?'; false forbids specifying one
+  targetBugs        Boolean  @default(true)
+  targetAttachments Boolean  @default(true)
+  sortkey           Int      @default(0)
+  ccList            String   @default("") @db.VarChar(255) // comma-separated emails mailed on every set/clear
+  grantGroupId      Int? // when set, '+'/'-' require membership in this group
+  requestGroupId    Int? // when set, '?' additionally requires membership in this group
   flags             Flag[]
+  grantGroup        Group?   @relation("FlagGrantGroup", fields: [grantGroupId], references: [id])
+  requestGroup      Group?  @relation("FlagRequestGroup", fields: [requestGroupId], references: [id])
+  inclusions        FlagInclusion[]
+  exclusions        FlagExclusion[]
+}
+
+// A 'Product' (whole product) or 'Product/Component' target a flag type applies to.
+// With no inclusion rows the type applies everywhere; an exclusion row always wins.
+model FlagInclusion {
+  flagTypeId Int
+  target     String @db.VarChar(255)
+  flagType   FlagType @relation(fields: [flagTypeId], references: [id], onDelete: Cascade)
+
+  @@id([flagTypeId, target])
+}
+
+// An exclusion target overrides any inclusion for the same flag type.
+model FlagExclusion {
+  flagTypeId Int
+  target     String @db.VarChar(255)
+  flagType   FlagType @relation(fields: [flagTypeId], references: [id], onDelete: Cascade)
+
+  @@id([flagTypeId, target])
 }
 
 model Flag {
@@ -485,10 +567,13 @@ model ImportMap {
 
 enum CustomFieldType {
   TEXT
+  LARGE_TEXT
   SELECT
   MULTI_SELECT
   DATE
   BOOLEAN
+  BUG_ID
+  BUG_URLS
 }
 
 model CustomField {
@@ -500,10 +585,34 @@ model CustomField {
   sortkey     Int               @default(0)
   isRequired  Boolean           @default(false)
   isActive    Boolean           @default(true)
+  enterBug    Boolean           @default(true) // shown on the bug entry form (fielddefs.enter_bug)
+  isMailhead Boolean           @default(false) // renders in bugmail header form (fielddefs.mailhead)
+  isBuglist   Boolean           @default(false) // accepted as a buglist column (fielddefs.buglist)
+  visibilityFieldId Int?        // controlling select field (fielddefs.visibility_field_id -> fielddefs(id))
+  // Bugzilla 5.2: fielddefs.value_field_id REFERENCES fielddefs(id). It names a select
+  // FIELD definition that decides this field's visibility, never an option id.
+  valueFieldId      Int?
+  // Options of the controlling field that show this field (fielddefs_visibility_values).
+  // Empty means "visible for every controller value".
+  visibilityValues  CustomFieldVisibilityValue[]
   createdAt   DateTime          @default(now()) @db.DateTime(3)
   options     CustomFieldOption[]
   products    CustomFieldProduct[]
   values      BugCustomValue[]
+  visibilityController CustomField?        @relation("VisibilityControl", fields: [visibilityFieldId], references: [id])
+  visibilityControlled CustomField[]      @relation("VisibilityControl")
+  valueController      CustomField?        @relation("ValueControl", fields: [valueFieldId], references: [id])
+  valueControlled      CustomField[]      @relation("ValueControl")
+}
+
+/// fielddefs_visibility_values: the controller options that show a controlled field.
+model CustomFieldVisibilityValue {
+  fieldId Int
+  optionId Int
+  field   CustomField       @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  option  CustomFieldOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@id([fieldId, optionId])
 }
 
 model CustomFieldOption {
@@ -514,6 +623,7 @@ model CustomFieldOption {
   isActive Boolean          @default(true)
   field    CustomField      @relation(fields: [fieldId], references: [id], onDelete: Cascade)
   values   BugCustomValue[]
+  visibilityValues CustomFieldVisibilityValue[]
 
   @@unique([fieldId, value])
 }
@@ -532,8 +642,9 @@ model BugCustomValue {
   bugId     Int
   fieldId   Int
   value     String?            @db.VarChar(255)
-  valueText String?            @db.Text
+  valueText String?            @db.LongText
   valueDate DateTime?          @db.Date
+  valueInt  Int? // BUG_ID custom fields: the referenced bug id
   optionId  Int?
   bug       Bug                @relation(fields: [bugId], references: [id], onDelete: Cascade)
   field     CustomField        @relation(fields: [fieldId], references: [id], onDelete: Restrict)
@@ -548,4 +659,55 @@ model BugCustomValue {
   @@index([fieldId, valueDate])
   @@index([fieldId, optionId])
   @@index([bugId, fieldId])
+}
+
+// Built-in administrable value lists (editvalues): status, resolution, severity,
+// priority, platform, os. `visibilityValue` names another value of the SAME field
+// that must be set for this value to be shown (controlled visibility); `isTerminal`
+// is only meaningful for field = 'status' (workflow terminal statuses).
+model FieldValue {
+  id             Int      @id @default(autoincrement())
+  field          String   @db.VarChar(32)
+  value          String   @db.VarChar(64)
+  sortkey        Int      @default(0)
+  isActive      Boolean  @default(true)
+  visibilityValue String? @db.VarChar(64)
+  isTerminal    Boolean  @default(false)
+
+  @@unique([field, value])
+  @@index([field, isActive])
+}
+
+// The data-driven workflow matrix (editworkflow): one legal from/to pair and
+// whether a non-empty comment is required to take the transition.
+model WorkflowTransition {
+  fromStatus      String  @db.VarChar(64)
+  toStatus        String  @db.VarChar(64)
+  commentRequired Boolean @default(false)
+
+  @@id([fromStatus, toStatus])
+}
+
+// User preference setting definitions (editsettings) and per-user stored values.
+model SettingDefinition {
+  name         String  @id @db.VarChar(64)
+  defaultValue String  @db.VarChar(255)
+  isActive     Boolean @default(true)
+}
+
+model UserSettingPreference {
+  userId Int
+  name   String @db.VarChar(64)
+  value  String @db.VarChar(255)
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, name])
+}
+
+// User-submitted quips, gated by quip_list_entry_control.
+model Quip {
+  id          Int      @id @default(autoincrement())
+  authorEmail String
+  text        String   @db.Text
+  createdAt   DateTime @default(now())
 }

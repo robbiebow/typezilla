@@ -1,10 +1,10 @@
-import { createFlagTypeAction } from '../../../lib/actions';
+import { createFlagTypeAction, updateFlagTypeAction } from '../../../lib/actions';
 import { apiAuthed, errorMessage, type Page } from '../../../lib/api';
 import { getLocale, getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { ErrorAlert } from '../../ErrorAlert';
 
-interface FlagType { id: number; name: string; description: string; isActive: boolean }
+interface FlagType { id: number; name: string; description: string; isActive: boolean; sortkey: number; ccList: string; isRequesteeEnabled: boolean }
 
 export default async function FlagTypesPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
@@ -20,7 +20,16 @@ export default async function FlagTypesPage({ searchParams }: { searchParams: Se
         <thead><tr><th>{t('admin.flagTypes.name')}</th><th>{t('admin.flagTypes.description')}</th><th>{t('admin.flagTypes.active')}</th></tr></thead>
         <tbody>
           {res.body.data.map((ft) => (
-            <tr key={ft.id}><td>{ft.name}</td><td>{ft.description}</td><td>{ft.isActive ? t('admin.flagTypes.yes') : t('admin.flagTypes.no')}</td></tr>
+            <tr key={ft.id}><td>{ft.name}</td><td>{ft.description}</td><td>{ft.isActive ? t('admin.flagTypes.yes') : t('admin.flagTypes.no')}</td>
+              <td>
+                <form action={updateFlagTypeAction}>
+                  <input type="hidden" name="id" value={ft.id} />
+                  <input name="sortkey" type="number" defaultValue={ft.sortkey} aria-label="sortkey" />
+                  <input name="ccList" defaultValue={ft.ccList} aria-label="ccList" />
+                  <input name="isRequesteeEnabled" type="checkbox" defaultChecked={ft.isRequesteeEnabled} aria-label="requestee" />
+                  <button type="submit">OK</button>
+                </form>
+              </td></tr>
           ))}
         </tbody>
       </table>

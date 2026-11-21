@@ -17,13 +17,14 @@ export default async function ProductsPage({ searchParams }: { searchParams: Sea
     <>
       <h1>{t('admin.products.heading')}</h1>
       <table>
-        <thead><tr><th>{t('admin.products.id')}</th><th>{t('admin.products.name')}</th><th>{t('admin.products.controls')}</th><th>{t('admin.products.votePolicy')}</th></tr></thead>
+        <thead><tr><th>{t('admin.products.id')}</th><th>{t('admin.products.name')}</th><th>{t('admin.products.controls')}</th><th /><th>{t('admin.products.votePolicy')}</th></tr></thead>
         <tbody>
           {res.body.data.map((p) => (
             <tr key={p.id}>
               <td>{p.id}</td>
               <td>{p.name}</td>
               <td><Link href={`/admin/products/${p.id}/groups`}>{t('admin.products.groupControls')}</Link></td>
+              <td><Link href={`/admin/products/${p.id}`}>{t('admin.products.edit')}</Link></td>
               <td>
                 <form action={saveVotePolicyAction.bind(null, p.id)} className="stack">
                   <label>{t('admin.products.votesPerUser')} <input name="votesPerUser" type="number" min="0" defaultValue={p.votesPerUser} /></label>

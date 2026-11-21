@@ -6,6 +6,9 @@ vi.mock('../../src/db', () => ({
   prisma: {
     user: { findUnique: vi.fn(async () => null), findFirst: vi.fn(async () => null) },
     session: { create: vi.fn() },
+    // Site-parameter hook + account policy read the parameter table per request;
+    // empty rows fall back to registry defaults.
+    systemParameter: { findMany: vi.fn(async () => []) },
   },
 }));
 

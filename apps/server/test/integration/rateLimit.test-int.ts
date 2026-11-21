@@ -24,7 +24,7 @@ const anon = (remoteAddress = '10.0.0.1') =>
 
 describe('rate limiting', () => {
   it('allows RATE_LIMIT_MAX anonymous requests', async () => {
-    for (let i = 0; i < 5; i++) expect((await anon()).statusCode).toBe(401);
+    for (let i = 0; i < 5; i++) expect((await anon()).statusCode).toBe(200);
   });
 
   it('returns 429 with Retry-After and the error envelope on the 6th request', async () => {
@@ -40,7 +40,7 @@ describe('rate limiting', () => {
   it('limits anonymous requests per IP', async () => {
     for (let i = 0; i < 6; i++) await anon('10.0.0.1');
 
-    expect((await anon('10.0.0.2')).statusCode).toBe(401);
+    expect((await anon('10.0.0.2')).statusCode).toBe(200);
   });
 
   it('does not block an authenticated user because of the anonymous count', async () => {

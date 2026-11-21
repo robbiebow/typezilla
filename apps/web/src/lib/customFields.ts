@@ -13,7 +13,7 @@ export interface CustomFieldDef {
   id: number;
   name: string;
   label: string;
-  type: 'TEXT' | 'SELECT' | 'MULTI_SELECT' | 'DATE' | 'BOOLEAN';
+  type: 'TEXT' | 'LARGE_TEXT' | 'SELECT' | 'MULTI_SELECT' | 'DATE' | 'BOOLEAN' | 'BUG_ID' | 'BUG_URLS';
   isRequired: boolean;
   isActive: boolean;
   productIds: number[];
@@ -57,7 +57,13 @@ export function customFieldsFromForm(
       continue;
     }
     out[f.name] =
-      f.type === 'MULTI_SELECT' ? raw.split(',').map((v) => v.trim()).filter(Boolean) : raw;
+      f.type === 'MULTI_SELECT'
+        ? raw.split(',').map((v) => v.trim()).filter(Boolean)
+        : f.type === 'BUG_URLS'
+          ? raw.split(/\s+/).filter(Boolean)
+          : f.type === 'BUG_ID'
+            ? Number(raw)
+            : raw;
   }
   return out;
 }
@@ -65,6 +71,7 @@ export function customFieldsFromForm(
 /** Renders a stored value for the bug view: arrays comma-joined, booleans Yes/No. */
 export function customFieldDisplay(value: unknown): string {
   if (Array.isArray(value)) return value.join(', ');
+  // BUG_ID and BUG_URLS fall through to String(value) / the array join above.
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   return String(value);
 }

@@ -199,15 +199,27 @@ CREATE TABLE bugs_activity (
   removed TINYTEXT NULL
 ) ENGINE=InnoDB;
 -- fielddefs holds the custom-field definitions (custom=1) alongside the activity field names.
+-- Real Bugzilla 5.2 shape (ground truth: test/fidelity/bz52-full.sql): all 16 columns, including
+-- is_mandatory/is_numeric and the 5.2-only long_desc/mailhead/enter_bug/buglist/
+-- visibility_field_id/value_field_id/reverse_desc. 5.0-era sources that rename is_mandatory
+-- to mandatory are handled by the reader's column alternates.
 CREATE TABLE fielddefs (
   id MEDIUMINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   name VARCHAR(64) NOT NULL,
   type SMALLINT NOT NULL DEFAULT 0,
+  custom TINYINT NOT NULL DEFAULT 0,
   description VARCHAR(255) NULL,
-  sortkey MEDIUMINT NOT NULL DEFAULT 0,
-  mandatory TINYINT NOT NULL DEFAULT 0,
+  long_desc VARCHAR(255) NOT NULL DEFAULT '',
+  mailhead TINYINT NOT NULL DEFAULT 0,
+  sortkey SMALLINT NOT NULL DEFAULT 0,
   obsolete TINYINT NOT NULL DEFAULT 0,
-  custom TINYINT NOT NULL DEFAULT 0
+  enter_bug TINYINT NOT NULL DEFAULT 0,
+  buglist TINYINT NOT NULL DEFAULT 0,
+  visibility_field_id MEDIUMINT NULL,
+  value_field_id MEDIUMINT NULL,
+  reverse_desc VARCHAR(255) NULL,
+  is_mandatory TINYINT NOT NULL DEFAULT 0,
+  is_numeric TINYINT NOT NULL DEFAULT 0
 ) ENGINE=InnoDB;
 CREATE TABLE namedqueries (
   id MEDIUMINT NOT NULL AUTO_INCREMENT PRIMARY KEY,

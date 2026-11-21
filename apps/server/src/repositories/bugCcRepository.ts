@@ -1,7 +1,9 @@
 import { prisma } from '../db';
 import { recordActivity } from './activity';
+import { resolveUserEmail } from './userMatchRepository';
 
-export async function addCc(bugId: number, email: string, actorEmail?: string) {
+export async function addCc(bugId: number, typedEmail: string, actorEmail?: string) {
+  const email = await resolveUserEmail(typedEmail);
   await prisma.$transaction(async (tx) => {
     const existing = await tx.bugCc.findUnique({ where: { bugId_email: { bugId, email } } });
     if (existing) return;

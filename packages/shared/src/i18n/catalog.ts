@@ -96,6 +96,30 @@ export const en: Catalog = {
   'admin.products.saveVotePolicy': 'Save vote policy',
   'admin.products.newHeading': 'New product',
   'admin.products.create': 'Create product',
+  'admin.classifications.heading': 'Classifications',
+  'admin.classifications.name': 'Name',
+  'admin.classifications.sortKey': 'Sort key',
+  'admin.classifications.products': 'Products',
+  'admin.classifications.create': 'Create classification',
+  'admin.products.edit': 'Edit',
+  'admin.product.componentName': 'Component name',
+  'admin.product.defaultAssignee': 'Default assignee',
+  'admin.product.defaultQaContact': 'Default QA contact',
+  'admin.product.ccList': 'CC list',
+  'admin.product.createComponent': 'Create component',
+  'admin.product.components': 'Components',
+  'admin.product.versions': 'Versions',
+  'admin.product.milestones': 'Milestones',
+  'admin.product.versionName': 'Version name',
+  'admin.product.createVersion': 'Create version',
+  'admin.product.milestoneName': 'Milestone name',
+  'admin.product.createMilestone': 'Create milestone',
+  'admin.product.settings': 'Settings',
+  'admin.product.classification': 'Classification',
+  'admin.product.allowsUnconfirmed': 'Allows unconfirmed',
+  'admin.product.defaultMilestone': 'Default milestone',
+  'admin.product.saveSettings': 'Save settings',
+  'admin.product.active': 'Active',
 
   // apps/web — admin: group controls
   'admin.groupControls.heading': 'Group controls for product {id}',
@@ -310,6 +334,14 @@ export const en: Catalog = {
 
   // apps/web — admin: users
   'admin.users.heading': 'Users',
+
+  // apps/web — admin: parameters
+  'admin.params.heading': 'Parameters',
+  'admin.params.colName': 'Name',
+  'admin.params.colValue': 'Value',
+  'admin.params.save': 'Save',
+  'admin.params.updated': 'Parameter saved',
+
   'admin.users.colId': 'ID',
   'admin.users.colEmail': 'Email',
   'admin.users.colActions': 'Actions',
@@ -423,6 +455,30 @@ export const catalog: Record<Locale, Catalog> = {
     'admin.products.saveVotePolicy': 'Lagre stemmepolicy',
     'admin.products.newHeading': 'Nytt produkt',
     'admin.products.create': 'Opprett produkt',
+    'admin.classifications.heading': 'Klassifiseringer',
+    'admin.classifications.name': 'Navn',
+    'admin.classifications.sortKey': 'Sorteringsnøkkel',
+    'admin.classifications.products': 'Produkter',
+    'admin.classifications.create': 'Opprett klassifisering',
+    'admin.products.edit': 'Rediger',
+    'admin.product.componentName': 'Komponentnavn',
+    'admin.product.defaultAssignee': 'Standard ansvarlig',
+    'admin.product.defaultQaContact': 'Standard QA-kontakt',
+    'admin.product.ccList': 'CC-liste',
+    'admin.product.createComponent': 'Opprett komponent',
+    'admin.product.components': 'Komponenter',
+    'admin.product.versions': 'Versjoner',
+    'admin.product.milestones': 'Milepæler',
+    'admin.product.versionName': 'Versjonsnavn',
+    'admin.product.createVersion': 'Opprett versjon',
+    'admin.product.milestoneName': 'Milepælnavn',
+    'admin.product.createMilestone': 'Opprett milepæl',
+    'admin.product.settings': 'Innstillinger',
+    'admin.product.classification': 'Klassifisering',
+    'admin.product.allowsUnconfirmed': 'Tillater ubekreftet',
+    'admin.product.defaultMilestone': 'Standard milepæl',
+    'admin.product.saveSettings': 'Lagre innstillinger',
+    'admin.product.active': 'Aktiv',
 
     // apps/web — admin: group controls
     'admin.groupControls.heading': 'Gruppekontroller for produkt {id}',
@@ -641,6 +697,14 @@ export const catalog: Record<Locale, Catalog> = {
 
     // apps/web — admin: users
     'admin.users.heading': 'Brukere',
+
+    // apps/web — admin: parameters
+    'admin.params.heading': 'Parametre',
+    'admin.params.colName': 'Navn',
+    'admin.params.colValue': 'Verdi',
+    'admin.params.save': 'Lagre',
+    'admin.params.updated': 'Parameter lagret',
+
     'admin.users.colId': 'ID',
     'admin.users.colEmail': 'E-post',
     'admin.users.colActions': 'Handlinger',

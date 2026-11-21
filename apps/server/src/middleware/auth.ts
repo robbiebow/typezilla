@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { resolveEnvUser } from '../auth/envAuth';
 import { UnauthorizedError } from '../errors';
 import { resolveApiKeyUser, type AuthUser } from '../repositories/authRepository';
 import { runWithActor } from './actorContext';
@@ -25,7 +26,9 @@ export async function resolveUser(request: FastifyRequest): Promise<AuthUser | n
   const bugzillaKey = request.headers['x-bugzilla-api-key'] ?? query?.Bugzilla_api_key ?? query?.Bugzilla_token;
   if (typeof bugzillaKey === 'string' && bugzillaKey.length > 0) return resolveApiKeyUser(bugzillaKey);
   const sid = request.cookies?.sid;
-  return sid ? request.server.authProvider.resolveSessionUser(sid) : null;
+  const sessionUser = sid ? await request.server.authProvider.resolveSessionUser(sid) : null;
+  // Env auth is a no-op unless user_info_class is explicitly set to Env.
+  return sessionUser ?? (await resolveEnvUser(request));
 }
 
 /**

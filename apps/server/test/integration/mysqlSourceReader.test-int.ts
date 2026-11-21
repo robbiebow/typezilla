@@ -97,6 +97,38 @@ describe('MysqlSourceReader paging', () => {
 
     await expect(collect(r.readTable('profiles; DROP TABLE bugs'))).rejects.toThrow();
   });
+
+  it('reads every status_workflow row across a batch boundary when old_status is NULL', async () => {
+    // Bugzilla 5.2's status_workflow is not in the legacy fixture: create it here with the
+    // SOURCE_COLUMNS shape. old_status is NULL for the initial transition; a NULL in the
+    // keyset cursor must not silently end the iteration (rows after the NULL get dropped
+    // when the page compares (new_status, old_status) > (last_new, NULL)).
+    const admin = await createConnection(fixture.config);
+    await admin.query(
+      `CREATE TABLE status_workflow (
+        old_status MEDIUMINT NULL,
+        new_status MEDIUMINT NOT NULL,
+        require_comment TINYINT NOT NULL DEFAULT 0
+      )`,
+    );
+    // Key order (new_status, old_status): (1,NULL), (2,NULL), (2,1), (3,2). With batchSize 2
+    // the first page ends on (2,NULL): the boundary case.
+    await admin.query(
+      'INSERT INTO status_workflow (old_status, new_status, require_comment) VALUES ' +
+        '(NULL, 1, 0), (NULL, 2, 0), (1, 2, 0), (2, 3, 1)',
+    );
+    await admin.end();
+    const r = await openReader();
+
+    const rows = await collect(r.readTable('status_workflow', { batchSize: 2 }));
+
+    expect(rows).toEqual([
+      { old_status: null, new_status: 1, require_comment: 0 },
+      { old_status: null, new_status: 2, require_comment: 0 },
+      { old_status: 1, new_status: 2, require_comment: 0 },
+      { old_status: 2, new_status: 3, require_comment: 1 },
+    ]);
+  });
 });
 
 describe('MysqlSourceReader read-only snapshot', () => {

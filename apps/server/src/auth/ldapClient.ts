@@ -19,6 +19,10 @@ const BIND_RESPONSE = 0x61;
 const SEARCH_REQUEST = 0x63;
 const SEARCH_ENTRY = 0x64;
 const SEARCH_DONE = 0x65;
+const EXTENDED_REQUEST = 0x77;
+const EXTENDED_RESPONSE = 0x78;
+/** RFC 4511 StartTLS extended operation OID. */
+const START_TLS_OID = '1.3.6.1.4.1.1466.20037';
 
 interface Tlv {
   tag: number;
@@ -99,7 +103,12 @@ class Connection {
   private readonly waiters: Array<(message: Tlv) => void> = [];
   private failure: Error | null = null;
 
-  private constructor(private readonly socket: Socket | TLSSocket) {
+  private constructor(private socket: Socket | TLSSocket) {
+    this.attach(socket);
+  }
+
+  private attach(socket: Socket | TLSSocket): void {
+    this.socket = socket;
     socket.on('data', (chunk) => {
       this.buffered = Buffer.concat([this.buffered, chunk]);
       this.drain();
@@ -109,19 +118,46 @@ class Connection {
     socket.setTimeout(LDAP_TIMEOUT_MS, () => this.failAll(new Error('LDAP request timed out')));
   }
 
-  static open(url: string): Promise<Connection> {
+  /** Opens a connection; `startTls` upgrades a plain `ldap://` connection before any bind. */
+  static async open(url: string, startTls = false): Promise<Connection> {
     const parsed = new URL(url);
     const host = parsed.hostname;
     const secure = parsed.protocol === 'ldaps:';
     const port = Number(parsed.port || (secure ? 636 : 389));
-    return new Promise((resolve, reject) => {
+    const conn = await new Promise<Connection>((resolve, reject) => {
       const socket = secure
         ? tlsConnect({ host, port, servername: host })
         : tcpConnect({ host, port });
-      const conn = new Connection(socket);
-      socket.once(secure ? 'secureConnect' : 'connect', () => resolve(conn));
+      const connection = new Connection(socket);
+      socket.once(secure ? 'secureConnect' : 'connect', () => resolve(connection));
       socket.once('error', reject);
     });
+    if (startTls && !secure) {
+      try {
+        await conn.upgradeToTls(host);
+      } catch (err) {
+        conn.close();
+        throw err;
+      }
+    }
+    return conn;
+  }
+
+  /** RFC 4511 StartTLS: extended request, then wrap the same socket in TLS (certificate verified). */
+  private async upgradeToTls(host: string): Promise<void> {
+    this.write(ldapMessage(1, tlv(EXTENDED_REQUEST, tlv(0x80, Buffer.from(START_TLS_OID, 'utf8')))));
+    const response = await this.read();
+    if (response.tag !== EXTENDED_RESPONSE || resultCode(response) !== 0) throw new Error('LDAP StartTLS failed');
+    const plain = this.socket;
+    plain.removeAllListeners();
+    plain.on('error', () => undefined);
+    const secured = tlsConnect({ socket: plain, servername: host });
+    await new Promise<void>((resolve, reject) => {
+      secured.once('secureConnect', () => resolve());
+      secured.once('error', reject);
+    });
+    this.buffered = Buffer.alloc(0);
+    this.attach(secured);
   }
 
   private drain(): void {
@@ -167,8 +203,13 @@ const boundConnections = new Map<string, Connection[]>();
 const cacheKey = (url: string, dn: string) => `${url}|${dn}`;
 
 /** Binds (authenticates) as `dn` on the LDAP server at `url`. */
-export async function bind(url: string, dn: string, password: string): Promise<void> {
-  const conn = await Connection.open(url);
+export async function bind(
+  url: string,
+  dn: string,
+  password: string,
+  options: { startTls?: boolean } = {},
+): Promise<void> {
+  const conn = await Connection.open(url, options.startTls === true);
   try {
     const request = tlv(BIND_REQUEST, Buffer.concat([integer(3), octetString(dn), tlv(0x80, Buffer.from(password, 'utf8'))]));
     conn.write(ldapMessage(1, request));
@@ -185,6 +226,14 @@ export async function bind(url: string, dn: string, password: string): Promise<v
     conn.close();
     throw err;
   }
+}
+
+/** Closes (without searching) the oldest pending bound connection for (url, dn). */
+export function unbind(url: string, dn: string): void {
+  const key = cacheKey(url, dn);
+  const pending = boundConnections.get(key);
+  pending?.shift()?.close();
+  if (pending?.length === 0) boundConnections.delete(key);
 }
 
 /** Reads `attributes` from the entry at `dn`, reusing the connection `bind` opened. */
