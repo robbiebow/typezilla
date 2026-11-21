@@ -126,7 +126,7 @@ describe('listBugs quicksearch', () => {
     const user = await createUser();
     await insertBug(await createTaxonomy('a'));
 
-    expect(await listBugs(user.id, { quickSearch: 'zzzznomatch' })).toEqual({ bugs: [], total: 0 });
+    expect(await listBugs(user.id, { quickSearch: 'zzzznomatch' })).toEqual({ bugs: [], total: 0, limit: 50 });
   });
 });
 
@@ -268,6 +268,6 @@ describe('listBugs visibility under search', () => {
   it('does not leak a hidden bug through a product equals chart', async () => {
     const { user } = await setup();
     const chart: BooleanChart = [[{ field: 'product', operator: 'equals', value: 'Hidden' }]];
-    expect(await listBugs(user.id, { chart })).toEqual({ bugs: [], total: 0 });
+    expect(await listBugs(user.id, { chart })).toEqual({ bugs: [], total: 0, limit: 50 });
   });
 });

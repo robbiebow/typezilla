@@ -22,6 +22,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { prisma } from '../db';
+import { getSystemParameter } from '../repositories/systemParameterRepository';
 import { getPreferencesForUsers } from '../repositories/emailPreferenceRepository';
 import { runSavedSearch } from '../repositories/savedSearchRepository';
 import { buildWhineMail, MAIL_ROW_CAP } from './mail';
@@ -88,8 +89,53 @@ export async function runDueWhines(now: Date): Promise<void> {
       include: { recipients: true },
     });
     for (const schedule of schedules) await runIfDue(schedule, now);
+    await nagStaleAssignees(now).catch((err) => console.error('whinedays nag failed:', err));
   } finally {
     await releaseTick(identity);
+  }
+}
+
+let lastNagDay: string | undefined;
+
+/**
+ * MTA `whinedays`: once per UTC day, mails each assignee the open bugs assigned to them
+ * that were untouched for longer than the window. 0 (or unset/invalid) disables it.
+ */
+async function nagStaleAssignees(now: Date): Promise<void> {
+  const days = Number((await getSystemParameter('whinedays').catch(() => null)) ?? 7);
+  const day = now.toISOString().slice(0, 10);
+  if (!(days > 0) || lastNagDay === day) return;
+  const stale = await prisma.bug.findMany({
+    where: {
+      status: { notIn: ['RESOLVED', 'VERIFIED', 'CLOSED'] },
+      assigneeEmail: { not: null },
+      updatedAt: { lt: new Date(now.getTime() - days * DAY_MS) },
+    },
+    select: { id: true, summary: true, status: true, priority: true, assigneeEmail: true },
+    orderBy: { id: 'asc' },
+  });
+  if (stale.length === 0) return;
+  lastNagDay = day;
+  const byAssignee = new Map<string, typeof stale>();
+  for (const bug of stale) {
+    const list = byAssignee.get(bug.assigneeEmail!) ?? [];
+    list.push(bug);
+    byAssignee.set(bug.assigneeEmail!, list);
+  }
+  const { getTransport } = await import('../notifications/transport');
+  const transport = getTransport();
+  for (const [email, bugs] of byAssignee) {
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user || user.disabledText) continue;
+    if ((await getPreferencesForUsers([user.id], 'WHINE')).has(user.id)) continue;
+    const { subject, text } = buildWhineMail({
+      searchId: 0,
+      searchName: `bugs untouched for ${days} days`,
+      total: bugs.length,
+      rows: bugs.map((b) => ({ id: b.id, status: b.status, priority: b.priority, summary: b.summary })),
+      locale: user.locale ?? 'en',
+    });
+    await transport.sendMail({ to: email, subject, text });
   }
 }
 

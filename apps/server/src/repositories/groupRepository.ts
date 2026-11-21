@@ -1,6 +1,6 @@
 import { addMemberSchema, createGroupSchema } from '@typezilla/shared';
 import { prisma } from '../db';
-import { ConflictError, NotFoundError } from '../errors';
+import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { requireAdmin } from '../routes/adminGuard';
 import { prismaCode } from './prismaErrors';
 
@@ -14,7 +14,20 @@ export async function createGroup(input: unknown): Promise<{ id: number; name: s
   }
 }
 
-export async function addMember(groupId: number, userId: number): Promise<void> {
+/** Admins and members holding a bless row may manage a group's membership. */
+export async function requireBless(actorId: number, groupId: number): Promise<void> {
+  if (!(await prisma.group.findUnique({ where: { id: groupId } }))) {
+    throw new NotFoundError('group not found');
+  }
+  const blessed = await prisma.groupMember.findUnique({
+    where: { userId_groupId: { userId: actorId, groupId } },
+    select: { isBless: true },
+  });
+  if (blessed?.isBless) return;
+  await requireAdmin(actorId);
+}
+
+export async function addMember(groupId: number, userId: number, bless = false): Promise<void> {
   addMemberSchema.parse({ userId });
   if (!(await prisma.group.findUnique({ where: { id: groupId } }))) {
     throw new NotFoundError('group not found');
@@ -23,11 +36,25 @@ export async function addMember(groupId: number, userId: number): Promise<void> 
     throw new NotFoundError('user not found');
   }
   try {
-    await prisma.groupMember.create({ data: { groupId, userId } });
+    await prisma.groupMember.create({ data: { groupId, userId, isBless: bless } });
   } catch (err) {
     if (prismaCode(err) === 'P2002') throw new ConflictError('user is already a member');
     throw err;
   }
+}
+
+/** Adds the member, or updates the bless flag when already a member (bless route semantics). */
+export async function grantMembership(groupId: number, userId: number, bless = false): Promise<void> {
+  const existing = await prisma.groupMember.findUnique({
+    where: { userId_groupId: { userId, groupId } },
+    select: { userId: true },
+  });
+  if (!existing) return addMember(groupId, userId, bless);
+  if (!(await prisma.user.findUnique({ where: { id: userId } }))) throw new NotFoundError('user not found');
+  await prisma.groupMember.update({
+    where: { userId_groupId: { userId, groupId } },
+    data: { isBless: bless },
+  });
 }
 
 export async function removeMember(groupId: number, userId: number): Promise<void> {
@@ -86,5 +113,69 @@ export async function setGroupMfaRequirement(
     where: { id: groupId },
     data: { requireMfa },
     select: { id: true, requireMfa: true },
+  });
+}
+
+/** Admin-only: restricts visibility of a group to members of another group. */
+export async function setGroupVisibility(
+  actorId: number,
+  groupId: number,
+  visibleToGroupId: number | null,
+) {
+  await requireAdmin(actorId);
+  if (!(await prisma.group.findUnique({ where: { id: groupId }, select: { id: true } }))) {
+    throw new NotFoundError('group not found');
+  }
+  if (visibleToGroupId !== null && !(await prisma.group.findUnique({
+    where: { id: visibleToGroupId },
+    select: { id: true },
+  }))) {
+    throw new NotFoundError('visibility group not found');
+  }
+  return prisma.group.update({
+    where: { id: groupId },
+    data: { visibleToGroupId },
+    select: { id: true, name: true, visibleToGroupId: true },
+  });
+}
+
+export interface UpdateGroupInput {
+  description?: string | null;
+  userRegexp?: string | null;
+  memberGroupIds?: number[];
+}
+
+/** Admin-only: edits description/userRegexp and replaces the inheritance set. */
+export async function updateGroup(actorId: number, groupId: number, input: UpdateGroupInput) {
+  await requireAdmin(actorId);
+  if (!(await prisma.group.findUnique({ where: { id: groupId }, select: { id: true } }))) {
+    throw new NotFoundError('group not found');
+  }
+  const { description, userRegexp, memberGroupIds } = input;
+  if (userRegexp) {
+    try {
+      new RegExp(userRegexp, 'i');
+    } catch {
+      throw new ValidationError('userRegexp is not a valid regular expression');
+    }
+  }
+  const memberIds = memberGroupIds ? [...new Set(memberGroupIds)] : undefined;
+  if (memberIds) {
+    if (memberIds.includes(groupId)) throw new ValidationError('a group cannot inherit from itself');
+    const found = await prisma.group.count({ where: { id: { in: memberIds } } });
+    if (found !== memberIds.length) throw new NotFoundError('member group not found');
+  }
+  return prisma.$transaction(async (tx) => {
+    if (memberIds) {
+      await tx.groupInheritance.deleteMany({ where: { groupId } });
+      await tx.groupInheritance.createMany({
+        data: memberIds.map((memberGroupId) => ({ groupId, memberGroupId })),
+      });
+    }
+    return tx.group.update({
+      where: { id: groupId },
+      data: { description, userRegexp },
+      select: { id: true, name: true, description: true, userRegexp: true },
+    });
   });
 }

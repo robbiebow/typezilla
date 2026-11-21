@@ -8,6 +8,8 @@ export interface ImportOptions {
   fromXml: boolean;
   dryRun: boolean;
   report?: string;
+  /** Path to Bugzilla's `data/params` (JSON); parameters import only when given. */
+  paramsFile?: string;
   sourceCharset: SourceCharset;
   insiderGroup: string;
   allowUnmappedBugGroups: boolean;
@@ -31,6 +33,7 @@ export function parseImportArgs(argv: string[]): ImportOptions {
       'from-xml': { type: 'boolean' },
       'dry-run': { type: 'boolean' },
       report: { type: 'string' },
+      'params-file': { type: 'string' },
       'source-charset': { type: 'string' },
       'insider-group': { type: 'string' },
       'allow-unmapped-bug-groups': { type: 'boolean' },
@@ -48,6 +51,7 @@ export function parseImportArgs(argv: string[]): ImportOptions {
     fromXml: values['from-xml'] ?? false,
     dryRun: values['dry-run'] ?? false,
     report: values.report,
+    paramsFile: values['params-file'],
     sourceCharset: charset as SourceCharset,
     insiderGroup: values['insider-group'] ?? 'insidergroup',
     allowUnmappedBugGroups: values['allow-unmapped-bug-groups'] ?? false,

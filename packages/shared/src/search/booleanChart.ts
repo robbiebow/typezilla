@@ -151,7 +151,11 @@ function compileCondition(
 function customEqualsLeaf(def: FieldDef, value: string): Record<string, unknown> {
   switch (def.type) {
     case 'TEXT':
+    case 'LARGE_TEXT':
+    case 'BUG_URLS':
       return { valueText: value };
+    case 'BUG_ID':
+      return { valueInt: Number(value) };
     case 'DATE':
       return { valueDate: new Date(value) };
     case 'BOOLEAN':
@@ -210,7 +214,11 @@ function customRangeLeaf(def: FieldDef, operator: Operator, value: string): Reco
           : { startsWith: v };
   switch (def.type) {
     case 'TEXT':
+    case 'LARGE_TEXT':
+    case 'BUG_URLS':
       return { valueText: wrapValue(value) };
+    case 'BUG_ID':
+      return { valueInt: wrapValue(Number(value)) };
     case 'DATE':
       return { valueDate: wrapValue(new Date(value)) };
     case 'BOOLEAN':

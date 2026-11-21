@@ -1,6 +1,8 @@
 import { booleanChartSchema, type BooleanChart } from '@typezilla/shared';
 import { prisma } from '../db';
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors';
+import { passesGroupParam } from './paramEffects';
+import { getUserGroupIds } from './permissionRepository';
 import { listBugs, type BugListQuery, type ListBugsOptions } from './bugRepository';
 
 export async function createSavedSearch(
@@ -14,6 +16,8 @@ export async function createSavedSearch(
   const parsedChart = booleanChartSchema.safeParse(chart);
   if (!parsedChart.success)
     throw new ValidationError(parsedChart.error.issues[0]?.message ?? 'invalid chart');
+  if (isShared && !(await passesGroupParam('querysharegroup', await getUserGroupIds(userId))))
+    throw new ForbiddenError('not allowed to share saved searches');
   return prisma.savedSearch.create({ data: { userId, name, chart, isShared } });
 }
 

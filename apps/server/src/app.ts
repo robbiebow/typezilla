@@ -9,8 +9,13 @@ import {
   validatorCompiler,
 } from 'fastify-type-provider-zod';
 import { getAuthProvider } from './auth';
+import { withVerifyClasses } from './auth/paramAuth';
+import { resolveClientIp } from './infra/clientIp';
+import { registerInfraEffects } from './infra/hooks';
+import { loadInfraParams } from './infra/params';
 import { registerErrorEnvelope } from './middleware/errorEnvelope';
 import { resolveUser } from './middleware/auth';
+import { registerSiteParams } from './middleware/siteParams';
 import { authRoutes } from './routes/auth';
 import { compatRoutes } from './routes/compat';
 import { groupRoutes } from './routes/groups';
@@ -20,6 +25,9 @@ import { xmlExportRoutes } from './routes/xmlExport';
 import { featureRoutes } from './routes/features';
 
 const AUTHED_RATE_LIMIT = 600;
+
+const firstHeader = (value: string | string[] | undefined): string | undefined =>
+  Array.isArray(value) ? value[0] : value;
 
 export function loggerConfig(
   env: { NODE_ENV?: string | undefined; LOG_LEVEL?: string | undefined } = process.env,
@@ -42,7 +50,7 @@ export function buildApp(options: { logStream?: { write(line: string): void } } 
         : false
       : { ...config, ...(options.logStream && { stream: options.logStream }) };
   const app = Fastify({ logger });
-  app.decorate('authProvider', authProvider);
+  app.decorate('authProvider', withVerifyClasses(authProvider));
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
@@ -52,8 +60,9 @@ export function buildApp(options: { logStream?: { write(line: string): void } } 
     max: (request) => (request.user ? AUTHED_RATE_LIMIT : anonymousMax),
     allowList: (request) => request.url === '/health',
     keyGenerator: async (request) => {
+      if (request.url === '/health') return `ip:${request.ip}`;
       request.user = (await resolveUser(request)) ?? undefined;
-      return request.user ? `user:${request.user.id}` : `ip:${request.ip}`;
+      return request.user ? `user:${request.user.id}` : `ip:${resolveClientIp(request.ip, firstHeader(request.headers['x-forwarded-for']), (await loadInfraParams(request)).inbound_proxies)}`;
     },
     errorResponseBuilder: (_request, context) =>
       Object.assign(new Error(`rate limit exceeded, retry in ${context.after}`), { statusCode: 429 }),
@@ -62,6 +71,7 @@ export function buildApp(options: { logStream?: { write(line: string): void } } 
   app.addHook('onRequest', async function (request, reply) {
     await app.rateLimit().call(this, request, reply);
   });
+  registerSiteParams(app);
   const anonymousMax = Number(process.env.RATE_LIMIT_MAX ?? 200);
 
   app.register(swagger, {
@@ -70,6 +80,8 @@ export function buildApp(options: { logStream?: { write(line: string): void } } 
   });
   app.register(swaggerUi, { routePrefix: '/documentation' });
 
+  // After the cookie plugin loads, so the onSend hook sees the Set-Cookie it writes.
+  app.after(() => registerInfraEffects(app));
   registerErrorEnvelope(app);
   app.get('/health', { schema: { hide: true } }, async () => ({ status: 'ok' }));
   app.register(authRoutes);

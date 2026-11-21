@@ -4,7 +4,8 @@ import { LdapAuthProvider } from './providers/ldap';
 import { localAuthProvider } from './providers/local';
 
 export interface AuthProvider {
-  register(input: unknown): Promise<{ userId: number; activationToken: string }>;
+  /** `passwordChecked`: the caller already enforced the configured password policy. */
+  register(input: unknown, options?: { passwordChecked?: boolean }): Promise<{ userId: number; activationToken: string }>;
   authenticate(input: unknown): Promise<{
     user: AuthUser;
     session: { id: string; expiresAt: Date };
@@ -30,6 +31,17 @@ function parseRoleMap(raw: string | undefined): Record<string, string> | undefin
   }
 }
 
+/** LDAP provider config from the `LDAP_*` environment variables (unvalidated). */
+export function ldapEnvConfig(): Record<string, unknown> {
+  return {
+    url: process.env.LDAP_URL,
+    bindDnTemplate: process.env.LDAP_BIND_DN_TEMPLATE,
+    emailAttribute: process.env.LDAP_EMAIL_ATTRIBUTE || undefined,
+    groupAttribute: process.env.LDAP_GROUP_ATTRIBUTE || undefined,
+    roleMap: parseRoleMap(process.env.LDAP_ROLE_MAP),
+  };
+}
+
 /**
  * Resolves the configured auth provider from AUTH_PROVIDER (default: local).
  * Unknown names fail config validation with a ValidationError.
@@ -41,13 +53,7 @@ export function getAuthProvider(): AuthProvider {
       return localAuthProvider;
     case 'ldap':
       // Invalid LDAP_* configuration fails here with a ValidationError at boot.
-      return new LdapAuthProvider({
-        url: process.env.LDAP_URL,
-        bindDnTemplate: process.env.LDAP_BIND_DN_TEMPLATE,
-        emailAttribute: process.env.LDAP_EMAIL_ATTRIBUTE || undefined,
-        groupAttribute: process.env.LDAP_GROUP_ATTRIBUTE || undefined,
-        roleMap: parseRoleMap(process.env.LDAP_ROLE_MAP),
-      });
+      return new LdapAuthProvider(ldapEnvConfig());
     default:
       throw new ValidationError(`unknown auth provider: ${name}`);
   }

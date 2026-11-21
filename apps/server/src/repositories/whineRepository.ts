@@ -102,3 +102,31 @@ async function isAdmin(userId: number): Promise<boolean> {
   const admin = await prisma.group.findUnique({ where: { name: 'admin' } });
   return admin !== null && (await getUserGroupIds(userId)).includes(admin.id);
 }
+
+/** editwhines: every user's schedules (callers enforce admin). */
+export async function listAllWhines() {
+  const schedules = await prisma.whineSchedule.findMany({
+    orderBy: { id: 'asc' },
+    include: { recipients: { orderBy: { email: 'asc' } } },
+  });
+  return schedules.map((s) => ({ ...s, recipients: s.recipients.map((r) => r.email) }));
+}
+
+/** editwhines: patches any owner's schedule (callers enforce admin). */
+export async function adminUpdateWhine(id: number, input: { isActive?: boolean; hourUtc?: number }) {
+  if (!(await prisma.whineSchedule.findUnique({ where: { id }, select: { id: true } })))
+    throw new NotFoundError('whine not found');
+  const schedule = await prisma.whineSchedule.update({
+    where: { id },
+    data: input,
+    include: { recipients: { orderBy: { email: 'asc' } } },
+  });
+  return { ...schedule, recipients: schedule.recipients.map((r) => r.email) };
+}
+
+/** editwhines: deletes any owner's schedule (callers enforce admin). */
+export async function adminDeleteWhine(id: number): Promise<void> {
+  if (!(await prisma.whineSchedule.findUnique({ where: { id }, select: { id: true } })))
+    throw new NotFoundError('whine not found');
+  await prisma.whineSchedule.delete({ where: { id } });
+}

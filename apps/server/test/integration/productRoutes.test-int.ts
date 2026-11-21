@@ -103,8 +103,9 @@ describe('product vote policy (hidden admin PUT /rest/product/:id)', () => {
   });
 
   // M5 follow-up (item 8): the PUT response is the serialized product schema —
-  // exactly the five product fields with the UPDATED values, never a raw
-  // Prisma object that could leak future columns.
+  // exactly the product fields with the UPDATED values, never a raw
+  // Prisma object that could leak future columns. M2 adds allowsUnconfirmed
+  // and defaultMilestone to the serialized product schema.
   it('returns exactly the product schema fields for an admin update', async () => {
     const t = await createTaxonomy();
     const res = await app.inject({
@@ -118,6 +119,8 @@ describe('product vote policy (hidden admin PUT /rest/product/:id)', () => {
       id: t.product.id,
       name: t.product.name,
       classificationId: t.product.classificationId,
+      allowsUnconfirmed: true,
+      defaultMilestone: null,
       votesPerUser: 5,
       votesToConfirm: 3,
     });

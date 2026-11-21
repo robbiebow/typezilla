@@ -53,7 +53,7 @@ assessed a row below (CGI-007, CGI-035, CGI-048, CGI-049).
 | CGI-037 | Standard report links (weekly summary, most frequently reported) | /tmp/bugzilla-5.2/reports.cgi | — | pending matrix assessment | 68, 79 |
 | CGI-038 | Flag request queue | /tmp/bugzilla-5.2/request.cgi | queue | pending matrix assessment | 69, 75 |
 | CGI-039 | REST API endpoint | /tmp/bugzilla-5.2/rest.cgi | — (resource dispatch in Bugzilla/WebService/Server/REST) | pending matrix assessment | 95, 96, 102, 103 |
-| CGI-040 | Sanity check | /tmp/bugzilla-5.2/sanitycheck.cgi | — | pending matrix assessment | 39, 40 |
+| CGI-040 | Sanity check | /tmp/bugzilla-5.2/sanitycheck.cgi | — | partial (M2) — red integration specs from task 39 (`S/test/integration/sanityCheck.test-int.ts`): checks/reporting (referential integrity, invalid values), idempotent admin repair actions and scheduled result mail (`sanitycheck.pl` parity); implementation pending task 40 | 39, 40 |
 | CGI-041 | Search plugin (OpenSearch) | /tmp/bugzilla-5.2/search_plugin.cgi | — | pending matrix assessment | 64, 76 |
 | CGI-042 | Bug activity log display | /tmp/bugzilla-5.2/show_activity.cgi | — | pending matrix assessment | 95, 102 |
 | CGI-043 | Bug display | /tmp/bugzilla-5.2/show_bug.cgi | — | pending matrix assessment | 16, 60 |

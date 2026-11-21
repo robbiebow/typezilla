@@ -297,6 +297,7 @@
       "text": "description of bug 4"
     }
   ],
+  "BugCommentTag": [],
   "BugCustomValue": [
     {
       "bugId": 1,
@@ -305,6 +306,7 @@
       "optionId": null,
       "value": null,
       "valueDate": null,
+      "valueInt": null,
       "valueText": "note for bug one"
     },
     {
@@ -314,6 +316,7 @@
       "optionId": 3,
       "value": null,
       "valueDate": null,
+      "valueInt": null,
       "valueText": null
     },
     {
@@ -323,6 +326,7 @@
       "optionId": 4,
       "value": null,
       "valueDate": null,
+      "valueInt": null,
       "valueText": null
     },
     {
@@ -332,6 +336,7 @@
       "optionId": 5,
       "value": null,
       "valueDate": null,
+      "valueInt": null,
       "valueText": null
     },
     {
@@ -341,6 +346,7 @@
       "optionId": null,
       "value": null,
       "valueDate": null,
+      "valueInt": null,
       "valueText": "bar"
     },
     {
@@ -350,6 +356,7 @@
       "optionId": null,
       "value": "1",
       "valueDate": null,
+      "valueInt": null,
       "valueText": null
     },
     {
@@ -359,6 +366,7 @@
       "optionId": null,
       "value": null,
       "valueDate": null,
+      "valueInt": null,
       "valueText": "text three"
     },
     {
@@ -368,6 +376,7 @@
       "optionId": 1,
       "value": null,
       "valueDate": null,
+      "valueInt": null,
       "valueText": null
     },
     {
@@ -377,6 +386,7 @@
       "optionId": null,
       "value": null,
       "valueDate": "2020-06-20T00:00:00.000Z",
+      "valueInt": null,
       "valueText": null
     },
     {
@@ -386,6 +396,7 @@
       "optionId": null,
       "value": "0",
       "valueDate": null,
+      "valueInt": null,
       "valueText": null
     }
   ],
@@ -413,25 +424,34 @@
       "keywordId": 2
     }
   ],
+  "BugSeeAlso": [],
   "BugVote": [],
   "Classification": [
     {
+      "description": null,
       "id": 1,
-      "name": "Unclassified"
+      "name": "Unclassified",
+      "sortKey": 0
     }
   ],
   "Component": [
     {
       "defaultAssignee": "alice@example.com",
+      "defaultQaContact": null,
       "id": 1,
+      "isActive": 1,
       "name": "Core",
-      "productId": 1
+      "productId": 1,
+      "sortKey": 0
     },
     {
       "defaultAssignee": "bob@example.com",
+      "defaultQaContact": null,
       "id": 2,
+      "isActive": 1,
       "name": "Frame",
-      "productId": 2
+      "productId": 2,
+      "sortKey": 0
     }
   ],
   "ComponentCc": [
@@ -444,63 +464,93 @@
   "CustomField": [
     {
       "description": "Free text note",
+      "enterBug": 0,
       "id": 1,
       "isActive": 1,
+      "isBuglist": 0,
+      "isMailhead": 0,
       "isRequired": 0,
       "label": "Free text note",
       "name": "cf_text",
       "sortkey": 1,
-      "type": "TEXT"
+      "type": "TEXT",
+      "valueFieldId": null,
+      "visibilityFieldId": null
     },
     {
       "description": "Teams involved",
+      "enterBug": 0,
       "id": 3,
       "isActive": 1,
+      "isBuglist": 0,
+      "isMailhead": 0,
       "isRequired": 0,
       "label": "Teams involved",
       "name": "cf_multi",
       "sortkey": 3,
-      "type": "MULTI_SELECT"
+      "type": "MULTI_SELECT",
+      "valueFieldId": null,
+      "visibilityFieldId": null
     },
     {
       "description": null,
+      "enterBug": 0,
       "id": 2,
       "isActive": 1,
+      "isBuglist": 0,
+      "isMailhead": 0,
       "isRequired": 0,
       "label": "cf_team",
       "name": "cf_team",
       "sortkey": 2,
-      "type": "SELECT"
+      "type": "SELECT",
+      "valueFieldId": null,
+      "visibilityFieldId": null
     },
     {
       "description": null,
+      "enterBug": 0,
       "id": 4,
       "isActive": 1,
+      "isBuglist": 0,
+      "isMailhead": 0,
       "isRequired": 0,
       "label": "cf_date",
       "name": "cf_date",
       "sortkey": 4,
-      "type": "DATE"
+      "type": "DATE",
+      "valueFieldId": null,
+      "visibilityFieldId": null
     },
     {
       "description": null,
+      "enterBug": 1,
       "id": 5,
       "isActive": 1,
+      "isBuglist": 0,
+      "isMailhead": 0,
       "isRequired": 0,
       "label": "cf_bool",
       "name": "cf_bool",
       "sortkey": 0,
-      "type": "BOOLEAN"
+      "type": "BOOLEAN",
+      "valueFieldId": null,
+      "visibilityFieldId": null
     },
     {
       "description": null,
+      "enterBug": 1,
       "id": 6,
       "isActive": 1,
+      "isBuglist": 0,
+      "isMailhead": 0,
       "isRequired": 0,
       "label": "cf_foo",
       "name": "cf_foo",
       "sortkey": 0,
-      "type": "TEXT"
+      "type": "TEXT",
+      "valueFieldId": null,
+      "visibilityFieldId": null
     }
   ],
   "CustomFieldOption": [
@@ -541,8 +591,10 @@
     }
   ],
   "CustomFieldProduct": [],
+  "CustomFieldVisibilityValue": [],
   "EmailChangeToken": [],
   "EmailPreference": [],
+  "FieldValue": [],
   "Flag": [
     {
       "attachmentId": 2,
@@ -567,78 +619,117 @@
       "updatedAt": "2020-06-15T12:40:00.000Z"
     }
   ],
+  "FlagExclusion": [],
+  "FlagInclusion": [],
   "FlagType": [
     {
+      "ccList": "",
       "description": "Patch review",
+      "grantGroupId": null,
       "id": 1,
       "isActive": 1,
       "isMultiplicable": 1,
       "isRequestable": 1,
+      "isRequesteeEnabled": 1,
       "name": "review",
+      "requestGroupId": null,
+      "sortkey": 0,
       "targetAttachments": 1,
       "targetBugs": 0
     },
     {
+      "ccList": "",
       "description": "Release blocker",
+      "grantGroupId": null,
       "id": 2,
       "isActive": 1,
       "isMultiplicable": 0,
       "isRequestable": 0,
+      "isRequesteeEnabled": 1,
       "name": "blocking",
+      "requestGroupId": null,
+      "sortkey": 0,
       "targetAttachments": 0,
       "targetBugs": 1
     }
   ],
   "Group": [
     {
+      "description": null,
       "id": 1,
       "name": "admin",
-      "requireMfa": 0
+      "requireMfa": 0,
+      "userRegexp": null,
+      "visibleToGroupId": null
     },
     {
+      "description": null,
       "id": 2,
       "name": "editbugs",
-      "requireMfa": 0
+      "requireMfa": 0,
+      "userRegexp": null,
+      "visibleToGroupId": null
     },
     {
+      "description": null,
       "id": 3,
       "name": "insider",
-      "requireMfa": 0
+      "requireMfa": 0,
+      "userRegexp": null,
+      "visibleToGroupId": null
     },
     {
+      "description": null,
       "id": 4,
       "name": "groupA",
-      "requireMfa": 0
+      "requireMfa": 0,
+      "userRegexp": null,
+      "visibleToGroupId": null
     },
     {
+      "description": null,
       "id": 5,
       "name": "groupB",
-      "requireMfa": 0
+      "requireMfa": 0,
+      "userRegexp": null,
+      "visibleToGroupId": null
+    }
+  ],
+  "GroupInheritance": [
+    {
+      "groupId": 5,
+      "memberGroupId": 4
     }
   ],
   "GroupMember": [
     {
       "groupId": 1,
+      "isBless": 0,
       "userId": 1
     },
     {
       "groupId": 2,
+      "isBless": 0,
       "userId": 2
     },
     {
       "groupId": 2,
+      "isBless": 0,
       "userId": 4
     },
     {
       "groupId": 3,
+      "isBless": 0,
       "userId": 2
     },
     {
       "groupId": 4,
+      "isBless": 0,
       "userId": 4
     },
     {
       "groupId": 5,
+      "isBless": 0,
       "userId": 4
     }
   ],
@@ -747,6 +838,26 @@
       "entity": "customfield",
       "sourceId": 9,
       "targetId": 4
+    },
+    {
+      "entity": "customfieldoption:7",
+      "sourceId": 1,
+      "targetId": 1
+    },
+    {
+      "entity": "customfieldoption:7",
+      "sourceId": 2,
+      "targetId": 2
+    },
+    {
+      "entity": "customfieldoption:8",
+      "sourceId": 1,
+      "targetId": 4
+    },
+    {
+      "entity": "customfieldoption:8",
+      "sourceId": 2,
+      "targetId": 5
     },
     {
       "entity": "flag",
@@ -889,32 +1000,42 @@
   "Milestone": [
     {
       "id": 1,
+      "isActive": 1,
       "name": "---",
-      "productId": 1
+      "productId": 1,
+      "sortKey": 0
     },
     {
       "id": 2,
+      "isActive": 1,
       "name": "M1",
-      "productId": 2
+      "productId": 2,
+      "sortKey": 0
     },
     {
       "id": 3,
+      "isActive": 1,
       "name": "---",
-      "productId": 2
+      "productId": 2,
+      "sortKey": 0
     }
   ],
   "PasswordResetToken": [],
   "PreviousUserEmail": [],
   "Product": [
     {
+      "allowsUnconfirmed": 1,
       "classificationId": 1,
+      "defaultMilestone": null,
       "id": 1,
       "name": "Widgets",
       "votesPerUser": 0,
       "votesToConfirm": 0
     },
     {
+      "allowsUnconfirmed": 1,
       "classificationId": 1,
+      "defaultMilestone": null,
       "id": 2,
       "name": "Gadgets",
       "votesPerUser": 0,
@@ -941,6 +1062,7 @@
       "productId": 2
     }
   ],
+  "Quip": [],
   "SavedSearch": [
     {
       "chart": [
@@ -981,6 +1103,7 @@
     }
   ],
   "Session": [],
+  "SettingDefinition": [],
   "SystemParameter": [],
   "User": [
     {
@@ -989,6 +1112,8 @@
       "email": "carol@example.com",
       "id": 3,
       "isActive": 0,
+      "lastSeenAt": null,
+      "lastVisitAt": null,
       "locale": "en",
       "lockedUntil": null,
       "loginFailureCount": 0,
@@ -1007,6 +1132,8 @@
       "email": "alice@example.com",
       "id": 1,
       "isActive": 1,
+      "lastSeenAt": null,
+      "lastVisitAt": null,
       "locale": "en",
       "lockedUntil": null,
       "loginFailureCount": 0,
@@ -1025,6 +1152,8 @@
       "email": "bob@example.com",
       "id": 2,
       "isActive": 1,
+      "lastSeenAt": null,
+      "lastVisitAt": null,
       "locale": "en",
       "lockedUntil": null,
       "loginFailureCount": 0,
@@ -1043,6 +1172,8 @@
       "email": "dave@example.com",
       "id": 4,
       "isActive": 1,
+      "lastSeenAt": null,
+      "lastVisitAt": null,
       "locale": "en",
       "lockedUntil": null,
       "loginFailureCount": 0,
@@ -1056,20 +1187,26 @@
       "role": "USER"
     }
   ],
+  "UserSettingPreference": [],
   "Version": [
     {
       "id": 1,
+      "isActive": 1,
       "name": "1.0",
-      "productId": 1
+      "productId": 1,
+      "sortKey": 0
     },
     {
       "id": 2,
+      "isActive": 1,
       "name": "2.0",
-      "productId": 2
+      "productId": 2,
+      "sortKey": 0
     }
   ],
   "WatchUser": [],
   "WhineRecipient": [],
   "WhineSchedule": [],
-  "WhineSchedulerState": []
+  "WhineSchedulerState": [],
+  "WorkflowTransition": []
 }

@@ -1,4 +1,7 @@
 import type { FastifyInstance } from 'fastify';
+import { getUserGroupIds } from '../repositories/permissionRepository';
+import { inGroupParam } from '../repositories/paramEffects';
+import { getSystemParameter } from '../repositories/systemParameterRepository';
 import {
   ConflictError,
   ForbiddenError,
@@ -29,7 +32,7 @@ export function toStatus(error: HttpError): number {
 
 /** Sends every error and unknown route as `{error, code, message}`; 5xx messages are masked. */
 export function registerErrorEnvelope(app: FastifyInstance): void {
-  app.setErrorHandler((error: HttpError, request, reply) => {
+  app.setErrorHandler(async (error: HttpError, request, reply) => {
     const status = toStatus(error);
     if (status === 500) {
       request.log.error({
@@ -47,8 +50,21 @@ export function registerErrorEnvelope(app: FastifyInstance): void {
     }
     const body = errorEnvelope(status, status === 500 ? 'internal server error' : error.message);
     // MFA-required logins extend the envelope with the challenge/enrollment fields.
+    if (request.user && (await showsDebug(request.user.id))) {
+      Object.assign(body, { debug: { name: error.name, stack: error.stack } });
+    }
     if (error instanceof MfaRequiredError) Object.assign(body, { mfaRequired: true, ...error.extras });
     return reply.code(status).send(body);
   });
   app.setNotFoundHandler((_request, reply) => reply.code(404).send(errorEnvelope(404, 'route not found')));
+}
+
+/** Members of the `debug_group` receive diagnostic detail on error responses. */
+async function showsDebug(userId: number): Promise<boolean> {
+  try {
+    if ((await getSystemParameter('debug_group')) === null) return false;
+    return await inGroupParam('debug_group', await getUserGroupIds(userId));
+  } catch {
+    return false;
+  }
 }

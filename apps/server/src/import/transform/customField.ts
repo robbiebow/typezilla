@@ -11,7 +11,7 @@ export type MappedFieldType = Exclude<CustomFieldType, 'BOOLEAN'>;
 
 /**
  * Bugzilla field type constants: FIELD_TYPE_FREETEXT(1), TEXTAREA(4), BUG_ID(6) -> TEXT;
- * SINGLE_SELECT(2) -> SELECT; MULTI_SELECT(3) -> MULTI_SELECT; DATETIME(5), DATE(10) -> DATE.
+ * SINGLE_SELECT(2) -> SELECT; MULTI_SELECT(3) -> MULTI_SELECT; DATETIME(5), DATE(9, 5.2), DATE(10) -> DATE.
  * Anything else (0, BUG_URLS(7), KEYWORDS(8), NUMERIC(11), EXTENSION, ...) -> TEXT with
  * CF_TYPE_DOWNGRADED.
  */
@@ -22,6 +22,7 @@ const TYPE_MAP: Record<number, MappedFieldType> = {
   2: 'SELECT',
   3: 'MULTI_SELECT',
   5: 'DATE',
+  9: 'DATE',
   10: 'DATE',
 };
 
@@ -57,6 +58,8 @@ export interface MergedOption {
   value: string;
   /** The value-table sortkey; added options continue after the highest one. */
   sortkey: number;
+  /** Source value-table id; undefined when inferred from bug values (no mapping needed). */
+  sourceId?: number;
 }
 
 /**
@@ -70,7 +73,7 @@ export function mergeOptions(
   ctx: Ctx,
   warn?: Warn,
 ): MergedOption[] {
-  const options: MergedOption[] = valueTable.map((r) => ({ value: r.value, sortkey: r.sortkey }));
+  const options: MergedOption[] = valueTable.map((r) => ({ value: r.value, sortkey: r.sortkey, sourceId: r.id }));
   const seen = new Set(valueTable.map((r) => r.value));
   let next = valueTable.reduce((max, r) => Math.max(max, r.sortkey), -1) + 1;
   for (const raw of bugValues) {

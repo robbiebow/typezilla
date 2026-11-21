@@ -34,6 +34,18 @@ export function CustomFieldInputs({
                 defaultValue={current == null ? '' : String(current)}
               />
             )}
+            {f.type === 'LARGE_TEXT' && (
+              <textarea name={f.name} defaultValue={current == null ? '' : String(current)} />
+            )}
+            {f.type === 'BUG_ID' && (
+              <input type="number" name={f.name} defaultValue={current == null ? '' : String(current)} />
+            )}
+            {f.type === 'BUG_URLS' && (
+              <textarea
+                name={f.name}
+                defaultValue={Array.isArray(current) ? current.join('\n') : ''}
+              />
+            )}
             {f.type === 'SELECT' && (
               <select name={f.name} defaultValue={current == null ? '' : String(current)}>
                 <option value="">{t('customFields.none', undefined, locale)}</option>

@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/app';
 
-// No DB in unit tests: any repository call would fail, so 400s must come from validation.
-vi.mock('../../src/db', () => ({ prisma: {} }));
+// No DB in unit tests except the site-parameter hook: it reads the parameter
+// table on every request, so it gets an empty one and falls back to registry defaults.
+vi.mock('../../src/db', () => ({
+  prisma: { systemParameter: { findMany: vi.fn(async () => []) } },
+}));
 
 async function register(payload: unknown) {
   const app = buildApp();

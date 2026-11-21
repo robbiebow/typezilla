@@ -14,13 +14,23 @@ import { buildApp } from '../../src/app';
 
 const db = vi.hoisted(() => ({
   prisma: {
-    user: { findUnique: vi.fn(), create: vi.fn() },
+    user: {
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn(async () => ({})),
+      updateMany: vi.fn(async () => ({ count: 0 })),
+    },
     session: { findUnique: vi.fn(), create: vi.fn() },
     apiKey: { findUnique: vi.fn() },
     // Group MFA policy is checked on every successful password login.
-    group: { findFirst: vi.fn(async () => null) },
+    group: { findFirst: vi.fn(async () => null), findMany: vi.fn(async () => []) },
+    groupInheritance: { findMany: vi.fn(async () => []) },
+    groupMember: { findMany: vi.fn(async () => []) },
     // Retired-email reservations are checked on self-registration.
     previousUserEmail: { findUnique: vi.fn(async () => null) },
+    // Site-parameter hook (findMany) and account-policy params (findMany)
+    // fall back to registry defaults.
+    systemParameter: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => null) },
   },
 }));
 

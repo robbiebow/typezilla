@@ -91,11 +91,11 @@ INSERT INTO dependencies (blocked, dependson) VALUES (2, 1), (2, 99);
 INSERT INTO duplicates (dupe_of, dupe) VALUES (3, 4), (98, 2);
 INSERT INTO keywords (bug_id, keywordid) VALUES (1, 2), (3, 1), (3, 2);
 
--- fielddefs: activity field names plus the custom-field definitions (custom=1), the real Bugzilla 5
--- shape (id, name, type, description, sortkey, mandatory, obsolete, custom). Types: 1=FREETEXT,
+-- fielddefs: activity field names plus the custom-field definitions (custom=1), the real Bugzilla
+-- 5.2 shape (is_mandatory, not the 5.0-era `mandatory`). Types: 1=FREETEXT,
 -- 2=SINGLE_SELECT, 3=MULTI_SELECT, 10=DATE. cf_foo has an activity-only row (custom=0), so no
 -- definition metadata exists for it and its type is inferred from the values.
-INSERT INTO fielddefs (id, name, type, description, sortkey, mandatory, obsolete, custom) VALUES
+INSERT INTO fielddefs (id, name, type, description, sortkey, is_mandatory, obsolete, custom) VALUES
   (1, 'bug_status', 0, NULL, 0, 0, 0, 0),
   (2, 'assigned_to', 0, NULL, 0, 0, 0, 0),
   (3, 'cc', 0, NULL, 0, 0, 0, 0),

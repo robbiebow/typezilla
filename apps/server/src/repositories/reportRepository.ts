@@ -7,9 +7,11 @@
 import { groupRows, validateGroupBy, type BooleanChart } from '@typezilla/shared';
 import type { Prisma } from '../generated/prisma/client';
 import { prisma } from '../db';
-import { ValidationError } from '../errors';
+import { ForbiddenError, ValidationError } from '../errors';
 import { compileBugWhere } from './bugRepository';
 import { loadDefinitions, type CustomFieldView } from './customFieldRepository';
+import { passesGroupParam } from './paramEffects';
+import { getUserGroupIds } from './permissionRepository';
 import { getSavedSearch } from './savedSearchRepository';
 
 /** Row cap for report grouping (same rationale as CSV_ROW_CAP: counts run in JS). */
@@ -58,6 +60,8 @@ function customGroupValue(def: CustomFieldView, rows: CustomValueRow[]): string 
 }
 
 export async function runReport(userId: number, input: ReportInput): Promise<Report> {
+  if (!(await passesGroupParam('chartgroup', await getUserGroupIds(userId))))
+    throw new ForbiddenError('not allowed to run reports');
   const sources = [
     input.chart !== undefined,
     input.savedSearchId !== undefined,

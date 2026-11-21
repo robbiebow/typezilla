@@ -35,7 +35,12 @@ export const SOURCE_COLUMNS: Record<string, readonly string[]> = {
   bugs_activity: ['id', 'bug_id', 'attach_id', 'who', 'bug_when', 'fieldid', 'added', 'removed'],
   // Real Bugzilla 5: fielddefs holds the custom-field definitions (custom=1) and the activity field
   // names (docs/plans/pv1-013-m3-brief.md "Importer extension", M3 review fix).
-  fielddefs: ['id', 'name', 'type', 'description', 'sortkey', 'mandatory', 'obsolete', 'custom'],
+  // Every real 5.2 column (test/fidelity/bz52-full.sql); older sources lack some (see below).
+  fielddefs: [
+    'id', 'name', 'type', 'custom', 'description', 'long_desc', 'mailhead', 'sortkey', 'obsolete',
+    'enter_bug', 'buglist', 'visibility_field_id', 'value_field_id', 'reverse_desc',
+    'is_mandatory', 'is_numeric',
+  ],
   namedqueries: ['id', 'userid', 'name', 'query'],
   bug_group_map: ['bug_id', 'group_id'],
   // Bugzilla 5.2 shape: the bugs.alias column moved into the bugs_aliases table
@@ -43,6 +48,17 @@ export const SOURCE_COLUMNS: Record<string, readonly string[]> = {
   bugs_aliases: ['alias', 'bug_id'],
   // Fork-only fallback definition table (some forks); used only when fielddefs has no `custom` column.
   customfields: ['id', 'name', 'type', 'description', 'sortkey', 'mandatory'],
+  // Bugzilla 5.2 additions (M2): per-field value tables, the status workflow and flag scoping.
+  // All are optional tables: older sources lack them and import as empty.
+  bug_status: ['id', 'value', 'sortkey', 'isactive'],
+  resolution: ['id', 'value', 'sortkey', 'isactive'],
+  bug_severity: ['id', 'value', 'sortkey', 'isactive'],
+  priority: ['id', 'value', 'sortkey', 'isactive'],
+  rep_platform: ['id', 'value', 'sortkey', 'isactive'],
+  op_sys: ['id', 'value', 'sortkey', 'isactive'],
+  status_workflow: ['old_status', 'new_status', 'require_comment'],
+  flaginclusions: ['type_id', 'product_id', 'component_id'],
+  flagexclusions: ['type_id', 'product_id', 'component_id'],
 };
 
 /** Optional source columns: selected only when present, never required by preflight. */
@@ -52,19 +68,40 @@ export const OPTIONAL_SOURCE_COLUMNS: Record<string, readonly string[]> = {
   // Bugzilla longdescs.extra_data: numeric attachment ids on comment types 5/6;
   // absent on older sources.
   longdescs: ['extra_data'],
+  // Bugzilla 5.2 classifications carry a description and sortkey; older sources do not.
+  classifications: ['description', 'sortkey'],
+  // 5.2 value tables: visibility_value_id everywhere, is_open on bug_status only.
+  bug_status: ['visibility_value_id', 'is_open'],
+  resolution: ['visibility_value_id'],
+  bug_severity: ['visibility_value_id'],
+  priority: ['visibility_value_id'],
+  rep_platform: ['visibility_value_id'],
+  op_sys: ['visibility_value_id'],
 };
 
+/**
+ * Bugzilla 5.2 `fielddefs` columns that older sources lack: never required by preflight and
+ * selected only when present.
+ */
+export const OPTIONAL_FIELDDEFS_COLUMNS: ReadonlySet<string> = new Set([
+  'long_desc', 'mailhead', 'enter_bug', 'buglist', 'visibility_field_id', 'value_field_id',
+  'reverse_desc', 'is_numeric',
+]);
+
 /** Source tables that may be absent: `customfields` (fork fallback) and `bugs_aliases` (Bugzilla 5.2). */
-export const OPTIONAL_SOURCE_TABLES = new Set(['customfields', 'bugs_aliases']);
+export const OPTIONAL_SOURCE_TABLES = new Set([
+  'customfields', 'bugs_aliases', 'bug_status', 'resolution', 'bug_severity', 'priority', 'rep_platform',
+  'op_sys', 'status_workflow', 'flaginclusions', 'flagexclusions',
+]);
 
 /**
  * Alternate forms accepted when a SOURCE_COLUMNS entry is missing: the preflight passes when
  * every listed `table.column` is present. Bugzilla 5.2 moved `bugs.alias` into `bugs_aliases`
- * and renamed `fielddefs.mandatory` to `fielddefs.is_mandatory`.
+ * and renamed `fielddefs.mandatory` to `fielddefs.is_mandatory` (5.0-era sources keep `mandatory`).
  */
 export const COLUMN_ALTERNATES: Record<string, readonly string[]> = {
   'bugs.alias': ['bugs_aliases.alias', 'bugs_aliases.bug_id'],
-  'fielddefs.mandatory': ['fielddefs.is_mandatory'],
+  'fielddefs.is_mandatory': ['fielddefs.mandatory'],
 };
 
 /**
@@ -73,7 +110,7 @@ export const COLUMN_ALTERNATES: Record<string, readonly string[]> = {
  */
 export const SELECT_ALTERNATES: Record<string, Record<string, string | null>> = {
   bugs: { alias: null },
-  fielddefs: { mandatory: 'is_mandatory' },
+  fielddefs: { is_mandatory: 'mandatory' },
 };
 
 /** Matches a Bugzilla `cf_*` custom-field column (and value-table) name. */
@@ -112,4 +149,14 @@ export const SOURCE_KEYS: Record<string, readonly string[]> = {
   bug_group_map: ['bug_id', 'group_id'],
   bugs_aliases: ['bug_id', 'alias'],
   customfields: ['id'],
+  bug_status: ['id'],
+  resolution: ['id'],
+  bug_severity: ['id'],
+  priority: ['id'],
+  rep_platform: ['id'],
+  op_sys: ['id'],
+  // old_status is NULL for the initial transition, so it cannot lead the keyset.
+  status_workflow: ['new_status', 'old_status'],
+  flaginclusions: ['type_id', 'product_id', 'component_id'],
+  flagexclusions: ['type_id', 'product_id', 'component_id'],
 };

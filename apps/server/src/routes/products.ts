@@ -1,13 +1,28 @@
-import { createProductSchema, productGroupControlSchema, votePolicySchema } from '@typezilla/shared';
+import { createProductSchema, productGroupControlSchema } from '@typezilla/shared';
+import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import { prisma } from '../db';
-import { ConflictError, NotFoundError } from '../errors';
+import { ConflictError, NotFoundError, ValidationError } from '../errors';
+import { serializeComponent } from '../repositories/componentRepository';
 import { requireAuth } from '../middleware/auth';
 import { productSchema } from './schemas';
 import { getVisibleProductIds } from '../repositories/permissionRepository';
 import { prismaCode } from '../repositories/prismaErrors';
 import { HIDDEN, requireAdmin } from './adminGuard';
+import { paramFlag } from '../repositories/paramEffects';
 import { parseId } from './auth';
+
+const votes = z.number().int().min(0).max(2147483647).optional();
+const productSettingsSchema = z
+  .object({
+    votesPerUser: votes,
+    votesToConfirm: votes,
+    allowsUnconfirmed: z.boolean().optional(),
+    defaultMilestone: z.string().nullable().optional(),
+    classificationId: z.number().int().optional(),
+  })
+  .strict()
+  .refine((d) => Object.keys(d).length > 0, 'at least one setting is required');
 
 export async function productRoutes(app: FastifyInstance) {
   app.addHook('preHandler', requireAuth);
@@ -16,10 +31,18 @@ export async function productRoutes(app: FastifyInstance) {
     const ids = await getVisibleProductIds(request.user!.id);
     const data = await prisma.product.findMany({
       where: { id: { in: ids } },
-      include: { components: { orderBy: { id: 'asc' } }, versions: { orderBy: { id: 'asc' } }, milestones: { orderBy: { id: 'asc' } } },
+      include: { components: { orderBy: { id: 'asc' }, include: { ccs: { orderBy: { email: 'asc' } } } }, versions: { orderBy: { id: 'asc' } }, milestones: { orderBy: { id: 'asc' } } },
       orderBy: { id: 'asc' },
     });
-    return { data, total: data.length };
+    const withClassification = await paramFlag('useclassification');
+    return {
+      data: data.map(({ classificationId, ...p }) => ({
+        ...p,
+        ...(withClassification && { classificationId }),
+        components: p.components.map(serializeComponent),
+      })),
+      total: data.length,
+    };
   });
 
   app.post('/rest/product', HIDDEN, async (request, reply) => {
@@ -30,17 +53,21 @@ export async function productRoutes(app: FastifyInstance) {
       update: {},
       create: { name: 'Unclassified' },
     });
+    const makeGroup = await paramFlag('makeproductgroups');
     try {
-      return reply.code(201).send(
-        await prisma.product.create({
+      const product = await prisma.$transaction(async (tx) => {
+        const created = await tx.product.create({
           data: {
             name,
             classificationId: classification.id,
             votesPerUser: votesPerUser ?? 0,
             votesToConfirm: votesToConfirm ?? 0,
           },
-        }),
-      );
+        });
+        if (makeGroup) await tx.group.upsert({ where: { name }, update: {}, create: { name } });
+        return created;
+      });
+      return reply.code(201).send(product);
     } catch (err) {
       if (prismaCode(err) === 'P2002') throw new ConflictError('product name already exists');
       throw err;
@@ -53,8 +80,14 @@ export async function productRoutes(app: FastifyInstance) {
     async (request) => {
       await requireAdmin(request.user!.id);
       const productId = parseId(request.params.id);
-      const data = votePolicySchema.parse(request.body);
+      const data = productSettingsSchema.parse(request.body);
       if (!(await prisma.product.findUnique({ where: { id: productId } }))) throw new NotFoundError('product not found');
+      if (data.classificationId !== undefined && !(await prisma.classification.findUnique({ where: { id: data.classificationId } }))) {
+        throw new ValidationError('classification not found');
+      }
+      if (data.defaultMilestone && !(await prisma.milestone.findUnique({ where: { productId_name: { productId, name: data.defaultMilestone } } }))) {
+        throw new ValidationError('default milestone does not belong to the product');
+      }
       return prisma.product.update({ where: { id: productId }, data });
     },
   );

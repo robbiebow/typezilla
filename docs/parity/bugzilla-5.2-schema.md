@@ -30,19 +30,19 @@ Mechanical reference inventory of every table defined by `Bugzilla::DB::Schema`.
 | 17 | keywords | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 600 | pending matrix assessment | M3 / task 53 (M3 schema) |
 | 18 | flags | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 624 | pending matrix assessment | M3 / task 53 (comment flags) |
 | 19 | flagtypes | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 662 | pending matrix assessment | M2 / task 42 (flag inclusions import) |
-| 20 | flaginclusions | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 688 | pending matrix assessment | M2 / task 42 (flag inclusions) |
-| 21 | flagexclusions | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 710 | pending matrix assessment | M2 / task 42 (flag inclusions) |
-| 22 | fielddefs | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 735 | pending matrix assessment | M2 / task 34 (editvalues, custom fields) |
+| 20 | flaginclusions | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 688 | importer specs written (task 41, RED: `m2TaxonomyGroupsFlags.test.ts` `mapFlagTarget`/`writeFlagTargets`); admin/API pending | M2 / task 42 (flag inclusions) |
+| 21 | flagexclusions | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 710 | importer specs written (task 41, RED: `m2TaxonomyGroupsFlags.test.ts` `mapFlagTarget`/`writeFlagTargets`); admin/API pending | M2 / task 42 (flag inclusions) |
+| 22 | fielddefs | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 735 | enter_bug/mailhead/buglist/is_mandatory/is_numeric and FIELD_TYPE_DATE 9 imported; `visibility_field_id`/`value_field_id` both resolve to `fielddefs(id)` per 5.2 (migration 37, `CustomFieldVisibilityValue` for the visibility values); editvalues pending | M2 / task 34 (editvalues, custom fields) |
 | 23 | field_visibility | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 767 | pending matrix assessment | M2 / task 30 (M2 schema/migration) |
 | 24 | versions | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 784 | pending matrix assessment | M2 / task 35 (admin CRUD: versions) |
 | 25 | milestones | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 800 | pending matrix assessment | M2 / task 35 (admin CRUD: milestones) |
-| 26 | bug_status | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 821 | pending matrix assessment | M2 / task 34 (editvalues/workflow) |
-| 27 | resolution | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 834 | pending matrix assessment | M2 / task 34 (editvalues) |
-| 28 | bug_severity | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 843 | pending matrix assessment | M2 / task 34 (editvalues) |
-| 29 | priority | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 852 | pending matrix assessment | M2 / task 34 (editvalues) |
-| 30 | rep_platform | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 861 | pending matrix assessment | M2 / task 34 (editvalues) |
-| 31 | op_sys | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 870 | pending matrix assessment | M2 / task 34 (editvalues) |
-| 32 | status_workflow | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 879 | pending matrix assessment | M2 / task 34 (editworkflow) |
+| 26 | bug_status | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 821 | importer specs written (task 41, RED: `m2ParamsValuesWorkflow.test.ts` `mapValueListRow`, is_open -> isTerminal); editvalues/workflow admin pending | M2 / task 34 (editvalues/workflow) |
+| 27 | resolution | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 834 | importer specs written (task 41, RED: `m2ParamsValuesWorkflow.test.ts` value-list mapping); editvalues admin pending | M2 / task 34 (editvalues) |
+| 28 | bug_severity | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 843 | importer specs written (task 41, RED: `m2ParamsValuesWorkflow.test.ts` value-list mapping); editvalues admin pending | M2 / task 34 (editvalues) |
+| 29 | priority | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 852 | importer specs written (task 41, RED: `m2ParamsValuesWorkflow.test.ts` value-list mapping); editvalues admin pending | M2 / task 34 (editvalues) |
+| 30 | rep_platform | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 861 | importer specs written (task 41, RED: `m2ParamsValuesWorkflow.test.ts` value-list mapping); editvalues admin pending | M2 / task 34 (editvalues) |
+| 31 | op_sys | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 870 | importer specs written (task 41, RED: `m2ParamsValuesWorkflow.test.ts` value-list mapping); editvalues admin pending | M2 / task 34 (editvalues) |
+| 32 | status_workflow | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 879 | importer specs written (task 41, RED: `m2ParamsValuesWorkflow.test.ts` `mapStatusWorkflow`/`writeWorkflowTransitions`); editworkflow admin pending | M2 / task 34 (editworkflow) |
 | 33 | profiles | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 906 | partial (M1) — `User` model carries `realName`/`disabledText` plus lockout and MFA columns; disabled text blocks login, session, API key and bugmail (`accountSecurity.test-int.ts`); remaining profiles columns unassessed. Tasks 10, 14, 17 |
 | 34 | profile_search | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 925 | pending matrix assessment | M1 / task 14 (user fields) |
 | 35 | profiles_activity | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 939 | pending matrix assessment | M1 / task 14 (user fields) |
@@ -61,11 +61,11 @@ Mechanical reference inventory of every table defined by `Bugzilla::DB::Schema`.
 | 48 | groups | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1181 | pending matrix assessment | M1 / task 14 (BugGroup, group control) |
 | 49 | group_control_map | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1194 | pending matrix assessment | M1 / task 14 (group-control columns) |
 | 50 | user_group_map | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1228 | pending matrix assessment | M1 / task 14 (BugGroup) |
-| 51 | group_group_map | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1256 | pending matrix assessment | M2 / task 42 (group inheritance import) |
+| 51 | group_group_map | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1256 | importer specs written for GroupInheritance persistence (task 41, RED: `m2TaxonomyGroupsFlags.test.ts` `mapGroupInheritance`/`writeGroupInheritance`; flatten for effective memberships already done) | M2 / task 42 (group inheritance import) |
 | 52 | bug_group_map | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1278 | done (M1) — `BugGroup` model (`bug_id`/`group_id`) with importer (`import/transform/groups.ts` `mapBugGroupMap`, `writers/bugs.ts`), `canSeeBug` visibility enforcement, and REST set/clear recording `BugActivity` history rows (`bugGroupAdmin.test-int.ts`, `bugGroupsRead.test-int.ts`, `m1GroupsUsers.test.ts`). Tasks 9, 13, 14, 15, 16, 19 |
 | 53 | namedquery_group_map | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1299 | pending matrix assessment | M4 / task 72 (shared named queries) |
 | 54 | category_group_map | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1319 | pending matrix assessment | M2 / task 30 (M2 schema/migration) |
-| 55 | classifications | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1343 | pending matrix assessment | M2 / task 35 (admin CRUD: classifications) |
+| 55 | classifications | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1343 | importer specs written for description/sortkey (task 41, RED: `m2TaxonomyGroupsFlags.test.ts` `mapClassification` + writeTaxonomy); admin CRUD pending | M2 / task 35 (admin CRUD: classifications) |
 | 56 | products | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1354 | pending matrix assessment | M2 / task 35 (admin CRUD: products) |
 | 57 | components | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1372 | pending matrix assessment | M2 / task 35 (admin CRUD: components) |
 | 58 | series | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1403 | pending matrix assessment | M4 / task 72 (series) |

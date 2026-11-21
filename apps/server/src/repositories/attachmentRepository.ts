@@ -3,7 +3,7 @@ import {
   type CreateAttachmentInput,
 } from "@typezilla/shared";
 import { prisma } from "../db";
-import { ForbiddenError, NotFoundError } from "../errors";
+import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
 import { sendBugMail } from "../notifications/bugmail";
 import { recordActivity } from "./activity";
 import {
@@ -11,7 +11,24 @@ import {
   isEditbugsMember,
   isInsider,
 } from "./permissionRepository";
-import { getSystemParameter } from "./systemParameterRepository";
+import { getSystemParameter, getSystemParameterValues } from "./systemParameterRepository";
+
+/**
+ * Enforces the attachment size parameters: `maxattachmentsize` (KB, uploads
+ * over it are refused) and `maxlocalattachment` (KB of locally stored content;
+ * 0 means no local allowance limit).
+ */
+async function assertAttachmentSize(bytes: number): Promise<void> {
+  const p = await getSystemParameterValues(["maxattachmentsize", "maxlocalattachment"]);
+  const maxKb = Number(p.maxattachmentsize);
+  const localKb = Number(p.maxlocalattachment);
+  if (Number.isFinite(maxKb) && maxKb > 0 && bytes > maxKb * 1024) {
+    throw new ValidationError(`attachment size exceeds the limit of ${maxKb} KB`);
+  }
+  if (Number.isFinite(localKb) && localKb > 0 && bytes > localKb * 1024) {
+    throw new ValidationError(`attachment is too large for local storage (limit ${localKb} KB)`);
+  }
+}
 
 // Moved to permissionRepository (shared with bugmail); kept exported here for
 // existing callers.
@@ -27,6 +44,7 @@ export async function createAttachment(
   const bug = await prisma.bug.findUnique({ where: { id: bugId } });
   if (!bug) throw new NotFoundError("bug not found");
   const buf = Buffer.from(content);
+  await assertAttachmentSize(buf.length);
   const row = await prisma.$transaction(async (tx) => {
     const created = await tx.attachment.create({
       data: {

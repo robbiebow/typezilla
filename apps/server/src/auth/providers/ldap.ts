@@ -1,11 +1,10 @@
-import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
-import { prisma } from '../../db';
-import { MfaRequiredError, UnauthorizedError, ValidationError } from '../../errors';
-import { isMfaRequiredByPolicy, requireMfaChallenge } from '../../repositories/mfaRepository';
+import { UnauthorizedError, ValidationError } from '../../errors';
 import type { AuthUser } from '../../repositories/authRepository';
 import { AUTH_PROVIDER_LDAP, logout, resolveSessionUser } from '../../repositories/authRepository';
-import { bind, search } from '../ldapClient';
+import { INVALID_CREDENTIALS, signInDirectoryAccount } from '../directoryAccount';
+import { bind, search, unbind } from '../ldapClient';
+import { filterAttributes, matchesFilter, parseLdapFilter } from '../ldapFilter';
 
 /** LDAP provider configuration (validated by {@link ldapConfigSchema}). */
 export interface LdapProviderConfig {
@@ -14,6 +13,18 @@ export interface LdapProviderConfig {
   emailAttribute?: string;
   groupAttribute?: string;
   roleMap?: Record<string, string>;
+}
+
+/** Per-login settings from the LDAP system parameters; each overrides the env-derived config. */
+export interface LdapOverrides {
+  url?: string;
+  startTls?: boolean;
+  bindDn?: string;
+  bindPassword?: string;
+  baseDn?: string;
+  uidAttribute?: string;
+  mailAttribute?: string;
+  filter?: string;
 }
 
 export const ldapConfigSchema = z.object({
@@ -25,9 +36,6 @@ export const ldapConfigSchema = z.object({
   groupAttribute: z.string().min(1).default('memberOf'),
   roleMap: z.record(z.string(), z.string()).default({}),
 });
-
-/** Same message as local login: failures never reveal whether the account exists. */
-const INVALID_CREDENTIALS = 'invalid credentials';
 
 /** Characters RFC 4514 requires escaped inside an attribute value. */
 const DN_SPECIALS = new Set([',', '+', '"', '\\', '<', '>', ';']);
@@ -57,19 +65,6 @@ function escapeDnValue(value: string): string {
     }
   }
   return escaped;
-}
-
-const DEFAULT_ROLE = 'USER';
-const SESSION_TTL_MS = 7 * 24 * 3_600_000;
-
-/**
- * A directory entry must never claim an account that owns local credentials.
- * Provenance is explicit (`User.authProvider`); rows that predate the column are
- * local when they carry a local bcrypt password hash.
- */
-function isLocalAccount(user: { authProvider?: string | null; passwordHash: string }): boolean {
-  if (user.authProvider) return user.authProvider !== AUTH_PROVIDER_LDAP;
-  return /^\$2[aby]\$\d{2}\$/.test(user.passwordHash);
 }
 
 /** One attribute value from an LDAP entry: entries carry single values as strings. */
@@ -105,20 +100,31 @@ export class LdapAuthProvider {
     this.config = parsed.data;
   }
 
-  async authenticate(input: {
-    email: string;
-    password: string;
-  }): Promise<{ user: AuthUser; session: { id: string; expiresAt: Date } }> {
-    const { url, bindDnTemplate, emailAttribute, groupAttribute, roleMap } = this.config;
+  async authenticate(
+    input: { email: string; password: string },
+    overrides: LdapOverrides = {},
+  ): Promise<{ user: AuthUser; session: { id: string; expiresAt: Date } }> {
+    const { emailAttribute: defaultEmailAttribute, groupAttribute, roleMap } = this.config;
+    const url = overrides.url ?? this.config.url;
+    const emailAttribute = overrides.mailAttribute ?? defaultEmailAttribute;
     const { email, password } = input;
     // Unauthenticated binds (empty password) succeed on many LDAP servers, so
     // reject them up front with the same generic error as any other failure.
     if (!password) throw new UnauthorizedError(INVALID_CREDENTIALS);
-    const dn = bindDnTemplate.replaceAll('{email}', escapeDnValue(email));
+    const dn = this.userDn(email, overrides);
     let entries: Array<Record<string, unknown>>;
     try {
-      await bind(url, dn, password);
-      entries = await search(url, dn, [emailAttribute, groupAttribute]);
+      const filter = overrides.filter ? parseLdapFilter(overrides.filter) : undefined;
+      const bindOptions = overrides.startTls ? { startTls: true } : undefined;
+      if (overrides.bindDn) {
+        // Service account first; its connection is released, the user bind below is what verifies the password.
+        await bind(url, overrides.bindDn, overrides.bindPassword ?? '', ...(bindOptions ? [bindOptions] : []));
+        unbind(url, overrides.bindDn);
+      }
+      await bind(url, dn, password, ...(bindOptions ? [bindOptions] : []));
+      const attributes = [emailAttribute, groupAttribute, ...(filter ? filterAttributes(filter) : [])];
+      entries = await search(url, dn, [...new Set(attributes)]);
+      if (filter && !entries.every((entry) => matchesFilter(filter, entry))) throw new Error('filtered');
     } catch {
       throw new UnauthorizedError(INVALID_CREDENTIALS);
     }
@@ -128,55 +134,22 @@ export class LdapAuthProvider {
 
     const groups = attributeList(entry, groupAttribute);
     const role =
-      Object.entries(roleMap).find(([group]) => groups.includes(group))?.[1] ?? DEFAULT_ROLE;
+      Object.entries(roleMap).find(([group]) => groups.includes(group))?.[1] ?? 'USER';
+    return signInDirectoryAccount({ email: accountEmail, provider: AUTH_PROVIDER_LDAP, role });
+  }
 
-    const existing = await prisma.user.findUnique({ where: { email: accountEmail } });
-    if (existing && (isLocalAccount(existing) || !existing.isActive)) {
-      // Never take over (or re-role) an existing local account, and never
-      // resurrect an account an admin has deactivated. Same generic error as
-      // any other failure: no account-existence leak.
-      throw new UnauthorizedError(INVALID_CREDENTIALS);
-    }
-
-    const user = await prisma.user.upsert({
-      where: { email: accountEmail },
-      create: {
-        email: accountEmail,
-        role,
-        isActive: true,
-        // Directory-provisioned accounts carry explicit LDAP provenance.
-        authProvider: AUTH_PROVIDER_LDAP,
-        // Directory accounts have no local password; store an unusable hash.
-        passwordHash: randomBytes(32).toString('hex'),
-      },
-      update: { role, authProvider: AUTH_PROVIDER_LDAP },
-    });
-
-    // Directory logins enforce the same MFA policy as local ones: an enrolled
-    // account gets a login challenge, and a member of an MFA-required group
-    // that has not enrolled gets an enrollment-required challenge. In neither
-    // case may the password step create a session directly.
-    if (user.mfaSecret) {
-      throw new MfaRequiredError('mfa verification required', { mfaToken: await requireMfaChallenge(user.id) });
-    }
-    if (await isMfaRequiredByPolicy(user.id)) {
-      throw new MfaRequiredError('mfa enrollment required', {
-        mfaToken: await requireMfaChallenge(user.id),
-        enrollmentRequired: true,
-      });
-    }
-
-    const session = await prisma.session.create({
-      data: {
-        id: randomBytes(32).toString('hex'),
-        expiresAt: new Date(Date.now() + SESSION_TTL_MS),
-        userId: user.id,
-      },
-    });
-    return {
-      user: { id: user.id, email: user.email },
-      session: { id: session.id, expiresAt: session.expiresAt },
-    };
+  /**
+   * The user's bind DN: `{uid}={email},{baseDn}` when a base DN parameter is
+   * set, else the configured template (its leading RDN attribute replaced by
+   * the uid-attribute parameter). The email is DN-escaped either way.
+   */
+  private userDn(email: string, overrides: LdapOverrides): string {
+    const escaped = escapeDnValue(email);
+    if (overrides.baseDn) return `${overrides.uidAttribute ?? 'uid'}=${escaped},${overrides.baseDn}`;
+    const template = overrides.uidAttribute
+      ? this.config.bindDnTemplate.replace(/^[^=,]+=/, `${overrides.uidAttribute}=`)
+      : this.config.bindDnTemplate;
+    return template.replaceAll('{email}', escaped);
   }
 
   /** Directory accounts are provisioned by login, not self-registration. */

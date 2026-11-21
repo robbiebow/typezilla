@@ -120,8 +120,16 @@ describe('SOURCE_COLUMNS drift', () => {
     expect([...SOURCE_COLUMNS.profiles!].sort()).toEqual(['disabledtext', 'login_name', 'realname', 'userid']);
   });
 
-  it('lists the real Bugzilla 5 fielddefs columns (custom-field definitions live here)', () => {
-    expect([...SOURCE_COLUMNS.fielddefs!]).toEqual(['id', 'name', 'type', 'description', 'sortkey', 'mandatory', 'obsolete', 'custom']);
+  it('lists the real Bugzilla 5.2 fielddefs columns (custom-field definitions live here)', () => {
+    // Ground truth: test/fidelity/bz52-full.sql CREATE TABLE `fielddefs` (16 columns);
+    // matches the import-shape contract in customFieldsParity.test-int.ts.
+    expect([...SOURCE_COLUMNS.fielddefs!].sort()).toEqual(
+      [
+        'id', 'name', 'type', 'custom', 'description', 'long_desc', 'mailhead', 'sortkey',
+        'obsolete', 'enter_bug', 'buglist', 'visibility_field_id', 'value_field_id',
+        'reverse_desc', 'is_mandatory', 'is_numeric',
+      ].sort(),
+    );
   });
 
   it('lists at least one column per table', () => {

@@ -328,6 +328,21 @@ export async function createFlagTypeAction(form: FormData) {
   redirect('/admin/flag-types');
 }
 
+export async function updateFlagTypeAction(form: FormData) {
+  const id = Number(field(form, 'id'));
+  const json = {
+    sortkey: Number(field(form, 'sortkey') || 0),
+    ccList: field(form, 'ccList'),
+    isRequesteeEnabled: form.get('isRequesteeEnabled') === 'on',
+  };
+  const res = await apiAuthed(`/rest/flag-type/${id}`, { method: 'PATCH', json });
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail('/admin/flag-types', errorMessage(res, locale));
+  }
+  redirect('/admin/flag-types');
+}
+
 export async function toggleObsoleteAction(bugId: number, attachmentId: number, isObsolete: boolean) {
   const res = await apiAuthed(`/rest/attachment/${attachmentId}`, { method: 'PUT', json: { isObsolete } });
   if (!res.ok) {
@@ -379,6 +394,9 @@ export async function createCustomFieldAction(form: FormData) {
     label,
     type,
     isRequired: form.get('isRequired') === 'on',
+    enterBug: form.get('enterBug') === 'on',
+    isMailhead: form.get('isMailhead') === 'on',
+    isBuglist: form.get('isBuglist') === 'on',
     productIds,
   };
   if (type === 'SELECT' || type === 'MULTI_SELECT') {
@@ -440,4 +458,69 @@ export async function setCustomFieldActiveAction(id: number, isActive: boolean) 
     fail('/admin/custom-fields', errorMessage(res, locale));
   }
   redirect('/admin/custom-fields');
+}
+
+/** Saves one system parameter via the admin REST surface (task 33). */
+export async function setParamAction(form: FormData) {
+  const name = field(form, 'name');
+  // Unchecked boolean checkboxes submit no `value`; treat that as '0'.
+  const value = form.has('value') ? field(form, 'value') : '0';
+  const res = await apiAuthed(`/rest/param/${encodeURIComponent(name)}`, {
+    method: 'PUT',
+    json: { value },
+  });
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail('/admin/params', errorMessage(res, locale));
+  }
+  redirect('/admin/params');
+}
+
+/** Sends an admin CRUD request and returns to `back`, surfacing API errors. */
+async function adminCrud(back: string, path: string, method: 'POST' | 'PUT' | 'DELETE', json?: unknown) {
+  const res = await apiAuthed(path, { method, json });
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail(back, errorMessage(res, locale));
+  }
+  redirect(back);
+}
+
+const optionalNumber = (form: FormData, name: string) => {
+  const n = numberField(form, name);
+  return Number.isNaN(n) ? 0 : n;
+};
+
+export async function createClassificationAction(form: FormData) {
+  await adminCrud('/admin/classifications', '/rest/classification', 'POST', {
+    name: field(form, 'name'),
+    sortKey: optionalNumber(form, 'sortKey'),
+  });
+}
+
+export async function createComponentAction(productId: number, form: FormData) {
+  await adminCrud(`/admin/products/${productId}`, `/rest/product/${productId}/component`, 'POST', {
+    name: field(form, 'name'),
+    defaultAssignee: field(form, 'defaultAssignee'),
+    defaultQaContact: field(form, 'defaultQaContact') || null,
+    ccList: field(form, 'ccList').split(/[\s,]+/).filter(Boolean),
+    sortKey: optionalNumber(form, 'sortKey'),
+    isActive: true,
+  });
+}
+
+export async function createProductChildAction(productId: number, kind: 'version' | 'milestone', form: FormData) {
+  await adminCrud(`/admin/products/${productId}`, `/rest/product/${productId}/${kind}`, 'POST', {
+    name: field(form, 'name'),
+    sortKey: optionalNumber(form, 'sortKey'),
+    isActive: true,
+  });
+}
+
+export async function saveProductSettingsAction(productId: number, form: FormData) {
+  await adminCrud(`/admin/products/${productId}`, `/rest/product/${productId}`, 'PUT', {
+    classificationId: numberField(form, 'classificationId'),
+    allowsUnconfirmed: form.has('allowsUnconfirmed'),
+    defaultMilestone: field(form, 'defaultMilestone') || null,
+  });
 }

@@ -3,6 +3,8 @@ import { prisma } from "../db";
 import { runMailBeforeSendHooks, HookVetoError } from "../extensions/registry";
 import { getPreferencesForUsers } from "../repositories/emailPreferenceRepository";
 import { getWatchers } from "../repositories/watchUserRepository";
+import { getSystemParameter } from "../repositories/systemParameterRepository";
+import { loadDefinitions } from "../repositories/customFieldRepository";
 import { resolveRecipients, type BugForRecipients } from "./recipients";
 import {
   canViewBugRow,
@@ -27,6 +29,7 @@ export async function sendBugMail(
   eventType: NotificationEvent | "changed",
   commentText?: string,
   oldBug?: BugForRecipients,
+  extraRecipients: string[] = [],
 ): Promise<void> {
   const bug = await prisma.bug.findUnique({
     where: { id: bugId },
@@ -52,6 +55,20 @@ export async function sendBugMail(
     watchers,
     oldBug,
   ).filter((e) => e.toLowerCase() !== actorKey);
+  const known = new Set(candidates.map((e) => e.toLowerCase()));
+  for (const extra of extraRecipients) {
+    if (extra.toLowerCase() !== actorKey && !known.has(extra.toLowerCase())) candidates.push(extra);
+  }
+  // MTA `globalwatchers`: copied on every bug mail (still subject to the filters below).
+  const globalWatchers = (
+    (await getSystemParameter("globalwatchers").catch(() => null)) ?? ""
+  )
+    .split(/[\s,]+/)
+    .filter(Boolean);
+  for (const watcher of globalWatchers) {
+    const key = watcher.toLowerCase();
+    if (key !== actorKey && !candidates.some((e) => e.toLowerCase() === key)) candidates.push(watcher);
+  }
   // A MIXED change set is not a reason to self-mail: own-change suppression
   // stays consistent whether the actor is an insider or not — the public
   // lines go to the other recipients, the private lines to insider ones.
@@ -118,6 +135,12 @@ export async function sendBugMail(
   // Resolved lazily so a per-file transport mock applies even when this module is cached.
   const { getTransport } = await import("./transport");
   const transport = getTransport();
+  // Only custom-field changes can be mailhead, so other change sets skip the lookup.
+  const mailheadFields = new Set(
+    changes.some((c) => c.field.startsWith("cf_"))
+      ? (await loadDefinitions()).filter((d) => d.isMailhead).map((d) => d.name)
+      : [],
+  );
   for (const to of recipients) {
     // Localized per recipient: User.locale, defaulting to 'en' for a missing user.
     const locale = userByEmail.get(to.toLowerCase())?.locale ?? "en";
@@ -136,8 +159,12 @@ export async function sendBugMail(
             c.isPrivate !== true || insiderRecipients.has(to.toLowerCase()),
         )
       : changes;
-    const lines = visibleChanges.map((c) =>
-      t(
+    const lines = [...visibleChanges]
+      .sort((a, b) => Number(mailheadFields.has(b.field)) - Number(mailheadFields.has(a.field)))
+      .map((c) =>
+      mailheadFields.has(c.field)
+        ? `${c.field}: ${c.newValue ?? ""}`
+        : t(
         "mail.bugmail.changeLine",
         {
           field: c.field,

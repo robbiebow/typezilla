@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M5 (voting), pv2 (`pv2-018`) and pv3 M1 are **done**, approved, and committed. M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. The repository is ready for pv3 M2; non-blocking follow-ups are listed below.
+Post-v1 M5 (voting), pv2 (`pv2-018`) and pv3 M1 are **done**, approved, and committed. pv3 M2 implementation is complete and the normal gate is green, but M2 is **pending review** and a custom-field controller fidelity correction; it is not approved yet. M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone.
 
 ## Milestones
 
@@ -18,12 +18,13 @@ Post-v1 M5 (voting), pv2 (`pv2-018`) and pv3 M1 are **done**, approved, and comm
 | pv1 M5 | Voting | Done | 1015 / 1268 / 39 |
 | pv2 (pv2-018) | Parity gaps: impersonation, XML import/export, localization, LDAP, reassign mail, whine multi-instance, extension hooks, /rest/v1 compat | Done (approved) | 1248 / 1337 / 41 |
 | pv3 M1 | Per-bug groups, account security/recovery, MFA, private attachments, M1 importer | Done (approved) | 1369 / 1551 / 41 |
+| pv3 M2 | Admin configuration, sanity checks, M2 importer, parameter effects | Pending review | 1570 / 1852 / 46 |
 
-## Current suite state (pv3 M1 gate)
+## Current suite state (pv3 M2 working gate)
 
-- `corepack pnpm test` — 112 files, 1369 passed, 0 failed
-- `corepack pnpm test:integration` — 106 files, 1551 passed, 0 failed
-- `corepack pnpm e2e` — 41 passed, 0 failed
+- `corepack pnpm test` — 118 files, 1570 passed, 0 failed
+- `corepack pnpm test:integration` — 118 files, 1852 passed, 0 failed
+- `corepack pnpm e2e` — 46 passed, 0 failed
 - `corepack pnpm typecheck` — clean
 - Future parity suites: `corepack pnpm test:contract` and `corepack pnpm test:fidelity` remain explicitly separate and red for M6/M7.
 
@@ -40,6 +41,8 @@ The initial review found four blockers: XML-export product visibility, duplicate
 
 ## Current review follow-ups
 
+- pv3 M2 (resolved 2026-11-21): `fielddefs.value_field_id` now follows 5.2 (`REFERENCES fielddefs(id)`). Schema, migration 37, repository validation, importer mapping and the task-29 specs were corrected red-first; controller options that show a field moved to `CustomFieldVisibilityValue`. M2 still needs the blocking reviewer pass that OpenRouter rejected.
+- pv3 M2: delegated reviewer was unavailable because OpenRouter rejected the prompt against its key limit. Local review also noted that the MTA queue and once-per-day stale-assignee guard are process-local; persistence/deduplication needs review.
 - pv2: whine delivery is at-least-once if a send exceeds the 90-minute claim TTL or crashes after partial delivery; failed sends may retry every 90 minutes within the period.
 
 The final M5 review warnings and actionable suggestions are resolved, including chart enforcement/range checks, aggregate-total overflow rollback, consistent total recomputation, vote-removal errors, sorting/pagination, non-empty policy updates, and disabled-voting UX. The follow-up reviewer approved with no critical findings or warnings; details and original recommendations remain in `docs/plans/pv1-017-m5-brief.md`.

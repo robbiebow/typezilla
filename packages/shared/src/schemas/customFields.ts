@@ -5,7 +5,7 @@ export const customFieldNameSchema = z
   .string()
   .regex(/^cf_[a-z0-9_]{1,60}$/, 'name must be cf_ followed by 1-60 lowercase letters, digits or underscores');
 
-export const CUSTOM_FIELD_TYPES = ['TEXT', 'SELECT', 'MULTI_SELECT', 'DATE', 'BOOLEAN'] as const;
+export const CUSTOM_FIELD_TYPES = ['TEXT', 'LARGE_TEXT', 'SELECT', 'MULTI_SELECT', 'DATE', 'BOOLEAN', 'BUG_ID', 'BUG_URLS'] as const;
 export const customFieldTypeSchema = z.enum(CUSTOM_FIELD_TYPES);
 export type CustomFieldType = z.infer<typeof customFieldTypeSchema>;
 
@@ -29,6 +29,14 @@ export const customFieldInputSchema = z
     description: z.string().max(255).optional(),
     sortkey: z.number().int().optional(),
     isRequired: z.boolean().optional(),
+    enterBug: z.boolean().optional(),
+    isMailhead: z.boolean().optional(),
+    isBuglist: z.boolean().optional(),
+    visibilityFieldId: z.number().int().nullable().optional(),
+    // Bugzilla 5.2: fielddefs.value_field_id references fielddefs(id) — a select FIELD.
+    valueFieldId: z.number().int().nullable().optional(),
+    // Controller option ids that show this field (5.2 fielddefs_visibility_values).
+    visibilityValues: z.array(z.number().int()).optional(),
     productIds: z.array(z.number().int()).optional(),
     options: z.array(customFieldOptionInputSchema).optional(),
   })
@@ -51,6 +59,8 @@ export type FieldDef = {
   type: CustomFieldType;
   isRequired: boolean;
   isActive: boolean;
+  /** Shown on the bug entry form (fielddefs.enter_bug); absent means true. */
+  enterBug?: boolean;
   productIds: number[];
   options: { value: string; isActive: boolean }[];
 };
@@ -69,6 +79,15 @@ function optionValueSchema(def: FieldDef, extraAllowed: string[] = []) {
   return z.enum(values as [string, ...string[]]);
 }
 
+/** An absolute http(s) URL. */
+const httpUrl = z.string().refine((v) => {
+  try {
+    return ['http:', 'https:'].includes(new URL(v).protocol);
+  } catch {
+    return false;
+  }
+}, 'must be an http(s) URL');
+
 /**
  * Bound for TEXT values: `valueText` is a MySQL TEXT column (65,535 bytes), so 65,535
  * characters is the documented bound (slightly conservative for multi-byte text, whose
@@ -85,10 +104,18 @@ function fieldValueSchema(
       const s = z.string().max(TEXT_MAX);
       return opts.nonEmpty ? s.min(1) : s;
     }
+    case 'LARGE_TEXT':
+      return opts.nonEmpty ? z.string().min(1) : z.string();
     case 'DATE':
       return isoDay;
     case 'BOOLEAN':
       return z.boolean();
+    case 'BUG_ID':
+      return z.number().int().positive();
+    case 'BUG_URLS': {
+      const list = z.array(httpUrl);
+      return opts.nonEmpty ? list.min(1) : list;
+    }
     case 'SELECT':
       return optionValueSchema(def, opts.extraOptions);
     case 'MULTI_SELECT': {
@@ -101,8 +128,8 @@ function fieldValueSchema(
 /** True when a parsed update value explicitly clears the field (deletes its rows). */
 function isClear(def: FieldDef, value: unknown): boolean {
   if (value === null) return true;
-  if (def.type === 'TEXT') return value === '';
-  if (def.type === 'MULTI_SELECT') return Array.isArray(value) && value.length === 0;
+  if (def.type === 'TEXT' || def.type === 'LARGE_TEXT') return value === '';
+  if (def.type === 'MULTI_SELECT' || def.type === 'BUG_URLS') return Array.isArray(value) && value.length === 0;
   return false;
 }
 
@@ -131,6 +158,8 @@ export function buildCustomFieldsSchema(
   for (const def of defs) {
     const applicable = def.productIds.length === 0 || def.productIds.includes(opts.productId);
     if (!applicable) continue;
+    // Fields off the entry form (enter_bug=false) are settable only after the bug exists.
+    if (opts.mode === 'create' && def.enterBug === false) continue;
     if (!def.isActive) {
       if (opts.mode === 'update') shape[def.name] = z.null().optional();
       continue;

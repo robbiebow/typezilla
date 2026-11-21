@@ -10,6 +10,7 @@ import {
   NOTIFICATION_EVENTS,
   type NotificationEvent,
   paginated,
+  MAX_PAGE_SIZE,
   paginationSchema,
   Resolution,
   setFlagSchema,
@@ -22,7 +23,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { NotFoundError, ValidationError } from '../errors';
 import { readAttachmentUpload } from './attachmentUpload';
-import { requireAuth } from '../middleware/auth';
+import { requireAuth, resolveUser } from '../middleware/auth';
 import {
   createAttachment,
   getAttachment,
@@ -31,6 +32,7 @@ import {
   markObsolete,
   unmarkObsolete,
 } from '../repositories/attachmentRepository';
+import { getSystemParameterValues, isParamOn } from '../repositories/systemParameterRepository';
 import {
   createBug,
   DEFAULT_COLUMNS,
@@ -57,8 +59,13 @@ import {
   runSavedSearch,
 } from '../repositories/savedSearchRepository';
 import { createWhine, deleteWhine, listWhines } from '../repositories/whineRepository';
+import { createFieldValue, deleteFieldValue, listFieldValues, updateFieldValue } from '../repositories/fieldValueRepository';
+import { getWorkflowDefinition, saveWorkflowDefinition } from '../repositories/workflowRepository';
+import { editableFieldNameSchema, fieldValueInputSchema, type WorkflowDefinition } from '@typezilla/shared';
 import { createKeyword, listKeywords, removeKeyword } from '../repositories/keywordRepository';
-import { getVisibleProductIds } from '../repositories/permissionRepository';
+import { getUserGroupIds, getVisibleProductIds } from '../repositories/permissionRepository';
+import { applySearchDefaults } from '../repositories/searchParams';
+import { inGroupParam } from '../repositories/paramEffects';
 import {
   addCustomFieldOption,
   createCustomField,
@@ -97,6 +104,8 @@ const idOrAliasParams = z.object({
   id: z.string().min(1).transform((v) => (/^\d+$/.test(v) ? Number(v) : v)),
 });
 const listBugsQuery = paginationSchema.extend({
+  // No default: an omitted limit falls back to the `default_search_limit` parameter.
+  limit: z.coerce.number().int().min(0).max(MAX_PAGE_SIZE).optional(),
   quicksearch: z.string().optional(),
   columns: z.string().optional(),
   chart: z.string().optional(),
@@ -197,7 +206,23 @@ function page<T>(items: T[], { limit, offset }: { limit: number; offset: number 
 export async function restRoutes(fastify: FastifyInstance) {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
   await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024 } });
-  app.addHook('onRequest', requireAuth);
+  app.addHook('onRequest', (request, reply, done) => {
+    const anonymousBugList =
+      request.method === 'GET' &&
+      request.routeOptions.url === '/rest/bug' &&
+      !isParamOn(request.siteParams?.requirelogin);
+    if (anonymousBugList) {
+      resolveUser(request).then(
+        (resolved) => {
+          request.user = resolved ?? undefined;
+          done();
+        },
+        done,
+      );
+      return;
+    }
+    return requireAuth(request, reply, done);
+  });
 
   const user = (request: { user?: { id: number; email: string } }) => request.user!;
   /** Returns the caller after checking they can see the bug (404 otherwise). */
@@ -207,26 +232,32 @@ export async function restRoutes(fastify: FastifyInstance) {
     return u;
   };
 
-  app.get('/rest/bug', { schema: { tags: ['bugs'], querystring: listBugsQuery, response: { 200: paginatedResponseSchema(bugRowSchema).extend({ bugs: z.array(bugRowSchema) }) } } }, async (request) => {
+  app.get('/rest/bug', { schema: { tags: ['bugs'], querystring: listBugsQuery, response: { 200: paginatedResponseSchema(bugRowSchema).extend({ bugs: z.array(bugRowSchema), columns: z.array(z.string()).optional() }) } } }, async (request) => {
     const { quicksearch, columns, chart, limit, offset, sort, dir } = request.query;
-    const { bugs, total } = await listBugs(user(request).id, {
-      quickSearch: quicksearch,
-      columns: columns?.split(','),
-      chart: chart === undefined ? undefined : parseChart(chart),
-      sort,
-      dir,
-      limit,
-      offset,
-    });
-    const result = paginated(bugs, total, { limit, offset });
+    const { bugs, total, limit: effectiveLimit } = await listBugs(
+      request.user?.id ?? 0,
+      await applySearchDefaults({
+        quickSearch: quicksearch,
+        columns: columns?.split(','),
+        chart: chart === undefined ? undefined : parseChart(chart),
+        sort,
+        dir,
+        limit,
+        offset,
+      }),
+    );
+    const result = paginated(bugs, total, { limit: effectiveLimit, offset });
     // Bugzilla's /rest/bug envelope names the array `bugs`; keep `data` for the
     // paginated envelope used across the rest of the API.
-    return { ...result, bugs: result.data };
+    return { ...result, bugs: result.data, columns: columns?.split(',') };
   });
 
-  app.get('/rest/bug/:id', { schema: { tags: ['bugs'], params: idOrAliasParams, response: { 200: bugSchema } } }, (request) =>
-    getBug(request.params.id, user(request).id, user(request).email),
-  );
+  app.get('/rest/bug/:id', { schema: { tags: ['bugs'], params: idOrAliasParams, response: { 200: bugSchema } } }, async (request) => {
+    const u = user(request);
+    const bug = await getBug(request.params.id, u.id, u.email);
+    // Time-tracking fields are shown only to members of `timetrackinggroup`.
+    return (await inGroupParam('timetrackinggroup', await getUserGroupIds(u.id))) ? { ...bug, estimatedTime: null } : bug;
+  });
 
   // Hidden from the OpenAPI document: it returns text/csv, not a schema-able JSON body.
   app.get('/rest/bug.csv', { schema: { hide: true, querystring: csvExportQuery } }, async (request, reply) => {
@@ -289,11 +320,12 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.get(
     '/rest/bug/:id/comment',
-    { schema: { tags: ['comments'], params: idParams, querystring: paginationSchema, response: { 200: paginatedResponseSchema(commentSchema) } } },
+    { schema: { tags: ['comments'], params: idParams, querystring: paginationSchema, response: { 200: paginatedResponseSchema(commentSchema).extend({ comments: z.array(commentSchema) }) } } },
     async (request) => {
       const u = await authorizeBug(request);
       const { comments, total } = await listComments(request.params.id, request.query, u.id);
-      return paginated(comments, total, request.query);
+      const result = paginated(comments, total, request.query);
+      return { ...result, comments: result.data };
     },
   );
 
@@ -406,9 +438,21 @@ export async function restRoutes(fastify: FastifyInstance) {
       throw new NotFoundError('attachment not found');
     }
     const filename = attachment.filename.replace(/["\\\r\n]/g, '_');
+    const { allow_attachment_display: display, attachment_base: base } = await getSystemParameterValues([
+      'allow_attachment_display',
+      'attachment_base',
+    ]);
+    const baseUrl = base.trim().replace(/\/+$/, '');
+    // Serve from the alternate attachment host (never redirect a request already addressed to it).
+    if (baseUrl && URL.canParse(baseUrl) && new URL(baseUrl).host !== request.host) {
+      return reply.redirect(`${baseUrl}/rest/attachment/${attachment.id}`, 302);
+    }
+    const inline = isParamOn(display);
+    // Inline display is sandboxed so an active-content attachment cannot run in the application origin.
+    if (inline) reply.header('content-security-policy', 'sandbox').header('x-content-type-options', 'nosniff');
     return reply
       .header('content-type', attachment.mimeType)
-      .header('content-disposition', `attachment; filename="${filename}"`)
+      .header('content-disposition', `${inline ? 'inline' : 'attachment'}; filename="${filename}"`)
       .send(Buffer.from(attachment.content));
   });
 
@@ -567,6 +611,42 @@ export async function restRoutes(fastify: FastifyInstance) {
       return reply.code(204).send(null);
     },
   );
+
+  const fieldParams = z.object({ field: editableFieldNameSchema });
+  const fieldValueParams = fieldParams.extend({ id: z.coerce.number().int().positive() });
+
+  app.get('/rest/field-value/:field', HIDDEN, async (request) => {
+    const { field } = fieldParams.parse(request.params);
+    const { onlyActive } = request.query as { onlyActive?: string };
+    const data = await listFieldValues(field, { onlyActive: onlyActive === 'true' });
+    return { data, total: data.length };
+  });
+
+  app.post('/rest/field-value/:field', HIDDEN, async (request, reply) => {
+    await requireAdmin(user(request).id);
+    const { field } = fieldParams.parse(request.params);
+    return reply.code(201).send(await createFieldValue(field, fieldValueInputSchema.parse(request.body)));
+  });
+
+  app.patch('/rest/field-value/:field/:id', HIDDEN, async (request) => {
+    await requireAdmin(user(request).id);
+    const { field, id } = fieldValueParams.parse(request.params);
+    return updateFieldValue(field, id, fieldValueInputSchema.partial().parse(request.body));
+  });
+
+  app.delete('/rest/field-value/:field/:id', HIDDEN, async (request, reply) => {
+    await requireAdmin(user(request).id);
+    const { field, id } = fieldValueParams.parse(request.params);
+    await deleteFieldValue(field, id);
+    return reply.code(204).send();
+  });
+
+  app.get('/rest/workflow', HIDDEN, async () => getWorkflowDefinition());
+
+  app.put('/rest/workflow', HIDDEN, async (request) => {
+    await requireAdmin(user(request).id);
+    return saveWorkflowDefinition(request.body as WorkflowDefinition);
+  });
 
   app.get('/rest/keyword', HIDDEN, async () => {
     const data = await listKeywords();

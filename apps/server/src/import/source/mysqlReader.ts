@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createConnection, type Connection, type ConnectionOptions } from 'mysql2/promise';
 import type { SourceCharset } from '../options';
 import type { SchemaInfo } from './reader';
@@ -20,7 +21,7 @@ export class MysqlSourceReader {
 
   constructor(
     private readonly config: ConnectionOptions,
-    private readonly opts: { charset: SourceCharset },
+    private readonly opts: { charset: SourceCharset; paramsFile?: string },
   ) {}
 
   get connection(): Connection {
@@ -81,11 +82,31 @@ export class MysqlSourceReader {
     const limit = opts.batchSize ?? DEFAULT_BATCH;
     const keyList = keys.map(q).join(', ');
     const select = `SELECT ${columns.map(q).join(', ')} FROM ${q(table)}`;
-    const after = `WHERE (${keyList}) > (${keys.map(() => '?').join(', ')})`;
+    // NULL-safe keyset predicate (MySQL sorts NULL first): row > last lexicographically, expanded
+    // as OR over key prefixes; a NULL last key matches any non-NULL value, nothing is > a non-NULL one.
+    const afterClause = (tail: unknown[]): { sql: string; params: unknown[] } => {
+      const terms: string[] = [];
+      const params: unknown[] = [];
+      keys.forEach((k, i) => {
+        const eq = keys.slice(0, i).map((e, j) => {
+          if (tail[j] === null) return `${q(e)} IS NULL`;
+          params.push(tail[j]);
+          return `${q(e)} = ?`;
+        });
+        if (tail[i] === null) eq.push(`${q(k)} IS NOT NULL`);
+        else {
+          params.push(tail[i]);
+          eq.push(`${q(k)} > ?`);
+        }
+        terms.push(`(${eq.join(' AND ')})`);
+      });
+      return { sql: `WHERE ${terms.join(' OR ')}`, params };
+    };
     let last: unknown[] | undefined;
     for (;;) {
-      const sql = `${select} ${last ? after : ''} ORDER BY ${keyList} LIMIT ${Math.trunc(limit)}`;
-      const [rows] = await this.connection.query(sql, last ?? []);
+      const cursor = last ? afterClause(last) : { sql: '', params: [] };
+      const sql = `${select} ${cursor.sql} ORDER BY ${keyList} LIMIT ${Math.trunc(limit)}`;
+      const [rows] = await this.connection.query(sql, cursor.params);
       const page = rows as Record<string, unknown>[];
       for (const row of page) yield table === 'attach_data' ? row : this.decodeRow(row);
       if (page.length < limit) return;
@@ -106,6 +127,12 @@ export class MysqlSourceReader {
     const [rows] = await this.connection.query('SELECT `thedata` FROM `attach_data` WHERE `id` = ?', [attachId]);
     const row = (rows as { thedata: Buffer }[])[0];
     return row ? Buffer.from(row.thedata) : null;
+  }
+
+  /** Bugzilla 5.2 keeps parameters in `data/params` (JSON), not in the database: read from --params-file. */
+  async readParameters(): Promise<Record<string, unknown> | undefined> {
+    if (!this.opts.paramsFile) return undefined;
+    return JSON.parse(readFileSync(this.opts.paramsFile, 'utf8')) as Record<string, unknown>;
   }
 
   /** M3 custom fields: whether a source table exists (the `customfields` table is optional). */

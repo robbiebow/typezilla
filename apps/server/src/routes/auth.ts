@@ -1,6 +1,7 @@
 import { activateSchema } from '@typezilla/shared';
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import { ValidationError } from '../errors';
+import { applyRegistrationPolicy, loginPasswordNeedsChange, sessionCookieSettings } from '../auth/accountPolicy';
+import { ForbiddenError, ValidationError } from '../errors';
 import { requireAuth } from '../middleware/auth';
 import {
   activateUser,
@@ -16,6 +17,7 @@ import {
   stopImpersonation,
   unlockAccount,
 } from '../repositories/authRepository';
+import { getSystemParameterValues, isParamOn } from '../repositories/systemParameterRepository';
 import { HIDDEN } from './adminGuard';
 
 export function parseId(value: string): number {
@@ -23,19 +25,27 @@ export function parseId(value: string): number {
   return Number(value);
 }
 
-export function setSidCookie(reply: FastifyReply, session: { id: string; expiresAt: Date }): void {
+/** Sets the session cookie: scoped to `cookiepath`, persistent unless `rememberlogin` says otherwise. */
+export async function setSidCookie(
+  reply: FastifyReply,
+  session: { id: string; expiresAt: Date },
+  remember?: boolean,
+): Promise<void> {
+  const { path, domain, persistent } = await sessionCookieSettings(remember);
   reply.setCookie('sid', session.id, {
     httpOnly: true,
     sameSite: 'strict',
     secure: process.env.NODE_ENV === 'production',
-    path: '/',
-    expires: session.expiresAt,
+    path,
+    ...(domain ? { domain } : {}),
+    ...(persistent ? { expires: session.expiresAt } : {}),
   });
 }
 
 export async function authRoutes(app: FastifyInstance) {
   app.post('/auth/register', async (request, reply) => {
-    const result = await request.server.authProvider.register(request.body);
+    const { input, passwordChecked } = await applyRegistrationPolicy(request.body);
+    const result = await request.server.authProvider.register(input, { passwordChecked });
     return reply.code(201).send(result);
   });
 
@@ -47,8 +57,11 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.post('/auth/login', async (request, reply) => {
     const { user, session } = await request.server.authProvider.authenticate(request.body);
-    setSidCookie(reply, session);
-    return reply.send({ user });
+    const body = request.body as { password?: unknown; remember?: unknown } | null;
+    await setSidCookie(reply, session, typeof body?.remember === 'boolean' ? body.remember : undefined);
+    const mustChangePassword =
+      typeof body?.password === 'string' && (await loginPasswordNeedsChange(user.id, body.password));
+    return reply.send({ user, ...(mustChangePassword ? { mustChangePassword } : {}) });
   });
 
   // Admin-only: clears a login lockout for an account.
@@ -59,6 +72,8 @@ export async function authRoutes(app: FastifyInstance) {
 
   // Account recovery: email change, forgotten and reset password.
   app.post('/auth/email/change', { preHandler: requireAuth }, async (request, reply) => {
+    const { allowemailchange } = await getSystemParameterValues(['allowemailchange']);
+    if (!isParamOn(allowemailchange)) throw new ForbiddenError('email changes are disabled');
     await requestEmailChange(request.user!, request.body);
     return reply.code(202).send({ ok: true });
   });
@@ -83,13 +98,13 @@ export async function authRoutes(app: FastifyInstance) {
   app.post('/auth/impersonate', { preHandler: requireAuth }, async (request, reply) => {
     const actor = request.user!;
     const { user, session } = await impersonate(actor, request.body, request.cookies.sid);
-    setSidCookie(reply, session);
+    await setSidCookie(reply, session);
     return reply.send({ user, impersonatedBy: actor.email });
   });
 
   app.post('/auth/impersonate/stop', { preHandler: requireAuth, ...HIDDEN }, async (request, reply) => {
     const { user, session } = await stopImpersonation(request.cookies.sid ?? '');
-    setSidCookie(reply, session);
+    await setSidCookie(reply, session);
     return reply.send({ user });
   });
 
@@ -100,7 +115,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.post('/auth/logout', async (request, reply) => {
     const sid = request.cookies.sid;
     if (sid) await request.server.authProvider.logout(sid);
-    reply.clearCookie('sid', { path: '/' });
+    reply.clearCookie('sid', { path: (await sessionCookieSettings(undefined)).path });
     return reply.code(204).send();
   });
 

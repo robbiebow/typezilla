@@ -19,9 +19,25 @@ const db = vi.hoisted(() => {
   const prisma = {
     user: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
     session: { create: vi.fn(), findUnique: vi.fn(), deleteMany: vi.fn() },
-    group: { findUnique: vi.fn() },
+    group: { findUnique: vi.fn(), findMany: vi.fn(async () => []) },
+    groupInheritance: { findMany: vi.fn(async () => []) },
     groupMember: { findMany: vi.fn(), findFirst: vi.fn() },
     productGroupControl: { findMany: vi.fn() },
+    // Registry-compatible parameter rows: the site-parameter hook and account
+    // policy read the table per request. `debug_group` is blanked so error
+    // envelopes keep their exact shape (debug detail is covered by the
+    // paramEffects suite); `usestatuswhiteboard` is enabled so whiteboard
+    // edits (and their activity rows) are not silently dropped.
+    systemParameter: {
+      findMany: vi.fn(async () => [{ name: 'debug_group', value: '' }]),
+      findUnique: vi.fn(async ({ where }: { where: { name: string } }) =>
+        where.name === 'usestatuswhiteboard'
+          ? { name: where.name, value: '1' }
+          : where.name === 'debug_group'
+            ? { name: where.name, value: '' }
+            : null,
+      ),
+    },
     bug: { findUnique: vi.fn(), update: vi.fn() },
     bugActivity: { create: vi.fn() },
     bugKeyword: { findMany: vi.fn() },

@@ -16,6 +16,12 @@ const call = (method: 'POST' | 'DELETE', url: string, headers: Record<string, st
 
 async function authKinds() {
   const user = await createUser();
+  // M2: membership management requires an admin or a bless membership; give the
+  // actor an explicit admin group membership.
+  const adminGroup =
+    (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+    (await prisma.group.create({ data: { name: 'admin' } }));
+  await prisma.groupMember.create({ data: { userId: user.id, groupId: adminGroup.id } });
   const cookie = await loginAs(app, user);
   const { key } = await createApiKeyFor(user);
   return { user, cookie: { cookie }, apiKey: { authorization: `ApiKey ${key}` } };
@@ -80,7 +86,7 @@ describe.each([['session cookie', 'cookie'], ['ApiKey header', 'apiKey']] as con
       const res = await call('DELETE', `/groups/${group.id}/members/${user.id}`, auth);
 
       expect(res.statusCode).toBe(204);
-      expect(await prisma.groupMember.count()).toBe(0);
+      expect(await prisma.groupMember.count({ where: { groupId: group.id } })).toBe(0);
     });
   },
 );
@@ -140,14 +146,22 @@ describe('POST /groups/:id/members errors', () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it('returns 409 when the user is already a member', async () => {
+  // M2 contract: POST on an existing member is a bless-grant upsert (see the
+  // delegation case in groupsAdmin.test-int.ts), not a duplicate conflict.
+  it('returns 201 and grants bless when the user is already a member', async () => {
     const { user, cookie } = await authKinds();
     const group = await prisma.group.create({ data: { name: 'g' } });
     await prisma.groupMember.create({ data: { groupId: group.id, userId: user.id } });
 
-    const res = await call('POST', `/groups/${group.id}/members`, cookie, { userId: user.id });
+    const res = await call('POST', `/groups/${group.id}/members`, cookie, { userId: user.id, bless: true });
 
-    expect(res.statusCode).toBe(409);
+    expect(res.statusCode).toBe(201);
+    expect(
+      await prisma.groupMember.findUnique({
+        where: { userId_groupId: { userId: user.id, groupId: group.id } },
+        select: { isBless: true },
+      }),
+    ).toMatchObject({ isBless: true });
   });
 });
 

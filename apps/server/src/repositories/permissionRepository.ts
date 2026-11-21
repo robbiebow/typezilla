@@ -5,15 +5,76 @@ import {
 } from "@typezilla/shared";
 import type { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
+import { paramFlag, paramText } from "./paramEffects";
 
+/** True when the group's userRegexp matches the email (case-insensitive); invalid patterns never match. */
+function regexpMatches(pattern: string, email: string): boolean {
+  try {
+    return new RegExp(pattern, "i").test(email);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Effective group ids: direct memberships, groups whose userRegexp matches the
+ * user's email, and every group inherited (transitively) from those.
+ */
 export async function getUserGroupIds(userId: number): Promise<number[]> {
-  const rows = await prisma.groupMember.findMany({ where: { userId } });
-  return rows.map((r) => r.groupId);
+  const [rows, user, regexpGroups, edges] = await Promise.all([
+    prisma.groupMember.findMany({ where: { userId } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { email: true } }),
+    prisma.group.findMany({
+      where: { userRegexp: { not: null } },
+      select: { id: true, userRegexp: true },
+    }),
+    prisma.groupInheritance.findMany(),
+  ]);
+  const ids = new Set(rows.map((r) => r.groupId));
+  if (user) {
+    for (const g of regexpGroups) {
+      if (g.userRegexp && regexpMatches(g.userRegexp, user.email)) ids.add(g.id);
+    }
+  }
+  const queue = [...ids];
+  for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
+    for (const edge of edges) {
+      if (edge.memberGroupId === id && !ids.has(edge.groupId)) {
+        ids.add(edge.groupId);
+        queue.push(edge.groupId);
+      }
+    }
+  }
+  return [...ids];
+}
+
+/** Name of the insider group: the `insidergroup` parameter, else `insider`. */
+async function insiderGroupName(): Promise<string> {
+  return (await paramText("insidergroup")) ?? "insider";
 }
 
 export async function getInsiderGroupId(): Promise<number | null> {
-  const group = await prisma.group.findUnique({ where: { name: "insider" } });
+  const group = await prisma.group.findUnique({
+    where: { name: await insiderGroupName() },
+  });
   return group?.id ?? null;
+}
+
+/**
+ * strict_isolation: a user in a group that mandatorily controls some products
+ * sees only those products. Returns the allowed product ids, or null when the
+ * parameter is off or the user is not isolated.
+ */
+async function isolatedProductIds(
+  userId: number,
+  groupIds: number[],
+): Promise<Set<number> | null> {
+  if (!(await paramFlag("strict_isolation"))) return null;
+  const rows = await prisma.productGroupControl.findMany({
+    where: { groupId: { in: groupIds }, memberControl: "Mandatory" },
+    select: { productId: true },
+  });
+  return rows.length === 0 ? null : new Set(rows.map((r) => r.productId));
 }
 
 export function getProductControls(
@@ -34,8 +95,11 @@ export async function getVisibleProductIds(userId?: number): Promise<number[]> {
       orderBy: { id: "asc" },
     }),
   ]);
+  const isolated =
+    userId === undefined ? null : await isolatedProductIds(userId, groupIds);
   return products
     .filter((p) => canSeeProduct(groupIds, p.groupControls))
+    .filter((p) => isolated === null || isolated.has(p.id))
     .map((p) => p.id);
 }
 
@@ -92,10 +156,18 @@ export async function canViewBugRow(
     getProductControls(bug.productId),
   ]);
   const emailKey = (e: string) => e.toLowerCase();
+  const isolated =
+    viewer === null ? null : await isolatedProductIds(viewer.id, userGroupIds);
+  if (isolated !== null && !isolated.has(bug.productId)) return false;
+  const bugGroupIds = bug.groups.map((g) => g.group.id);
+  // or_groups: membership in any one of the bug's groups is enough.
+  const orGroups =
+    bugGroupIds.some((id) => userGroupIds.includes(id)) &&
+    (await paramFlag("or_groups"));
   return canSeeBug({
     userGroupIds,
     userId: viewer?.id ?? null,
-    bugGroupIds: bug.groups.map((g) => g.group.id),
+    bugGroupIds: orGroups ? [] : bugGroupIds,
     // Reporter/CC are matched by email; the shared check only compares ids,
     // so a matching viewer is expressed as their own id, else null/empty.
     reporterId:
@@ -144,8 +216,22 @@ export async function canViewBug(
  * CC'd viewer access. Anonymous viewers (and unknown user ids) see no
  * group-restricted bugs at all.
  */
-export function bugGroupVisibilityCondition(viewer: Viewer | null): Prisma.BugWhereInput {
+export function bugGroupVisibilityCondition(
+  viewer: Viewer | null,
+  options: { orGroups?: boolean } = {},
+): Prisma.BugWhereInput {
   if (viewer === null) return { groups: { none: {} } };
+  const allGroups = bugGroupAllCondition(viewer);
+  if (!options.orGroups) return allGroups;
+  return {
+    OR: [
+      allGroups,
+      { groups: { some: { group: { members: { some: { userId: viewer.id } } } } } },
+    ],
+  };
+}
+
+function bugGroupAllCondition(viewer: Viewer): Prisma.BugWhereInput {
   return {
     groups: {
       none: {
@@ -172,7 +258,7 @@ export function bugGroupVisibilityCondition(viewer: Viewer | null): Prisma.BugWh
 /** A private attachment is visible only to members of the `insider` group. */
 export async function isInsider(userId: number): Promise<boolean> {
   const row = await prisma.groupMember.findFirst({
-    where: { userId, group: { name: "insider" } },
+    where: { userId, group: { name: await insiderGroupName() } },
   });
   return row !== null;
 }

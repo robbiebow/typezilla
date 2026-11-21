@@ -80,7 +80,12 @@ describe('error envelope on unknown routes', () => {
 });
 
 describe('GET /rest/bug', () => {
-  it('returns 401 with the envelope without credentials', async () => {
+  it('returns 401 with the envelope without credentials when requirelogin is enabled', async () => {
+    await prisma.systemParameter.upsert({
+      where: { name: 'requirelogin' },
+      create: { name: 'requirelogin', value: '1' },
+      update: { value: '1' },
+    });
     const res = await req('GET', '/rest/bug');
 
     expect(res.statusCode).toBe(401);

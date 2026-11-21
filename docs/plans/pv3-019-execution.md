@@ -28,9 +28,17 @@ The recorder requires a fresh database. Its reference setup grants the initial a
 The fidelity seeder was run with:
 
 ```sh
-docker cp apps/server/test/fidelity/seed-bz52.pl typezilla-bz52-reference-bz52.web-1:/var/www/html/seed-bz52.pl
+# Resolve the container id instead of hard-coding it (names change when the
+# stack is recreated), and keep the compose file pinned to this repo.
+WEB=$(docker compose -f docker-compose.bz52.yml ps -q bz52.web)
+docker cp apps/server/test/fidelity/seed-bz52.pl "$WEB":/var/www/html/seed-bz52.pl
 docker compose -f docker-compose.bz52.yml exec -T -w /var/www/html bz52.web perl -I. seed-bz52.pl
 ```
+
+Only `docker-compose.bz52.yml` (project `typezilla-bz52-reference`) is supported.
+Do not start the upstream `/tmp/bugzilla-5.2/docker-compose.yml`; it binds port
+8080, and its containers and volumes were removed so a stale stack cannot be
+mistaken for the reference.
 
 ### Verification
 
@@ -64,8 +72,25 @@ No full integration/e2e gate was run because M0 intentionally ends with red pari
 - Gate 6 found that the comment mapper/tests used invented JSON `extra_data`; real Bugzilla uses numeric strings interpreted by `longdescs.type`. Corrected red-first fixtures and the mapper now link only types 5/6, never duplicate types 1/2.
 - **Final M1 gate: PASS**, no critical findings: **112 files / 1,369 unit**, **106 files / 1,551 integration**, **41 e2e**, clean typecheck. Non-blocking follow-ups were also completed: import-time private-comment coverage, corrected test headers, and README import-link documentation. M2 is unblocked.
 
+### M2 implementation and working gate
+
+- Waves 7–11 were implemented across parallel tester/builder tasks: parameter registry/admin UI, field values and data-driven workflow, admin CRUD, groups/users, flag types, custom-field types, sanity checks/repairs/mail, importer support and all parameter effects.
+- Red-first follow-up coverage added importer controller mapping, NULL-safe source pagination and option-map idempotence. Import mapping uses per-source-field option namespaces and real created target ids; no hard-coded id mapping remains.
+- Existing fixtures/specs were corrected only where they tested fixture failures or contradicted another explicit specification. Notable corrections include workflow structural invariants, legal mail-test transitions, unique taxonomy setup and real 5.2 `fielddefs` columns.
+- Parameter effects also required persisted See Also links, comment tags, quips, last-visit retention and group visibility. Restrictive/debug behavior preserves legacy defaults until explicitly configured where needed for existing installations.
+- **Normal working gate: PASS** — `corepack pnpm test`: 118 files / 1,570 passed; `corepack pnpm test:integration`: 118 files / 1,852 passed; `corepack pnpm e2e`: 46 passed; `corepack pnpm typecheck`: clean.
+- Delegated review could not start: OpenRouter rejected the prompt against its remaining key limit. M2 is **not approved**; the blocking reviewer pass is still owed.
+- Local review's fidelity blocker is **fixed (2026-11-21)**, red-first. Bugzilla 5.2 declares `fielddefs.visibility_field_id` and `fielddefs.value_field_id` as `INT3 REFERENCES fielddefs(id)` (`Bugzilla/DB/Schema.pm:748-751`), and `Bugzilla::Field::_check_value_field_id` names a select FIELD, not one of its options. Changes:
+  - `schema.prisma` + migration `20260101000037_m2_1_value_field_fk`: `valueFieldId` FK moves from `CustomFieldOption(id)` to `CustomField(id)`; new `CustomFieldVisibilityValue` table carries `fielddefs_visibility_values` (the controller options that show a field). The migration copies existing M2 option ids into that table so visibility is preserved, then clears the column rather than binding a field to an unrelated definition.
+  - `customFieldRepository`: a value controller must exist, be a select field, and not be the field itself; `visibilityValues` must be options of the controller. Visibility evaluation now uses those options, and a field with none is visible for every controller value.
+  - `import/writers/customFields`: `value_field_id` resolves through the `customfield` mapping (never `customfieldoption`), via a single snapshot of the mapping.
+  - Task-29 specs now specify the 5.2 semantics; two importer fixtures were corrected because they looked mappings up entity-agnostically, which is what hid the bug. `expected.json` was regenerated (it was already stale for M2's columns).
+- Normal gate after the fix: `corepack pnpm test` 118 files / 1,570 passed; `corepack pnpm test:integration` 118 files / 1,859 passed; `corepack pnpm e2e` 46 passed; `corepack pnpm typecheck` clean.
+- Additional review follow-up: the MTA queue and once-per-day stale-assignee guard are process-local; assess persistence and multi-instance deduplication.
+
 ### Next work
 
-1. Run the complete normal gate after the security fixes and have the milestone reviewer re-check all original findings.
-2. Complete remaining Typezilla assessments in the 294-row matrix during their owning milestones.
-3. Execute M2 only after M1 is approved.
+1. Correct custom-field value/visibility controller semantics red-first, rerun the normal gate and complete the M2 reviewer pass.
+2. Review MTA queue/stale-assignee persistence and resolve any multi-instance duplicate-delivery risk.
+3. Complete remaining Typezilla assessments in the 294-row matrix during their owning milestones.
+4. Execute M3 only after M2 is approved.
