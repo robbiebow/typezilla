@@ -6,6 +6,7 @@ import {
 } from '@typezilla/shared';
 import { prisma } from '../db';
 import { ConflictError, ValidationError } from '../errors';
+import { invalidateParameterCache } from './systemParameterRepository';
 
 type WorkflowDb = Pick<typeof prisma, 'workflowTransition'>;
 
@@ -99,5 +100,7 @@ export async function saveWorkflowDefinition(input: WorkflowDefinition): Promise
       update: { value },
     });
   });
+  // The order parameter is cached for the site-params hook; apply the new value at once.
+  invalidateParameterCache();
   return getWorkflowDefinition();
 }

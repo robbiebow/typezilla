@@ -3,17 +3,23 @@ import { prisma } from '../db';
 import { UnauthorizedError } from '../errors';
 import { resolveUser } from './auth';
 import { getUserGroupIds } from '../repositories/permissionRepository';
-import { getSystemParameterValues, isParamOn } from '../repositories/systemParameterRepository';
+import {
+  getSystemParameterValues,
+  getSystemParameterValuesFresh,
+  isParamOn,
+} from '../repositories/systemParameterRepository';
 
-const SITE_PARAMS = [
-  'ssl_redirect',
-  'sslbase',
-  'shutdownhtml',
-  'maintainer',
-  'announcehtml',
-  'requirelogin',
-  'webservice_email_filter',
-] as const;
+/**
+ * Site parameters that gate access or availability. These are read straight from the
+ * database on every request: a cached `requirelogin=0` would keep serving an unauthenticated
+ * read for the TTL after an admin turns it on, and the same goes for the shutdown page.
+ */
+const SECURITY_PARAMS = ['requirelogin', 'shutdownhtml', 'ssl_redirect', 'sslbase'] as const;
+
+/** Display-only parameters: safe to serve from the short-lived read cache. */
+const DISPLAY_PARAMS = ['maintainer', 'announcehtml', 'webservice_email_filter'] as const;
+
+const SITE_PARAMS = [...SECURITY_PARAMS, ...DISPLAY_PARAMS] as const;
 
 type SiteParams = Record<(typeof SITE_PARAMS)[number], string>;
 
@@ -61,7 +67,12 @@ export function registerSiteParams(app: FastifyInstance): void {
   app.addHook('onRequest', async (request, reply) => {
     const path = pathOf(request);
     if (path === '/health') return;
-    const p = await getSystemParameterValues(SITE_PARAMS);
+    // Access-gating values bypass the cache; display values may serve it.
+    const [security, display] = await Promise.all([
+      getSystemParameterValuesFresh(SECURITY_PARAMS),
+      getSystemParameterValues(DISPLAY_PARAMS),
+    ]);
+    const p = { ...display, ...security } as SiteParams;
     request.siteParams = p;
 
     if (isParamOn(p.ssl_redirect)) {

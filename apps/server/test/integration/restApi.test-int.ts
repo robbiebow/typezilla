@@ -86,10 +86,16 @@ describe('GET /rest/bug', () => {
       create: { name: 'requirelogin', value: '1' },
       update: { value: '1' },
     });
-    const res = await req('GET', '/rest/bug');
+    try {
+      const res = await req('GET', '/rest/bug');
 
-    expect(res.statusCode).toBe(401);
-    expect(res.json()).toEqual(envelope(401));
+      expect(res.statusCode).toBe(401);
+      expect(res.json()).toEqual(envelope(401));
+    } finally {
+      // Leave the store as found: a lingering requirelogin=1 changes every later test in
+      // this file that reads anonymously.
+      await prisma.systemParameter.deleteMany({ where: { name: 'requirelogin' } });
+    }
   });
 
   it('returns 200 with the paginated envelope and defaults', async () => {
