@@ -79,7 +79,7 @@ No full integration/e2e gate was run because M0 intentionally ends with red pari
 - Existing fixtures/specs were corrected only where they tested fixture failures or contradicted another explicit specification. Notable corrections include workflow structural invariants, legal mail-test transitions, unique taxonomy setup and real 5.2 `fielddefs` columns.
 - Parameter effects also required persisted See Also links, comment tags, quips, last-visit retention and group visibility. Restrictive/debug behavior preserves legacy defaults until explicitly configured where needed for existing installations.
 - **Normal working gate: PASS** — `corepack pnpm test`: 118 files / 1,570 passed; `corepack pnpm test:integration`: 118 files / 1,852 passed; `corepack pnpm e2e`: 46 passed; `corepack pnpm typecheck`: clean.
-- Delegated review could not start: OpenRouter rejected the prompt against its remaining key limit. M2 is **not approved**; the blocking reviewer pass is still owed.
+- Delegated review could not start: OpenRouter rejected the prompt against its remaining key limit. The blocking reviewer pass ran locally instead (see "M2 reviewer pass" below); **M2 is approved (2026-11-21)**.
 - Local review's fidelity blocker is **fixed (2026-11-21)**, red-first. Bugzilla 5.2 declares `fielddefs.visibility_field_id` and `fielddefs.value_field_id` as `INT3 REFERENCES fielddefs(id)` (`Bugzilla/DB/Schema.pm:748-751`), and `Bugzilla::Field::_check_value_field_id` names a select FIELD, not one of its options. Changes:
   - `schema.prisma` + migration `20260101000037_m2_1_value_field_fk`: `valueFieldId` FK moves from `CustomFieldOption(id)` to `CustomField(id)`; new `CustomFieldVisibilityValue` table carries `fielddefs_visibility_values` (the controller options that show a field). The migration copies existing M2 option ids into that table so visibility is preserved, then clears the column rather than binding a field to an unrelated definition.
   - `customFieldRepository`: a value controller must exist, be a select field, and not be the field itself; `visibilityValues` must be options of the controller. Visibility evaluation now uses those options, and a field with none is visible for every controller value.
@@ -110,7 +110,7 @@ Gate after the fixes: `corepack pnpm test` 1,572 passed; `corepack pnpm test:int
 
 ### Next work
 
-1. Correct custom-field value/visibility controller semantics red-first, rerun the normal gate and complete the M2 reviewer pass.
-2. Review MTA queue/stale-assignee persistence and resolve any multi-instance duplicate-delivery risk.
+1. ~~Correct custom-field value/visibility controller semantics red-first, rerun the normal gate and complete the M2 reviewer pass.~~ Done; M2 approved 2026-11-21.
+2. Review MTA queue/stale-assignee persistence and resolve any multi-instance duplicate-delivery risk (carried into M3).
 3. Complete remaining Typezilla assessments in the 294-row matrix during their owning milestones.
-4. Execute M3 only after M2 is approved.
+4. Execute M3 (M2 is approved).

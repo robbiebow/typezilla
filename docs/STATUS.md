@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M5 (voting), pv2 (`pv2-018`) and pv3 M1 are **done**, approved, and committed. pv3 M2 implementation is complete and the normal gate is green, but M2 is **pending review** and a custom-field controller fidelity correction; it is not approved yet. M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone.
+Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1 and **pv3 M2** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval. M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. Next: M3.
 
 ## Milestones
 
@@ -18,15 +18,27 @@ Post-v1 M5 (voting), pv2 (`pv2-018`) and pv3 M1 are **done**, approved, and comm
 | pv1 M5 | Voting | Done | 1015 / 1268 / 39 |
 | pv2 (pv2-018) | Parity gaps: impersonation, XML import/export, localization, LDAP, reassign mail, whine multi-instance, extension hooks, /rest/v1 compat | Done (approved) | 1248 / 1337 / 41 |
 | pv3 M1 | Per-bug groups, account security/recovery, MFA, private attachments, M1 importer | Done (approved) | 1369 / 1551 / 41 |
-| pv3 M2 | Admin configuration, sanity checks, M2 importer, parameter effects | Pending review | 1570 / 1852 / 46 |
+| pv3 M2 | Admin configuration, sanity checks, M2 importer, parameter effects | Done (approved) | 1572 / 1875 / 46 |
 
-## Current suite state (pv3 M2 working gate)
+## Current suite state (pv3 M2 final gate)
 
-- `corepack pnpm test` — 118 files, 1570 passed, 0 failed
-- `corepack pnpm test:integration` — 118 files, 1852 passed, 0 failed
+- `corepack pnpm test` — 118 files, 1572 passed, 0 failed
+- `corepack pnpm test:integration` — 118 files, 1875 passed, 0 failed
 - `corepack pnpm e2e` — 46 passed, 0 failed
 - `corepack pnpm typecheck` — clean
 - Future parity suites: `corepack pnpm test:contract` and `corepack pnpm test:fidelity` remain explicitly separate and red for M6/M7.
+
+## pv3 M2 final gate review
+
+The delegated reviewer was unavailable (OpenRouter rejected the prompt against its key limit), so the review ran locally over `c763b12..102db97`. The gate was green and TDD discipline held — no tests were deleted, and the only removed assertions were renames, envelope-shape additions or documented contract changes. Three critical and two warning findings were fixed red-first:
+
+- **Critical — bless privilege escalation.** A non-admin bless-holder could grant bless to any user and clear its own. Bless grants are now admin-only, matching 5.2's `editusers`/`can_bless` model; plain membership changes stay available to holders. The earlier "delegation" spec had encoded the escalation and was corrected.
+- **Critical — `search_allow_no_criteria` bypass.** The gate lived in the `/rest/bug` handler, so `/rest/v1/bug` and `/rest/bug.csv` returned the full list for criteria-less searches. Moved into `listBugs`.
+- **Critical — secrets in plaintext.** `smtp_password` (`type: 'p'`) was returned by `/rest/param*` and rendered on `/admin/params`. Both mask it as `********`, and writing the mask back means "unchanged".
+- **Warning — unvalidated select values.** `type: 's'` parameters now validate against their 5.2 `choices`; an unknown `password_complexity` previously degraded silently to the legacy policy.
+- **Warning — mapping loaded per definition.** `writeCustomFields` snapshots the import mapping once.
+
+Two follow-ups from the same review were then closed: group inheritance cycles are rejected at the edge, and flag inclusion/exclusion on `?` was verified correct against 5.2 (no change). Three suggestions (raw-SQL identifier typing, the per-request parameter read, a redundant membership query) were also closed; the parameter cache deliberately bypasses access-gating parameters so `requirelogin` changes apply on the next request.
 
 ## pv2 final gate
 
@@ -41,9 +53,7 @@ The initial review found four blockers: XML-export product visibility, duplicate
 
 ## Current review follow-ups
 
-- pv3 M2 (resolved 2026-11-21): `fielddefs.value_field_id` now follows 5.2 (`REFERENCES fielddefs(id)`). Schema, migration 37, repository validation, importer mapping and the task-29 specs were corrected red-first; controller options that show a field moved to `CustomFieldVisibilityValue`.
-- pv3 M2 review findings (fixed 2026-11-21, red-first, full gate re-run): bless grants are admin-only (a bless-holder can no longer grant or revoke bless, including its own); `search_allow_no_criteria` now applies to every bug-list surface via `listBugs` instead of only `/rest/bug`; secret (`type: 'p'`) parameters are masked in `/rest/param*` and `/admin/params`, and writing the mask back means "unchanged"; `type: 's'` parameters validate against their 5.2 `choices`; and `writeCustomFields` reads the import mapping once instead of per definition.
-- pv3 M2: delegated reviewer was unavailable because OpenRouter rejected the prompt against its key limit. Local review also noted that the MTA queue and once-per-day stale-assignee guard are process-local; persistence/deduplication needs review.
+- pv3 M3 (open, carried from the M2 review): the MTA queue and the once-per-day stale-assignee guard are process-local; persistence and multi-instance deduplication need review before M3 depends on them.
 - pv2: whine delivery is at-least-once if a send exceeds the 90-minute claim TTL or crashes after partial delivery; failed sends may retry every 90 minutes within the period.
 
 The final M5 review warnings and actionable suggestions are resolved, including chart enforcement/range checks, aggregate-total overflow rollback, consistent total recomputation, vote-removal errors, sorting/pagination, non-empty policy updates, and disabled-voting UX. The follow-up reviewer approved with no critical findings or warnings; details and original recommendations remain in `docs/plans/pv1-017-m5-brief.md`.
