@@ -122,6 +122,9 @@ model Bug {
   deadline          DateTime?
   everconfirmed     Boolean    @default(false)
   targetMilestone   Milestone? @relation(fields: [targetMilestoneId], references: [id])
+  // Bugzilla 5.2 time tracking (bugs.estimated_time / bugs.remaining_time, decimal(7,2)).
+  estimatedTime     Decimal?   @db.Decimal(7, 2)
+  remainingTime     Decimal?   @db.Decimal(7, 2)
   keywords          BugKeyword[]
   customValues      BugCustomValue[]
   groups            BugGroup[]
@@ -172,6 +175,8 @@ model BugComment {
   // Explicit link from an attachment-creation comment to its attachment:
   // privacy flips retarget the comment via this relation, never via text.
   attachId    Int?
+  // Bugzilla 5.2 time tracking (longdescs.work_time, decimal(7,2)).
+  workTime  Decimal? @db.Decimal(7, 2)
   bug         Bug      @relation(fields: [bugId], references: [id])
   attachment  Attachment? @relation(fields: [attachId], references: [id])
   tags        BugCommentTag[]

@@ -1,8 +1,42 @@
-import { lookupMap, type WriterContext } from './context';
+import { loadMap, lookupMap, type WriterContext } from './context';
 
 export interface RelationsInput {
   dependencies: { blocked: number; dependson: number }[];
   duplicates: { dupe_of: number; dupe: number }[];
+}
+
+export interface SeeAlsoInput {
+  /** bug_see_also rows mapped by transform/seeAlso.ts mapSeeAlso (source bug ids). */
+  rows: { bugId: number; url: string }[];
+}
+
+/**
+ * Writes BugSeeAlso rows for mapped bug_see_also rows. Bug ids are resolved
+ * through the 'bug' ImportMap; unmapped bugs are skipped with ORPHAN_ROW.
+ * URLs are stored verbatim (the importer does not normalize them) and the write
+ * uses skipDuplicates so a re-run adds nothing.
+ */
+export async function writeSeeAlso(ctx: WriterContext, input: SeeAlsoInput): Promise<void> {
+  const { prisma, report } = ctx;
+  if (input.rows.length === 0) return;
+  const map = await loadMap(prisma, 'bug');
+  const data: { bugId: number; url: string }[] = [];
+  for (const r of input.rows) {
+    const bugId = map.get(r.bugId);
+    if (bugId === undefined) {
+      report.warn({
+        code: 'ORPHAN_ROW', entity: 'seeAlso', sourceId: r.bugId,
+        message: `see-also row references a bug that was not imported`,
+      });
+      report.skipped('seeAlso');
+      continue;
+    }
+    data.push({ bugId, url: r.url });
+  }
+  if (data.length === 0) return;
+  const { count } = await prisma.bugSeeAlso.createMany({ data, skipDuplicates: true });
+  if (count > 0) report.written('seeAlso', count);
+  else report.skipped('seeAlso', data.length);
 }
 
 export async function writeRelations(ctx: WriterContext, input: RelationsInput): Promise<void> {

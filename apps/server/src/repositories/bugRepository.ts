@@ -201,8 +201,8 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
         });
       }
       return seeAlsoNormalized !== null
-        ? { ...bug, seeAlso: seeAlsoNormalized }
-        : bug;
+        ? toApiBug({ ...bug, seeAlso: seeAlsoNormalized })
+        : toApiBug(bug);
     });
   } catch (err) {
     throw mapAliasConflict(err);
@@ -214,6 +214,24 @@ function mapAliasConflict(err: unknown): unknown {
   return prismaCode(err) === "P2002"
     ? new ConflictError("alias already in use")
     : err;
+}
+
+/**
+ * The time-tracking columns are stored as DECIMAL(7,2) (imported verbatim from
+ * Bugzilla); the API contract (bugSchema) expresses them as JSON numbers.
+ */
+function toApiBug<T extends { estimatedTime: Prisma.Decimal | null; remainingTime: Prisma.Decimal | null }>(
+  bug: T,
+): Omit<T, "estimatedTime" | "remainingTime"> & {
+  estimatedTime: number | null;
+  remainingTime: number | null;
+} {
+  return {
+    ...bug,
+    // `== null` covers both the DB NULL and a row that predates the columns.
+    estimatedTime: bug.estimatedTime == null ? null : Number(bug.estimatedTime),
+    remainingTime: bug.remainingTime == null ? null : Number(bug.remainingTime),
+  };
 }
 
 async function assertMilestoneInProduct(
@@ -687,7 +705,7 @@ export async function updateBug(
       );
     });
   }
-  return bug;
+  return toApiBug(bug);
 }
 
 /**
@@ -750,14 +768,14 @@ export async function getBug(
   const seeAlsoUrls = seeAlso.map((row) => row.url);
   const seeAlsoSorted = [...seeAlsoUrls].sort();
   return withMyVote(
-    {
+    toApiBug({
       ...bug,
       keywords: keywordNames(keywords),
       ...(seeAlsoSorted.length > 0
         ? { seeAlso: seeAlsoSorted, see_also: seeAlsoSorted }
         : {}),
       customFields: customFieldValues(defs, found.productId, customValues),
-    },
+    }),
     me?.email,
   );
 }

@@ -92,6 +92,8 @@ CREATE TABLE bugs (
   alias VARCHAR(40) NULL,
   creation_ts DATETIME NULL,
   delta_ts DATETIME NOT NULL,
+  estimated_time DECIMAL(7,2) NULL,
+  remaining_time DECIMAL(7,2) NULL,
   cf_foo VARCHAR(255) NULL,
   cf_text VARCHAR(255) NULL,
   cf_team VARCHAR(255) NULL,
@@ -128,7 +130,8 @@ CREATE TABLE longdescs (
   bug_when DATETIME NOT NULL,
   thetext MEDIUMTEXT NOT NULL,
   isprivate TINYINT NOT NULL DEFAULT 0,
-  type SMALLINT NOT NULL DEFAULT 0
+  type SMALLINT NOT NULL DEFAULT 0,
+  work_time DECIMAL(7,2) NULL
 ) ENGINE=InnoDB;
 CREATE TABLE attachments (
   attach_id MEDIUMINT NOT NULL AUTO_INCREMENT PRIMARY KEY,

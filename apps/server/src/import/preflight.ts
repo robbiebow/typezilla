@@ -1,6 +1,6 @@
 import type { prisma as prismaClient } from '../db';
 import type { ImportOptions } from './options';
-import { COLUMN_ALTERNATES, OPTIONAL_FIELDDEFS_COLUMNS, OPTIONAL_SOURCE_TABLES, SOURCE_COLUMNS } from './source/columns';
+import { COLUMN_ALTERNATES, OPTIONAL_FIELDDEFS_COLUMNS, OPTIONAL_SOURCE_COLUMNS, OPTIONAL_SOURCE_TABLES, SOURCE_COLUMNS } from './source/columns';
 import type { SourceReader } from './source/reader';
 
 export interface PreflightIssue {
@@ -71,6 +71,8 @@ export async function runPreflight(args: {
     for (const column of columns) {
       if (have.has(column)) continue;
       if (table === 'fielddefs' && OPTIONAL_FIELDDEFS_COLUMNS.has(column)) continue;
+      // Optional source columns are selected only when present, never required.
+      if (OPTIONAL_SOURCE_COLUMNS[table]?.includes(column)) continue;
       // Bugzilla 5.2 alternate shapes: bugs.alias lives in bugs_aliases and fielddefs.mandatory
       // is fielddefs.is_mandatory (COLUMN_ALTERNATES).
       const alternates = COLUMN_ALTERNATES[`${table}.${column}`];
