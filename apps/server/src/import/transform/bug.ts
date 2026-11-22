@@ -25,6 +25,9 @@ export interface BugRow {
   cclist_accessible?: number | null;
   /** Legacy bugs.alias column; absent on Bugzilla 5.2, where aliases live in bugs_aliases. */
   alias?: string | null;
+  /** Bugzilla 5.2 time tracking, decimal(7,2); the MySQL driver yields the string verbatim. */
+  estimated_time?: string | null;
+  remaining_time?: string | null;
   creation_ts: Date;
   delta_ts: Date;
 }
@@ -37,6 +40,19 @@ export interface BugLookups {
   milestoneId(targetProductId: number, name: string): number | null;
   /** Bugzilla 5.2 bugs_aliases lookup: the alias of a bug when bugs.alias is absent. */
   bugAlias?(bugId: number): string | null;
+}
+
+/**
+ * Bugzilla 5.2 time tracking (bugs.estimated_time / bugs.remaining_time):
+ * decimal strings pass through unchanged (never through a float), null stays
+ * null, and '0.00' remains a value. An absent source column stays undefined,
+ * so the target field is not fabricated.
+ */
+export function mapBugTime(row: {
+  estimated_time?: string | null;
+  remaining_time?: string | null;
+}): { estimatedTime?: string | null; remainingTime?: string | null } {
+  return { estimatedTime: row.estimated_time, remainingTime: row.remaining_time };
 }
 
 export function mapBug(row: BugRow, lookups: BugLookups, warn?: Warn) {
@@ -55,6 +71,7 @@ export function mapBug(row: BugRow, lookups: BugLookups, warn?: Warn) {
     if (row.target_milestone && row.target_milestone !== '---')
       targetMilestoneId = lookups.milestoneId(productId, row.target_milestone);
   }
+  const time = mapBugTime(row);
   return {
     id: row.bug_id,
     summary: row.short_desc,
@@ -79,5 +96,7 @@ export function mapBug(row: BugRow, lookups: BugLookups, warn?: Warn) {
     alias: row.alias || lookups.bugAlias?.(row.bug_id) || null,
     createdAt: row.creation_ts,
     updatedAt: row.delta_ts,
+    ...(time.estimatedTime !== undefined ? { estimatedTime: time.estimatedTime } : {}),
+    ...(time.remainingTime !== undefined ? { remainingTime: time.remainingTime } : {}),
   };
 }

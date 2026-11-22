@@ -8,7 +8,8 @@ import { bumpAutoIncrement } from './writers/autoIncrement';
 import { writeBugBatch } from './writers/bugs';
 import { planCustomFields, writeCustomFields } from './writers/customFields';
 import { writeFlags } from './writers/flags';
-import { writeRelations } from './writers/relations';
+import { writeCommentTags } from './writers/commentTags';
+import { writeRelations, writeSeeAlso } from './writers/relations';
 import { writeSavedSearches } from './writers/savedSearches';
 import { writeGroupInheritance } from './writers/groups';
 import { writeParameters } from './writers/params';
@@ -17,6 +18,8 @@ import { writeUsersAndGroups } from './writers/users';
 import { writeFieldValues, writeWorkflowTransitions } from './writers/values';
 import { mapGroupInheritance } from './transform/groups';
 import { mapFlagTarget } from './transform/flag';
+import { mapSeeAlso } from './transform/seeAlso';
+import { mapCommentTags } from './transform/comment';
 import { planParameters } from './transform/params';
 import { mapStatusWorkflow, mapValueListRow, VALUE_LIST_TABLES, type ValueListRow } from './transform/values';
 
@@ -33,7 +36,7 @@ export class ImportStageError extends Error {
 const DRY_RUN_TABLES: Record<string, string> = {
   profiles: 'user', groups: 'group', products: 'product', components: 'component', bugs: 'bug',
   longdescs: 'comment', attachments: 'attachment', flagtypes: 'flagtype', flags: 'flag', namedqueries: 'savedSearch',
-  bug_group_map: 'bugGroup',
+  bug_group_map: 'bugGroup', bug_see_also: 'seeAlso', longdescs_tags: 'commentTag',
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -228,6 +231,25 @@ export async function runImport(args: {
       }
     });
   }
+
+  // M3: see-also links and comment tags. Both run after the bugs stage so the
+  // 'bug'/'comment' ImportMap is populated; sources without the tables (M0-M2
+  // fixtures) read as empty and the stages are no-ops.
+  await stage('seeAlso', async () => {
+    const raw = await rows('bug_see_also');
+    if (raw.length === 0) return;
+    const mapped = mapSeeAlso(raw, (w) => report.warn(w));
+    if (mapped.length === 0) return;
+    await writeSeeAlso(ctx, { rows: mapped });
+  });
+
+  await stage('commentTags', async () => {
+    const raw = await rows('longdescs_tags');
+    if (raw.length === 0) return;
+    const mapped = mapCommentTags(raw, (w) => report.warn(w));
+    if (mapped.length === 0) return;
+    await writeCommentTags(ctx, { rows: mapped });
+  });
 
   await stage('flags', async () => {
     const productNames = new Map<number, string>((await rows('products')).map((p) => [p.id, p.name]));

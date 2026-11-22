@@ -20,7 +20,7 @@
  *
  * Target entity names specified here for the M1–M7 importer tasks:
  *   - Bug.estimatedTime / Bug.remainingTime / BugComment.workTime fields,
- *   - BugSeeAlso (bugId, value), BugCommentTag (bugCommentId, tag),
+ *   - BugSeeAlso (bugId, url), BugCommentTag (commentId, tag),
  *     UserSetting, Series, BugUserLastVisit tables,
  *   - WhineSchedule + WhineRecipient, WatchUser, EmailPreference models,
  *   - SavedSearch.isShared for namedquery_group_map sharing.
@@ -244,8 +244,9 @@ describe('core entity fidelity (validates the harness: these must pass)', () => 
 describe('5.2 feature-area fidelity (dropped-data detection: red until importer parity)', () => {
   it('imports every bug_see_also row into BugSeeAlso with the URL preserved', async () => {
     const rows = await src<{ bug_id: number; value: string }>('SELECT bug_id, value FROM bug_see_also');
-    const target = await targetRows<{ bugId: number; value: string }>('BugSeeAlso', 'bugId, value', rows.length);
-    const have = new Set(target.map((t) => `${t.bugId}:${t.value}`));
+    // Typezilla stores the 5.2 `bug_see_also.value` in `BugSeeAlso.url`.
+    const target = await targetRows<{ bugId: number; url: string }>('BugSeeAlso', 'bugId, url', rows.length);
+    const have = new Set(target.map((t) => `${t.bugId}:${t.url}`));
     const dropped = rows.filter((r) => !have.has(`${r.bug_id}:${r.value}`));
     expect(dropped.map((r) => `bug ${r.bug_id} see-also ${r.value}`), 'dropped see-also rows').toEqual([]);
   });
@@ -288,8 +289,8 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
 
   it('imports every longdescs_tags row into BugCommentTag', async () => {
     const rows = await src<{ comment_id: number; tag: string }>('SELECT comment_id, tag FROM longdescs_tags');
-    const target = await targetRows<{ bugCommentId: number; tag: string }>('BugCommentTag', 'bugCommentId, tag', rows.length);
-    const have = new Set(target.map((t) => `${t.bugCommentId}:${t.tag}`));
+    const target = await targetRows<{ commentId: number; tag: string }>('BugCommentTag', 'commentId, tag', rows.length);
+    const have = new Set(target.map((t) => `${t.commentId}:${t.tag}`));
     const dropped = rows.filter((r) => !have.has(`${r.comment_id}:${r.tag}`));
     expect(dropped.map((r) => `comment ${r.comment_id} tag ${r.tag}`), 'dropped comment tags').toEqual([]);
   });

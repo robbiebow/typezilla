@@ -17,8 +17,9 @@ export const SOURCE_COLUMNS: Record<string, readonly string[]> = {
     'bug_id', 'assigned_to', 'bug_status', 'resolution', 'short_desc', 'op_sys', 'rep_platform', 'priority',
     'bug_severity', 'product_id', 'component_id', 'version', 'target_milestone', 'reporter', 'qa_contact',
     'status_whiteboard', 'everconfirmed', 'deadline', 'alias', 'creation_ts', 'delta_ts',
+    'estimated_time', 'remaining_time',
   ],
-  longdescs: ['comment_id', 'bug_id', 'who', 'bug_when', 'thetext', 'isprivate', 'type'],
+  longdescs: ['comment_id', 'bug_id', 'who', 'bug_when', 'thetext', 'isprivate', 'type', 'work_time'],
   attachments: [
     'attach_id', 'bug_id', 'description', 'mimetype', 'filename', 'submitter_id', 'creation_ts', 'isobsolete', 'isprivate',
   ],
@@ -46,6 +47,10 @@ export const SOURCE_COLUMNS: Record<string, readonly string[]> = {
   // Bugzilla 5.2 shape: the bugs.alias column moved into the bugs_aliases table
   // (alias, bug_id). Optional on 5.0-era sources that keep bugs.alias.
   bugs_aliases: ['alias', 'bug_id'],
+  // Bugzilla 5.2 additions (M3): see-also links and per-comment tags. Optional
+  // tables: the M0-M2 fixtures lack them and import as empty.
+  bug_see_also: ['bug_id', 'value'],
+  longdescs_tags: ['comment_id', 'tag'],
   // Fork-only fallback definition table (some forks); used only when fielddefs has no `custom` column.
   customfields: ['id', 'name', 'type', 'description', 'sortkey', 'mandatory'],
   // Bugzilla 5.2 additions (M2): per-field value tables, the status workflow and flag scoping.
@@ -67,7 +72,9 @@ export const OPTIONAL_SOURCE_COLUMNS: Record<string, readonly string[]> = {
   attachments: ['ispatch'],
   // Bugzilla longdescs.extra_data: numeric attachment ids on comment types 5/6;
   // absent on older sources.
-  longdescs: ['extra_data'],
+  longdescs: ['extra_data', 'work_time'],
+  // Bugzilla 5.2 time tracking: absent from the M0-era bugzilla5 fixture.
+  bugs: ['estimated_time', 'remaining_time'],
   // Bugzilla 5.2 classifications carry a description and sortkey; older sources do not.
   classifications: ['description', 'sortkey'],
   // 5.2 value tables: visibility_value_id everywhere, is_open on bug_status only.
@@ -91,7 +98,7 @@ export const OPTIONAL_FIELDDEFS_COLUMNS: ReadonlySet<string> = new Set([
 /** Source tables that may be absent: `customfields` (fork fallback) and `bugs_aliases` (Bugzilla 5.2). */
 export const OPTIONAL_SOURCE_TABLES = new Set([
   'customfields', 'bugs_aliases', 'bug_status', 'resolution', 'bug_severity', 'priority', 'rep_platform',
-  'op_sys', 'status_workflow', 'flaginclusions', 'flagexclusions',
+  'op_sys', 'status_workflow', 'flaginclusions', 'flagexclusions', 'bug_see_also', 'longdescs_tags',
 ]);
 
 /**
@@ -159,4 +166,6 @@ export const SOURCE_KEYS: Record<string, readonly string[]> = {
   status_workflow: ['new_status', 'old_status'],
   flaginclusions: ['type_id', 'product_id', 'component_id'],
   flagexclusions: ['type_id', 'product_id', 'component_id'],
+  bug_see_also: ['bug_id', 'value'],
+  longdescs_tags: ['comment_id', 'tag'],
 };

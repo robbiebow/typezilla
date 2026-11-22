@@ -144,3 +144,17 @@ Landed red-first as a vertical slice (spec → implementation → green), unlike
 - OpenAPI: the three routes are documented; the inventory assertion and snapshot were updated to include them.
 
 Gate: `corepack pnpm test` 120 files / 1,617 passed; `corepack pnpm test:integration` 123 files / 1,917 passed; `corepack pnpm e2e` 46 passed; `corepack pnpm typecheck` clean. The e2e suite remains flaky under full-suite load (one random spec per run fails, passes in isolation) — pre-existing, unrelated to this change.
+
+### M3 task 53 + 52 — schema slice and importer M3 (2026-11-22)
+
+Second vertical slice. The M3 schema task (53) landed with the importer that needs it (52), so the columns prove themselves against the real 5.2 dump rather than sitting unused.
+
+- **Schema** (`20260101000039_m3_bug_time_tracking`): nullable `Bug.estimatedTime`/`Bug.remainingTime` and `BugComment.workTime`, each `DECIMAL(7,2)` to match 5.2's `bugs.estimated_time`/`remaining_time` and `longdescs.work_time`. `bugRepository` converts the columns to JSON numbers at its boundary (`toApiBug`), treating a missing value as null.
+- **Importer**: reads `bugs.estimated_time`/`remaining_time`, `longdescs.work_time`, `bug_see_also(bug_id,value)` and `longdescs_tags(comment_id,tag)`; the new transforms preserve values verbatim (decimal strings are not float-parsed, URLs and tags are not normalized, `'0.00'` is kept); the writers resolve through the `bug`/`comment` ImportMap, warn `ORPHAN_ROW` / `SEE_ALSO_EMPTY` / `COMMENT_TAG_EMPTY`, `skipDuplicates`, and count `seeAlso`/`commentTag`. The two stages run after bugs/comments and no-op when the source lacks the tables.
+- **Fidelity**: the four M3 fidelity specs now pass against the real 5.2 dump (`bug_see_also`, estimated/remaining time, `work_time`, `longdescs_tags`); the eight remaining failures are the M4/M5 areas. Two of those specs had named columns that never existed (`BugSeeAlso.value`, `BugCommentTag.bugCommentId`); they now use the real `url`/`commentId`.
+- **Fixture**: the synthetic `bugzilla5` DDL gained the three nullable 5.2 time columns, and the import golden was regenerated (only the three new null fields appear).
+- Reviewer: APPROVE. One suggestion left open: the three new optional source columns are listed in both the base and optional column sets, unlike the older optional-only precedent; unifying them is a follow-up, not a blocker.
+
+Gate: `corepack pnpm test` 123 files / 1,638 passed; `corepack pnpm test:integration` 123 files / 1,917 passed; `corepack pnpm e2e` 46 passed; `corepack pnpm typecheck` clean.
+
+Note: the integration suite remains intermittently flaky — across several full runs one random file failed (a different one each time: `importRun` golden, `sanityCheck`, `accountRecovery`, `openapi`) and passed in isolation and on the rerun. Worth investigating before the M3 gate.

@@ -68,7 +68,8 @@ export class MysqlSourceReader {
       const replacement = alternates?.[column];
       if (replacement != null && present.has(replacement)) out.push(replacement);
     }
-    for (const extra of optional ?? []) if (present.has(extra)) out.push(extra);
+    // A column listed in both the base and the optional set is selected once.
+    for (const extra of optional ?? []) if (present.has(extra) && !out.includes(extra)) out.push(extra);
     return out;
   }
 
