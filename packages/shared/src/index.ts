@@ -11,6 +11,7 @@ export * from './schemas/fieldValues';
 export * from './schemas/flag';
 export * from './schemas/attachment';
 export * from './search';
+export * from './seeAlso';
 export * from './schemas/notification';
 export * from './schemas/pagination';
 export * from './schemas/product';

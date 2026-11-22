@@ -45,9 +45,17 @@ export const bugSchema = z.object({
   estimatedTime: z.number().nullable().optional(),
   keywords: z.array(z.string()),
   seeAlso: z.array(z.string()).optional(),
+  /** Bugzilla-style name of the see-also collection (detail read). */
+  see_also: z.array(z.string()).optional(),
   customFields: z.record(z.string(), z.unknown()).nullable(),
   createdAt: isoDate,
   updatedAt: isoDate,
+});
+
+/** GET/POST/DELETE /rest/bug/:id/see_also response. */
+export const seeAlsoListSchema = z.object({
+  see_also: z.array(z.string()),
+  enabled: z.boolean(),
 });
 
 /**

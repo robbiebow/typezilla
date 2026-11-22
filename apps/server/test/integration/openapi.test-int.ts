@@ -28,6 +28,7 @@ const EXPECTED: Record<string, string[]> = {
   '/rest/bug/{id}/cc/{email}': ['delete'],
   '/rest/bug/{id}/vote': ['get', 'post', 'delete'],
   '/rest/bug/{id}/history': ['get'],
+  '/rest/bug/{id}/see_also': ['get', 'post', 'delete'],
   '/rest/saved-search': ['get', 'post'],
   '/rest/saved-search/{id}/run': ['get'],
   '/rest/saved-search/{id}': ['delete'],

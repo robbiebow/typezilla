@@ -43,12 +43,22 @@ import {
   withCustomFields,
   withKeywords,
   withMyVote,
+  withSeeAlso,
 } from '../repositories/bugRepository';
 import { addComment, editComment, listComments } from '../repositories/commentRepository';
 import { clearFlag, createFlagType, listFlags, listFlagTypes, setFlag } from '../repositories/flagRepository';
 import { runReport } from '../repositories/reportRepository';
 import { prisma } from '../db';
-import { addCc, listCc, removeCc } from '../repositories/bugCcRepository';
+import {
+  addCc,
+  listCc,
+  removeCc,
+} from '../repositories/bugCcRepository';
+import {
+  addSeeAlsoUrl,
+  listSeeAlso,
+  removeSeeAlsoUrl,
+} from '../repositories/seeAlsoRepository';
 import { castVote, getVoteState, removeVote } from '../repositories/voteRepository';
 import { addDependency, getDependencies, removeDependency } from '../repositories/dependencyRepository';
 import { getPreferences, setPreference } from '../repositories/emailPreferenceRepository';
@@ -64,7 +74,8 @@ import { getWorkflowDefinition, saveWorkflowDefinition } from '../repositories/w
 import { editableFieldNameSchema, fieldValueInputSchema, type WorkflowDefinition } from '@typezilla/shared';
 import { createKeyword, listKeywords, removeKeyword } from '../repositories/keywordRepository';
 import { getUserGroupIds, getVisibleProductIds } from '../repositories/permissionRepository';
-import { inGroupParam } from '../repositories/paramEffects';
+import { inGroupParam, paramFlag } from '../repositories/paramEffects';
+import { seeAlsoMutationBodySchema, seeAlsoReplacementSchema } from '@typezilla/shared/seeAlso';
 import {
   addCustomFieldOption,
   createCustomField,
@@ -91,6 +102,7 @@ import {
   preferencesSchema,
   reportSchema,
   savedSearchSchema,
+  seeAlsoListSchema,
   userSchema,
   whineSchema,
 } from './schemas';
@@ -157,6 +169,8 @@ export const updateBugBody = z.object({
   targetMilestoneId: z.number().int().nullable().optional(),
   deadline: createBugSchema.shape.deadline,
   keywords: createBugSchema.shape.keywords,
+  /** Full replacement of the see-also collection (M3). */
+  see_also: seeAlsoReplacementSchema.optional(),
   groups: z.array(z.string()).optional(),
   customFields: createBugSchema.shape.customFields,
 });
@@ -304,12 +318,16 @@ export async function restRoutes(fastify: FastifyInstance) {
     { schema: { tags: ['bugs'], params: idParams, body: updateBugBody, response: { 200: bugSchema } } },
     async (request) => {
       const u = user(request);
+      const bug = await updateBug(
+        request.params.id,
+        request.body as Parameters<typeof updateBug>[1],
+        u.email,
+        u.id,
+      );
+      // The PUT response always carries the current see-also set, even when the
+      // patch omitted it.
       return withMyVote(
-        await withCustomFields(
-          await withKeywords(
-            await updateBug(request.params.id, request.body as Parameters<typeof updateBug>[1], u.email, u.id),
-          ),
-        ),
+        await withCustomFields(await withKeywords(await withSeeAlso(bug))),
         u.email,
       );
     },
@@ -537,6 +555,65 @@ export async function restRoutes(fastify: FastifyInstance) {
       const u = await authorizeBug(request);
       await removeDependency(request.params.blockerId, request.params.id, u.email);
       return reply.code(204).send(null);
+    },
+  );
+
+  app.get(
+    '/rest/bug/:id/see_also',
+    { schema: { tags: ['see also'], params: idParams, response: { 200: seeAlsoListSchema } } },
+    async (request) => {
+      await authorizeBug(request);
+      return {
+        see_also: await listSeeAlso(request.params.id),
+        enabled: await paramFlag('use_see_also'),
+      };
+    },
+  );
+
+  app.post(
+    '/rest/bug/:id/see_also',
+    {
+      schema: {
+        tags: ['see also'],
+        params: idParams,
+        body: seeAlsoMutationBodySchema,
+        response: { 200: seeAlsoListSchema, 201: seeAlsoListSchema },
+      },
+    },
+    async (request, reply) => {
+      const u = await authorizeBug(request);
+      const { created, urls } = await addSeeAlsoUrl(
+        request.params.id,
+        request.body.url,
+        u.email,
+        u.id,
+      );
+      return reply.code(created ? 201 : 200).send({
+        see_also: urls,
+        enabled: await paramFlag('use_see_also'),
+      });
+    },
+  );
+
+  app.delete(
+    '/rest/bug/:id/see_also',
+    {
+      schema: {
+        tags: ['see also'],
+        params: idParams,
+        body: seeAlsoMutationBodySchema,
+        response: { 200: seeAlsoListSchema },
+      },
+    },
+    async (request) => {
+      const u = await authorizeBug(request);
+      const { urls } = await removeSeeAlsoUrl(
+        request.params.id,
+        request.body.url,
+        u.email,
+        u.id,
+      );
+      return { see_also: urls, enabled: await paramFlag('use_see_also') };
     },
   );
 

@@ -6,6 +6,7 @@ import * as featureVotes from '@typezilla/shared/votes';
 import * as featureWorkflow from '@typezilla/shared/workflow';
 import * as featureXml from '@typezilla/shared/import/xml';
 import * as featureCadence from '@typezilla/shared/whine/cadence';
+import * as featureSeeAlso from '@typezilla/shared/seeAlso';
 
 /**
  * Contract for the per-feature subpath exports seam: every top-level module
@@ -22,6 +23,7 @@ describe('@typezilla/shared per-feature subpath exports', () => {
     ['workflow', featureWorkflow],
     ['import/xml', featureXml],
     ['whine/cadence', featureCadence],
+    ['seeAlso', featureSeeAlso],
   ])('%s resolves and exports its public surface', (_name, mod) => {
     expect(Object.keys(mod).length).toBeGreaterThan(0);
   });
@@ -30,5 +32,6 @@ describe('@typezilla/shared per-feature subpath exports', () => {
     const root = await import('@typezilla/shared');
     expect(featureI18n.t).toBe(root.t);
     expect(featureWorkflow.BugStatus).toBe(root.BugStatus);
+    expect(featureSeeAlso.normalizeSeeAlsoUrl).toBe(root.normalizeSeeAlsoUrl);
   });
 });

@@ -131,3 +131,16 @@ Gate: `corepack pnpm test` 119 files / 1,575 passed; `corepack pnpm test:integra
 1. ~~Review MTA queue/stale-assignee persistence and resolve any multi-instance duplicate-delivery risk.~~ Done 2026-11-22; M3 is unblocked.
 2. Execute M3 (wave 13 testers onward).
 3. Complete remaining Typezilla assessments in the 294-row matrix during their owning milestones.
+
+### M3 task 46 — See Also (2026-11-22)
+
+Landed red-first as a vertical slice (spec → implementation → green), unlike the plan's wave 13, which would leave the normal integration suite red until waves 14–18. Wave 13 is therefore being executed feature by feature; "See Also" is the first.
+
+- **Shared** (`packages/shared/src/seeAlso`, subpath export): `normalizeSeeAlsoUrl` trims, prepends `http://` to a schemeless value (5.2 `BugUrl.pm`), allows http/https only, rejects credentials and a missing host, caps the normalized URL at 255 characters, and classifies Bugzilla / Launchpad / Jira / Google / RT / SourceForge / Generic in that order; a known-tracker URL with missing required parts is invalid, not Generic. `localBugIdFromUrl`/`localBugUrl` recognize only an exact `urlbase` + `/show_bug.cgi?id=N` match.
+- **Server**: `GET/POST/DELETE /rest/bug/:id/see_also` (`{see_also, enabled}`; POST 201 new / 200 existing, DELETE always 200) and `see_also` on `PUT /rest/bug/:id` (omitted = unchanged, `[]` clears). Stored rows are normalized and case-insensitively deduped, and listed sorted. A local link creates and removes the reciprocal row on the target, re-adding repairs a one-sided pair, and a target the actor cannot edit refuses the whole request with 403 and no rows or activity (PUT and create alike). `BugActivity` records `see_also` (single add/remove; one aggregated row per affected bug for a replacement; none for a no-op; the create path records only the target's reciprocal row). `use_see_also=0` keeps reads and rejects writes with 400, rolling back the rest of the PUT. All see-also writes lock affected bugs in ascending id order.
+- **Review fixes (red-first)**: the first pass found a privilege-escalation gap — `createBug`'s reciprocal write had no target permission check, so a creator could attach a link to any bug in a product they could not edit. Now routed through `applyCreateSeeAlso` (lock + `canEditBug` per target + target activity), with a new spec that fails on the old code. Also made `seeAlso`/`see_also` on the bug-detail response share one sorted order.
+- **Test corrections (documented, not weakenings)**: the reciprocal-403 specs now give the target product an explicit `editBugs` control for a group the actor is not in (an unrestricted product is editable by anyone under `canEditBug`), and schemeless URLs expect `http://` per 5.2 rather than `https://`.
+- **Not in scope** (the plan's task 46 names no web files): the bug-detail See Also UI.
+- OpenAPI: the three routes are documented; the inventory assertion and snapshot were updated to include them.
+
+Gate: `corepack pnpm test` 120 files / 1,617 passed; `corepack pnpm test:integration` 123 files / 1,917 passed; `corepack pnpm e2e` 46 passed; `corepack pnpm typecheck` clean. The e2e suite remains flaky under full-suite load (one random spec per run fails, passes in isolation) — pre-existing, unrelated to this change.

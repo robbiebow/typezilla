@@ -762,8 +762,8 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                   },
                   "seeAlso": {
                     "items": {
-                      "format": "uri",
                       "maxLength": 255,
+                      "minLength": 1,
                       "type": "string",
                     },
                     "type": "array",
@@ -900,6 +900,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "type": "string",
                     },
                     "seeAlso": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                    "see_also": {
                       "items": {
                         "type": "string",
                       },
@@ -1088,6 +1094,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       },
                       "type": "array",
                     },
+                    "see_also": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
                     "severity": {
                       "type": "string",
                     },
@@ -1239,6 +1251,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "nullable": true,
                     "type": "string",
                   },
+                  "see_also": {
+                    "items": {
+                      "type": "string",
+                    },
+                    "type": "array",
+                  },
                   "severity": {
                     "type": "string",
                   },
@@ -1367,6 +1385,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "type": "string",
                     },
                     "seeAlso": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                    "see_also": {
                       "items": {
                         "type": "string",
                       },
@@ -2745,6 +2769,202 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
         },
         "tags": [
           "history",
+        ],
+      },
+    },
+    "/rest/bug/{id}/see_also": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "url": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "url",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                    },
+                    "see_also": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                  },
+                  "required": [
+                    "see_also",
+                    "enabled",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "see also",
+        ],
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                    },
+                    "see_also": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                  },
+                  "required": [
+                    "see_also",
+                    "enabled",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "see also",
+        ],
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "url": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "url",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                    },
+                    "see_also": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                  },
+                  "required": [
+                    "see_also",
+                    "enabled",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean",
+                    },
+                    "see_also": {
+                      "items": {
+                        "type": "string",
+                      },
+                      "type": "array",
+                    },
+                  },
+                  "required": [
+                    "see_also",
+                    "enabled",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "see also",
         ],
       },
     },

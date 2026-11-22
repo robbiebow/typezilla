@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1 and **pv3 M2** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. Next: M3.
+Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1 and **pv3 M2** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. pv3 M3 is under way as vertical slices (spec -> implementation -> green per feature) rather than the plan's all-red tester wave, so the normal suites stay green; See Also is landed, the other seven features are open.
 
 ## Milestones
 
@@ -19,11 +19,12 @@ Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1 and **pv3 M2** are **done**, approv
 | pv2 (pv2-018) | Parity gaps: impersonation, XML import/export, localization, LDAP, reassign mail, whine multi-instance, extension hooks, /rest/v1 compat | Done (approved) | 1248 / 1337 / 41 |
 | pv3 M1 | Per-bug groups, account security/recovery, MFA, private attachments, M1 importer | Done (approved) | 1369 / 1551 / 41 |
 | pv3 M2 | Admin configuration, sanity checks, M2 importer, parameter effects | Done (approved) | 1572 / 1875 / 46 |
+| pv3 M3 | Bug features: time tracking, See Also, comments, moves/closes, mass change, dep tree, patch viewer, M3 importer | In progress — See Also landed; 7 features open | 1617 / 1917 / 46 |
 
 ## Current suite state (pv3 M2 + MTA persistence follow-up)
 
-- `corepack pnpm test` — 119 files, 1575 passed, 0 failed
-- `corepack pnpm test:integration` — 121 files, 1889 passed, 0 failed
+- `corepack pnpm test` — 120 files, 1617 passed, 0 failed
+- `corepack pnpm test:integration` — 123 files, 1917 passed, 0 failed
 - `corepack pnpm e2e` — 46 passed, 0 failed
 - `corepack pnpm typecheck` — clean
 - Future parity suites: `corepack pnpm test:contract` and `corepack pnpm test:fidelity` remain explicitly separate and red for M6/M7.

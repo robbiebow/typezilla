@@ -8,6 +8,7 @@
     "./permissions": "./src/permissions/index.ts",
     "./permissions/bugVisibility": "./src/permissions/bugVisibility.ts",
     "./search": "./src/search/index.ts",
+    "./seeAlso": "./src/seeAlso/index.ts",
     "./votes": "./src/votes/index.ts",
     "./workflow": "./src/workflow/index.ts",
     "./import/xml": "./src/import/xml.ts",
