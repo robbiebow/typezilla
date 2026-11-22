@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1 and **pv3 M2** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval. M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. Next: M3.
+Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1 and **pv3 M2** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. Next: M3.
 
 ## Milestones
 
@@ -20,10 +20,10 @@ Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1 and **pv3 M2** are **done**, approv
 | pv3 M1 | Per-bug groups, account security/recovery, MFA, private attachments, M1 importer | Done (approved) | 1369 / 1551 / 41 |
 | pv3 M2 | Admin configuration, sanity checks, M2 importer, parameter effects | Done (approved) | 1572 / 1875 / 46 |
 
-## Current suite state (pv3 M2 final gate)
+## Current suite state (pv3 M2 + MTA persistence follow-up)
 
-- `corepack pnpm test` — 118 files, 1572 passed, 0 failed
-- `corepack pnpm test:integration` — 118 files, 1875 passed, 0 failed
+- `corepack pnpm test` — 119 files, 1575 passed, 0 failed
+- `corepack pnpm test:integration` — 121 files, 1889 passed, 0 failed
 - `corepack pnpm e2e` — 46 passed, 0 failed
 - `corepack pnpm typecheck` — clean
 - Future parity suites: `corepack pnpm test:contract` and `corepack pnpm test:fidelity` remain explicitly separate and red for M6/M7.
@@ -53,8 +53,8 @@ The initial review found four blockers: XML-export product visibility, duplicate
 
 ## Current review follow-ups
 
-- pv3 M3 (open, carried from the M2 review): the MTA queue and the once-per-day stale-assignee guard are process-local; persistence and multi-instance deduplication need review before M3 depends on them.
-- pv2: whine delivery is at-least-once if a send exceeds the 90-minute claim TTL or crashes after partial delivery; failed sends may retry every 90 minutes within the period.
+- pv3 M3 (open): `MailQueueEntry` and `WhineNagState` rows are never pruned — delivered/abandoned mail and the day marker accumulate. Retention needs a cleanup job before volume matters.
+- pv2: whine delivery is at-least-once if a send exceeds the 90-minute claim TTL or crashes after partial delivery; failed sends may retry every 90 minutes within the period. Mail-queue delivery is likewise at-least-once if a process crashes between claim and delivery (10-minute reclaim).
 
 The final M5 review warnings and actionable suggestions are resolved, including chart enforcement/range checks, aggregate-total overflow rollback, consistent total recomputation, vote-removal errors, sorting/pagination, non-empty policy updates, and disabled-voting UX. The follow-up reviewer approved with no critical findings or warnings; details and original recommendations remain in `docs/plans/pv1-017-m5-brief.md`.
 

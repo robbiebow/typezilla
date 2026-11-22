@@ -711,3 +711,26 @@ model Quip {
   text        String   @db.Text
   createdAt   DateTime @default(now())
 }
+
+// MTA mail queue (use_mailer_queue), persisted so queued mail survives a restart and
+// is delivered once across instances: a row is claimed atomically before sending, and
+// `attempts`/`abandonedAt` stop a poisoned message from retrying forever.
+model MailQueueEntry {
+  id          Int       @id @default(autoincrement())
+  mail        Json
+  attempts    Int       @default(0)
+  claimToken  String?   @db.VarChar(64)
+  claimedAt   DateTime?
+  abandonedAt DateTime?
+  createdAt   DateTime  @default(now())
+  deliveredAt DateTime?
+
+  @@index([deliveredAt, abandonedAt, claimedAt])
+}
+
+// MTA `whinedays` guard (id = 1): the last UTC day ('YYYY-MM-DD') a stale-assignee nag
+// was sent, claimed atomically so several instances send at most one nag per day.
+model WhineNagState {
+  id         Int     @id @db.TinyInt
+  lastNagDay String? @db.VarChar(10)
+}
