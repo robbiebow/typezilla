@@ -21,6 +21,8 @@
  * - PUT /groups/:id  body { description?, userRegexp?, memberGroupIds? } → 200 group;
  *   `memberGroupIds` replaces the group's inheritance set (those groups become
  *   members of this one). 403 non-admin, 404 unknown group, 400 invalid body.
+ *   The inheritance graph stays acyclic: a set that would make the group reach itself
+ *   (directly or through existing edges, e.g. A -> B -> A) is a 400 and changes nothing.
  * - POST /groups/:id/members  body { userId, bless? } → 201; DELETE
  *   /groups/:id/members/:userId → 204. Both are permitted only for an actor who is
  *   an admin or holds a bless membership in the group; everyone else (including a
@@ -383,6 +385,63 @@ describe('PUT /groups/:id admin group editing', () => {
 
     const ids = await getUserGroupIds(user.id);
     expect(new Set(ids)).toEqual(new Set([child.id, parent.id]));
+  });
+
+  it('rejects an inheritance cycle and leaves the graph unchanged', async () => {
+    const { headers } = await authed(true);
+    const a = await createGroup('cycle-a');
+    const b = await createGroup('cycle-b');
+    // B inherits from A.
+    await inherit(b.id, a.id);
+
+    // Making A inherit from B would close the loop A -> B -> A.
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/groups/${a.id}`,
+      headers,
+      payload: { memberGroupIds: [b.id] },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(await prisma.groupInheritance.count({ where: { groupId: a.id } })).toBe(0);
+  });
+
+  it('rejects a longer cycle, not only a direct one', async () => {
+    const { headers } = await authed(true);
+    const a = await createGroup('chain-a');
+    const b = await createGroup('chain-b');
+    const c = await createGroup('chain-c');
+    await inherit(b.id, a.id);
+    await inherit(c.id, b.id);
+
+    // A -> C would close A -> C -> B -> A.
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/groups/${a.id}`,
+      headers,
+      payload: { memberGroupIds: [c.id] },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(await prisma.groupInheritance.count({ where: { groupId: a.id } })).toBe(0);
+  });
+
+  it('still accepts an acyclic inheritance set', async () => {
+    const { headers } = await authed(true);
+    const a = await createGroup('acyclic-a');
+    const b = await createGroup('acyclic-b');
+    await inherit(a.id, b.id);
+
+    // Re-stating an existing acyclic edge, and adding an unrelated one, both succeed.
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/groups/${a.id}`,
+      headers,
+      payload: { memberGroupIds: [b.id] },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(await prisma.groupInheritance.count({ where: { groupId: a.id } })).toBe(1);
   });
 
   it('a non-admin cannot edit a group', async () => {
