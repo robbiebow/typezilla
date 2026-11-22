@@ -66,15 +66,21 @@ export async function grantMembership(
   bless = false,
   options: { admin?: boolean } = {},
 ): Promise<void> {
-  const existing = await prisma.groupMember.findUnique({
-    where: { userId_groupId: { userId, groupId } },
-    select: { userId: true, isBless: true },
-  });
+  addMemberSchema.parse({ userId });
+  // One read answers both questions: does the membership exist, and does the user exist
+  // (the membership row carries the user). Callers have already resolved the group.
+  const [existing, user] = await Promise.all([
+    prisma.groupMember.findUnique({
+      where: { userId_groupId: { userId, groupId } },
+      select: { userId: true, isBless: true },
+    }),
+    prisma.user.findUnique({ where: { id: userId }, select: { id: true } }),
+  ]);
+  if (!user) throw new NotFoundError('user not found');
   if (!options.admin && (bless || existing?.isBless)) {
     throw new ForbiddenError('only an admin may grant or revoke bless rights');
   }
   if (!existing) return addMember(groupId, userId, bless);
-  if (!(await prisma.user.findUnique({ where: { id: userId } }))) throw new NotFoundError('user not found');
   await prisma.groupMember.update({
     where: { userId_groupId: { userId, groupId } },
     data: { isBless: bless },

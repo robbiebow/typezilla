@@ -28,7 +28,7 @@
  * the mask back means "unchanged", so a read-modify-write round trip cannot erase the
  * stored secret.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
 import {
@@ -170,6 +170,42 @@ describe('systemParameterRepository — registry-backed persistence', () => {
     const { setSystemParameter } = await repo();
     // boolean param given a non-boolean, non-'0'/'1' value
     await expect(setSystemParameter('smtp_ssl', 'yes' as never)).rejects.toThrow();
+  });
+});
+
+describe('systemParameterRepository — read cache', () => {
+  it('serves repeated reads from the cache instead of re-querying', async () => {
+    const { getSystemParameterValues, setSystemParameter, invalidateParameterCache } = await repo();
+    await setSystemParameter('mailfrom', 'cached-daemon');
+    invalidateParameterCache();
+
+    const findMany = vi.spyOn(prisma.systemParameter, 'findMany');
+    try {
+      const first = await getSystemParameterValues(['mailfrom']);
+      const callsAfterFirst = findMany.mock.calls.length;
+      const second = await getSystemParameterValues(['mailfrom']);
+
+      expect(first).toEqual({ mailfrom: 'cached-daemon' });
+      expect(second).toEqual({ mailfrom: 'cached-daemon' });
+      expect(findMany.mock.calls.length).toBe(callsAfterFirst);
+    } finally {
+      findMany.mockRestore();
+    }
+  });
+
+  it('a write is visible immediately in this process (cache invalidated)', async () => {
+    const { getSystemParameterValues, setSystemParameter } = await repo();
+    await setSystemParameter('mailfrom', 'first-daemon');
+    expect((await getSystemParameterValues(['mailfrom'])).mailfrom).toBe('first-daemon');
+
+    await setSystemParameter('mailfrom', 'second-daemon');
+    // Without invalidation this would still report the cached 'first-daemon'.
+    expect((await getSystemParameterValues(['mailfrom'])).mailfrom).toBe('second-daemon');
+  });
+
+  it('still rejects unknown parameter names before consulting the cache', async () => {
+    const { getSystemParameterValues } = await repo();
+    await expect(getSystemParameterValues(['not_a_param' as never])).rejects.toThrow(/unknown parameter/);
   });
 });
 

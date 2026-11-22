@@ -1,4 +1,5 @@
 import { validateParameterValue } from '@typezilla/shared/params';
+import { invalidateParameterCache } from '../../repositories/systemParameterRepository';
 import type { WriterContext } from './context';
 
 /** Upserts each parameter by name; a value the registry rejects is skipped with PARAM_VALUE_SKIPPED. */
@@ -17,4 +18,6 @@ export async function writeParameters(
     await prisma.systemParameter.upsert({ where: { name }, create: { name, value }, update: { value } });
     report.written('parameter');
   }
+  // The site-params hook reads through the cache; imported values must apply at once.
+  invalidateParameterCache();
 }

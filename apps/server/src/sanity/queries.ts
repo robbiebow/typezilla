@@ -1,12 +1,27 @@
 import { prisma } from '../db';
 
-/** Child tables that reference Bug, with their bug id column. */
-const BUG_CHILD_TABLES = [
+/**
+ * The only table names the sanity-check raw SQL may interpolate.
+ *
+ * MySQL cannot parameterize identifiers, so safety rests entirely on these being literals.
+ * Adding a table means editing this union as well as the list below, which makes an
+ * accidental runtime value (a request field, a config read) a compile error rather than an
+ * injection.
+ */
+type BugChildTable = 'BugComment' | 'BugCc' | 'BugActivity' | 'BugGroup';
+type BugIdColumn = 'bugId' | 'bug_id';
+
+/**
+ * Child tables that reference Bug, with their bug id column.
+ *
+ * Never derive these from a request, configuration or database lookup.
+ */
+const BUG_CHILD_TABLES: readonly (readonly [BugChildTable, BugIdColumn])[] = [
   ['BugComment', 'bugId'],
   ['BugCc', 'bugId'],
   ['BugActivity', 'bugId'],
   ['BugGroup', 'bug_id'],
-] as const;
+];
 
 type Orphan = { table: string; bugId: number };
 
