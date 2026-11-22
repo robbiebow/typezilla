@@ -163,6 +163,48 @@ export async function setGroupVisibility(
   });
 }
 
+/**
+ * Reject an inheritance set that would let `groupId` reach itself.
+ *
+ * Membership flows memberGroup -> group (a member of the member group is also a member of
+ * the group), so the edges form a directed graph. `groupId` gaining `memberIds` as
+ * parents closes a cycle when any of those parents can already reach `groupId`
+ * (A -> B -> A), which would make membership non-terminating in the UI and meaningless
+ * in the permission closure. Only the incoming parent set changes, so a reachability
+ * walk from each new parent is enough.
+ */
+async function assertNoInheritanceCycle(groupId: number, memberIds: readonly number[]): Promise<void> {
+  const edges = await prisma.groupInheritance.findMany({
+    select: { groupId: true, memberGroupId: true },
+  });
+  // parent -> its member groups (the down edges), ignoring the set being replaced.
+  // Cycle test: `groupId` inheriting from `m` closes a loop when `groupId` can already
+  // reach `m` by descending through member groups (m -> ... -> groupId -> m).
+  const membersOf = new Map<number, number[]>();
+  for (const edge of edges) {
+    if (edge.groupId === groupId) continue; // replaced by this update
+    const list = membersOf.get(edge.groupId) ?? [];
+    list.push(edge.memberGroupId);
+    membersOf.set(edge.groupId, list);
+  }
+  // Adding `groupId -> m` closes a loop iff `m` can already reach `groupId` by descending
+  // through member groups: m -> ... -> groupId -> m.
+  const canReach = (from: number, target: number): boolean => {
+    const seen = new Set<number>();
+    const queue = [from];
+    for (let id = queue.pop(); id !== undefined; id = queue.pop()) {
+      if (id === target) return true;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      queue.push(...(membersOf.get(id) ?? []));
+    }
+    return false;
+  };
+  if (memberIds.some((memberId) => canReach(memberId, groupId))) {
+    throw new ValidationError('that inheritance set would create a cycle');
+  }
+}
+
 export interface UpdateGroupInput {
   description?: string | null;
   userRegexp?: string | null;
@@ -188,6 +230,7 @@ export async function updateGroup(actorId: number, groupId: number, input: Updat
     if (memberIds.includes(groupId)) throw new ValidationError('a group cannot inherit from itself');
     const found = await prisma.group.count({ where: { id: { in: memberIds } } });
     if (found !== memberIds.length) throw new NotFoundError('member group not found');
+    await assertNoInheritanceCycle(groupId, memberIds);
   }
   return prisma.$transaction(async (tx) => {
     if (memberIds) {

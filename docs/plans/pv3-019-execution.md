@@ -98,6 +98,11 @@ The blocking review ran locally (the OpenRouter reviewer was unavailable for the
 - **Warning — mapping loaded per definition.** `writeCustomFields` re-read the custom-field import mapping inside the definition loop; it now snapshots once and adds new entries as it goes.
 
 Gate after the fixes: `corepack pnpm test` 1,572 passed; `corepack pnpm test:integration` 1,869 passed; `corepack pnpm e2e` 46 passed; `corepack pnpm typecheck` clean.
+
+### Remaining review follow-ups
+
+- **Warning — inheritance cycles (fixed).** `PUT /groups/:id` rejected only a direct self-reference, so `A -> B -> A` was storable. `assertNoInheritanceCycle` now walks the existing member-group edges and rejects any set that would let the group reach itself, including longer chains; the graph is unchanged on rejection. `getUserGroupIds` already terminated on cycles, so this was graph hygiene, now enforced at the edge.
+- **Warning — flag inclusion/exclusion on `?` (not a bug; verified).** `setFlag` rejects a flag type whose inclusion/exclusion does not cover the bug's product/component, for `+`, `-` and `?` alike. That matches 5.2: `Bugzilla::Flag::set_flag` requires the type to be present in `$bug->flag_types`, which `Bugzilla::FlagType::match` filters by inclusions *and* exclusions, so a non-matching type is rejected for every status. No change made; the existing specs already covered it.
 - Additional review follow-up: the MTA queue and once-per-day stale-assignee guard are process-local; assess persistence and multi-instance deduplication.
 
 ### Next work
