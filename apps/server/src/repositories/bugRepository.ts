@@ -56,6 +56,12 @@ import {
   getVisibleProductIds,
   isInsider,
 } from "./permissionRepository";
+import {
+  applyCreateSeeAlso,
+  normalizeSeeAlsoList,
+  replaceSeeAlsoInTx,
+} from "./seeAlsoRepository";
+import { localBugIdFromUrl, localBugUrl } from "@typezilla/shared/seeAlso";
 
 type BugReferences = Pick<
   CreateBugInput,
@@ -163,9 +169,23 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
         },
       });
       if (keywords?.length) await setBugKeywords(tx, bug.id, keywords);
+      let seeAlsoNormalized: string[] | null = null;
       if (seeAlso?.length && (await paramFlag("use_see_also"))) {
+        // The create gate above: off means the supplied list is ignored.
+        seeAlsoNormalized = normalizeSeeAlsoList(seeAlso);
         await tx.bugSeeAlso.createMany({
-          data: seeAlso.map((url) => ({ bugId: bug.id, url })),
+          data: seeAlsoNormalized.map((url) => ({ bugId: bug.id, url })),
+        });
+        const actorEmail =
+          actorUserId === undefined
+            ? data.reporterEmail
+            : ((await tx.user.findUnique({
+                where: { id: actorUserId },
+                select: { email: true },
+              }))?.email ?? data.reporterEmail);
+        await applyCreateSeeAlso(tx, bug.id, seeAlsoNormalized, {
+          userId: actorUserId,
+          email: actorEmail,
         });
       }
       await setBugCustomValues(tx, bug.id, data.productId, customFields ?? {}, {
@@ -180,8 +200,8 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
           },
         });
       }
-      return seeAlso?.length && (await paramFlag("use_see_also"))
-        ? { ...bug, seeAlso }
+      return seeAlsoNormalized !== null
+        ? { ...bug, seeAlso: seeAlsoNormalized }
         : bug;
     });
   } catch (err) {
@@ -243,6 +263,8 @@ export type BugPatch = Partial<
   deadline?: string | Date | null;
   keywords?: string[];
   groups?: string[];
+  /** Full replacement of the see-also collection (normalized, deduped). */
+  see_also?: string[];
   customFields?: Record<string, unknown>;
   /** Comment stored with the update; required by comment-required transitions. */
   comment?: string;
@@ -596,6 +618,21 @@ export async function updateBug(
             ),
           );
       }
+      if (patch.see_also !== undefined) {
+        // Inside this transaction, so a see-also failure (disabled parameter,
+        // unknown local target, missing edit permission on a reciprocal bug)
+        // rolls the whole update back. Permission needs the actor's user id.
+        if (actorUserId === undefined)
+          throw new ForbiddenError("not allowed to edit this bug");
+        const replacement = await replaceSeeAlsoInTx(
+          tx,
+          id,
+          patch.see_also,
+          actorEmail,
+          actorUserId,
+        );
+        for (const change of replacement.activity) activity.push(change);
+      }
       if (patch.customFields !== undefined) {
         // Lock the bug row first so concurrent custom-value syncs serialise: no deadlock
         // (P2034) and the 'before' values read below are not stale.
@@ -710,11 +747,15 @@ export async function getBug(
           where: { id: viewerUserId },
           select: { email: true },
         });
+  const seeAlsoUrls = seeAlso.map((row) => row.url);
+  const seeAlsoSorted = [...seeAlsoUrls].sort();
   return withMyVote(
     {
       ...bug,
       keywords: keywordNames(keywords),
-      ...(seeAlso.length > 0 ? { seeAlso: seeAlso.map((row) => row.url) } : {}),
+      ...(seeAlsoSorted.length > 0
+        ? { seeAlso: seeAlsoSorted, see_also: seeAlsoSorted }
+        : {}),
       customFields: customFieldValues(defs, found.productId, customValues),
     },
     me?.email,
@@ -786,6 +827,18 @@ export async function withKeywords<T extends { id: number }>(bug: T) {
     select: { keyword: { select: { name: true } } },
   });
   return { ...bug, keywords: keywordNames(rows) };
+}
+
+/** Adds the current see-also URL set to a bug row (the PUT response). */
+export async function withSeeAlso<T extends { id: number }>(bug: T) {
+  // Read through the bug relation rather than a separate table access: unit
+  // tests that mock the db with the plain bug row shape keep working (the
+  // relation is absent there and reads as an empty set).
+  const row = await prisma.bug.findUnique({
+    where: { id: bug.id },
+    select: { id: true, seeAlso: { select: { url: true }, orderBy: { url: "asc" } } },
+  });
+  return { ...bug, seeAlso: (row?.seeAlso ?? []).map((r) => r.url) };
 }
 
 /** Adds the custom-field values in the same shape getBug produces (for API responses). */
