@@ -63,4 +63,27 @@ describe('SMTP transport (outside test)', () => {
       }),
     );
   });
+
+  it('resolves an immediate send without capturing mail when SMTP fails', async () => {
+    process.env.NODE_ENV = 'production';
+    process.env.SMTP_HOST = 'smtp.example.com';
+    process.env.SMTP_PORT = '2525';
+    process.env.SMTP_USER = 'u';
+    process.env.SMTP_PASS = 'p';
+    vi.mocked(nodemailer.createTransport).mockReturnValue({
+      sendMail: vi.fn().mockRejectedValue(new Error('SMTP unavailable')),
+      close: vi.fn(),
+    } as unknown as ReturnType<typeof nodemailer.createTransport>);
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      await expect(
+        getTransport().sendMail({ to: 'a@x.io', subject: 'S', text: 'T' }),
+      ).resolves.toBeDefined();
+    } finally {
+      errorLog.mockRestore();
+    }
+
+    expect(getSentMails()).toEqual([]);
+  });
 });

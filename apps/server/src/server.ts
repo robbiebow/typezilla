@@ -16,6 +16,7 @@ for (const envPath of [
   }
 }
 
+// Must load after the env files above: db.ts (transitively) reads DATABASE_URL at import time.
 const { buildApp } = await import('./app');
 
 export interface StartOptions {
@@ -27,12 +28,26 @@ export async function startServer(
   opts: StartOptions = {},
 ): Promise<{ port: number; close(): Promise<void> }> {
   const app = buildApp();
+  // Imported here (after the env files are loaded) and lazily, so startup never
+  // forces the Prisma-backed module at import time.
+  const { flushMailQueue } = await import('./notifications/transport');
   await app.listen({ port: opts.port ?? 3000, host: opts.host ?? '127.0.0.1' });
   const { port } = app.server.address() as AddressInfo;
   // Decision 13 (M4): the whine scheduler starts only here, never from buildApp().
   const { startWhineScheduler } = await import('./whine/scheduler');
   startWhineScheduler();
-  return { port, close: () => app.close() };
+  // Queued mail is durable (MailQueueEntry): drain what earlier instances left behind,
+  // fire-and-forget so a startup failure never kills the process.
+  void flushMailQueue().catch((err) => console.error('mail queue flush failed:', err));
+  return {
+    port,
+    close: async () => {
+      // Awaiting the final drain, but contained: a failed flush must not
+      // prevent the process from shutting down.
+      await flushMailQueue().catch((err) => console.error('mail queue flush failed:', err));
+      await app.close();
+    },
+  };
 }
 
 function isRunDirectly(): boolean {

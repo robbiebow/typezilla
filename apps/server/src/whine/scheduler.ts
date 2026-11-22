@@ -95,16 +95,18 @@ export async function runDueWhines(now: Date): Promise<void> {
   }
 }
 
-let lastNagDay: string | undefined;
-
 /**
  * MTA `whinedays`: once per UTC day, mails each assignee the open bugs assigned to them
- * that were untouched for longer than the window. 0 (or unset/invalid) disables it.
+ * that were untouched for longer than the window. 0 (or unset/invalid) disables it with
+ * no state write. The once-per-UTC-day guard is the `WhineNagState` singleton row (id=1),
+ * claimed atomically after a non-empty scan, so N instances send one nag per day and the
+ * guard holds across processes and restarts; a lost claim means another instance already
+ * sent today's nag.
  */
 async function nagStaleAssignees(now: Date): Promise<void> {
   const days = Number((await getSystemParameter('whinedays').catch(() => null)) ?? 7);
+  if (!(days > 0)) return;
   const day = now.toISOString().slice(0, 10);
-  if (!(days > 0) || lastNagDay === day) return;
   const stale = await prisma.bug.findMany({
     where: {
       status: { notIn: ['RESOLVED', 'VERIFIED', 'CLOSED'] },
@@ -114,8 +116,13 @@ async function nagStaleAssignees(now: Date): Promise<void> {
     select: { id: true, summary: true, status: true, priority: true, assigneeEmail: true },
     orderBy: { id: 'asc' },
   });
-  if (stale.length === 0) return;
-  lastNagDay = day;
+  if (stale.length === 0) return; // an empty scan consumes no day and writes no state
+  await prisma.whineNagState.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} });
+  const claimed = await prisma.whineNagState.updateMany({
+    where: { id: 1, OR: [{ lastNagDay: null }, { lastNagDay: { lt: day } }] },
+    data: { lastNagDay: day },
+  });
+  if (claimed.count === 0) return; // another instance already sent today's nag
   const byAssignee = new Map<string, typeof stale>();
   for (const bug of stale) {
     const list = byAssignee.get(bug.assigneeEmail!) ?? [];

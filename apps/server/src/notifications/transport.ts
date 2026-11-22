@@ -1,11 +1,16 @@
+import { randomUUID } from 'node:crypto';
 import nodemailer, { type SendMailOptions, type Transporter } from 'nodemailer';
+import type { Prisma } from '../generated/prisma/client';
+import { prisma } from '../db';
 import { getSystemParameter } from '../repositories/systemParameterRepository';
 
 export type MailTransport = Pick<Transporter, 'sendMail'>;
 
 const sentMails: SendMailOptions[] = [];
-const queue: { mail: SendMailOptions; envTransport?: Transporter }[] = [];
 const QUEUE_FLUSH_MS = 60_000;
+const FLUSH_BATCH = 50;
+const MAX_MAIL_ATTEMPTS = 10;
+const CLAIM_STALE_MS = 10 * 60_000;
 let flushTimer: NodeJS.Timeout | undefined;
 
 export const getSentMails = () => sentMails;
@@ -37,6 +42,11 @@ function createEnvTransport(): Transporter {
   });
 }
 
+/**
+ * Delivers mail over SMTP and rethrows SMTP failures. The immediate-send path logs
+ * them so a mail outage never fails the triggering change; the queue path leaves
+ * the row pending for retry.
+ */
 async function sendViaSmtp(mail: SendMailOptions, envTransport?: Transporter): Promise<void> {
   if (envTransport && (await readParam('smtpserver')) === null) {
     await envTransport.sendMail(mail);
@@ -63,9 +73,6 @@ async function sendViaSmtp(mail: SendMailOptions, envTransport?: Transporter): P
   });
   try {
     await transporter.sendMail(mail);
-  } catch (err) {
-    // A mail server outage must not fail the change that triggered the mail.
-    console.error('SMTP delivery failed:', err instanceof Error ? err.message : err);
   } finally {
     transporter.close();
   }
@@ -83,20 +90,77 @@ async function deliver(mail: SendMailOptions, envTransport?: Transporter): Promi
   sentMails.push(from ? { ...mail, from } : mail);
 }
 
-/** Delivers every queued message (use_mailer_queue); runs on a timer and on demand. */
+/** Rows a flush may pick up: undelivered, unabandoned, unclaimed or claimed by a dead instance. */
+function claimable(cutoff: Date): Prisma.MailQueueEntryWhereInput {
+  return {
+    deliveredAt: null,
+    abandonedAt: null,
+    OR: [{ claimedAt: null }, { claimedAt: { lt: cutoff } }],
+  };
+}
+
+/**
+ * Delivers up to FLUSH_BATCH pending MailQueueEntry rows, including rows inserted
+ * by other instances. Each row is claimed with a single atomic `updateMany`
+ * guarded by the same predicate, so concurrent or overlapping flushes hand a row
+ * to one sender. Delivery is at-least-once, not exactly-once: a process that
+ * crashes (or hangs) between the claim and the `deliveredAt` write has its claim
+ * reclaimed once CLAIM_STALE_MS old and the mail is sent again. A failed delivery
+ * is contained: the row stays pending (its claim is reclaimed once CLAIM_STALE_MS
+ * old) until its attempts reach MAX_MAIL_ATTEMPTS, when it is abandoned and never
+ * retried.
+ */
 export async function flushMailQueue(): Promise<void> {
-  if (flushTimer) clearTimeout(flushTimer);
-  flushTimer = undefined;
-  for (const { mail, envTransport } of queue.splice(0)) await deliver(mail, envTransport);
+  const rows = await prisma.mailQueueEntry.findMany({
+    where: claimable(new Date(Date.now() - CLAIM_STALE_MS)),
+    orderBy: { id: 'asc' },
+    take: FLUSH_BATCH,
+  });
+  if (rows.length === 0) return;
+  // Built lazily per flush; the row only ever carries `mail`, never a Transporter.
+  const envTransport = createEnvTransport();
+  for (const row of rows) {
+    const claimToken = randomUUID();
+    const now = new Date();
+    const claim = await prisma.mailQueueEntry.updateMany({
+      where: { id: row.id, ...claimable(new Date(now.getTime() - CLAIM_STALE_MS)) },
+      data: { claimToken, claimedAt: now, attempts: { increment: 1 } },
+    });
+    if (claim.count !== 1) continue; // Another flush claimed the row first.
+    try {
+      await deliver(row.mail as SendMailOptions, envTransport);
+      await prisma.mailQueueEntry.updateMany({
+        where: { id: row.id, claimToken },
+        data: { deliveredAt: new Date() },
+      });
+    } catch (err) {
+      // Contain the failure: the row stays pending for the next flush ...
+      console.error('queued mail delivery failed:', err instanceof Error ? err.message : err);
+      const failed = await prisma.mailQueueEntry.findUnique({ where: { id: row.id } });
+      if (failed && failed.attempts >= MAX_MAIL_ATTEMPTS) {
+        // ... except once its attempts are exhausted, when it is abandoned.
+        await prisma.mailQueueEntry.updateMany({
+          where: { id: row.id, claimToken },
+          data: { abandonedAt: new Date() },
+        });
+      }
+    }
+  }
 }
 
 async function send(mail: SendMailOptions, envTransport?: Transporter): Promise<{ messageId: string }> {
   if (isOn(await readParam('use_mailer_queue'))) {
-    queue.push({ mail, envTransport });
+    // Persist the mail; this instance's timer or any other instance delivers it.
+    await prisma.mailQueueEntry.create({ data: { mail: mail as Prisma.InputJsonValue } });
     flushTimer ??= setTimeout(() => void flushMailQueue().catch(() => undefined), QUEUE_FLUSH_MS);
     flushTimer.unref();
   } else {
-    await deliver(mail, envTransport);
+    try {
+      await deliver(mail, envTransport);
+    } catch (err) {
+      // A mail outage must not fail the change that triggered the mail.
+      console.error('SMTP delivery failed:', err instanceof Error ? err.message : err);
+    }
   }
   return { messageId: String(sentMails.length) };
 }

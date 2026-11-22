@@ -114,3 +114,20 @@ Gate after the fixes: `corepack pnpm test` 1,572 passed; `corepack pnpm test:int
 2. Review MTA queue/stale-assignee persistence and resolve any multi-instance duplicate-delivery risk (carried into M3).
 3. Complete remaining Typezilla assessments in the 294-row matrix during their owning milestones.
 4. Execute M3 (M2 is approved).
+
+### M2 follow-up — MTA queue and stale-assignee persistence (2026-11-22)
+
+The carried M2 review item is resolved red-first, so M3 no longer builds on process-local state.
+
+- **Mail queue.** `use_mailer_queue` used a module-level array: a restart dropped queued mail and each instance drained only its own. Queued sends now INSERT a `MailQueueEntry` row; `flushMailQueue()` claims each row with one atomic `updateMany` (`claimToken`, `claimedAt`, `attempts: { increment: 1 }`, guarded by the pending/stale predicate), delivers, and marks `deliveredAt` only while its token still owns the row. A stale claim (10 min) is reclaimed; after 10 attempts the row is `abandonedAt`. `sendViaSmtp` now rethrows and the immediate path contains the error, so an SMTP outage still never fails a bug change while the queue can retry. `startServer` drains on startup and awaits a contained drain in `close()`.
+- **Stale-assignee nag.** `nagStaleAssignees` used a module-level `lastNagDay`, so N instances each sent the daily nag. The guard is now the `WhineNagState` singleton (id=1), claimed with `updateMany` after a non-empty scan; an empty scan still consumes no day, and `whinedays` `0`/invalid/unset semantics are unchanged.
+- Delivery is at-least-once, not exactly-once: a crash between claim and delivery re-sends after the reclaim window (documented in `transport.ts` and `docs/STATUS.md`). Row retention/cleanup is a new follow-up.
+- Added: `test/integration/mailQueuePersistence.test-int.ts`, `mailQueueRetry.test-int.ts`, `whineNagPersistence.test-int.ts`, `test/unit/serverStartupFlush.test.ts`, and an immediate-send failure case in `test/unit/transport.test.ts`. `test/fixtures/bugzilla5/expected.json` was regenerated; the only change is the two new empty tables in the dump comparison.
+
+Gate: `corepack pnpm test` 119 files / 1,575 passed; `corepack pnpm test:integration` 121 files / 1,889 passed; `corepack pnpm e2e` 46 passed; `corepack pnpm typecheck` clean.
+
+### Next work
+
+1. ~~Review MTA queue/stale-assignee persistence and resolve any multi-instance duplicate-delivery risk.~~ Done 2026-11-22; M3 is unblocked.
+2. Execute M3 (wave 13 testers onward).
+3. Complete remaining Typezilla assessments in the 294-row matrix during their owning milestones.
