@@ -11,6 +11,9 @@ interface BugRow {
   priority: string;
   assignee: string;
   votes: number;
+  estimatedTime: number | null;
+  remainingTime: number | null;
+  actualTime: number | null;
 }
 
 const DEFAULT_LIMIT = 50;
@@ -29,7 +32,7 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
   const sort = requestedSort && BUG_SORTS.has(requestedSort) ? requestedSort : undefined;
   const dir = sort && (requestedDir === 'asc' || requestedDir === 'desc') ? requestedDir : undefined;
 
-  const query = new URLSearchParams({ limit: String(limit), offset: String(offset), columns: 'id,summary,status,priority,assignee,votes' });
+  const query = new URLSearchParams({ limit: String(limit), offset: String(offset), columns: 'id,summary,status,priority,assignee,votes,estimatedTime,remainingTime,actualTime' });
   if (q) query.set('quicksearch', q);
   if (sort) query.set('sort', sort);
   if (dir) query.set('dir', dir);
@@ -60,7 +63,7 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
       </form>
       <table>
         <thead>
-          <tr><th>{t('bugs.list.id')}</th><th>{t('bugs.list.summary')}</th><th>{t('bugs.list.status')}</th><th>{t('bugs.list.priority')}</th><th>{t('bugs.list.assignee')}</th><th><Link href={votesSortHref}>{t('bugs.list.votes')}</Link></th></tr>
+          <tr><th>{t('bugs.list.id')}</th><th>{t('bugs.list.summary')}</th><th>{t('bugs.list.status')}</th><th>{t('bugs.list.priority')}</th><th>{t('bugs.list.assignee')}</th><th><Link href={votesSortHref}>{t('bugs.list.votes')}</Link></th><th>{t('bugs.list.estimatedTime')}</th><th>{t('bugs.list.remainingTime')}</th><th>{t('bugs.list.actualTime')}</th></tr>
         </thead>
         <tbody>
           {bugs.map((bug) => (
@@ -71,6 +74,9 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
               <td>{bug.priority}</td>
               <td>{bug.assignee}</td>
               <td>{bug.votes}</td>
+              <td>{bug.estimatedTime ?? ''}</td>
+              <td>{bug.remainingTime ?? ''}</td>
+              <td>{bug.actualTime ?? ''}</td>
             </tr>
           ))}
         </tbody>

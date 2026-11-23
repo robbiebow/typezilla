@@ -16,11 +16,16 @@ describe('shared bug columns', () => {
       'id', 'summary', 'status', 'priority', 'severity', 'resolution', 'createdAt', 'updatedAt',
       'assigneeEmail', 'qaContactEmail', 'alias', 'whiteboard', 'targetMilestoneId', 'deadline',
       'everconfirmed', 'votes', 'assignee', 'product', 'component', 'keywords',
+      'estimatedTime', 'remainingTime', 'actualTime',
     ]);
   });
 
   it('exports DEFAULT_COLUMNS', () => {
     expect(DEFAULT_COLUMNS).toEqual(['id', 'summary', 'status', 'priority', 'assignee', 'product']);
+  });
+
+  it('makes all three time columns sortable', () => {
+    expect(SORTABLE_COLUMNS).toEqual(expect.arrayContaining(['estimatedTime', 'remainingTime', 'actualTime']));
   });
 
   it('keeps every sortable column selectable (SORTABLE_COLUMNS ⊆ COLUMNS)', () => {

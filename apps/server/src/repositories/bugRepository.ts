@@ -3,6 +3,7 @@ import {
   parseQuickSearch,
   COLUMNS,
   DEFAULT_COLUMNS,
+  TIME_CHART_FIELDS,
   type BooleanChart,
   type Condition,
   type SearchClause,
@@ -56,6 +57,13 @@ import {
   getVisibleProductIds,
   isInsider,
 } from "./permissionRepository";
+import {
+  isTimeTrackingMember,
+  sumBugCommentWorkTimes,
+  timeMatchingIds,
+  timePredicatesFromChart,
+  toTimeStorage,
+} from "./timeTrackingRepository";
 import {
   applyCreateSeeAlso,
   normalizeSeeAlsoList,
@@ -137,7 +145,12 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
     customFields,
     ...rest
   } = await applyCreateParams(input, createBugSchema.parse(input));
-  const data = { ...rest, deadline: deadline ? new Date(deadline) : deadline };
+  const data = {
+    ...rest,
+    deadline: deadline ? new Date(deadline) : deadline,
+    estimatedTime: toTimeStorage(rest.estimatedTime),
+    remainingTime: toTimeStorage(rest.remainingTime),
+  };
 
   await assertReferencesExist(data);
   if (actorUserId !== undefined) {
@@ -147,6 +160,14 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
     ]);
     if (!canEnterBug(groupIds, controls))
       throw new ForbiddenError("not allowed to enter bugs");
+    // Time inputs are refused (before any write) to callers outside the
+    // configured time-tracking group.
+    if (
+      (input.estimatedTime !== undefined || input.remainingTime !== undefined) &&
+      !(await isTimeTrackingMember(actorUserId))
+    ) {
+      throw new ForbiddenError("not allowed to set time tracking fields");
+    }
   }
 
   if (targetMilestoneId != null)
@@ -217,10 +238,11 @@ function mapAliasConflict(err: unknown): unknown {
 }
 
 /**
- * The time-tracking columns are stored as DECIMAL(7,2) (imported verbatim from
- * Bugzilla); the API contract (bugSchema) expresses them as JSON numbers.
+ * The time-tracking columns store the canonical two-decimal string of a
+ * decimal(7,2) value (imported verbatim from Bugzilla); the API contract
+ * (bugSchema) expresses them as JSON numbers.
  */
-function toApiBug<T extends { estimatedTime: Prisma.Decimal | null; remainingTime: Prisma.Decimal | null }>(
+function toApiBug<T extends { estimatedTime: string | null; remainingTime: string | null }>(
   bug: T,
 ): Omit<T, "estimatedTime" | "remainingTime"> & {
   estimatedTime: number | null;
@@ -266,6 +288,8 @@ const UPDATABLE_FIELDS = [
   "whiteboard",
   "targetMilestoneId",
   "deadline",
+  "estimatedTime",
+  "remainingTime",
 ] as const;
 export type BugPatch = Partial<
   Record<"summary" | "severity" | "priority", string | null>
@@ -279,6 +303,8 @@ export type BugPatch = Partial<
   whiteboard?: string | null;
   targetMilestoneId?: number | null;
   deadline?: string | Date | null;
+  estimatedTime?: number | null;
+  remainingTime?: number | null;
   keywords?: string[];
   groups?: string[];
   /** Full replacement of the see-also collection (normalized, deduped). */
@@ -492,6 +518,14 @@ export async function updateBug(
         ]);
         if (!canEditBug(groupIds, controls))
           throw new ForbiddenError("not allowed to edit this bug");
+        // Time patches are refused (before any write) to callers outside the
+        // configured time-tracking group.
+        if (
+          (patch.estimatedTime !== undefined || patch.remainingTime !== undefined) &&
+          !(await isTimeTrackingMember(actorUserId))
+        ) {
+          throw new ForbiddenError("not allowed to set time tracking fields");
+        }
         if (
           statusChanged &&
           status === BugStatus.CONFIRMED &&
@@ -567,14 +601,29 @@ export async function updateBug(
         patch.deadline == null ? patch.deadline : new Date(patch.deadline);
       const next = { ...patch, status, resolution, duplicateOfId, deadline };
       const norm = (v: unknown) => (v instanceof Date ? v.toISOString() : v);
-      const changes = UPDATABLE_FIELDS.filter(
-        (field) =>
-          next[field] !== undefined &&
-          norm(next[field]) !== norm(current[field]),
-      );
+      // Stored time columns are two-decimal strings; compare numerically so a
+      // patch that repeats the stored value is a no-op (no activity row).
+      const timeValue = (field: (typeof UPDATABLE_FIELDS)[number]) =>
+        (current[field] as string | null) == null
+          ? null
+          : Number(current[field] as string);
+      const isTimeField = (field: string) =>
+        field === "estimatedTime" || field === "remainingTime";
+      const changes = UPDATABLE_FIELDS.filter((field) => {
+        if (next[field] === undefined) return false;
+        if (isTimeField(field)) {
+          return (next[field] as number | null) !== timeValue(field);
+        }
+        return norm(next[field]) !== norm(current[field]);
+      });
 
       const data: Record<string, unknown> = Object.fromEntries(
-        changes.map((field) => [field, next[field]]),
+        changes.map((field) => [
+          field,
+          isTimeField(field)
+            ? toTimeStorage(next[field] as number | null)
+            : next[field],
+        ]),
       );
       const everconfirmed =
         statusChanged &&
@@ -591,7 +640,11 @@ export async function updateBug(
             actorEmail,
             field,
             current[field],
-            next[field],
+            // Canonicalize time newValues to the stored two-decimal form so
+            // history old/new values match the column representation.
+            isTimeField(field)
+              ? toTimeStorage(next[field] as number | null)
+              : next[field],
           ),
         );
       }
@@ -924,6 +977,8 @@ const SCALAR_COLUMNS = [
   "deadline",
   "everconfirmed",
   "votes",
+  "estimatedTime",
+  "remainingTime",
 ];
 export { COLUMNS, DEFAULT_COLUMNS };
 const DEFAULT_LIMIT = 50;
@@ -975,17 +1030,35 @@ function clauseToCondition({ field, value }: SearchClause): Condition {
 /**
  * Compiles a quicksearch/chart query into a where input scoped to the viewer's
  * visible products. Shared by `listBugs` and `runReport` (M4).
+ *
+ * Time predicates are handled specially: they are refused to non-members of
+ * `timetrackinggroup` (403). The time columns are strings (and `actualTime` is
+ * a derived sum, not a column), so a time condition never becomes a Prisma
+ * leaf; all of them compile to an id sub-filter instead.
  */
 export async function compileBugWhere(
   viewerUserId: number,
   query: Pick<BugListQuery, "quickSearch" | "chart">,
 ): Promise<Prisma.BugWhereInput> {
   const cfDefs = new Map((await loadDefinitions()).map((d) => [d.name, d]));
+  const timePredicate = (c: Condition) =>
+    (TIME_CHART_FIELDS as readonly string[]).includes(c.field);
+  const predicates = timePredicatesFromChart(query.chart);
+  const timeFieldsInChart = (query.chart ?? []).some((group) =>
+    group.some(timePredicate),
+  );
+  if (timeFieldsInChart && !(await isTimeTrackingMember(viewerUserId))) {
+    throw new ForbiddenError("not allowed to search time fields");
+  }
+  // Strip the time conditions: they become the id sub-filter below.
+  const chartGroups = (query.chart ?? []).map((group) =>
+    group.filter((c) => !timePredicate(c)),
+  );
   const groups: BooleanChart = [
     ...parseQuickSearch(query.quickSearch ?? "").map((c) => [
       clauseToCondition(c),
     ]),
-    ...(query.chart ?? []),
+    ...chartGroups,
   ];
   let compiled;
   try {
@@ -998,15 +1071,17 @@ export async function compileBugWhere(
       err instanceof Error ? err.message : "invalid chart",
     );
   }
-  return {
-    AND: [
-      { productId: { in: await getVisibleProductIds(viewerUserId) } },
-      bugGroupVisibilityCondition(await getViewer(viewerUserId), {
-        orGroups: await paramFlag("or_groups"),
-      }),
-      compiled.where,
-    ],
-  } as Prisma.BugWhereInput;
+  const and: Prisma.BugWhereInput[] = [
+    { productId: { in: await getVisibleProductIds(viewerUserId) } },
+    bugGroupVisibilityCondition(await getViewer(viewerUserId), {
+      orGroups: await paramFlag("or_groups"),
+    }),
+    compiled.where,
+  ];
+  if (predicates.length > 0) {
+    and.push({ id: { in: await timeMatchingIds(predicates) } });
+  }
+  return { AND: and };
 }
 
 export async function listBugs(
@@ -1074,20 +1149,67 @@ export async function listBugs(
   // Opt-in sort (M5): default remains id asc; ties on any other key fall back to id asc.
   const sort = query.sort ?? "id";
   const dir = query.sort === undefined ? "asc" : (query.dir ?? "asc");
+  const isTimeColumn = (c: string) => (TIME_CHART_FIELDS as readonly string[]).includes(c);
+  const canSeeTime = await isTimeTrackingMember(viewerUserId);
+  // Sorting a time column leaks time ordering even when the values are redacted.
+  if (!canSeeTime && isTimeColumn(sort)) {
+    throw new ForbiddenError("not allowed to sort by time columns");
+  }
   const orderBy: Prisma.BugOrderByWithRelationInput[] = [
     orderByInput(sort, dir),
   ];
   if (sort !== "id") orderBy.push({ id: "asc" });
-  const [rows, total] = await prisma.$transaction([
-    prisma.bug.findMany({
+  const total = await prisma.bug.count({ where });
+  let rows: any[];
+  if (isTimeColumn(sort)) {
+    // Time ordering is numeric over a stored two-decimal string (or the derived
+    // comment-work sum for actualTime), never lexicographic. Order the full
+    // matching set in JS (paging after sorting), then fetch the page in that
+    // order, so page boundaries are the global top-N.
+    const offset = query.offset ?? 0;
+    const timeSelect: Record<string, boolean> = { id: true };
+    if (sort !== "actualTime") timeSelect[sort] = true;
+    const candidates = (await prisma.bug.findMany({
+      where,
+      select: timeSelect,
+    })) as unknown as { id: number; estimatedTime?: string | null; remainingTime?: string | null }[];
+    const candidateIds = candidates.map((row) => row.id);
+    const workSums =
+      sort === "actualTime" ? await sumBugCommentWorkTimes(candidateIds) : null;
+    const candidateById = new Map(candidates.map((row) => [row.id, row]));
+    const timeOf = (bugId: number): number | null => {
+      if (sort === "actualTime") return workSums!.get(bugId) ?? 0;
+      const v = (sort === "estimatedTime" ? candidateById.get(bugId)?.estimatedTime : candidateById.get(bugId)?.remainingTime) ?? null;
+      return v == null ? null : Number(v);
+    };
+    // Match SQL NULL ordering: unset times sort first ascending, last descending.
+    const nullRank = (v: number | null) => (v == null ? -Infinity : v);
+    const ordered = [...candidateIds].sort((a, b) => {
+      const ta = nullRank(timeOf(a));
+      const tb = nullRank(timeOf(b));
+      return dir === "desc" ? tb - ta || a - b : ta - tb || a - b;
+    });
+    const pageIds = ordered.slice(offset, offset + limit);
+    const pageRows = await prisma.bug.findMany({
+      where: { ...where, id: { in: pageIds } },
+      select,
+      orderBy: { id: "asc" },
+    });
+    const rowById = new Map(pageRows.map((row: any) => [row.id, row]));
+    rows = pageIds.map((id) => rowById.get(id)).filter((row) => row !== undefined);
+  } else {
+    rows = await prisma.bug.findMany({
       where,
       select,
       orderBy,
       take: limit,
       skip: query.offset,
-    }),
-    prisma.bug.count({ where }),
-  ]);
+    });
+  }
+  const actualSums =
+    canSeeTime && columns.includes("actualTime")
+      ? await sumBugCommentWorkTimes(rows.map((row: any) => row.id))
+      : new Map<number, number>();
   const bugs = rows.map((row: any) =>
     Object.fromEntries(
       columns.map((c) => [
@@ -1100,14 +1222,24 @@ export async function listBugs(
               ? row.product.name
               : c === "keywords"
                 ? keywordNames(row.keywords)
-                : cfDefs.has(c)
-                  ? customFieldValue(
-                      cfDefs.get(c)!,
-                      (row.customValues ?? []).filter(
-                        (v: CustomValueRow) => v.fieldId === cfDefs.get(c)!.id,
-                      ),
-                    )
-                  : row[COLUMN_DB_FIELD[c] ?? c],
+                : c === "estimatedTime" || c === "remainingTime"
+                  ? canSeeTime
+                    ? row[c] == null
+                      ? null
+                      : Number(row[c])
+                    : null
+                  : c === "actualTime"
+                    ? canSeeTime
+                      ? (actualSums.get(row.id) ?? 0)
+                      : null
+                    : cfDefs.has(c)
+                      ? customFieldValue(
+                          cfDefs.get(c)!,
+                          (row.customValues ?? []).filter(
+                            (v: CustomValueRow) => v.fieldId === cfDefs.get(c)!.id,
+                          ),
+                        )
+                      : row[COLUMN_DB_FIELD[c] ?? c],
       ]),
     ),
   );

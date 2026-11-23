@@ -15,6 +15,7 @@ import {
   Resolution,
   setFlagSchema,
   SORTABLE_COLUMNS,
+  timeInputSchema,
   type BooleanChart,
 } from '@typezilla/shared';
 import multipart from '@fastify/multipart';
@@ -46,6 +47,7 @@ import {
   withSeeAlso,
 } from '../repositories/bugRepository';
 import { addComment, editComment, listComments } from '../repositories/commentRepository';
+import { withTimeTracking } from '../repositories/timeTrackingRepository';
 import { clearFlag, createFlagType, listFlags, listFlagTypes, setFlag } from '../repositories/flagRepository';
 import { runReport } from '../repositories/reportRepository';
 import { prisma } from '../db';
@@ -73,8 +75,8 @@ import { createFieldValue, deleteFieldValue, listFieldValues, updateFieldValue }
 import { getWorkflowDefinition, saveWorkflowDefinition } from '../repositories/workflowRepository';
 import { editableFieldNameSchema, fieldValueInputSchema, type WorkflowDefinition } from '@typezilla/shared';
 import { createKeyword, listKeywords, removeKeyword } from '../repositories/keywordRepository';
-import { getUserGroupIds, getVisibleProductIds } from '../repositories/permissionRepository';
-import { inGroupParam, paramFlag } from '../repositories/paramEffects';
+import { getVisibleProductIds } from '../repositories/permissionRepository';
+import { paramFlag } from '../repositories/paramEffects';
 import { seeAlsoMutationBodySchema, seeAlsoReplacementSchema } from '@typezilla/shared/seeAlso';
 import {
   addCustomFieldOption,
@@ -168,6 +170,9 @@ export const updateBugBody = z.object({
   whiteboard: z.string().max(255).nullable().optional(),
   targetMilestoneId: z.number().int().nullable().optional(),
   deadline: createBugSchema.shape.deadline,
+  /** Time-tracking fields; rejected with 403 for non-members of `timetrackinggroup`. */
+  estimatedTime: timeInputSchema.nullable().optional(),
+  remainingTime: timeInputSchema.nullable().optional(),
   keywords: createBugSchema.shape.keywords,
   /** Full replacement of the see-also collection (M3). */
   see_also: seeAlsoReplacementSchema.optional(),
@@ -178,6 +183,8 @@ export const updateBugBody = z.object({
 const addCommentBody = z.object({
   text: z.string().min(1),
   isPrivate: z.boolean().optional(),
+  /** Hours worked, logged against the comment; member-only. */
+  workTime: timeInputSchema.optional(),
 });
 
 /** Admin custom-field create body (M3); the repository re-validates and owns the errors. */
@@ -266,8 +273,9 @@ export async function restRoutes(fastify: FastifyInstance) {
   app.get('/rest/bug/:id', { schema: { tags: ['bugs'], params: idOrAliasParams, response: { 200: bugSchema } } }, async (request) => {
     const u = user(request);
     const bug = await getBug(request.params.id, u.id, u.email);
-    // Time-tracking fields are shown only to members of `timetrackinggroup`.
-    return (await inGroupParam('timetrackinggroup', await getUserGroupIds(u.id))) ? { ...bug, estimatedTime: null } : bug;
+    // Time-tracking fields are shown only to members of `timetrackinggroup`
+    // (non-member responses carry all three as null).
+    return withTimeTracking(bug, u.id);
   });
 
   // Hidden from the OpenAPI document: it returns text/csv, not a schema-able JSON body.
@@ -306,9 +314,12 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.post('/rest/bug', { schema: { tags: ['bugs'], body: createBugSchema, response: { 201: bugSchema } } }, async (request, reply) =>
     reply.code(201).send(
-      await withMyVote(
-        await withCustomFields(await withKeywords(await createBug(request.body, user(request).id))),
-        user(request).email,
+      await withTimeTracking(
+        await withMyVote(
+          await withCustomFields(await withKeywords(await createBug(request.body, user(request).id))),
+          user(request).email,
+        ),
+        user(request).id,
       ),
     ),
   );
@@ -325,10 +336,13 @@ export async function restRoutes(fastify: FastifyInstance) {
         u.id,
       );
       // The PUT response always carries the current see-also set, even when the
-      // patch omitted it.
-      return withMyVote(
-        await withCustomFields(await withKeywords(await withSeeAlso(bug))),
-        u.email,
+      // patch omitted it, plus the time-tracking view for this caller.
+      return withTimeTracking(
+        await withMyVote(
+          await withCustomFields(await withKeywords(await withSeeAlso(bug))),
+          u.email,
+        ),
+        u.id,
       );
     },
   );
@@ -349,8 +363,8 @@ export async function restRoutes(fastify: FastifyInstance) {
     { schema: { tags: ['comments'], params: idParams, body: addCommentBody, response: { 201: commentSchema } } },
     async (request, reply) => {
       const u = await authorizeBug(request);
-      const { text, isPrivate } = request.body;
-      return reply.code(201).send(await addComment(request.params.id, u.email, text, isPrivate));
+      const { text, isPrivate, workTime } = request.body;
+      return reply.code(201).send(await addComment(request.params.id, u.email, text, isPrivate, workTime, u.id));
     },
   );
 

@@ -10,6 +10,13 @@ const token = (label: string) =>
 
 const alias = token('Alias').refine((v) => !/^\d+$/.test(v), 'Alias must not be purely numeric');
 
+// Bugzilla hours: non-negative, at most two decimals (decimal(7,2) storage), 99999.99 max.
+export const timeInputSchema = z
+  .number()
+  .min(0, 'time must not be negative')
+  .max(99999.99, 'time must be at most 99999.99')
+  .refine((v) => Math.round(v * 100) / 100 === v, 'time must have at most two decimals');
+
 const isoDate = z.string().refine((v) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/.exec(v);
   if (!m) return false;
@@ -38,6 +45,8 @@ export const createBugSchema = z.object({
   assigneeEmail: z.string().email().nullable().optional(),
   qaContactEmail: z.string().email().nullable().optional(),
   targetMilestoneId: z.number().int().nullable().optional(),
+  estimatedTime: timeInputSchema.nullable().optional(),
+  remainingTime: timeInputSchema.nullable().optional(),
 });
 
 export type CreateBugInput = z.input<typeof createBugSchema>;

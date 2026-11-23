@@ -23,6 +23,14 @@ const numberField = (form: FormData, name: string) => {
   const raw = field(form, name).trim();
   return raw === '' ? NaN : Number(raw);
 };
+/** An optional time field present in the form: absent key returns `undefined`
+ * (not sent), an empty value clears to `null`, otherwise a number.
+ */
+const timeField = (form: FormData, name: string): number | null | undefined => {
+  if (!form.has(name)) return undefined;
+  const raw = field(form, name).trim();
+  return raw === '' ? null : Number(raw);
+};
 const fail = (path: string, message: string): never =>
   redirect(`${path}${path.includes('?') ? '&' : '?'}error=${encodeURIComponent(message)}`);
 
@@ -173,7 +181,8 @@ export async function createBugAction(form: FormData) {
 export async function addCommentAction(bugId: number, form: FormData) {
   const text = field(form, 'text').trim();
   if (!text) fail(`/bugs/${bugId}`, 'error.commentEmpty');
-  const res = await apiAuthed(`/rest/bug/${bugId}/comment`, { method: 'POST', json: { text } });
+  const workTime = timeField(form, 'workTime');
+  const res = await apiAuthed(`/rest/bug/${bugId}/comment`, { method: 'POST', json: { text, ...(workTime !== undefined ? { workTime } : {}) } });
   if (!res.ok) {
     const locale = await getLocale();
     fail(`/bugs/${bugId}`, errorMessage(res, locale));
@@ -354,12 +363,16 @@ export async function toggleObsoleteAction(bugId: number, attachmentId: number, 
 
 export async function updateBugAction(bugId: number, productId: number, form: FormData) {
   const milestone = field(form, 'targetMilestoneId');
+  const estimatedTime = timeField(form, 'estimatedTime');
+  const remainingTime = timeField(form, 'remainingTime');
   const json = {
     assigneeEmail: field(form, 'assigneeEmail').trim() || null,
     qaContactEmail: field(form, 'qaContactEmail').trim() || null,
     whiteboard: field(form, 'whiteboard') || null,
     targetMilestoneId: milestone ? Number(milestone) : null,
     customFields: customFieldsFromForm(form, await applicableCustomFields(productId), { mode: 'update' }),
+    ...(estimatedTime !== undefined ? { estimatedTime } : {}),
+    ...(remainingTime !== undefined ? { remainingTime } : {}),
   };
   const res = await apiAuthed(`/rest/bug/${bugId}`, { method: 'PUT', json });
   if (!res.ok) {

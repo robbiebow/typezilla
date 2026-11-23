@@ -10,6 +10,8 @@ import { sendBugMail } from '../notifications/bugmail';
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors';
 import { getInsiderGroupId, getUserGroupIds } from './permissionRepository';
 import { inGroupParam } from './paramEffects';
+import { isTimeTrackingMember, toTimeStorage } from './timeTrackingRepository';
+import { recordActivity } from './activity';
 import { getSystemParameterValue } from './systemParameterRepository';
 
 export async function listComments(
@@ -19,12 +21,14 @@ export async function listComments(
 ) {
   const { limit, offset } = listCommentsQuerySchema.parse(query);
   let where: { bugId: number; isPrivate?: boolean } = { bugId };
+  let canSeeTime = true;
   if (viewerUserId !== undefined) {
     const [groupIds, insiderId] = await Promise.all([
       getUserGroupIds(viewerUserId),
       getInsiderGroupId(),
     ]);
     if (!canSeeComment(groupIds, true, insiderId)) where = { bugId, isPrivate: false };
+    canSeeTime = await isTimeTrackingMember(viewerUserId);
   }
   const [comments, total] = await prisma.$transaction([
     prisma.bugComment.findMany({
@@ -44,16 +48,30 @@ export async function listComments(
   );
   return {
     comments: comments.map(({ tags, ...comment }) => {
-      if (tags.length === 0) return comment;
+      // Comment work time is redacted for non-members of `timetrackinggroup`.
+      const workTime = (comment as { workTime: unknown }).workTime;
+      const visible = canSeeTime
+        ? workTime == null
+          ? null
+          : Number(workTime)
+        : null;
+      const shaped = { ...comment, workTime: visible };
+      if (tags.length === 0) return shaped;
       const names = tags.map((row) => row.tag);
       return {
-        ...comment,
+        ...shaped,
         tags: names,
         collapsed: names.some((tag) => collapsedTags.has(tag)),
       };
     }),
     total,
   };
+}
+
+/** The comment's work time as an API value: a number for time-group members, null otherwise. */
+async function shapeWorkTime(comment: { workTime: string | null }, userId: number) {
+  if (!(await isTimeTrackingMember(userId))) return null;
+  return comment.workTime == null ? null : Number(comment.workTime);
 }
 
 export async function editComment(commentId: number, userId: number, patch: EditCommentInput) {
@@ -79,10 +97,11 @@ export async function editComment(commentId: number, userId: number, patch: Edit
     }
   }
   if (data.tags === undefined) {
-    return prisma.bugComment.update({
+    const updated = await prisma.bugComment.update({
       where: { id: commentId },
       data: { text: data.text, isPrivate: data.isPrivate },
     });
+    return { ...updated, workTime: await shapeWorkTime(updated, userId) };
   }
   const { tags, ...scalar } = data;
   return prisma.$transaction(async (tx) => {
@@ -93,7 +112,11 @@ export async function editComment(commentId: number, userId: number, patch: Edit
         data: [...new Set(tags)].map((tag) => ({ commentId, tag })),
       });
     }
-    return { ...updated, tags: [...new Set(tags)] };
+    return {
+      ...updated,
+      tags: [...new Set(tags)],
+      workTime: await shapeWorkTime(updated, userId),
+    };
   });
 }
 
@@ -102,14 +125,31 @@ export async function addComment(
   authorEmail: string,
   text: string,
   isPrivate = false,
+  workTime?: number,
+  actorUserId?: number,
 ) {
   const bug = await prisma.bug.findUnique({ where: { id: bugId } });
   if (!bug) throw new NotFoundError('bug not found');
-  const comment = await prisma.bugComment.create({
-    data: { bugId, authorEmail, text, isPrivate },
+  // Work time is refused (before any write) to callers outside the configured
+  // time-tracking group.
+  if (workTime !== undefined && !(await isTimeTrackingMember(actorUserId ?? 0))) {
+    throw new ForbiddenError('not allowed to log work time');
+  }
+  const comment = await prisma.$transaction(async (tx) => {
+    const created = await tx.bugComment.create({
+      data: { bugId, authorEmail, text, isPrivate, ...(workTime !== undefined && { workTime: toTimeStorage(workTime) }) },
+    });
+    if (workTime !== undefined) {
+      // Canonicalize to the stored two-decimal form so history matches the column.
+      await recordActivity(tx, bugId, authorEmail, 'workTime', null, toTimeStorage(workTime));
+    }
+    return created;
   });
   if (!isPrivate) await sendBugMail(bugId, authorEmail, [], 'COMMENT', text).catch((err: unknown) => {
     console.error('[bugmail] failed to send comment notification for bug %d: %s', bugId, err);
   });
-  return comment;
+  return {
+    ...comment,
+    workTime: workTime === undefined ? null : workTime,
+  };
 }

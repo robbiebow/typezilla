@@ -14,6 +14,8 @@ export const ACTIVITY_FIELD_NAMES: Record<string, string> = {
   target_milestone: 'targetMilestoneId',
   alias: 'alias',
   deadline: 'deadline',
+  estimated_time: 'estimatedTime',
+  remaining_time: 'remainingTime',
   everconfirmed: 'everconfirmed',
   keywords: 'keywords',
   cc: 'cc',

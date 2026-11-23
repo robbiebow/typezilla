@@ -123,8 +123,10 @@ model Bug {
   everconfirmed     Boolean    @default(false)
   targetMilestone   Milestone? @relation(fields: [targetMilestoneId], references: [id])
   // Bugzilla 5.2 time tracking (bugs.estimated_time / bugs.remaining_time, decimal(7,2)).
-  estimatedTime     Decimal?   @db.Decimal(7, 2)
-  remainingTime     Decimal?   @db.Decimal(7, 2)
+  // Stored as the canonical two-decimal string so the exact source representation
+  // ('0.00', '2.50') round-trips; a Prisma Decimal read would normalize the scale.
+  estimatedTime String? @db.VarChar(8)
+  remainingTime String? @db.VarChar(8)
   keywords          BugKeyword[]
   customValues      BugCustomValue[]
   groups            BugGroup[]
@@ -175,8 +177,8 @@ model BugComment {
   // Explicit link from an attachment-creation comment to its attachment:
   // privacy flips retarget the comment via this relation, never via text.
   attachId    Int?
-  // Bugzilla 5.2 time tracking (longdescs.work_time, decimal(7,2)).
-  workTime  Decimal? @db.Decimal(7, 2)
+  // Bugzilla 5.2 time tracking (longdescs.work_time, decimal(7,2)); canonical two-decimal string.
+  workTime  String? @db.VarChar(8)
   bug         Bug      @relation(fields: [bugId], references: [id])
   attachment  Attachment? @relation(fields: [attachId], references: [id])
   tags        BugCommentTag[]

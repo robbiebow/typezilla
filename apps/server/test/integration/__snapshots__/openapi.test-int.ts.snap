@@ -591,6 +591,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                 "assignee",
                 "product",
                 "component",
+                "estimatedTime",
+                "remainingTime",
+                "actualTime",
               ],
               "type": "string",
             },
@@ -733,6 +736,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                   "description": {
                     "type": "string",
                   },
+                  "estimatedTime": {
+                    "maximum": 99999.99,
+                    "minimum": 0,
+                    "nullable": true,
+                    "type": "number",
+                  },
                   "keywords": {
                     "items": {
                       "maxLength": 40,
@@ -755,6 +764,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "nullable": true,
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
                     "type": "string",
+                  },
+                  "remainingTime": {
+                    "maximum": 99999.99,
+                    "minimum": 0,
+                    "nullable": true,
+                    "type": "number",
                   },
                   "reporterEmail": {
                     "minLength": 1,
@@ -816,6 +831,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "actualTime": {
+                      "nullable": true,
+                      "type": "number",
+                    },
                     "alias": {
                       "nullable": true,
                       "type": "string",
@@ -891,6 +910,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "qaContactEmail": {
                       "nullable": true,
                       "type": "string",
+                    },
+                    "remainingTime": {
+                      "nullable": true,
+                      "type": "number",
                     },
                     "reporterEmail": {
                       "type": "string",
@@ -968,6 +991,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "everconfirmed",
                     "votesTotal",
                     "myVote",
+                    "estimatedTime",
+                    "remainingTime",
+                    "actualTime",
                     "keywords",
                     "customFields",
                     "createdAt",
@@ -1005,6 +1031,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "actualTime": {
+                      "nullable": true,
+                      "type": "number",
+                    },
                     "alias": {
                       "nullable": true,
                       "type": "string",
@@ -1080,6 +1110,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "qaContactEmail": {
                       "nullable": true,
                       "type": "string",
+                    },
+                    "remainingTime": {
+                      "nullable": true,
+                      "type": "number",
                     },
                     "reporterEmail": {
                       "type": "string",
@@ -1157,6 +1191,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "everconfirmed",
                     "votesTotal",
                     "myVote",
+                    "estimatedTime",
+                    "remainingTime",
+                    "actualTime",
                     "keywords",
                     "customFields",
                     "createdAt",
@@ -1216,6 +1253,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "nullable": true,
                     "type": "integer",
                   },
+                  "estimatedTime": {
+                    "maximum": 99999.99,
+                    "minimum": 0,
+                    "nullable": true,
+                    "type": "number",
+                  },
                   "groups": {
                     "items": {
                       "type": "string",
@@ -1238,6 +1281,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "nullable": true,
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
                     "type": "string",
+                  },
+                  "remainingTime": {
+                    "maximum": 99999.99,
+                    "minimum": 0,
+                    "nullable": true,
+                    "type": "number",
                   },
                   "resolution": {
                     "enum": [
@@ -1301,6 +1350,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "actualTime": {
+                      "nullable": true,
+                      "type": "number",
+                    },
                     "alias": {
                       "nullable": true,
                       "type": "string",
@@ -1376,6 +1429,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "qaContactEmail": {
                       "nullable": true,
                       "type": "string",
+                    },
+                    "remainingTime": {
+                      "nullable": true,
+                      "type": "number",
                     },
                     "reporterEmail": {
                       "type": "string",
@@ -1453,6 +1510,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "everconfirmed",
                     "votesTotal",
                     "myVote",
+                    "estimatedTime",
+                    "remainingTime",
+                    "actualTime",
                     "keywords",
                     "customFields",
                     "createdAt",
@@ -1857,6 +1917,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                           "text": {
                             "type": "string",
                           },
+                          "workTime": {
+                            "nullable": true,
+                            "type": "number",
+                          },
                         },
                         "required": [
                           "id",
@@ -1865,6 +1929,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                           "text",
                           "isPrivate",
                           "createdAt",
+                          "workTime",
                         ],
                         "type": "object",
                       },
@@ -1906,6 +1971,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                           "text": {
                             "type": "string",
                           },
+                          "workTime": {
+                            "nullable": true,
+                            "type": "number",
+                          },
                         },
                         "required": [
                           "id",
@@ -1914,6 +1983,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                           "text",
                           "isPrivate",
                           "createdAt",
+                          "workTime",
                         ],
                         "type": "object",
                       },
@@ -1977,6 +2047,11 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "minLength": 1,
                     "type": "string",
                   },
+                  "workTime": {
+                    "maximum": 99999.99,
+                    "minimum": 0,
+                    "type": "number",
+                  },
                 },
                 "required": [
                   "text",
@@ -2026,6 +2101,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "text": {
                       "type": "string",
                     },
+                    "workTime": {
+                      "nullable": true,
+                      "type": "number",
+                    },
                   },
                   "required": [
                     "id",
@@ -2034,6 +2113,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "text",
                     "isPrivate",
                     "createdAt",
+                    "workTime",
                   ],
                   "type": "object",
                 },
@@ -2136,6 +2216,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "text": {
                       "type": "string",
                     },
+                    "workTime": {
+                      "nullable": true,
+                      "type": "number",
+                    },
                   },
                   "required": [
                     "id",
@@ -2144,6 +2228,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "text",
                     "isPrivate",
                     "createdAt",
+                    "workTime",
                   ],
                   "type": "object",
                 },
@@ -3475,6 +3560,114 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
         ],
       },
     },
+    "/rest/report/time": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "groupBy",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string",
+            },
+          },
+          {
+            "in": "query",
+            "name": "chart",
+            "required": false,
+            "schema": {
+              "type": "string",
+            },
+          },
+          {
+            "in": "query",
+            "name": "savedSearchId",
+            "required": false,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+          {
+            "in": "query",
+            "name": "quicksearch",
+            "required": false,
+            "schema": {
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "capped": {
+                      "type": "boolean",
+                    },
+                    "groupBy": {
+                      "type": "string",
+                    },
+                    "groups": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "actualTime": {
+                            "type": "number",
+                          },
+                          "count": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "estimatedTime": {
+                            "type": "number",
+                          },
+                          "remainingTime": {
+                            "type": "number",
+                          },
+                          "value": {
+                            "type": "string",
+                          },
+                        },
+                        "required": [
+                          "value",
+                          "count",
+                          "estimatedTime",
+                          "remainingTime",
+                          "actualTime",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "groupBy",
+                    "total",
+                    "capped",
+                    "groups",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "bugs",
+        ],
+      },
+    },
     "/rest/saved-search": {
       "get": {
         "parameters": [
@@ -3610,6 +3803,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                                   "everconfirmed",
                                   "deadline",
                                   "votes",
+                                  "estimatedTime",
+                                  "remainingTime",
+                                  "actualTime",
                                 ],
                                 "type": "string",
                               },

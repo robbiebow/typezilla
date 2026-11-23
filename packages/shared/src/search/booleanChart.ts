@@ -29,7 +29,24 @@ export const CHART_FIELDS = [
   'everconfirmed',
   'deadline',
   'votes',
+  'estimatedTime',
+  'remainingTime',
+  'actualTime',
 ] as const;
+
+/** The numeric time-tracking chart fields (decimal hours, no string matching). */
+export const TIME_CHART_FIELDS = ['estimatedTime', 'remainingTime', 'actualTime'] as const;
+
+/** Time operators that take a value (no string matching, no empty forms). */
+const TIME_OPERATORS = [
+  'equals',
+  'notEquals',
+  'lessThan',
+  'greaterThan',
+] as const;
+
+/** Canonical non-negative decimal hours: no sign, whitespace, exponent or trailing dot. */
+const TIME_VALUE = /^\d+(\.\d+)?$/;
 
 /** Operators meaningful for the numeric votes count (no string matching). */
 const VOTES_OPERATORS = [
@@ -58,6 +75,17 @@ const conditionSchema = z.object({
   // One issue per invalid votes condition, in check order (operator, then value
   // shape, then range), so first-issue extraction downstream is deterministic.
   .superRefine(({ field, operator, value }, ctx) => {
+    if ((TIME_CHART_FIELDS as readonly string[]).includes(field)) {
+      const addIssue = (message: string) => ctx.addIssue({ code: 'custom', message });
+      if (!(TIME_OPERATORS as readonly string[]).includes(operator)) {
+        addIssue(`${field} supports only numeric comparison operators`);
+        return;
+      }
+      if (typeof value !== 'string' || !TIME_VALUE.test(value)) {
+        addIssue(`${field} requires a non-negative decimal hours value`);
+      }
+      return;
+    }
     if (field !== 'votes') return;
     const addIssue = (message: string) => ctx.addIssue({ code: 'custom', message });
     if (!(VOTES_OPERATORS as readonly string[]).includes(operator)) {
@@ -116,6 +144,7 @@ function typed(field: string, value: string): unknown {
   if (field === 'everconfirmed') return value === 'true';
   if (field === 'deadline') return new Date(value);
   if (field === 'votes') return Number(value);
+  if ((TIME_CHART_FIELDS as readonly string[]).includes(field)) return Number(value);
   return value;
 }
 
