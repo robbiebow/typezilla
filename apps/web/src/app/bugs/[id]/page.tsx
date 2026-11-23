@@ -191,6 +191,7 @@ export default async function BugPage({
       </form>
 
       <h2>{t('bug.dependenciesHeading')}</h2>
+      <a href={`/bugs/${id}/tree`}>{t('bug.dependencyTree')}</a>
       <dl>
         <dt>{t('bug.blocks')}</dt><dd>{blocks.join(', ') || t('bug.none')}</dd>
         <dt>{t('bug.dependsOn')}</dt><dd>{dependsOn.join(', ') || t('bug.none')}</dd>

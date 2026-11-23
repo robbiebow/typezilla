@@ -10,6 +10,7 @@ export type Catalog = Record<string, string>;
  */
 export const en: Catalog = {
   'common.ok': 'OK',
+  'common.apply': 'Apply',
   'common.greeting': 'Hello, {name}! You have {count} new messages.',
 
   // apps/web — login page
@@ -77,6 +78,9 @@ export const en: Catalog = {
   'bug.add': 'Add',
   'bug.remove': 'Remove',
   'bug.depItem': 'Bug {id}',
+  'bug.dependencyTree': 'Dependency tree',
+  'bug.treeMaxdepth': 'Maximum depth',
+  'bug.treeHideResolved': 'Hide resolved',
   'bug.ccHeading': 'CC',
   'bug.noOneCc': "No-one CC'd",
   'bug.addCc': 'Add CC',
@@ -449,6 +453,9 @@ export const catalog: Record<Locale, Catalog> = {
     'bug.add': 'Legg til',
     'bug.remove': 'Fjern',
     'bug.depItem': 'Feil {id}',
+    'bug.dependencyTree': 'Avhengighetstre',
+    'bug.treeMaxdepth': 'Maksimum dybde',
+    'bug.treeHideResolved': 'Skjul løste',
     'bug.ccHeading': 'Kopi',
     'bug.noOneCc': 'Ingen på kopi',
     'bug.addCc': 'Legg til kopi',
@@ -545,6 +552,7 @@ export const catalog: Record<Locale, Catalog> = {
 
     // apps/web — common
     'common.ok': 'OK',
+    'common.apply': 'Bruk',
     'common.greeting': 'Hei, {name}! Du har {count} nye meldinger.',
 
     // apps/web — root layout navigation
