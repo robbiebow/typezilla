@@ -92,6 +92,9 @@ export function toBugzillaComment(comment: Row, count: number): Row {
     creator: comment.authorEmail,
     time: iso(comment.createdAt),
     is_private: comment.isPrivate,
+    // Bugzilla 5.2 `tags` only exists while comment tagging is enabled; the
+    // list read model omits the field otherwise, so pass it through when present.
+    ...(comment.tags !== undefined && { tags: comment.tags }),
   };
 }
 

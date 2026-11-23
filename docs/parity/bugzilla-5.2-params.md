@@ -96,7 +96,7 @@ behavior analysis was performed.
 | bugfields-7 | `defaultseverity` | `$legal_severities[-1]` (computed; last legal severity field value) | s | Bugzilla/Config/BugFields.pm → `get_param_list` → entry 7 | pending matrix assessment | 8 |
 | bugfields-8 | `defaultplatform` | `''` | s | Bugzilla/Config/BugFields.pm → `get_param_list` → entry 8 | pending matrix assessment | 8 |
 | bugfields-9 | `defaultopsys` | `''` | s | Bugzilla/Config/BugFields.pm → `get_param_list` → entry 9 | pending matrix assessment | 8 |
-| bugfields-10 | `collapsed_comment_tags` | `'obsolete, spam'` | t | Bugzilla/Config/BugFields.pm → `get_param_list` → entry 10 | pending matrix assessment | 8 |
+| bugfields-10 | `collapsed_comment_tags` | `'obsolete, spam'` | t | Bugzilla/Config/BugFields.pm → `get_param_list` → entry 10 | RED (M3 task 47) — case-insensitive tag collapsing and native disclosure UI specified in `commentFeatures.test-int.ts` / `markdown.test.ts` | 8 (feature: 47) |
 
 ## Panel: DependencyGraph (`Bugzilla/Config/DependencyGraph.pm`, sortkey 800) — 2 parameters
 
@@ -114,7 +114,7 @@ behavior analysis was performed.
 | groupsecurity-3 | `insidergroup` | `''` | s | Bugzilla/Config/GroupSecurity.pm → `get_param_list` → entry 3 | pending matrix assessment | 8 |
 | groupsecurity-4 | `timetrackinggroup` | `'editbugs'` | s | Bugzilla/Config/GroupSecurity.pm → `get_param_list` → entry 4 | partial (M3) — task 45: `timetrackinggroup` gates time visibility (strict membership; blank/unknown group hides time from everyone) across create/edit/comment, buglist, CSV, reports; `timeTracking.test-int.ts` | 8 (feature: 45) |
 | groupsecurity-5 | `querysharegroup` | `'editbugs'` | s | Bugzilla/Config/GroupSecurity.pm → `get_param_list` → entry 5 | pending matrix assessment | 8 |
-| groupsecurity-6 | `comment_taggers_group` | `'editbugs'` | s | Bugzilla/Config/GroupSecurity.pm → `get_param_list` → entry 6 | pending matrix assessment | 8 (task: comment tagging) |
+| groupsecurity-6 | `comment_taggers_group` | `'editbugs'` | s | Bugzilla/Config/GroupSecurity.pm → `get_param_list` → entry 6 | RED (M3 task 47) — tagging enablement, viewer `canTag`, tagger authorization, cross-bug/private protection, and activity specified in `commentFeatures.test-int.ts` | 8 (feature: 47) |
 | groupsecurity-7 | `debug_group` | `'admin'` | s | Bugzilla/Config/GroupSecurity.pm → `get_param_list` → entry 7 | pending matrix assessment | 8 |
 | groupsecurity-8 | `usevisibilitygroups` | `0` | b | Bugzilla/Config/GroupSecurity.pm → `get_param_list` → entry 8 | pending matrix assessment | 8 |
 | groupsecurity-9 | `strict_isolation` | `0` | b | Bugzilla/Config/GroupSecurity.pm → `get_param_list` → entry 9 | pending matrix assessment | 8 |

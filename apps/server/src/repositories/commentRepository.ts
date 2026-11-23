@@ -22,6 +22,7 @@ export async function listComments(
   const { limit, offset } = listCommentsQuerySchema.parse(query);
   let where: { bugId: number; isPrivate?: boolean } = { bugId };
   let canSeeTime = true;
+  let canTag = false;
   if (viewerUserId !== undefined) {
     const [groupIds, insiderId] = await Promise.all([
       getUserGroupIds(viewerUserId),
@@ -29,7 +30,11 @@ export async function listComments(
     ]);
     if (!canSeeComment(groupIds, true, insiderId)) where = { bugId, isPrivate: false };
     canSeeTime = await isTimeTrackingMember(viewerUserId);
+    canTag = await inGroupParam('comment_taggers_group', groupIds);
   }
+  // The tag read state (tags/collapsed/canTag) only exists while a tagger group
+  // is configured; otherwise the fields are omitted entirely.
+  const taggingEnabled = (await getSystemParameterValue('comment_taggers_group')) !== '';
   const [comments, total] = await prisma.$transaction([
     prisma.bugComment.findMany({
       where,
@@ -40,10 +45,11 @@ export async function listComments(
     }),
     prisma.bugComment.count({ where }),
   ]);
+  // Collapse tags match case-insensitively, mirroring Bugzilla's folded comparison.
   const collapsedTags = new Set(
     (await getSystemParameterValue('collapsed_comment_tags'))
       .split(',')
-      .map((tag) => tag.trim())
+      .map((tag) => tag.trim().toLowerCase())
       .filter(Boolean),
   );
   return {
@@ -56,12 +62,13 @@ export async function listComments(
           : Number(workTime)
         : null;
       const shaped = { ...comment, workTime: visible };
-      if (tags.length === 0) return shaped;
+      if (!taggingEnabled) return shaped;
       const names = tags.map((row) => row.tag);
       return {
         ...shaped,
         tags: names,
-        collapsed: names.some((tag) => collapsedTags.has(tag)),
+        collapsed: names.some((tag) => collapsedTags.has(tag.toLowerCase())),
+        canTag,
       };
     }),
     total,
@@ -74,47 +81,80 @@ async function shapeWorkTime(comment: { workTime: string | null }, userId: numbe
   return comment.workTime == null ? null : Number(comment.workTime);
 }
 
-export async function editComment(commentId: number, userId: number, patch: EditCommentInput) {
+export async function editComment(
+  commentId: number,
+  userId: number,
+  patch: EditCommentInput,
+  bugId?: number,
+) {
   const data = editCommentSchema.parse(patch);
-  if (data.text === undefined && data.isPrivate === undefined && data.tags === undefined) {
-    throw new ValidationError('edit patch must change text, isPrivate or tags');
+  if (
+    data.text === undefined &&
+    data.isPrivate === undefined &&
+    data.isMarkdown === undefined &&
+    data.tags === undefined
+  ) {
+    throw new ValidationError('edit patch must change text, isPrivate, isMarkdown or tags');
   }
-  const [comment, user] = await Promise.all([
+  const [comment, user, groupIds, insiderId] = await Promise.all([
     prisma.bugComment.findUnique({ where: { id: commentId } }),
     prisma.user.findUnique({ where: { id: userId } }),
+    getUserGroupIds(userId),
+    getInsiderGroupId(),
   ]);
-  if (!comment) throw new NotFoundError('comment not found');
-  if ((data.text !== undefined || data.isPrivate !== undefined) && (!user || user.email !== comment.authorEmail)) {
+  // Route callers pass the requested bug so cross-bug edits and non-insider
+  // access to private comments fail closed as "not found" (no existence leak).
+  if (!comment || (bugId !== undefined && comment.bugId !== bugId)) {
+    throw new NotFoundError('comment not found');
+  }
+  if (comment.isPrivate && !canSeeComment(groupIds, true, insiderId)) {
+    throw new NotFoundError('comment not found');
+  }
+  const isAuthor = user !== null && user.email === comment.authorEmail;
+  if (
+    (data.text !== undefined || data.isPrivate !== undefined || data.isMarkdown !== undefined) &&
+    !isAuthor
+  ) {
     throw new ForbiddenError('only the author may edit this comment');
   }
-  if (data.tags !== undefined && !(await inGroupParam('comment_taggers_group', await getUserGroupIds(userId)))) {
+  if (data.tags !== undefined && !(await inGroupParam('comment_taggers_group', groupIds))) {
     throw new ForbiddenError('only the configured group may tag comments');
   }
-  if (data.isPrivate === true) {
-    const [groupIds, insiderId] = await Promise.all([getUserGroupIds(userId), getInsiderGroupId()]);
-    if (!canSeeComment(groupIds, true, insiderId)) {
-      throw new ForbiddenError('only insiders may make a comment private');
-    }
+  if (data.isPrivate === true && !canSeeComment(groupIds, true, insiderId)) {
+    throw new ForbiddenError('only insiders may make a comment private');
   }
   if (data.tags === undefined) {
     const updated = await prisma.bugComment.update({
       where: { id: commentId },
-      data: { text: data.text, isPrivate: data.isPrivate },
+      data: { text: data.text, isPrivate: data.isPrivate, isMarkdown: data.isMarkdown },
     });
     return { ...updated, workTime: await shapeWorkTime(updated, userId) };
   }
   const { tags, ...scalar } = data;
   return prisma.$transaction(async (tx) => {
+    const currentRows = await tx.bugCommentTag.findMany({ where: { commentId }, select: { tag: true } });
+    const currentTags = new Set(currentRows.map((row) => row.tag));
+    const nextTags = [...new Set(tags)];
+    const added = nextTags.filter((tag) => !currentTags.has(tag));
+    const removed = [...currentTags].filter((tag) => !nextTags.includes(tag));
     const updated = await tx.bugComment.update({ where: { id: commentId }, data: scalar });
     await tx.bugCommentTag.deleteMany({ where: { commentId } });
-    if (tags.length > 0) {
+    if (nextTags.length > 0) {
       await tx.bugCommentTag.createMany({
-        data: [...new Set(tags)].map((tag) => ({ commentId, tag })),
+        data: nextTags.map((tag) => ({ commentId, tag })),
       });
+    }
+    // One history row per actual addition/removal (no-op retags write none);
+    // tag history on a private comment stays insider-only.
+    for (const tag of added) {
+      await recordActivity(tx, comment.bugId, user!.email, 'comment_tag', null, tag, undefined, comment.isPrivate);
+    }
+    for (const tag of removed) {
+      await recordActivity(tx, comment.bugId, user!.email, 'comment_tag', tag, null, undefined, comment.isPrivate);
     }
     return {
       ...updated,
-      tags: [...new Set(tags)],
+      tags: nextTags,
       workTime: await shapeWorkTime(updated, userId),
     };
   });
@@ -127,6 +167,7 @@ export async function addComment(
   isPrivate = false,
   workTime?: number,
   actorUserId?: number,
+  isMarkdown = false,
 ) {
   const bug = await prisma.bug.findUnique({ where: { id: bugId } });
   if (!bug) throw new NotFoundError('bug not found');
@@ -137,7 +178,10 @@ export async function addComment(
   }
   const comment = await prisma.$transaction(async (tx) => {
     const created = await tx.bugComment.create({
-      data: { bugId, authorEmail, text, isPrivate, ...(workTime !== undefined && { workTime: toTimeStorage(workTime) }) },
+      data: {
+        bugId, authorEmail, text, isPrivate, isMarkdown,
+        ...(workTime !== undefined && { workTime: toTimeStorage(workTime) }),
+      },
     });
     if (workTime !== undefined) {
       // Canonicalize to the stored two-decimal form so history matches the column.
