@@ -90,8 +90,11 @@ export const commentSchema = z.object({
   text: z.string(),
   isPrivate: z.boolean(),
   createdAt: isoDate,
+  isMarkdown: z.boolean(),
   tags: z.array(z.string()).optional(),
   collapsed: z.boolean().optional(),
+  /** Present while tagging is enabled; true only for members of the tagger group. */
+  canTag: z.boolean().optional(),
   /** Hours logged with the comment; null when unset or redacted for non-members. */
   workTime: z.number().nullable(),
   // BugComment has no updatedAt column

@@ -325,6 +325,20 @@ export async function editCommentAction(bugId: number, commentId: number, form: 
   redirect(`/bugs/${bugId}`);
 }
 
+/** Full-replacement tag editor: the comma-separated list replaces the comment's tags. */
+export async function tagCommentAction(bugId: number, commentId: number, form: FormData) {
+  const tags = field(form, 'tags').split(',').map((tag) => tag.trim()).filter(Boolean);
+  const res = await apiAuthed(`/rest/bug/${bugId}/comment/${commentId}`, {
+    method: 'PUT',
+    json: { tags },
+  });
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail(`/bugs/${bugId}`, errorMessage(res, locale));
+  }
+  redirect(`/bugs/${bugId}`);
+}
+
 export async function createFlagTypeAction(form: FormData) {
   const name = field(form, 'name');
   const description = field(form, 'description');

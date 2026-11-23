@@ -60,9 +60,9 @@ REST resource: `Bugzilla/WebService/Server/REST/Resources/Bug.pm`.
 | Method | REST route (as declared) | Owning task | Typezilla status |
 |---|---|---|---|
 | `add_attachment` | `POST /bug/([^/]+)/attachment` | 34 | partial |
-| `add_comment` | `POST /bug/([^/]+)/comment` | 34 | partial |
+| `add_comment` | `POST /bug/([^/]+)/comment` | 34, 47 | partial — task 47 RED specs cover native `isMarkdown` default/persistence/validation; compatibility creation remains unchanged |
 | `attachments` | `GET /bug/([^/]+)/attachment`, `GET /bug/attachment/([^/]+)` | 34 | partial |
-| `comments` | `GET /bug/([^/]+)/comment`, `GET /bug/comment/([^/]+)` | 34 | partial |
+| `comments` | `GET /bug/([^/]+)/comment`, `GET /bug/comment/([^/]+)` | 34, 47 | partial — task 47 RED specs cover native Markdown/tag read state and compatibility `tags` with private filtering |
 | `create` | `POST /bug` | 34 | partial |
 | `fields` | `GET /field/bug`, `GET /field/bug/([^/]+)` | 34 | partial |
 | `get` | `GET /bug/$`, `GET /bug/([^/]+)` | 34 | partial |

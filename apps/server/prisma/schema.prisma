@@ -179,6 +179,8 @@ model BugComment {
   attachId    Int?
   // Bugzilla 5.2 time tracking (longdescs.work_time, decimal(7,2)); canonical two-decimal string.
   workTime  String? @db.VarChar(8)
+  // Native Markdown comment (pv3 M3 task 47); plain text is the default.
+  isMarkdown Boolean @default(false)
   bug         Bug      @relation(fields: [bugId], references: [id])
   attachment  Attachment? @relation(fields: [attachId], references: [id])
   tags        BugCommentTag[]

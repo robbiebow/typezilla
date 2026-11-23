@@ -183,6 +183,7 @@ export const updateBugBody = z.object({
 const addCommentBody = z.object({
   text: z.string().min(1),
   isPrivate: z.boolean().optional(),
+  isMarkdown: z.boolean().optional(),
   /** Hours worked, logged against the comment; member-only. */
   workTime: timeInputSchema.optional(),
 });
@@ -363,8 +364,8 @@ export async function restRoutes(fastify: FastifyInstance) {
     { schema: { tags: ['comments'], params: idParams, body: addCommentBody, response: { 201: commentSchema } } },
     async (request, reply) => {
       const u = await authorizeBug(request);
-      const { text, isPrivate, workTime } = request.body;
-      return reply.code(201).send(await addComment(request.params.id, u.email, text, isPrivate, workTime, u.id));
+      const { text, isPrivate, workTime, isMarkdown } = request.body;
+      return reply.code(201).send(await addComment(request.params.id, u.email, text, isPrivate, workTime, u.id, isMarkdown));
     },
   );
 
@@ -380,7 +381,7 @@ export async function restRoutes(fastify: FastifyInstance) {
     },
     async (request) => {
       const u = await authorizeBug(request);
-      return editComment(request.params.commentId, u.id, request.body);
+      return editComment(request.params.commentId, u.id, request.body, request.params.id);
     },
   );
 

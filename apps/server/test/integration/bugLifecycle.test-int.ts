@@ -429,8 +429,10 @@ describe('full lifecycle', () => {
     await expect(
       editComment(outsiderComment.id, outsider.id, { isPrivate: true }),
     ).rejects.toBeInstanceOf(ForbiddenError);
+    // Task 47: private-comment existence is not leaked — a non-insider's edit
+    // attempt (any field) fails closed as "not found", not "forbidden".
     await expect(
       editComment(triagerComment.id, reporter.id, { text: 'hijack' }),
-    ).rejects.toBeInstanceOf(ForbiddenError);
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 });

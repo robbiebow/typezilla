@@ -1,11 +1,11 @@
 import { notFound } from 'next/navigation';
 import { Fragment } from 'react';
+import { quoteCommentReply } from '@typezilla/shared';
 import {
   addCcAction,
   addCommentAction,
   addDependencyAction,
   updateBugAction,
-  editCommentAction,
   removeCcAction,
   removeDependencyAction,
   toggleObsoleteAction,
@@ -15,6 +15,7 @@ import { customFieldDisplay } from '../../../lib/customFields';
 import { getLocale, getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { CustomFieldInputs } from '../customFieldInputs';
+import { Comment } from './Comment';
 import { TimeTrackingFields, TimeTrackingWorkInput, isTimeMember } from './TimeTracking';
 import { VoteControls } from './VoteControls';
 import { ErrorAlert } from '../../ErrorAlert';
@@ -44,7 +45,7 @@ interface Bug {
   actualTime: number | null;
 }
 interface ProductWithMilestones { id: number; votesPerUser: number; milestones: { id: number; name: string }[] }
-interface Comment { id: number; authorEmail: string; text: string; createdAt: string }
+interface CommentRow { id: number; authorEmail: string; text: string; createdAt: string; isMarkdown: boolean; tags?: string[]; collapsed?: boolean; canTag?: boolean }
 interface Attachment { id: number; filename: string; mimeType: string; size: number; authorEmail: string; isObsolete: boolean }
 interface Activity {
   id: number;
@@ -72,7 +73,7 @@ export default async function BugPage({
   const bug = bugRes.body;
   const id = bug.id;
   const [comments, attachments, flags, depsRes, ccRes, historyRes, productsRes, customFieldDefs] = await Promise.all([
-    apiAuthed<Page<Comment>>(`/rest/bug/${id}/comment`),
+    apiAuthed<Page<CommentRow>>(`/rest/bug/${id}/comment`),
     apiAuthed<Page<Attachment>>(`/rest/bug/${id}/attachment`),
     apiAuthed<Page<Flag>>(`/rest/bug/${id}/flag`),
     apiAuthed<{ blocks: number[]; dependsOn: number[] }>(`/rest/bug/${id}/dependency`),
@@ -95,6 +96,14 @@ export default async function BugPage({
   const myVote = bug.myVote ?? 0;
   const error = await firstParam(searchParams, 'error');
   const me = await currentUser();
+  // A `?reply=N` link prefills the composer with a Bugzilla-style quoted reply.
+  const replyParam = Number(await firstParam(searchParams, 'reply'));
+  const replyComment = Number.isInteger(replyParam) && replyParam >= 1
+    ? comments.body.data?.[replyParam - 1]
+    : undefined;
+  const replyDefault = replyComment
+    ? quoteCommentReply(replyComment.authorEmail, replyParam, replyComment.text)
+    : '';
 
   return (
     <>
@@ -149,16 +158,14 @@ export default async function BugPage({
 
       <h3>{t('bug.commentsHeading')}</h3>
       {comments.body.data?.map((c, i) => (
-        <article key={c.id} className="comment">
-          <header>{t('bug.commentMeta', { index: i + 1, author: c.authorEmail, date: new Date(c.createdAt).toISOString() })}</header>
-          <pre>{c.text}</pre>
-          {me?.email === c.authorEmail && (
-            <form className="stack" action={editCommentAction.bind(null, bug.id, c.id)}>
-              <label>{t('bug.editLabel')} <textarea name="text" defaultValue={c.text} /></label>
-              <button type="submit">{t('bug.save')}</button>
-            </form>
-          )}
-        </article>
+        <Comment
+          key={c.id}
+          bugId={bug.id}
+          index={i}
+          canEdit={me?.email === c.authorEmail}
+          comment={c}
+          t={t}
+        />
       ))}
 
       <h3>{t('bug.attachmentsHeading')}</h3>
@@ -185,7 +192,7 @@ export default async function BugPage({
 
       <h3>{t('bug.addComment')}</h3>
       <form action={addCommentAction.bind(null, bug.id)} className="stack">
-        <label>{t('bug.commentLabel')} <textarea name="text" rows={4} required /></label>
+        <label>{t('bug.commentLabel')} <textarea name="text" rows={4} required defaultValue={replyDefault} /></label>
         {isTimeMember(bug) && <TimeTrackingWorkInput t={t} />}
         <button type="submit">{t('bug.addComment')}</button>
       </form>

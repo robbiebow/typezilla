@@ -256,6 +256,7 @@
       "bugId": 1,
       "createdAt": "2020-06-15T12:10:00.000Z",
       "id": 2,
+      "isMarkdown": 0,
       "isPrivate": 1,
       "text": "insider only note",
       "workTime": null
@@ -266,6 +267,7 @@
       "bugId": 2,
       "createdAt": "2020-06-16T12:00:00.000Z",
       "id": 3,
+      "isMarkdown": 0,
       "isPrivate": 0,
       "text": "description of bug 2",
       "workTime": null
@@ -276,6 +278,7 @@
       "bugId": 3,
       "createdAt": "2020-06-17T12:00:00.000Z",
       "id": 4,
+      "isMarkdown": 0,
       "isPrivate": 0,
       "text": "description of bug 3",
       "workTime": null
@@ -286,6 +289,7 @@
       "bugId": 1,
       "createdAt": "2020-06-15T12:00:00.000Z",
       "id": 1,
+      "isMarkdown": 0,
       "isPrivate": 0,
       "text": "description of bug 1",
       "workTime": null
@@ -296,6 +300,7 @@
       "bugId": 3,
       "createdAt": "2020-06-18T12:00:00.000Z",
       "id": 6,
+      "isMarkdown": 0,
       "isPrivate": 0,
       "text": "fixed in M1",
       "workTime": null
@@ -306,6 +311,7 @@
       "bugId": 4,
       "createdAt": "2020-06-19T12:00:00.000Z",
       "id": 5,
+      "isMarkdown": 0,
       "isPrivate": 0,
       "text": "description of bug 4",
       "workTime": null
