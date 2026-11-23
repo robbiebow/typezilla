@@ -21,6 +21,17 @@ Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1 and **pv3 M2** are **done**, approv
 | pv3 M2 | Admin configuration, sanity checks, M2 importer, parameter effects | Done (approved) | 1572 / 1875 / 46 |
 | pv3 M3 | Bug features: time tracking, See Also, comments, moves/closes, mass change, dep tree, patch viewer, M3 importer | In progress — See Also, M3 schema, importer M3 landed; 6 features open | 1638 / 1917 / 46 |
 
+## Next up (pv3 M3)
+
+Land the remaining M3 features as vertical slices (spec -> implementation -> green), one commit each, so the normal suites stay green:
+
+1. **45 time tracking** — `PUT`/create time fields, comment `work_time`, `timetrackinggroup` gating, buglist/CSV columns, time-summary report. Schema and importer groundwork landed.
+2. **50 dependency tree/graph** — cheapest next: the repository and REST surface exist; depth, hide-resolved, SVG and the tree UI are missing.
+3. **47 comment features**, then **51 patch viewer/interdiff**, **48 moves/closes/dupes**, **49 mass change + mid-air + templates** (heaviest, mostly UI).
+4. Then wave 14–18 builders and the M3 gate.
+
+Before the M3 gate: investigate the suite flakiness (see the last execution-log entry) and unify the three dual-declared optional import columns.
+
 ## Current suite state (pv3 M2 + MTA persistence follow-up)
 
 - `corepack pnpm test` — 123 files, 1638 passed, 0 failed
