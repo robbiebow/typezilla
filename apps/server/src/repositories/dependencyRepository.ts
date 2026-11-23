@@ -1,6 +1,6 @@
 import { Prisma } from '../generated/prisma/client';
 import { prisma } from '../db';
-import { ConflictError, NotFoundError, WorkflowError } from '../errors';
+import { ConflictError, NotFoundError, ValidationError, WorkflowError } from '../errors';
 import { prismaCode } from './prismaErrors';
 import { recordActivity } from './activity';
 import { canViewBug } from './permissionRepository';
@@ -74,6 +74,166 @@ export async function removeDependency(blockerId: number, blocksId: number, acto
     if (prismaCode(err) === 'P2025') throw new NotFoundError('dependency not found');
     throw err;
   }
+}
+
+export interface DependencyTreeNode {
+  id: number;
+  summary: string;
+  status: string;
+  resolution: string | null;
+  children: DependencyTreeNode[];
+}
+
+export interface DependencyTree {
+  bugId: number;
+  maxdepth: number;
+  realdepth: number;
+  hideResolved: boolean;
+  dependsOn: DependencyTreeNode;
+  blocked: DependencyTreeNode;
+}
+
+export interface DependencyTreeOptions {
+  maxdepth?: number;
+  hideResolved?: boolean;
+  /** Per-direction visible-node budget; exceeding it aborts with ValidationError. */
+  maxNodes?: number;
+  viewerUserId?: number;
+  viewerEmail?: string;
+}
+
+/**
+ * Upper bound on visible bugs in one direction tree (dependsOn or blocked).
+ * Shares the 2,000-bug semantics of the dependency graph guard
+ * (`MAX_GRAPH_BUGS` in dependencyGraph.ts): the traversal stops and the route
+ * answers the standard 400 envelope instead of issuing unbounded queries.
+ */
+export const MAX_TREE_BUGS = 2000;
+
+/** Statuses treated as "resolved" for ordering and `hide_resolved` filtering. */
+const RESOLVED_STATUSES = new Set(['RESOLVED', 'VERIFIED', 'CLOSED']);
+
+const TREE_BUG_SELECT = { id: true, summary: true, status: true, resolution: true } as const;
+
+type TreeBugRow = { id: number; summary: string; status: string; resolution: string | null };
+
+function isOpen(row: TreeBugRow): boolean {
+  return !RESOLVED_STATUSES.has(row.status);
+}
+
+function toNode(row: TreeBugRow): DependencyTreeNode {
+  return { id: row.id, summary: row.summary, status: row.status, resolution: row.resolution, children: [] };
+}
+
+/**
+ * Expands `node`'s children in one direction (dependsOn = blocker edges,
+ * blocked = blocked-bug edges). Open children come first, then ascending id;
+ * invisible and already-visited nodes are omitted and never traversed, so
+ * corrupted cyclic data terminates and diamonds deduplicate. Each added node
+ * consumes one slot of `budget` (the root consumes the first); the first node
+ * past the limit aborts with ValidationError, so an oversized graph stops the
+ * traversal there instead of running unbounded child/bug queries.
+ */
+async function expandNode(
+  node: DependencyTreeNode,
+  bugId: number,
+  level: number,
+  options: Required<Pick<DependencyTreeOptions, 'maxdepth' | 'hideResolved' | 'maxNodes'>> &
+    Pick<DependencyTreeOptions, 'viewerUserId' | 'viewerEmail'> & { direction: 'dependsOn' | 'blocked' },
+  seen: Set<number>,
+  budget: { remaining: number },
+): Promise<void> {
+  if (options.maxdepth > 0 && level >= options.maxdepth + 1) return;
+  const childIds =
+    options.direction === 'dependsOn'
+      ? (await prisma.bugDependency.findMany({ where: { blocksId: bugId }, select: { blockerId: true } })).map(
+          (edge) => edge.blockerId,
+        )
+      : (await prisma.bugDependency.findMany({ where: { blockerId: bugId }, select: { blocksId: true } })).map(
+          (edge) => edge.blocksId,
+        );
+  const rows = await prisma.bug.findMany({ where: { id: { in: childIds } }, select: TREE_BUG_SELECT });
+  const visible = await Promise.all(rows.map((row) => canViewBug(row.id, options.viewerUserId, options.viewerEmail)));
+  const candidates = rows
+    .filter((row, i) => visible[i] && !seen.has(row.id))
+    .sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || a.id - b.id);
+  for (const row of candidates) {
+    // hide_resolved prunes whole resolved subtrees: a resolved child is neither
+    // added nor traversed, so even open descendants behind it stay hidden
+    // (Bugzilla collapses the branch instead of filtering it in place).
+    if (options.hideResolved && !isOpen(row)) continue;
+    budget.remaining -= 1;
+    if (budget.remaining < 0) throw new ValidationError(`dependency tree exceeds the ${options.maxNodes}-bug limit`);
+    const child = toNode(row);
+    seen.add(row.id);
+    node.children.push(child);
+    await expandNode(child, row.id, level + 1, options, seen, budget);
+  }
+}
+
+async function buildDirectionTree(
+  rootRow: TreeBugRow,
+  direction: 'dependsOn' | 'blocked',
+  options: Required<Pick<DependencyTreeOptions, 'maxdepth' | 'hideResolved' | 'maxNodes'>> &
+    Pick<DependencyTreeOptions, 'viewerUserId' | 'viewerEmail'>,
+): Promise<DependencyTreeNode> {
+  const seen = new Set<number>([rootRow.id]);
+  const root = toNode(rootRow);
+  // The root consumes the first node of the per-direction budget.
+  const budget = { remaining: options.maxNodes - 1 };
+  await expandNode(root, rootRow.id, 1, { ...options, direction }, seen, budget);
+  return root;
+}
+
+/**
+ * Both visibility-safe dependency trees rooted at `bugId`. Returns null when
+ * the root is missing or invisible to the viewer (existence is never leaked).
+ * `maxdepth` 0 means unlimited; `realdepth` is the deepest level reached, the
+ * root counting as level 1. Each direction tree is bounded to `maxNodes`
+ * (default `MAX_TREE_BUGS`) visible nodes; exceeding the budget aborts the
+ * traversal with ValidationError.
+ */
+export async function getDependencyTree(
+  bugId: number,
+  options: DependencyTreeOptions = {},
+): Promise<DependencyTree | null> {
+  const { maxdepth = 0, hideResolved = false, maxNodes = MAX_TREE_BUGS, viewerUserId, viewerEmail } = options;
+  if (!(await canViewBug(bugId, viewerUserId, viewerEmail))) return null;
+  const rootRow = await prisma.bug.findUnique({ where: { id: bugId }, select: TREE_BUG_SELECT });
+  if (rootRow === null) return null;
+  const controls = { maxdepth, hideResolved, maxNodes, viewerUserId, viewerEmail };
+  const [dependsOn, blocked] = await Promise.all([
+    buildDirectionTree(rootRow, 'dependsOn', controls),
+    buildDirectionTree(rootRow, 'blocked', controls),
+  ]);
+  return {
+    bugId,
+    maxdepth,
+    realdepth: Math.max(deepestLevel(dependsOn), deepestLevel(blocked)),
+    hideResolved,
+    dependsOn,
+    blocked,
+  };
+}
+
+function deepestLevel(node: DependencyTreeNode): number {
+  return 1 + node.children.reduce((deepest, child) => Math.max(deepest, deepestLevel(child)), 0);
+}
+
+/**
+ * Shared `maxdepth` / `hide_resolved` query normalization for the tree and
+ * graph routes: invalid or absent maxdepth means unlimited (0), and only the
+ * literal string `"1"` enables hide_resolved.
+ */
+export function parseTreeControls(query: {
+  maxdepth?: string;
+  hide_resolved?: string;
+}): { maxdepth: number; hideResolved: boolean } {
+  const parsed = query.maxdepth === undefined ? NaN : Number(query.maxdepth);
+  return {
+    maxdepth: Number.isInteger(parsed) && parsed > 0 ? parsed : 0,
+    hideResolved: query.hide_resolved === '1',
+  };
 }
 
 export async function getDependencies(bugId: number, viewerUserId?: number) {
