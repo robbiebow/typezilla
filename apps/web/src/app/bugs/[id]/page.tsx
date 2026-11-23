@@ -15,6 +15,7 @@ import { customFieldDisplay } from '../../../lib/customFields';
 import { getLocale, getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { CustomFieldInputs } from '../customFieldInputs';
+import { TimeTrackingFields, TimeTrackingWorkInput, isTimeMember } from './TimeTracking';
 import { VoteControls } from './VoteControls';
 import { ErrorAlert } from '../../ErrorAlert';
 
@@ -38,6 +39,9 @@ interface Bug {
   customFields: Record<string, unknown>;
   votesTotal: number;
   myVote: number;
+  estimatedTime: number | null;
+  remainingTime: number | null;
+  actualTime: number | null;
 }
 interface ProductWithMilestones { id: number; votesPerUser: number; milestones: { id: number; name: string }[] }
 interface Comment { id: number; authorEmail: string; text: string; createdAt: string }
@@ -139,6 +143,7 @@ export default async function BugPage({
           </select>
         </label>
         <CustomFieldInputs fields={customFieldDefs} values={bug.customFields} locale={locale} />
+        {isTimeMember(bug) && <TimeTrackingFields t={t} bug={bug} />}
         <button type="submit">{t('bug.saveChanges')}</button>
       </form>
 
@@ -181,6 +186,7 @@ export default async function BugPage({
       <h3>{t('bug.addComment')}</h3>
       <form action={addCommentAction.bind(null, bug.id)} className="stack">
         <label>{t('bug.commentLabel')} <textarea name="text" rows={4} required /></label>
+        {isTimeMember(bug) && <TimeTrackingWorkInput t={t} />}
         <button type="submit">{t('bug.addComment')}</button>
       </form>
 

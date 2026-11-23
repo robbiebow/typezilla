@@ -36,6 +36,7 @@ const EXPECTED: Record<string, string[]> = {
   '/rest/user/watch/{userId}': ['delete'],
   '/rest/user/preferences': ['get', 'put'],
   '/rest/report': ['get'],
+  '/rest/report/time': ['get'],
 };
 
 async function spec() {

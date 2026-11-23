@@ -41,8 +41,10 @@ export const bugSchema = z.object({
   everconfirmed: z.boolean(),
   votesTotal: z.number().int(),
   myVote: z.number().int(),
-  /** Time-tracking field: present only for members of `timetrackinggroup`. */
-  estimatedTime: z.number().nullable().optional(),
+  /** Time-tracking fields: numeric for members of `timetrackinggroup`, null otherwise. */
+  estimatedTime: z.number().nullable(),
+  remainingTime: z.number().nullable(),
+  actualTime: z.number().nullable(),
   keywords: z.array(z.string()),
   seeAlso: z.array(z.string()).optional(),
   /** Bugzilla-style name of the see-also collection (detail read). */
@@ -90,6 +92,8 @@ export const commentSchema = z.object({
   createdAt: isoDate,
   tags: z.array(z.string()).optional(),
   collapsed: z.boolean().optional(),
+  /** Hours logged with the comment; null when unset or redacted for non-members. */
+  workTime: z.number().nullable(),
   // BugComment has no updatedAt column
 });
 
@@ -191,6 +195,20 @@ export const reportSchema = z.object({
   total: z.number().int(),
   capped: z.boolean(),
   groups: z.array(reportGroupSchema),
+});
+
+/** Time-summary report group: the count plus the three summed time columns. */
+export const reportTimeGroupSchema = reportGroupSchema.extend({
+  estimatedTime: z.number(),
+  remainingTime: z.number(),
+  actualTime: z.number(),
+});
+
+export const reportTimeSchema = z.object({
+  groupBy: z.string(),
+  total: z.number().int(),
+  capped: z.boolean(),
+  groups: z.array(reportTimeGroupSchema),
 });
 
 // ── Flag type / user ─────────────────────────────────────────────────────────

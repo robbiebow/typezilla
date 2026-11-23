@@ -25,6 +25,9 @@ export const COLUMNS: string[] = [
   'product',
   'component',
   'keywords',
+  'estimatedTime',
+  'remainingTime',
+  'actualTime',
 ];
 
 /** The default column selection. */

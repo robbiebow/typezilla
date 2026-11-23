@@ -59,6 +59,50 @@ function customGroupValue(def: CustomFieldView, rows: CustomValueRow[]): string 
   }
 }
 
+/**
+ * The `select` and per-row group-value reader for a report grouping, keyed by
+ * the groupBy field name. Shared by `runReport` and the time-summary report
+ * (`runTimeReport`).
+ */
+export function buildReportSelect(
+  defs: CustomFieldView[],
+  groupBy: string,
+): { select: Prisma.BugSelect; groupValues: (row: Record<string, unknown>) => string | string[] | null } {
+  const select: Prisma.BugSelect = {};
+  let groupValues: (row: Record<string, unknown>) => string | string[] | null;
+  const def = defs.find((d) => d.name === groupBy);
+  if (def) {
+    select.customValues = {
+      where: { fieldId: def.id },
+      select: {
+        fieldId: true,
+        value: true,
+        valueText: true,
+        valueDate: true,
+        option: { select: { value: true } },
+      },
+    };
+    groupValues = (row) => customGroupValue(def, (row.customValues ?? []) as CustomValueRow[]);
+  } else if (groupBy === 'product') {
+    select.product = { select: { name: true } };
+    groupValues = (row) => (row.product as { name: string }).name;
+  } else if (groupBy === 'component') {
+    select.component = { select: { name: true } };
+    groupValues = (row) => (row.component as { name: string }).name;
+  } else if (groupBy === 'assignee') {
+    select.assigneeEmail = true;
+    groupValues = (row) => ((row.assigneeEmail as string | null) ?? '');
+  } else if (groupBy === 'target_milestone') {
+    select.targetMilestone = { select: { name: true } };
+    groupValues = (row) => (row.targetMilestone as { name: string } | null)?.name ?? '';
+  } else {
+    const column = SCALAR_GROUP_COLUMNS[groupBy];
+    (select as Record<string, boolean>)[column] = true;
+    groupValues = (row) => (row[column] ?? '') as string | null;
+  }
+  return { select, groupValues };
+}
+
 export async function runReport(userId: number, input: ReportInput): Promise<Report> {
   if (!(await passesGroupParam('chartgroup', await getUserGroupIds(userId))))
     throw new ForbiddenError('not allowed to run reports');
@@ -83,38 +127,7 @@ export async function runReport(userId: number, input: ReportInput): Promise<Rep
       : input.chart;
   const where = await compileBugWhere(userId, { quickSearch: input.quicksearch, chart });
 
-  const select: Prisma.BugSelect = {};
-  let groupValues: (row: Record<string, unknown>) => string | string[] | null;
-  const def = defs.find((d) => d.name === input.groupBy);
-  if (def) {
-    select.customValues = {
-      where: { fieldId: def.id },
-      select: {
-        fieldId: true,
-        value: true,
-        valueText: true,
-        valueDate: true,
-        option: { select: { value: true } },
-      },
-    };
-    groupValues = (row) => customGroupValue(def, (row.customValues ?? []) as CustomValueRow[]);
-  } else if (input.groupBy === 'product') {
-    select.product = { select: { name: true } };
-    groupValues = (row) => (row.product as { name: string }).name;
-  } else if (input.groupBy === 'component') {
-    select.component = { select: { name: true } };
-    groupValues = (row) => (row.component as { name: string }).name;
-  } else if (input.groupBy === 'assignee') {
-    select.assigneeEmail = true;
-    groupValues = (row) => ((row.assigneeEmail as string | null) ?? '');
-  } else if (input.groupBy === 'target_milestone') {
-    select.targetMilestone = { select: { name: true } };
-    groupValues = (row) => (row.targetMilestone as { name: string } | null)?.name ?? '';
-  } else {
-    const column = SCALAR_GROUP_COLUMNS[input.groupBy];
-    (select as Record<string, boolean>)[column] = true;
-    groupValues = (row) => (row[column] ?? '') as string | null;
-  }
+  const { select, groupValues } = buildReportSelect(defs, input.groupBy);
 
   const [rows, total] = await prisma.$transaction([
     prisma.bug.findMany({ where, select, orderBy: { id: 'asc' }, take: REPORT_ROW_CAP }),
