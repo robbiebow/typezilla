@@ -34,6 +34,12 @@ export async function wouldCreateCycle(tx: TX, start: number, target: number): P
  * related bug records one `blocks`/`dependson` activity row — all atomically
  * with the bug create, so a failing target rolls back the bug, its comment
  * and every edge together.
+ *
+ * Each list is deduplicated first (first occurrence wins, the Bugzilla
+ * ValidateDependencies rule): a repeated id is one edge and one activity row,
+ * not a second INSERT into the unique (blockerId, blocksId) pair. An id
+ * present in both lists is a dependency loop — the dependsOn edges are
+ * written first, so the blocks cycle check below raises it.
  */
 export async function applyCreateDependencies(
   tx: Pick<typeof prisma, 'bug' | 'bugDependency' | 'bugActivity' | '$queryRaw'>,
@@ -42,7 +48,9 @@ export async function applyCreateDependencies(
   blocks: number[],
   actor: { userId?: number; email: string },
 ): Promise<void> {
-  const related = [...new Set([...dependsOn, ...blocks])];
+  const uniqueDependsOn = [...new Set(dependsOn)];
+  const uniqueBlocks = [...new Set(blocks)];
+  const related = [...new Set([...uniqueDependsOn, ...uniqueBlocks])];
   if (related.length === 0) return;
   const rows = new Map<number, { id: number; productId: number }>();
   for (const id of [...related].sort((a, b) => a - b)) {
@@ -63,13 +71,13 @@ export async function applyCreateDependencies(
         throw new ForbiddenError('not allowed to edit this bug');
     }
   }
-  for (const blockerId of dependsOn) {
+  for (const blockerId of uniqueDependsOn) {
     if (await wouldCreateCycle(tx, bugId, blockerId))
       throw new WorkflowError('dependency would create a cycle');
     await tx.bugDependency.create({ data: { blockerId, blocksId: bugId } });
     await recordActivity(tx, blockerId, actor.email, 'blocks', null, bugId);
   }
-  for (const blockedId of blocks) {
+  for (const blockedId of uniqueBlocks) {
     if (await wouldCreateCycle(tx, blockedId, bugId))
       throw new WorkflowError('dependency would create a cycle');
     await tx.bugDependency.create({ data: { blockerId: bugId, blocksId: blockedId } });

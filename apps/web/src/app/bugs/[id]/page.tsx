@@ -16,6 +16,7 @@ import { getLocale, getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { Comment } from './Comment';
 import { EditForm } from './EditForm';
+import { SeeAlso } from './SeeAlso';
 import { TimeTrackingWorkInput, isTimeMember } from './TimeTracking';
 import { VoteControls } from './VoteControls';
 import { ErrorAlert } from '../../ErrorAlert';
@@ -83,7 +84,7 @@ export default async function BugPage({
   if (!bugRes.ok) return <p className="error">{errorMessage(bugRes, locale)}</p>;
   const bug = bugRes.body;
   const id = bug.id;
-  const [comments, attachments, flags, depsRes, ccRes, historyRes, productsRes, customFieldDefs] = await Promise.all([
+  const [comments, attachments, flags, depsRes, ccRes, historyRes, productsRes, customFieldDefs, seeAlsoRes] = await Promise.all([
     apiAuthed<Page<CommentRow>>(`/rest/bug/${id}/comment`),
     apiAuthed<Page<Attachment>>(`/rest/bug/${id}/attachment`),
     apiAuthed<Page<Flag>>(`/rest/bug/${id}/flag`),
@@ -92,6 +93,7 @@ export default async function BugPage({
     apiAuthed<Page<Activity>>(`/rest/bug/${id}/history`),
     apiAuthed<Page<ProductOption>>('/rest/product'),
     applicableCustomFields(bug.productId),
+    apiAuthed<{ see_also: string[]; enabled: boolean }>(`/rest/bug/${id}/see_also`),
   ]);
   const products = productsRes.body.data ?? [];
   const customFieldLabels = Object.fromEntries(customFieldDefs.map((f) => [f.name, f.label]));
@@ -259,6 +261,14 @@ export default async function BugPage({
         <label>{t('bug.addCc')} <input name="email" type="email" /></label>
         <button type="submit">{t('bug.add')}</button>
       </form>
+
+      <h2>{t('bug.seeAlsoHeading')}</h2>
+      <SeeAlso
+        bugId={bug.id}
+        links={seeAlsoRes.body?.see_also ?? []}
+        enabled={seeAlsoRes.body?.enabled ?? true}
+        locale={locale}
+      />
 
       <h2>{t('bug.historyHeading')}</h2>
       {historyRes.body.total === 0 ? (

@@ -109,6 +109,12 @@ describe('link parser ReDoS resistance', () => {
     expect(renderCommentMarkdown(body)).toBe(`<p>${body}</p>`);
   }, 2000);
 
+  it('renders a 2MB run of opening brackets as plain text in bounded time', () => {
+    const body = '['.repeat(2_000_000);
+
+    expect(renderCommentMarkdown(body)).toBe(`<p>${body}</p>`);
+  }, 2000);
+
   it('renders 1MB of malformed link input within a generous bound (linear, not quadratic)', () => {
     const body = '[](' + 'a'.repeat(1024 * 1024);
 
