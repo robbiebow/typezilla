@@ -132,10 +132,11 @@ const defaultDeps: TruncateDeps = {
 
 /**
  * Resets every application table (everything except `_prisma_migrations`) to empty
- * in the database named by DATABASE_URL, with auto-increment counters back at 1.
- * TRUNCATE costs ~135ms per table on InnoDB, so this uses DELETE and only resets
- * counters that have advanced. Scoped to exactly one schema: parallel workers each
- * truncate only their own.
+ * in the database named by DATABASE_URL. TRUNCATE is a fast DDL that also resets
+ * each table's auto-increment counter, so no per-table ALTER TABLE is needed
+ * (that DDL churn was a deadlock source). FK checks are off for the duration,
+ * so truncation order is irrelevant even across foreign keys. Scoped to exactly
+ * one schema: parallel workers each truncate only their own.
  */
 export async function truncateAll(deps: TruncateDeps = defaultDeps): Promise<void> {
   const { port, username } = await deps.start();
@@ -148,20 +149,15 @@ export async function truncateAll(deps: TruncateDeps = defaultDeps): Promise<voi
     database: schema,
   });
   try {
-    // Statistics are cached by default; a stale AUTO_INCREMENT would skip a needed reset.
-    await conn.query('SET SESSION information_schema_stats_expiry = 0');
     const [rows] = await conn.query(
-      `SELECT TABLE_NAME AS name, AUTO_INCREMENT AS nextId FROM information_schema.TABLES
+      `SELECT TABLE_NAME AS name FROM information_schema.TABLES
        WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME <> '_prisma_migrations'`,
       [schema],
     );
-    // FK checks off makes deletion order irrelevant.
+    // FK checks off makes truncation order irrelevant.
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');
-    for (const { name, nextId } of rows as { name: string; nextId: number | null }[]) {
-      await conn.query(`DELETE FROM \`${name}\``);
-      if (nextId !== null && Number(nextId) > 1) {
-        await conn.query(`ALTER TABLE \`${name}\` AUTO_INCREMENT = 1`);
-      }
+    for (const { name } of rows as { name: string }[]) {
+      await conn.query(`TRUNCATE TABLE \`${name}\``);
     }
     await conn.query('SET FOREIGN_KEY_CHECKS = 1');
   } finally {

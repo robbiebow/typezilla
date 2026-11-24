@@ -3,9 +3,13 @@
  *
  * Contract for the builder:
  *
- * A. Source columns. `SOURCE_COLUMNS.bugs` gains `estimated_time` and
- *    `remaining_time`; `SOURCE_COLUMNS.longdescs` gains `work_time`. These are
- *    Bugzilla 5.2 decimal(7,2) columns (test/fidelity/bz52-full.sql).
+ * A. Source columns. `estimated_time` and `remaining_time` (bugs) and `work_time`
+ *    (longdescs) are Bugzilla 5.2 decimal(7,2) columns
+ *    (test/fidelity/bz52-full.sql) absent from M0-era sources. They are
+ *    declared optional-only, matching the older precedent
+ *    (attachments.ispatch, longdescs.extra_data): present in
+ *    OPTIONAL_SOURCE_COLUMNS, never in SOURCE_COLUMNS (no double declaration),
+ *    so they are selected when present and never required by preflight.
  *
  * B. Transforms. `transform/bug.ts` gains
  *    `mapBugTime({ estimated_time, remaining_time })` ->
@@ -40,17 +44,30 @@ const loadBugWriter = () =>
     typeof import('../../../src/import/writers/bugs')
   >;
 
-describe('SOURCE_COLUMNS time tracking declarations', () => {
-  it('selects estimated_time and remaining_time from bugs', async () => {
-    const { SOURCE_COLUMNS } = await loadColumns();
+describe('time tracking source column declarations (optional-only)', () => {
+  it('declares estimated_time and remaining_time on bugs as optional, not in SOURCE_COLUMNS', async () => {
+    const { OPTIONAL_SOURCE_COLUMNS, SOURCE_COLUMNS } = await loadColumns();
 
-    expect(SOURCE_COLUMNS.bugs).toEqual(expect.arrayContaining(['estimated_time', 'remaining_time']));
+    expect(OPTIONAL_SOURCE_COLUMNS.bugs).toEqual(expect.arrayContaining(['estimated_time', 'remaining_time']));
+    expect(SOURCE_COLUMNS.bugs).not.toContain('estimated_time');
+    expect(SOURCE_COLUMNS.bugs).not.toContain('remaining_time');
   });
 
-  it('selects work_time from longdescs', async () => {
-    const { SOURCE_COLUMNS } = await loadColumns();
+  it('declares work_time on longdescs as optional, not in SOURCE_COLUMNS', async () => {
+    const { OPTIONAL_SOURCE_COLUMNS, SOURCE_COLUMNS } = await loadColumns();
 
-    expect(SOURCE_COLUMNS.longdescs).toContain('work_time');
+    expect(OPTIONAL_SOURCE_COLUMNS.longdescs).toContain('work_time');
+    expect(SOURCE_COLUMNS.longdescs).not.toContain('work_time');
+  });
+
+  it('never double-declares a column in both SOURCE_COLUMNS and OPTIONAL_SOURCE_COLUMNS', async () => {
+    const { OPTIONAL_SOURCE_COLUMNS, SOURCE_COLUMNS } = await loadColumns();
+
+    const doubled = Object.entries(OPTIONAL_SOURCE_COLUMNS).flatMap(([table, cols]) =>
+      cols.filter((column) => SOURCE_COLUMNS[table]?.includes(column)),
+    );
+
+    expect(doubled).toEqual([]);
   });
 });
 
