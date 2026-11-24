@@ -34,7 +34,7 @@ import {
   markObsolete,
   unmarkObsolete,
 } from '../repositories/attachmentRepository';
-import { getSystemParameter, getSystemParameterValues, getSystemParameterValuesFresh, isParamOn } from '../repositories/systemParameterRepository';
+import { getSystemParameterValues, getSystemParameterValuesFresh, isParamOn } from '../repositories/systemParameterRepository';
 import {
   cloneCustomFieldValues,
   createBug,
@@ -52,7 +52,7 @@ import {
 } from '../repositories/bugRepository';
 import { issueMassToken, issueUpdateToken, verifyMassToken, verifyUpdateToken } from '../bugTokens';
 import { addComment, editComment, listComments } from '../repositories/commentRepository';
-import { withTimeTracking, isTimeTrackingMember } from '../repositories/timeTrackingRepository';
+import { withTimeTracking, isTimeTrackingMember, isTimeActivityField } from '../repositories/timeTrackingRepository';
 import { clearFlag, createFlagType, listFlags, listFlagTypes, setFlag } from '../repositories/flagRepository';
 import { runReport } from '../repositories/reportRepository';
 import { prisma } from '../db';
@@ -395,16 +395,18 @@ export async function restRoutes(fastify: FastifyInstance) {
           const ccOnly = comments.length === 0 && activity.every((row) => row.field === 'cc');
           if (!ccOnly) {
             const insider = await isInsider(u.id);
-            const visibleActivity = (insider ? activity : activity.filter((row) => !row.isPrivate)).map((row) => ({
-              id: row.id,
-              bugId: row.bugId,
-              actorEmail: row.actorEmail,
-              field: row.field,
-              oldValue: row.oldValue,
-              newValue: row.newValue,
-              createdAt: row.createdAt,
-            }));
             const canSeeTime = await isTimeTrackingMember(u.id);
+            const visibleActivity = (insider ? activity : activity.filter((row) => !row.isPrivate))
+              .filter((row) => canSeeTime || !isTimeActivityField(row.field))
+              .map((row) => ({
+                id: row.id,
+                bugId: row.bugId,
+                actorEmail: row.actorEmail,
+                field: row.field,
+                oldValue: row.oldValue,
+                newValue: row.newValue,
+                createdAt: row.createdAt,
+              }));
             const visibleComments = (insider ? comments : comments.filter((c) => !c.isPrivate)).map((c) => ({
               id: c.id,
               bugId: c.bugId,
@@ -495,11 +497,11 @@ export async function restRoutes(fastify: FastifyInstance) {
         }
       }
       // Private first comments stay out of the draft for non-insiders. Time
-      // fields are redacted once a time-tracking group is configured and the
-      // actor is not a member; with none configured they travel with the draft.
+      // fields are subject to strict timetrackinggroup membership (the registry
+      // default `editbugs` applies while the parameter is unset), so a
+      // non-member never receives times in the draft.
       const insider = await isInsider(u.id);
-      const canSeeTime =
-        (await getSystemParameter('timetrackinggroup')) === null || (await isTimeTrackingMember(u.id));
+      const canSeeTime = await isTimeTrackingMember(u.id);
       const [deps, directCc, componentCc, firstComment, customRows] = await Promise.all([
         getDependencies(source.id, u.id),
         listCc(source.id),

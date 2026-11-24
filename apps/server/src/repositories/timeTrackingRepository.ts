@@ -29,6 +29,33 @@ export async function isTimeTrackingMember(userId: number): Promise<boolean> {
 }
 
 /**
+ * Activity/change field names carrying time data: the canonical camelCase
+ * fields plus the snake_case names an import may keep verbatim.
+ */
+export const TIME_ACTIVITY_FIELDS: ReadonlySet<string> = new Set([
+  'estimatedTime', 'remainingTime', 'workTime',
+  'estimated_time', 'remaining_time', 'work_time',
+]);
+
+/** True for an activity/change field that carries time data. */
+export function isTimeActivityField(field: string): boolean {
+  return TIME_ACTIVITY_FIELDS.has(field);
+}
+
+/**
+ * Redacts the time rows of an activity/change history for a viewer: members
+ * of `timetrackinggroup` keep every row, everyone else keeps only the
+ * non-time rows. Private-row filtering is the caller's concern.
+ */
+export async function redactTimeActivity<T extends { field: string }>(
+  rows: T[],
+  viewerId: number,
+): Promise<T[]> {
+  if (await isTimeTrackingMember(viewerId)) return rows;
+  return rows.filter((row) => !isTimeActivityField(row.field));
+}
+
+/**
  * Canonical storage form of a time value: the two-decimal string
  * (`12.34` → '12.34', `0` → '0.00'); null/undefined pass through so an
  * omitted input stays omitted and an explicit null clears the column.
@@ -98,24 +125,28 @@ const PREDICATE_EXPRESSION: Record<string, string> = {
   actualTime: 'COALESCE(w.s, 0)',
 };
 
-/** Flattens a chart's time conditions (AND across groups) to numeric predicates. */
-export function timePredicatesFromChart(chart: BooleanChart | undefined): TimePredicate[] {
-  const predicates: TimePredicate[] = [];
-  for (const group of chart ?? []) {
-    for (const condition of group as Condition[]) {
-      if (!(condition.field in PREDICATE_EXPRESSION)) continue;
-      const operator = condition.operator as keyof typeof PREDICATE_OPERATOR_SQL;
-      if (!(operator in PREDICATE_OPERATOR_SQL)) continue;
-      predicates.push({ field: condition.field, operator, value: Number(condition.value) });
-    }
-  }
-  return predicates;
+/**
+ * Each OR group's time predicates, in chart order (an empty array for a group
+ * without time conditions). Only numeric-comparison conditions qualify.
+ */
+export function timePredicateGroupsFromChart(chart: BooleanChart | undefined): TimePredicate[][] {
+  return (chart ?? []).map((group) =>
+    (group as Condition[])
+      .filter((c) => c.field in PREDICATE_EXPRESSION)
+      .filter((c) => (c.operator as string) in PREDICATE_OPERATOR_SQL)
+      .map((c) => ({
+        field: c.field,
+        operator: c.operator as keyof typeof PREDICATE_OPERATOR_SQL,
+        value: Number(c.value),
+      })),
+  );
 }
 
 /**
- * Bug ids whose stored (or derived) time satisfies every predicate. The time
- * columns are strings (and `actualTime` is not a column at all), so the
- * predicates are evaluated in SQL with an explicit numeric cast.
+ * Bug ids whose stored (or derived) time satisfies at least one predicate:
+ * the time conditions of one OR group. The time columns are strings (and
+ * `actualTime` is a derived sum, not a column), so the predicates are
+ * evaluated in SQL with an explicit numeric cast.
  */
 export async function timeMatchingIds(predicates: TimePredicate[]): Promise<number[]> {
   // Expressions/operators come from fixed maps and values are validated
@@ -123,7 +154,7 @@ export async function timeMatchingIds(predicates: TimePredicate[]): Promise<numb
   const whereSql = Prisma.raw(
     predicates
       .map((p) => `${PREDICATE_EXPRESSION[p.field]} ${PREDICATE_OPERATOR_SQL[p.operator]} ${p.value}`)
-      .join(' AND '),
+      .join(' OR '),
   );
   const rows = await prisma.$queryRaw<{ id: number }[]>`
     SELECT b.id AS id

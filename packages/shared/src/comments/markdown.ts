@@ -8,6 +8,10 @@
  * grammar — headings, bold/emphasis, inline code, bullet lists, blockquotes
  * and http(s) links — is rendered. Link destinations that are not `http:`/
  * `https:` are rendered as plain text without a link.
+ *
+ * Link syntax is matched by a linear-time scanner (not a backtracking regex)
+ * so that long malformed or unterminated destinations cannot degrade to
+ * quadratic runtime (ReDoS).
  */
 
 const STRIPPED_BLOCKS = [
@@ -51,6 +55,57 @@ const SAFE_HREF = /^(https?:\/\/\S+)$/i;
 /** One inline span protected from later emphasis/bold passes. */
 const codeToken = (index: number) => `\u0000${index}\u0000`;
 
+/**
+ * Replaces `[label](href)` links in a single left-to-right pass.
+ *
+ * Destination grammar (same language the previous regex expressed): a run of
+ * non-parenthesis characters, optionally one balanced `(…)` group whose
+ * content has no parentheses, then a run of non-parenthesis characters, then
+ * the closing `)`. The previous regex form of this grammar backtracked
+ * quadratically on long unterminated destinations (ReDoS); this scanner is
+ * linear. Unsafe destinations render as their label only, exactly as before.
+ */
+function renderLinks(text: string): string {
+  let out = '';
+  let i = 0;
+  while (i < text.length) {
+    const open = text.indexOf('[', i);
+    if (open === -1) {
+      out += text.slice(i);
+      break;
+    }
+    const closeBracket = text.indexOf(']', open + 1);
+    let close = -1;
+    let href = '';
+    if (closeBracket !== -1 && text[closeBracket + 1] === '(') {
+      const destStart = closeBracket + 2;
+      let s = destStart;
+      while (s < text.length && text[s] !== '(' && text[s] !== ')') s++;
+      if (text[s] === '(') {
+        let t = s + 1;
+        while (t < text.length && text[t] !== '(' && text[t] !== ')') t++;
+        if (text[t] === ')') {
+          s = t + 1;
+          while (s < text.length && text[s] !== '(' && text[s] !== ')') s++;
+        }
+      }
+      if (text[s] === ')') {
+        close = s;
+        href = text.slice(destStart, s);
+      }
+    }
+    if (close === -1) {
+      out += text.slice(i, open + 1);
+      i = open + 1;
+    } else {
+      const label = text.slice(open + 1, closeBracket);
+      out += text.slice(i, open) + (SAFE_HREF.test(href) ? `<a href="${href}">${label}</a>` : label);
+      i = close + 1;
+    }
+  }
+  return out;
+}
+
 function renderInline(text: string): string {
   const codes: string[] = [];
   let out = text.replace(/`([^`]+)`/g, (_match, code: string) => {
@@ -58,9 +113,7 @@ function renderInline(text: string): string {
     return codeToken(codes.length - 1);
   });
   // escapeHtml above already neutralizes raw quotes — do not reorder these passes.
-  out = out.replace(/\[([^\]]*)\]\(([^()]*(?:\([^()]*\))?[^()]*)\)/g, (_match, label: string, href: string) =>
-    SAFE_HREF.test(href) ? `<a href="${href}">${label}</a>` : label,
-  );
+  out = renderLinks(out);
   out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   out = out.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
   return out.replace(/\u0000(\d+)\u0000/g, (_match, index: string) => `<code>${codes[Number(index)]}</code>`);

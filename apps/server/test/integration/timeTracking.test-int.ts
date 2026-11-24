@@ -627,3 +627,116 @@ describe('grouped time-summary report', () => {
     expect(res.statusCode).toBe(403);
   });
 });
+
+describe('time redaction in history and midair 409', () => {
+  const TIME_ROW_FIELDS = ['estimatedTime', 'remainingTime', 'workTime', 'estimated_time', 'remaining_time', 'work_time'];
+
+  it('hides time activity rows (canonical and imported snake_case) from a non-member but keeps them for a member', async () => {
+    const { bug, member, outsider } = await setupAccess();
+    await setTimes(bug.id, '10.25', '4.50');
+    // Canonical rows through the API (member edits): a time change and comment work time.
+    await app.inject({ method: 'PUT', url: `/rest/bug/${bug.id}`, headers: member.headers, payload: { remainingTime: 2 } });
+    await app.inject({ method: 'POST', url: `/rest/bug/${bug.id}/comment`, headers: member.headers, payload: { text: 'worked on it', workTime: 1.5 } });
+    // An ordinary visible row, plus the snake_case rows an import may keep verbatim.
+    await app.inject({ method: 'PUT', url: `/rest/bug/${bug.id}`, headers: member.headers, payload: { summary: 'renamed' } });
+    for (const field of ['estimated_time', 'work_time']) {
+      await prisma.bugActivity.create({ data: { bugId: bug.id, actorEmail: 'import@x.io', field, oldValue: '1.00', newValue: '2.25' } });
+    }
+
+    const outsiderHistory = await app.inject({ method: 'GET', url: `/rest/bug/${bug.id}/history`, headers: outsider.headers });
+    const memberHistory = await app.inject({ method: 'GET', url: `/rest/bug/${bug.id}/history`, headers: member.headers });
+
+    expect(outsiderHistory.statusCode).toBe(200);
+    const outsiderFields = outsiderHistory.json().data.map((row: { field: string }) => row.field);
+    expect(outsiderFields).toEqual(expect.arrayContaining(['summary']));
+    for (const field of TIME_ROW_FIELDS) expect(outsiderFields).not.toContain(field);
+    for (const value of ['4.50', '2.00', '1.50', '2.25']) expect(outsiderHistory.body).not.toContain(value);
+
+    expect(memberHistory.statusCode).toBe(200);
+    const memberFields = memberHistory.json().data.map((row: { field: string }) => row.field);
+    for (const field of ['remainingTime', 'workTime', 'estimated_time', 'work_time', 'summary']) {
+      expect(memberFields).toContain(field);
+    }
+  });
+
+  it('excludes time activity rows and comment work time from the 409 payload for a non-member', async () => {
+    const { bug, member, outsider } = await setupAccess();
+    const staleRes = await app.inject({ method: 'GET', url: `/rest/bug/${bug.id}`, headers: outsider.headers });
+    const stale = staleRes.json() as { delta_ts: string; updateToken: string };
+    await app.inject({ method: 'PUT', url: `/rest/bug/${bug.id}`, headers: member.headers, payload: { estimatedTime: 9.25 } });
+    await app.inject({ method: 'POST', url: `/rest/bug/${bug.id}/comment`, headers: member.headers, payload: { text: 'intervening work', workTime: 2 } });
+
+    const res = await app.inject({
+      method: 'PUT', url: `/rest/bug/${bug.id}`, headers: outsider.headers,
+      payload: { summary: 'late edit', delta_ts: stale.delta_ts, token: stale.updateToken },
+    });
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ code: 'midair_collision' });
+    const fields = res.json().activity.map((row: { field: string }) => row.field);
+    for (const field of TIME_ROW_FIELDS) expect(fields).not.toContain(field);
+    expect(res.body).not.toContain('9.25');
+    expect(res.body).not.toContain('2.00');
+    // The intervening public comment is still reported, without its work time.
+    expect(res.json().comments).toHaveLength(1);
+    expect(res.json().comments[0]).toMatchObject({ text: 'intervening work', workTime: null });
+  });
+});
+
+describe('boolean chart OR semantics with time conditions', () => {
+  it('matches the OR of two time conditions in one group', async () => {
+    const { t, member } = await setupAccess();
+    const low = await insertBug(t, { summary: 'or-time sentinel low' });
+    const mid = await insertBug(t, { summary: 'or-time sentinel mid' });
+    const high = await insertBug(t, { summary: 'or-time sentinel high' });
+    await setTimes(low.id, '0.50', null);
+    await setTimes(mid.id, '5.00', null);
+    await setTimes(high.id, '20.00', null);
+    const predicate = chart(
+      [{ field: 'estimatedTime', operator: 'lessThan', value: '1' }, { field: 'estimatedTime', operator: 'greaterThan', value: '10' }],
+    );
+
+    const res = await app.inject({ method: 'GET', url: `/rest/bug?chart=${predicate}&columns=id`, headers: member.headers });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().bugs.map((b: { id: number }) => b.id).sort((a: number, b: number) => a - b)).toEqual([low.id, high.id].sort((a: number, b: number) => a - b));
+  });
+
+  it('ORs a time condition with an ordinary condition in one group and ANDs across groups', async () => {
+    const { t, member } = await setupAccess();
+    const newLow = await insertBug(t, { summary: 'or-mix sentinel', status: 'NEW' });
+    const newHigh = await insertBug(t, { summary: 'or-mix sentinel', status: 'NEW' });
+    const resolvedLow = await insertBug(t, { summary: 'or-mix sentinel', status: 'RESOLVED' });
+    await setTimes(newLow.id, '1.00', null);
+    await setTimes(newHigh.id, '6.00', null);
+    await setTimes(resolvedLow.id, '1.00', null);
+    const orOnly = chart(
+      [{ field: 'estimatedTime', operator: 'greaterThan', value: '5' }, { field: 'status', operator: 'equals', value: 'NEW' }],
+    );
+    const orAnd = chart(
+      [{ field: 'estimatedTime', operator: 'greaterThan', value: '5' }, { field: 'status', operator: 'equals', value: 'NEW' }],
+      [{ field: 'estimatedTime', operator: 'greaterThan', value: '5' }],
+    );
+
+    const orRes = await app.inject({ method: 'GET', url: `/rest/bug?chart=${orOnly}&columns=id`, headers: member.headers });
+    const andRes = await app.inject({ method: 'GET', url: `/rest/bug?chart=${orAnd}&columns=id`, headers: member.headers });
+
+    expect(orRes.statusCode).toBe(200);
+    expect(andRes.statusCode).toBe(200);
+    // OR group: newLow matches via status, newHigh via time; resolvedLow matches neither leaf.
+    expect(orRes.json().bugs.map((b: { id: number }) => b.id).sort((a: number, b: number) => a - b)).toEqual([newLow.id, newHigh.id].sort((a: number, b: number) => a - b));
+    // AND across groups: only newHigh satisfies the time group and the est > 5 group.
+    expect(andRes.json().bugs.map((b: { id: number }) => b.id)).toEqual([newHigh.id]);
+  });
+
+  it('still returns 403 for a non-member OR group of time conditions', async () => {
+    const { outsider } = await setupAccess();
+    const predicate = chart(
+      [{ field: 'estimatedTime', operator: 'lessThan', value: '1' }, { field: 'estimatedTime', operator: 'greaterThan', value: '10' }],
+    );
+
+    const res = await app.inject({ method: 'GET', url: `/rest/bug?chart=${predicate}&columns=id`, headers: outsider.headers });
+
+    expect(res.statusCode).toBe(403);
+  });
+});

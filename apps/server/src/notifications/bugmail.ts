@@ -11,6 +11,10 @@ import {
   isInsider,
   type Viewer,
 } from "../repositories/permissionRepository";
+import {
+  isTimeActivityField,
+  isTimeTrackingMember,
+} from "../repositories/timeTrackingRepository";
 
 export interface BugChange {
   field: string;
@@ -133,6 +137,23 @@ export async function sendBugMail(
       )
     : new Set<string>();
 
+  // Time lines are visible only to timetrackinggroup members (checked lazily:
+  // no membership lookups happen for change sets without time lines).
+  const timeRecipients = changes.some((c) => isTimeActivityField(c.field))
+    ? new Set(
+        (
+          await Promise.all(
+            recipients.map(async (email) => {
+              const user = userByEmail.get(email.toLowerCase());
+              return user && (await isTimeTrackingMember(user.id))
+                ? email.toLowerCase()
+                : null;
+            }),
+          )
+        ).filter((e): e is string => e !== null),
+      )
+    : null;
+
   // Resolved lazily so a per-file transport mock applies even when this module is cached.
   const { getTransport } = await import("./transport");
   const transport = getTransport();
@@ -155,12 +176,17 @@ export async function sendBugMail(
       },
       locale,
     );
-    const visibleChanges = hasPrivateChanges
+    const nonPrivateChanges = hasPrivateChanges
       ? changes.filter(
           (c) =>
             c.isPrivate !== true || insiderRecipients.has(to.toLowerCase()),
         )
       : changes;
+    // Time lines are redacted for recipients outside timetrackinggroup.
+    const visibleChanges =
+      timeRecipients === null || timeRecipients.has(to.toLowerCase())
+        ? nonPrivateChanges
+        : nonPrivateChanges.filter((c) => !isTimeActivityField(c.field));
     const lines = [...visibleChanges]
       .sort((a, b) => Number(mailheadFields.has(b.field)) - Number(mailheadFields.has(a.field)))
       .map((c) =>
@@ -180,6 +206,15 @@ export async function sendBugMail(
     // left, the comment included) receives no message at all: no empty
     // bugmail. A merely empty change set with a comment still mails.
     if (hasPrivateChanges && visibleChanges.length === 0) continue;
+    // Time redaction that empties a previously non-empty change set (with no
+    // comment) likewise yields no empty bugmail.
+    if (
+      visibleChanges.length === 0 &&
+      commentText === undefined &&
+      timeRecipients !== null &&
+      !timeRecipients.has(to.toLowerCase())
+    )
+      continue;
     if (commentText !== undefined)
       lines.push(
         "",
