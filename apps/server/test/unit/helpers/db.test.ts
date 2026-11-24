@@ -75,8 +75,48 @@ describe('truncateAll scoping', () => {
     for (const q of queries) {
       expect(`${q.sql} ${JSON.stringify(q.params ?? [])}`).not.toContain('worker_beta');
     }
-    // Deletes run only for tables the listing returned for that schema.
-    const deletes = queries.filter((q) => q.sql.startsWith('DELETE')).map((q) => q.sql);
-    expect(deletes).toEqual(['DELETE FROM `alpha_table`']);
+    // Cleanup runs only for tables the listing returned for that schema.
+    const truncates = queries.filter((q) => q.sql.startsWith('TRUNCATE')).map((q) => q.sql);
+    expect(truncates).toEqual(['TRUNCATE TABLE `alpha_table`']);
+  });
+});
+
+describe('truncateAll cleanup mechanism', () => {
+  const savedUrl = process.env.DATABASE_URL;
+  afterEach(() => {
+    if (savedUrl === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = savedUrl;
+  });
+
+  it('resets auto-increment via TRUNCATE without any ALTER TABLE', async () => {
+    process.env.DATABASE_URL = 'mysql://root@127.0.0.1:3306/worker_alpha';
+    const queries: string[] = [];
+    const fakeConn: SqlConnection = {
+      query: async (sql: string) => {
+        queries.push(sql);
+        if (sql.includes('information_schema.TABLES')) {
+          return [[{ name: 'alpha_table' }, { name: 'beta_table' }], []] as unknown as [unknown, unknown];
+        }
+        return [[], []] as unknown as [unknown, unknown];
+      },
+      end: async () => {},
+    };
+
+    await truncateAll({
+      start: async () => ({ port: 3306, username: 'root' }),
+      connect: async () => fakeConn,
+    });
+
+    // Every listed table is truncated; TRUNCATE resets its auto-increment counter.
+    expect(queries.filter((sql) => sql.startsWith('TRUNCATE TABLE')).sort()).toEqual(
+      ['TRUNCATE TABLE `alpha_table`', 'TRUNCATE TABLE `beta_table`'].sort(),
+    );
+    // ...while FK checks are off, so truncation order is irrelevant across foreign keys.
+    const offAt = queries.findIndex((sql) => sql.includes('SET FOREIGN_KEY_CHECKS = 0'));
+    const onAt = queries.findIndex((sql) => sql.includes('SET FOREIGN_KEY_CHECKS = 1'));
+    expect(offAt).toBeGreaterThanOrEqual(0);
+    expect(onAt).toBeGreaterThan(offAt);
+    // No per-table ALTER TABLE DDL (the old source of churn and deadlocks).
+    expect(queries.filter((sql) => sql.includes('ALTER TABLE'))).toEqual([]);
   });
 });

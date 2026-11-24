@@ -17,9 +17,8 @@ export const SOURCE_COLUMNS: Record<string, readonly string[]> = {
     'bug_id', 'assigned_to', 'bug_status', 'resolution', 'short_desc', 'op_sys', 'rep_platform', 'priority',
     'bug_severity', 'product_id', 'component_id', 'version', 'target_milestone', 'reporter', 'qa_contact',
     'status_whiteboard', 'everconfirmed', 'deadline', 'alias', 'creation_ts', 'delta_ts',
-    'estimated_time', 'remaining_time',
   ],
-  longdescs: ['comment_id', 'bug_id', 'who', 'bug_when', 'thetext', 'isprivate', 'type', 'work_time'],
+  longdescs: ['comment_id', 'bug_id', 'who', 'bug_when', 'thetext', 'isprivate', 'type'],
   attachments: [
     'attach_id', 'bug_id', 'description', 'mimetype', 'filename', 'submitter_id', 'creation_ts', 'isobsolete', 'isprivate',
   ],
