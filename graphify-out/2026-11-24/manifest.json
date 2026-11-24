@@ -450,10 +450,10 @@
     "semantic_hash": "1900483f858107bf3e1ad1b1964309ba"
   },
   "apps/server/src/repositories/bugRepository.ts": {
-    "mtime": 1795528460.3007536,
-    "seen": 1795532731.297038,
-    "ast_hash": "c5d67652927cbf864f12078470bf9738",
-    "semantic_hash": "c5d67652927cbf864f12078470bf9738"
+    "mtime": 1795536006.3596635,
+    "seen": 1795536139.8387485,
+    "ast_hash": "87566ff73b229785d572dcbac6bb674d",
+    "semantic_hash": ""
   },
   "apps/server/src/repositories/commentRepository.ts": {
     "mtime": 1795525049.6523988,
@@ -2442,9 +2442,9 @@
     "semantic_hash": "c2bb41ebdbf3d3a6b221d5f1ce8a735c"
   },
   "apps/server/src/routes/compat.ts": {
-    "mtime": 1795533010.132779,
-    "seen": 1795533287.7436323,
-    "ast_hash": "51e6ec9121fc87aafcba0788e42afcde",
+    "mtime": 1795536006.3576634,
+    "seen": 1795536139.840461,
+    "ast_hash": "0c695491d603987cc1c1cc07ae79a949",
     "semantic_hash": ""
   },
   "apps/server/src/routes/compatAdapters.ts": {
