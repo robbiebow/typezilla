@@ -64,9 +64,10 @@ import {
 } from "./permissionRepository";
 import {
   isTimeTrackingMember,
+  redactTimeActivity,
   sumBugCommentWorkTimes,
   timeMatchingIds,
-  timePredicatesFromChart,
+  timePredicateGroupsFromChart,
   toTimeStorage,
 } from "./timeTrackingRepository";
 import {
@@ -1129,7 +1130,8 @@ export async function findMidairChanges(
 /**
  * A bug's activity history. Rows belonging to a private attachment are hidden
  * from viewers who are not members of the `insider` group (their existence
- * must not leak through history).
+ * must not leak through history), and time rows are hidden from viewers who
+ * are not members of `timetrackinggroup`.
  */
 export async function listActivity(bugId: number, viewerId?: number) {
   const rows = await prisma.bugActivity.findMany({
@@ -1139,8 +1141,15 @@ export async function listActivity(bugId: number, viewerId?: number) {
   // Private rows (durable isPrivate marker, e.g. private-attachment history)
   // are insider-only. An undefined viewer (compat callers) fails closed:
   // anonymous is not insider.
-  if (viewerId !== undefined && (await isInsider(viewerId))) return rows;
-  return rows.filter((row) => !row.isPrivate);
+  const visible =
+    viewerId !== undefined && (await isInsider(viewerId))
+      ? rows
+      : rows.filter((row) => !row.isPrivate);
+  // Time redaction applies to viewer-scoped reads only: the compat update
+  // diff (undefined viewer) reads the full set, and time rows can only be
+  // written by timetracking members, so its diff reaches only them.
+  if (viewerId === undefined) return visible;
+  return redactTimeActivity(visible, viewerId);
 }
 
 /** Fetches a bug by numeric id or (case-insensitive) alias; keywords is a sorted array of names. */
@@ -1416,7 +1425,8 @@ function clauseToCondition({ field, value }: SearchClause): Condition {
  * Time predicates are handled specially: they are refused to non-members of
  * `timetrackinggroup` (403). The time columns are strings (and `actualTime` is
  * a derived sum, not a column), so a time condition never becomes a Prisma
- * leaf; all of them compile to an id sub-filter instead.
+ * leaf; each OR group's time conditions compile to an id sub-filter that ORs
+ * with the group's other leaves, preserving the chart's AND-of-OR-groups.
  */
 export async function compileBugWhere(
   viewerUserId: number,
@@ -1425,22 +1435,19 @@ export async function compileBugWhere(
   const cfDefs = new Map((await loadDefinitions()).map((d) => [d.name, d]));
   const timePredicate = (c: Condition) =>
     (TIME_CHART_FIELDS as readonly string[]).includes(c.field);
-  const predicates = timePredicatesFromChart(query.chart);
-  const timeFieldsInChart = (query.chart ?? []).some((group) =>
-    group.some(timePredicate),
-  );
-  if (timeFieldsInChart && !(await isTimeTrackingMember(viewerUserId))) {
+  const chart = query.chart ?? [];
+  // Each OR group's time conditions, parallel to the chart's groups.
+  const timeGroups = timePredicateGroupsFromChart(chart);
+  if (timeGroups.some((group) => group.length > 0) && !(await isTimeTrackingMember(viewerUserId))) {
     throw new ForbiddenError("not allowed to search time fields");
   }
-  // Strip the time conditions: they become the id sub-filter below.
-  const chartGroups = (query.chart ?? []).map((group) =>
-    group.filter((c) => !timePredicate(c)),
-  );
+  // Strip the time conditions: they become per-group id sub-filters below.
+  const quickGroups = parseQuickSearch(query.quickSearch ?? "").map((c) => [
+    clauseToCondition(c),
+  ]);
   const groups: BooleanChart = [
-    ...parseQuickSearch(query.quickSearch ?? "").map((c) => [
-      clauseToCondition(c),
-    ]),
-    ...chartGroups,
+    ...quickGroups,
+    ...chart.map((group) => group.filter((c) => !timePredicate(c))),
   ];
   let compiled;
   try {
@@ -1453,15 +1460,30 @@ export async function compileBugWhere(
       err instanceof Error ? err.message : "invalid chart",
     );
   }
+  const compiledGroups =
+    groups.length === 0
+      ? []
+      : (compiled.where as { AND: Prisma.BugWhereInput[] }).AND;
   const and: Prisma.BugWhereInput[] = [
     { productId: { in: await getVisibleProductIds(viewerUserId) } },
     bugGroupVisibilityCondition(await getViewer(viewerUserId), {
       orGroups: await paramFlag("or_groups"),
     }),
-    compiled.where,
   ];
-  if (predicates.length > 0) {
-    and.push({ id: { in: await timeMatchingIds(predicates) } });
+  for (let i = 0; i < groups.length; i++) {
+    const predicates = timeGroups[i - quickGroups.length];
+    if (predicates === undefined || predicates.length === 0) {
+      and.push(compiledGroups[i]);
+      continue;
+    }
+    // A group's time conditions OR with the group's remaining leaves.
+    const leaves = ((compiledGroups[i] as { OR?: Prisma.BugWhereInput[] }).OR ?? []).slice();
+    const ids = await timeMatchingIds(predicates);
+    and.push(
+      leaves.length > 0
+        ? { OR: [...leaves, { id: { in: ids } }] }
+        : { id: { in: ids } },
+    );
   }
   return { AND: and };
 }

@@ -37,7 +37,11 @@ function createInput(t: Taxonomy, extra: Record<string, unknown> = {}) {
 
 describe('visibility-safe clone drafts', () => {
   it('copies supported fields, visible CC/dependencies and role CC, prefixes dependsOn, and marks the first comment', async () => {
+    // The actor is a member of `editbugs`, the registry-default
+    // timetrackinggroup, so it may legitimately receive the source's times.
     const who = await actor();
+    const editors = await createGroupRow('editbugs');
+    await addToGroup(who.user.id, editors.id);
     const t = await createTaxonomy('clone-source');
     const source = await insertBug(t, { summary: 'source summary', severity: 'critical', priority: 'P1' });
     await prisma.bug.update({
@@ -115,6 +119,30 @@ describe('visibility-safe clone drafts', () => {
     expect(res.json().draft).not.toHaveProperty('remainingTime');
     expect(res.json().draft.commentIsPrivate).toBe(false);
     expect(res.body).not.toContain('PRIVATE FIRST COMMENT');
+  });
+
+  it('omits times from the clone draft for a plain viewer when timetrackinggroup is unset, and the draft round-trips', async () => {
+    // The registry default timetrackinggroup is `editbugs`, so with the parameter
+    // unset a viewer outside editbugs (strict membership) may not see times.
+    const who = await actor('clone-default@x.io');
+    const t = await createTaxonomy('clone-default-time');
+    const source = await insertBug(t, { summary: 'source with default times' });
+    await prisma.bug.update({ where: { id: source.id }, data: { estimatedTime: '3.50', remainingTime: '2.00' } });
+
+    const res = await app.inject({ method: 'GET', url: `/rest/bug/${source.id}/clone`, headers: who.headers });
+
+    expect(res.statusCode).toBe(200);
+    const draft = res.json().draft;
+    expect(draft).not.toHaveProperty('estimatedTime');
+    expect(draft).not.toHaveProperty('remainingTime');
+    expect(res.body).not.toContain('3.5');
+
+    // The redacted draft is directly creatable: no 403 from time input.
+    const created = await app.inject({
+      method: 'POST', url: '/rest/bug', headers: who.headers,
+      payload: { ...draft, reporterEmail: who.user.email },
+    });
+    expect(created.statusCode).toBe(201);
   });
 
   it('uses indistinguishable 404 for an invisible source and 403 for a target the user cannot enter', async () => {

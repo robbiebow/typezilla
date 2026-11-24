@@ -96,6 +96,38 @@ describe('sanitized Markdown rendering', () => {
   });
 });
 
+describe('link parser ReDoS resistance', () => {
+  it('renders a 64k long unterminated link destination as plain text in bounded time', () => {
+    const body = '[](' + 'a'.repeat(64 * 1024);
+
+    expect(renderCommentMarkdown(body)).toBe(`<p>${body}</p>`);
+  }, 2000);
+
+  it('renders a 128k nested malformed destination (unterminated group) as plain text in bounded time', () => {
+    const body = '[x](' + 'a'.repeat(64 * 1024) + '(' + 'a'.repeat(64 * 1024);
+
+    expect(renderCommentMarkdown(body)).toBe(`<p>${body}</p>`);
+  }, 2000);
+
+  it('renders 1MB of malformed link input within a generous bound (linear, not quadratic)', () => {
+    const body = '[](' + 'a'.repeat(1024 * 1024);
+
+    expect(renderCommentMarkdown(body)).toBe(`<p>${body}</p>`);
+  }, 60_000);
+
+  it('still links a safe destination containing one level of nested parentheses', () => {
+    const html = renderCommentMarkdown('[docs](http://example.com/a(b)/c)');
+
+    expect(html).toContain('<a href="http://example.com/a(b)/c">docs</a>');
+  });
+
+  it('leaves a candidate with a dangling inner paren literal instead of linking', () => {
+    const body = '[x](http://example.com/a(b)';
+
+    expect(renderCommentMarkdown(body)).toBe(`<p>${body}</p>`);
+  });
+});
+
 describe('Bugzilla-style quoted replies', () => {
   it('quotes every raw text line beneath the reply attribution', () => {
     const reply = quoteCommentReply('author@example.com', 7, 'first line\nsecond line');
