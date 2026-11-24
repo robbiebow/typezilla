@@ -14,6 +14,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { api, apiAuthed, applicableCustomFields, currentUser, errorMessage, SESSION_COOKIE } from './api';
 import { customFieldsFromForm } from './customFields';
+import { TEMPLATE_FIELDS } from './bugTemplate';
 import { getLocale } from './i18n';
 import { whineFromForm } from './whines';
 
@@ -157,7 +158,26 @@ export async function registerAction(form: FormData) {
 export async function createBugAction(form: FormData) {
   const user = await currentUser();
   if (!user) redirect('/login');
+  // "Make template" never creates a bug: it bookmarks the current form state
+  // as a canonical /bugs/new/template link (tokens and submit markers are
+  // never carried into the bookmark).
+  if (form.get('maketemplate') !== null) {
+    const params = new URLSearchParams();
+    for (const key of TEMPLATE_FIELDS) {
+      const value = field(form, key);
+      if (value !== '') params.set(key, value);
+    }
+    redirect(`/bugs/new/template?${params.toString()}`);
+    // In production redirect() throws and stops here; a test mock does not.
+    return;
+  }
   const productId = Number(field(form, 'productId'));
+  const format = field(form, 'format') === 'guided' ? 'guided' : 'default';
+  const intList = (raw: string) =>
+    raw
+      .split(/[\s,]+/)
+      .map((v) => Number(v.trim()))
+      .filter((n) => Number.isInteger(n) && n > 0);
   const input = createBugSchema.safeParse({
     summary: field(form, 'summary'),
     description: field(form, 'description') || undefined,
@@ -168,6 +188,21 @@ export async function createBugAction(form: FormData) {
     alias: field(form, 'alias').trim() || undefined,
     keywords: field(form, 'keywords').split(',').map((k) => k.trim()).filter(Boolean),
     customFields: customFieldsFromForm(form, await applicableCustomFields(productId)),
+    format,
+    ...(format === 'guided'
+      ? {
+          stepsToReproduce: field(form, 'stepsToReproduce'),
+          actualResults: field(form, 'actualResults'),
+          expectedResults: field(form, 'expectedResults'),
+          additionalInformation: field(form, 'additionalInformation'),
+        }
+      : {}),
+    hardware: field(form, 'hardware').trim() || undefined,
+    os: field(form, 'os').trim() || undefined,
+    commentIsPrivate: form.get('commentIsPrivate') === 'on',
+    cc: field(form, 'cc').split(',').map((e) => e.trim()).filter(Boolean),
+    dependsOn: intList(field(form, 'dependsOn')),
+    blocks: intList(field(form, 'blocks')),
   });
   if (!input.success) fail('/bugs/new', 'error.incompleteBug');
   const res = await apiAuthed('/rest/bug', { method: 'POST', json: input.data });
@@ -384,6 +419,9 @@ export interface EditBugSnapshot {
   status: string;
   resolution: string | null;
   duplicateOfId: number | null;
+  /** Rendered version for mid-air protection (from GET /rest/bug/:id). */
+  deltaTs?: string;
+  updateToken?: string;
 }
 
 export async function updateBugAction(bug: EditBugSnapshot, form: FormData) {
@@ -420,8 +458,23 @@ export async function updateBugAction(bug: EditBugSnapshot, form: FormData) {
   const duplicateOfId = duplicateRaw ? Number(duplicateRaw) : null;
   if (duplicateOfId !== bug.duplicateOfId) json.duplicateOfId = duplicateOfId;
   if (comment) json.comment = comment;
+  // The rendered version travels with the update so the server can detect a
+  // mid-air change (delta_ts + token must match the current bug version).
+  if (bug.deltaTs !== undefined && bug.updateToken !== undefined) {
+    json.delta_ts = bug.deltaTs;
+    json.token = bug.updateToken;
+  }
   const res = await apiAuthed(`/rest/bug/${bug.id}`, { method: 'PUT', json });
   if (!res.ok) {
+    // A mid-air collision carries the bug's fresh version; bounce back with
+    // the submitted delta so the page can warn and rebase the edit.
+    if (
+      res.status === 409 &&
+      (res.body as { code?: string } | null)?.code === 'midair_collision' &&
+      bug.deltaTs !== undefined
+    ) {
+      redirect(`/bugs/${bug.id}?midair=${encodeURIComponent(bug.deltaTs)}`);
+    }
     const locale = await getLocale();
     fail(`/bugs/${bug.id}`, errorMessage(res, locale));
   }

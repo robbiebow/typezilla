@@ -22,7 +22,7 @@ import multipart from '@fastify/multipart';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { NotFoundError, ValidationError } from '../errors';
+import { NotFoundError, ValidationError, CodedHttpError, ForbiddenError, MidairCollisionError } from '../errors';
 import { readAttachmentUpload } from './attachmentUpload';
 import { buildAttachmentBaseRedirect } from './attachmentBase';
 import { requireAuth, resolveUser } from '../middleware/auth';
@@ -34,11 +34,14 @@ import {
   markObsolete,
   unmarkObsolete,
 } from '../repositories/attachmentRepository';
-import { getSystemParameterValues, getSystemParameterValuesFresh, isParamOn } from '../repositories/systemParameterRepository';
+import { getSystemParameter, getSystemParameterValues, getSystemParameterValuesFresh, isParamOn } from '../repositories/systemParameterRepository';
 import {
+  cloneCustomFieldValues,
   createBug,
   DEFAULT_COLUMNS,
+  findMidairChanges,
   getBug,
+  getBugVersion,
   listActivity,
   listBugs,
   updateBug,
@@ -47,8 +50,9 @@ import {
   withMyVote,
   withSeeAlso,
 } from '../repositories/bugRepository';
+import { issueMassToken, issueUpdateToken, verifyMassToken, verifyUpdateToken } from '../bugTokens';
 import { addComment, editComment, listComments } from '../repositories/commentRepository';
-import { withTimeTracking } from '../repositories/timeTrackingRepository';
+import { withTimeTracking, isTimeTrackingMember } from '../repositories/timeTrackingRepository';
 import { clearFlag, createFlagType, listFlags, listFlagTypes, setFlag } from '../repositories/flagRepository';
 import { runReport } from '../repositories/reportRepository';
 import { prisma } from '../db';
@@ -76,7 +80,8 @@ import { createFieldValue, deleteFieldValue, listFieldValues, updateFieldValue }
 import { getWorkflowDefinition, saveWorkflowDefinition } from '../repositories/workflowRepository';
 import { editableFieldNameSchema, fieldValueInputSchema, type WorkflowDefinition } from '@typezilla/shared';
 import { createKeyword, listKeywords, removeKeyword } from '../repositories/keywordRepository';
-import { getVisibleProductIds } from '../repositories/permissionRepository';
+import { getVisibleProductIds, getProductControls, getUserGroupIds, isInsider } from '../repositories/permissionRepository';
+import { canEnterBug, canSeeProduct } from '@typezilla/shared';
 import { paramFlag } from '../repositories/paramEffects';
 import { seeAlsoMutationBodySchema, seeAlsoReplacementSchema } from '@typezilla/shared/seeAlso';
 import {
@@ -185,6 +190,9 @@ export const updateBugBody = z.object({
   customFields: createBugSchema.shape.customFields,
   /** Comment stored with the update; required by comment-required transitions. */
   comment: z.string().optional(),
+  /** Mid-air protection: the rendered version's delta_ts and signed token, sent together. */
+  delta_ts: z.string().optional(),
+  token: z.string().optional(),
 });
 
 const addCommentBody = z.object({
@@ -259,6 +267,29 @@ export async function restRoutes(fastify: FastifyInstance) {
     await getBug(request.params.id, u.id, u.email);
     return u;
   };
+  /**
+   * Stamps the bug's current version (delta_ts plus a credential-bound
+   * updateToken) onto a serialized bug. Version stamping is response
+   * enrichment: if the high-water read fails, the bug is served without a
+   * version and clients fall back to the legacy (unversioned) update path.
+   */
+  const withVersion = async <T extends { id: number }>(
+    request: { log: { warn: (message: string) => void } },
+    bug: T,
+    credential: string,
+  ): Promise<T & { delta_ts?: string; updateToken?: string }> => {
+    try {
+      const version = await getBugVersion(bug.id);
+      return {
+        ...bug,
+        delta_ts: version.deltaTs,
+        updateToken: issueUpdateToken({ credential, bugId: bug.id, ...version }, new Date()),
+      };
+    } catch (err) {
+      request.log.warn(`failed to stamp version on bug ${bug.id}: ${String(err)}`);
+      return bug;
+    }
+  };
 
   app.get('/rest/bug', { schema: { tags: ['bugs'], querystring: listBugsQuery, response: { 200: paginatedResponseSchema(bugRowSchema).extend({ bugs: z.array(bugRowSchema), columns: z.array(z.string()).optional() }) } } }, async (request) => {
     const { quicksearch, columns, chart, limit, offset, sort, dir } = request.query;
@@ -283,7 +314,10 @@ export async function restRoutes(fastify: FastifyInstance) {
     const bug = await getBug(request.params.id, u.id, u.email);
     // Time-tracking fields are shown only to members of `timetrackinggroup`
     // (non-member responses carry all three as null).
-    return withTimeTracking(bug, u.id);
+    const versioned = await withTimeTracking(bug, u.id);
+    // The rendered version: ISO delta_ts plus a credential-bound token the
+    // edit form returns with the next update (mid-air protection).
+    return withVersion(request, versioned, u.email);
   });
 
   // Hidden from the OpenAPI document: it returns text/csv, not a schema-able JSON body.
@@ -337,21 +371,179 @@ export async function restRoutes(fastify: FastifyInstance) {
     { schema: { tags: ['bugs'], params: idParams, body: updateBugBody, response: { 200: bugSchema } } },
     async (request) => {
       const u = user(request);
+      const { delta_ts, token, ...patch } = request.body as Parameters<typeof updateBug>[1] & {
+        delta_ts?: string;
+        token?: string;
+      };
+      // Legacy (tokenless) updates keep the old behavior; versioned updates
+      // require delta_ts and token together.
+      if ((delta_ts === undefined) !== (token === undefined)) {
+        throw new ValidationError('delta_ts and token must be sent together');
+      }
+      let version: ReturnType<typeof verifyUpdateToken> = null;
+      if (token !== undefined) {
+        version = verifyUpdateToken(token, { credential: u.email, bugId: request.params.id }, new Date());
+        if (version === null) {
+          throw new CodedHttpError(403, 'invalid_token', 'invalid or expired form token');
+        }
+      }
+      // Mid-air check, before any mutation: intervening activity/comments
+      // since the rendered version are a conflict unless they are CC-only.
+      if (version !== null) {
+        const { activity, comments } = await findMidairChanges(request.params.id, version);
+        if (activity.length > 0 || comments.length > 0) {
+          const ccOnly = comments.length === 0 && activity.every((row) => row.field === 'cc');
+          if (!ccOnly) {
+            const insider = await isInsider(u.id);
+            const visibleActivity = (insider ? activity : activity.filter((row) => !row.isPrivate)).map((row) => ({
+              id: row.id,
+              bugId: row.bugId,
+              actorEmail: row.actorEmail,
+              field: row.field,
+              oldValue: row.oldValue,
+              newValue: row.newValue,
+              createdAt: row.createdAt,
+            }));
+            const canSeeTime = await isTimeTrackingMember(u.id);
+            const visibleComments = (insider ? comments : comments.filter((c) => !c.isPrivate)).map((c) => ({
+              id: c.id,
+              bugId: c.bugId,
+              authorEmail: c.authorEmail,
+              text: c.text,
+              isPrivate: c.isPrivate,
+              createdAt: c.createdAt,
+              isMarkdown: c.isMarkdown,
+              workTime: canSeeTime && c.workTime != null ? Number(c.workTime) : null,
+            }));
+            const current = await getBugVersion(request.params.id);
+            throw new MidairCollisionError({
+              delta_ts: current.deltaTs,
+              token: issueUpdateToken({ credential: u.email, bugId: request.params.id, ...current }, new Date()),
+              activity: visibleActivity,
+              comments: visibleComments,
+            });
+          }
+        }
+      }
       const bug = await updateBug(
         request.params.id,
-        request.body as Parameters<typeof updateBug>[1],
+        patch,
         u.email,
         u.id,
       );
       // The PUT response always carries the current see-also set, even when the
-      // patch omitted it, plus the time-tracking view for this caller.
-      return withTimeTracking(
+      // patch omitted it, plus the time-tracking view for this caller and the
+      // bug's fresh version for the next render.
+      const serialized = await withTimeTracking(
         await withMyVote(
           await withCustomFields(await withKeywords(await withSeeAlso(bug))),
           u.email,
         ),
         u.id,
       );
+      return withVersion(request, serialized, u.email);
+    },
+  );
+
+  // Visibility-safe clone draft: pre-fills a new-bug form from a bug the
+  // actor may see, redacting private comments and time fields for callers
+  // who may not view them. A cross-product draft targets another product the
+  // actor must be able to enter (403), and drops component/version.
+  const cloneDraftSchema = z.object({
+    productId: z.number().int(),
+    componentId: z.number().int().optional(),
+    versionId: z.number().int().optional(),
+    summary: z.string(),
+    severity: z.string(),
+    priority: z.string(),
+    hardware: z.string().nullable().optional(),
+    os: z.string().nullable().optional(),
+    whiteboard: z.string().nullable().optional(),
+    keywords: z.array(z.string()),
+    cc: z.array(z.string()),
+    dependsOn: z.array(z.number().int()),
+    blocks: z.array(z.number().int()),
+    customFields: z.record(z.string(), z.unknown()),
+    deadline: z.string().optional(),
+    estimatedTime: z.number().optional(),
+    remainingTime: z.number().optional(),
+    description: z.string(),
+    commentIsPrivate: z.boolean(),
+  });
+  app.get(
+    '/rest/bug/:id/clone',
+    {
+      schema: {
+        tags: ['bugs'],
+        params: idParams,
+        querystring: z.object({ productId: id.optional() }),
+        response: { 200: z.object({ clonedBugId: z.number().int(), draft: cloneDraftSchema }) },
+      },
+    },
+    async (request) => {
+      const u = user(request);
+      const source = await getBug(request.params.id, u.id, u.email);
+      const targetProductId = request.query.productId ?? source.productId;
+      const crossProduct = targetProductId !== source.productId;
+      if (crossProduct) {
+        const [groupIds, controls] = await Promise.all([
+          getUserGroupIds(u.id),
+          getProductControls(targetProductId),
+        ]);
+        if (!canSeeProduct(groupIds, controls) || !canEnterBug(groupIds, controls)) {
+          throw new ForbiddenError('not allowed to enter bugs in that product');
+        }
+      }
+      // Private first comments stay out of the draft for non-insiders. Time
+      // fields are redacted once a time-tracking group is configured and the
+      // actor is not a member; with none configured they travel with the draft.
+      const insider = await isInsider(u.id);
+      const canSeeTime =
+        (await getSystemParameter('timetrackinggroup')) === null || (await isTimeTrackingMember(u.id));
+      const [deps, directCc, componentCc, firstComment, customRows] = await Promise.all([
+        getDependencies(source.id, u.id),
+        listCc(source.id),
+        prisma.componentCc.findMany({ where: { componentId: source.componentId }, select: { email: true } }),
+        prisma.bugComment.findFirst({
+          where: { bugId: source.id, ...(insider ? {} : { isPrivate: false }) },
+          orderBy: { id: 'asc' },
+        }),
+        prisma.bugCustomValue.findMany({
+          where: { bugId: source.id },
+          include: { option: { select: { value: true } } },
+          orderBy: { id: 'asc' },
+        }),
+      ]);
+      const draft: z.infer<typeof cloneDraftSchema> = {
+        productId: targetProductId,
+        // A cross-product clone cannot keep the source taxonomy triple.
+        ...(crossProduct ? {} : { componentId: source.componentId, versionId: source.versionId }),
+        summary: source.summary,
+        severity: source.severity,
+        priority: source.priority,
+        ...(source.hardware !== null ? { hardware: source.hardware } : {}),
+        ...(source.os !== null ? { os: source.os } : {}),
+        ...(source.whiteboard !== null ? { whiteboard: source.whiteboard } : {}),
+        keywords: source.keywords,
+        cc: [...new Set([...directCc, ...componentCc.map((c) => c.email)])],
+        // The clone depends on the source bug itself, prefixed before the
+        // source's own visible blockers.
+        dependsOn: [...new Set([source.id, ...deps.dependsOn])],
+        blocks: deps.blocks,
+        // The in-process definitions cache may predate fields created outside
+        // the admin surface, so the draft reads the definitions fresh.
+        customFields: cloneCustomFieldValues(await listCustomFields({ includeInactive: true }), source.productId, customRows),
+        ...(source.deadline !== null ? { deadline: source.deadline.toISOString().slice(0, 10) } : {}),
+        ...(canSeeTime
+          ? {
+              ...(source.estimatedTime !== null ? { estimatedTime: source.estimatedTime } : {}),
+              ...(source.remainingTime !== null ? { remainingTime: source.remainingTime } : {}),
+            }
+          : {}),
+        description: `+++ This bug was initially created as a clone of Bug #${source.id} +++${firstComment ? `\n\n${firstComment.text}` : ''}`,
+        commentIsPrivate: false,
+      };
+      return { clonedBugId: source.id, draft };
     },
   );
 

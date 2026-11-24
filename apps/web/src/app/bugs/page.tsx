@@ -3,18 +3,7 @@ import { SORTABLE_COLUMNS } from '@typezilla/shared';
 import { apiAuthed, errorMessage, type Page } from '../../lib/api';
 import { getLocale, getT } from '../../lib/i18n';
 import { firstParam, type SearchParams } from '../../lib/search';
-
-interface BugRow {
-  id: number;
-  summary: string;
-  status: string;
-  priority: string;
-  assignee: string;
-  votes: number;
-  estimatedTime: number | null;
-  remainingTime: number | null;
-  actualTime: number | null;
-}
+import { MassChangeTable, type BugRow } from './MassChangeTable';
 
 const DEFAULT_LIMIT = 50;
 // Sortable vocabulary lives in @typezilla/shared (keywords is selectable but not sortable).
@@ -61,26 +50,7 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
         <input type="search" name="q" defaultValue={q} placeholder={t('bugs.list.quickSearch')} aria-label={t('bugs.list.quickSearch')} />
         <button type="submit">{t('bugs.list.search')}</button>
       </form>
-      <table>
-        <thead>
-          <tr><th>{t('bugs.list.id')}</th><th>{t('bugs.list.summary')}</th><th>{t('bugs.list.status')}</th><th>{t('bugs.list.priority')}</th><th>{t('bugs.list.assignee')}</th><th><Link href={votesSortHref}>{t('bugs.list.votes')}</Link></th><th>{t('bugs.list.estimatedTime')}</th><th>{t('bugs.list.remainingTime')}</th><th>{t('bugs.list.actualTime')}</th></tr>
-        </thead>
-        <tbody>
-          {bugs.map((bug) => (
-            <tr key={bug.id}>
-              <td><Link href={`/bugs/${bug.id}`}>{bug.id}</Link></td>
-              <td>{bug.summary}</td>
-              <td>{bug.status}</td>
-              <td>{bug.priority}</td>
-              <td>{bug.assignee}</td>
-              <td>{bug.votes}</td>
-              <td>{bug.estimatedTime ?? ''}</td>
-              <td>{bug.remainingTime ?? ''}</td>
-              <td>{bug.actualTime ?? ''}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <MassChangeTable bugs={bugs} votesSortHref={votesSortHref} locale={locale} />
       <p>
         {total === 0 ? t('bugs.list.empty') : t('bugs.list.showing', { from: offset + 1, to: Math.min(offset + limit, total), total })}
       </p>

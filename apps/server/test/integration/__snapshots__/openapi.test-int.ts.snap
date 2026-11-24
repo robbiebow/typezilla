@@ -780,6 +780,12 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
             "application/json": {
               "schema": {
                 "properties": {
+                  "actualResults": {
+                    "type": "string",
+                  },
+                  "additionalInformation": {
+                    "type": "string",
+                  },
                   "alias": {
                     "maxLength": 40,
                     "minLength": 1,
@@ -791,6 +797,25 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "nullable": true,
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
                     "type": "string",
+                  },
+                  "blocks": {
+                    "items": {
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer",
+                    },
+                    "type": "array",
+                  },
+                  "cc": {
+                    "items": {
+                      "minLength": 1,
+                      "type": "string",
+                    },
+                    "type": "array",
+                  },
+                  "commentIsPrivate": {
+                    "type": "boolean",
                   },
                   "componentId": {
                     "maximum": 9007199254740991,
@@ -805,6 +830,15 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "nullable": true,
                     "type": "string",
                   },
+                  "dependsOn": {
+                    "items": {
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer",
+                    },
+                    "type": "array",
+                  },
                   "description": {
                     "type": "string",
                   },
@@ -814,6 +848,20 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "nullable": true,
                     "type": "number",
                   },
+                  "expectedResults": {
+                    "type": "string",
+                  },
+                  "format": {
+                    "enum": [
+                      "default",
+                      "guided",
+                    ],
+                    "type": "string",
+                  },
+                  "hardware": {
+                    "maxLength": 40,
+                    "type": "string",
+                  },
                   "keywords": {
                     "items": {
                       "maxLength": 40,
@@ -821,6 +869,10 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "type": "string",
                     },
                     "type": "array",
+                  },
+                  "os": {
+                    "maxLength": 40,
+                    "type": "string",
                   },
                   "priority": {
                     "default": "P3",
@@ -861,6 +913,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                   },
                   "status": {
                     "default": "UNCONFIRMED",
+                    "type": "string",
+                  },
+                  "stepsToReproduce": {
                     "type": "string",
                   },
                   "summary": {
@@ -934,6 +989,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "nullable": true,
                       "type": "string",
                     },
+                    "delta_ts": {
+                      "type": "string",
+                    },
                     "duplicateOfId": {
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
@@ -1021,6 +1079,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "nullable": true,
                       "type": "integer",
                     },
+                    "updateToken": {
+                      "type": "string",
+                    },
                     "updatedAt": {
                       "format": "date-time",
                       "type": "string",
@@ -1070,6 +1131,244 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "customFields",
                     "createdAt",
                     "updatedAt",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "bugs",
+        ],
+      },
+    },
+    "/rest/bug/mass-change": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "ids": {
+                    "items": {
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer",
+                    },
+                    "minItems": 1,
+                    "type": "array",
+                  },
+                  "patch": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "assigneeEmail": {
+                        "format": "email",
+                        "nullable": true,
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                        "type": "string",
+                      },
+                      "comment": {
+                        "type": "string",
+                      },
+                      "componentId": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer",
+                      },
+                      "deadline": {
+                        "nullable": true,
+                        "type": "string",
+                      },
+                      "estimatedTime": {
+                        "maximum": 99999.99,
+                        "minimum": 0,
+                        "nullable": true,
+                        "type": "number",
+                      },
+                      "keywords": {
+                        "items": {
+                          "maxLength": 40,
+                          "minLength": 1,
+                          "type": "string",
+                        },
+                        "type": "array",
+                      },
+                      "priority": {
+                        "type": "string",
+                      },
+                      "productId": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer",
+                      },
+                      "qaContactEmail": {
+                        "format": "email",
+                        "nullable": true,
+                        "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                        "type": "string",
+                      },
+                      "remainingTime": {
+                        "maximum": 99999.99,
+                        "minimum": 0,
+                        "nullable": true,
+                        "type": "number",
+                      },
+                      "resolution": {
+                        "enum": [
+                          "FIXED",
+                          "INVALID",
+                          "WONTFIX",
+                          "DUPLICATE",
+                          "WORKSFORME",
+                          "MOVED",
+                        ],
+                        "nullable": true,
+                        "type": "string",
+                      },
+                      "severity": {
+                        "type": "string",
+                      },
+                      "status": {
+                        "enum": [
+                          "UNCONFIRMED",
+                          "CONFIRMED",
+                          "IN_PROGRESS",
+                          "RESOLVED",
+                          "VERIFIED",
+                          "REOPENED",
+                          "CLOSED",
+                        ],
+                        "type": "string",
+                      },
+                      "summary": {
+                        "minLength": 1,
+                        "type": "string",
+                      },
+                      "targetMilestoneId": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "nullable": true,
+                        "type": "integer",
+                      },
+                      "versionId": {
+                        "maximum": 9007199254740991,
+                        "minimum": -9007199254740991,
+                        "type": "integer",
+                      },
+                      "whiteboard": {
+                        "maxLength": 255,
+                        "nullable": true,
+                        "type": "string",
+                      },
+                    },
+                    "type": "object",
+                  },
+                  "token": {
+                    "type": "string",
+                  },
+                },
+                "required": [
+                  "ids",
+                  "patch",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "data": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "delta_ts": {
+                            "type": "string",
+                          },
+                          "id": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                        },
+                        "required": [
+                          "id",
+                          "delta_ts",
+                        ],
+                        "type": "object",
+                      },
+                      "type": "array",
+                    },
+                    "total": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "data",
+                    "total",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "bugs",
+        ],
+      },
+    },
+    "/rest/bug/mass-change/token": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "ids": {
+                    "items": {
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0,
+                      "type": "integer",
+                    },
+                    "type": "array",
+                  },
+                },
+                "required": [
+                  "ids",
+                ],
+                "type": "object",
+              },
+            },
+          },
+          "required": true,
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                    },
+                  },
+                  "required": [
+                    "token",
                   ],
                   "type": "object",
                 },
@@ -1134,6 +1433,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "nullable": true,
                       "type": "string",
                     },
+                    "delta_ts": {
+                      "type": "string",
+                    },
                     "duplicateOfId": {
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
@@ -1220,6 +1522,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "minimum": -9007199254740991,
                       "nullable": true,
                       "type": "integer",
+                    },
+                    "updateToken": {
+                      "type": "string",
                     },
                     "updatedAt": {
                       "format": "date-time",
@@ -1327,6 +1632,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "nullable": true,
                     "type": "string",
                   },
+                  "delta_ts": {
+                    "type": "string",
+                  },
                   "duplicateOfId": {
                     "maximum": 9007199254740991,
                     "minimum": -9007199254740991,
@@ -1416,6 +1724,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "nullable": true,
                     "type": "integer",
                   },
+                  "token": {
+                    "type": "string",
+                  },
                   "versionId": {
                     "maximum": 9007199254740991,
                     "minimum": -9007199254740991,
@@ -1469,6 +1780,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "deadline": {
                       "format": "date-time",
                       "nullable": true,
+                      "type": "string",
+                    },
+                    "delta_ts": {
                       "type": "string",
                     },
                     "duplicateOfId": {
@@ -1557,6 +1871,9 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                       "minimum": -9007199254740991,
                       "nullable": true,
                       "type": "integer",
+                    },
+                    "updateToken": {
+                      "type": "string",
                     },
                     "updatedAt": {
                       "format": "date-time",
@@ -2001,6 +2318,159 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
         },
         "tags": [
           "cc",
+        ],
+      },
+    },
+    "/rest/bug/{id}/clone": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "productId",
+            "required": false,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "clonedBugId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "draft": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "blocks": {
+                          "items": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "type": "array",
+                        },
+                        "cc": {
+                          "items": {
+                            "type": "string",
+                          },
+                          "type": "array",
+                        },
+                        "commentIsPrivate": {
+                          "type": "boolean",
+                        },
+                        "componentId": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer",
+                        },
+                        "customFields": {
+                          "additionalProperties": {},
+                          "type": "object",
+                        },
+                        "deadline": {
+                          "type": "string",
+                        },
+                        "dependsOn": {
+                          "items": {
+                            "maximum": 9007199254740991,
+                            "minimum": -9007199254740991,
+                            "type": "integer",
+                          },
+                          "type": "array",
+                        },
+                        "description": {
+                          "type": "string",
+                        },
+                        "estimatedTime": {
+                          "type": "number",
+                        },
+                        "hardware": {
+                          "nullable": true,
+                          "type": "string",
+                        },
+                        "keywords": {
+                          "items": {
+                            "type": "string",
+                          },
+                          "type": "array",
+                        },
+                        "os": {
+                          "nullable": true,
+                          "type": "string",
+                        },
+                        "priority": {
+                          "type": "string",
+                        },
+                        "productId": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer",
+                        },
+                        "remainingTime": {
+                          "type": "number",
+                        },
+                        "severity": {
+                          "type": "string",
+                        },
+                        "summary": {
+                          "type": "string",
+                        },
+                        "versionId": {
+                          "maximum": 9007199254740991,
+                          "minimum": -9007199254740991,
+                          "type": "integer",
+                        },
+                        "whiteboard": {
+                          "nullable": true,
+                          "type": "string",
+                        },
+                      },
+                      "required": [
+                        "productId",
+                        "summary",
+                        "severity",
+                        "priority",
+                        "keywords",
+                        "cc",
+                        "dependsOn",
+                        "blocks",
+                        "customFields",
+                        "description",
+                        "commentIsPrivate",
+                      ],
+                      "type": "object",
+                    },
+                  },
+                  "required": [
+                    "clonedBugId",
+                    "draft",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "bugs",
         ],
       },
     },

@@ -6,6 +6,7 @@ import {
   CodedHttpError,
   ConflictError,
   ForbiddenError,
+  MidairCollisionError,
   MfaRequiredError,
   NotFoundError,
   UnauthorizedError,
@@ -58,6 +59,9 @@ export function registerErrorEnvelope(app: FastifyInstance): void {
       Object.assign(body, { debug: { name: error.name, stack: error.stack } });
     }
     if (error instanceof MfaRequiredError) Object.assign(body, { mfaRequired: true, ...error.extras });
+    // Mid-air collisions carry the current version and the intervening public
+    // history so the client can rebase its in-flight edit.
+    if (error instanceof MidairCollisionError) Object.assign(body, error.extras);
     return reply.code(status).send(body);
   });
   app.setNotFoundHandler((_request, reply) => reply.code(404).send(errorEnvelope(404, 'route not found')));

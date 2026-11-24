@@ -13,6 +13,7 @@ import {
   canEnterBug,
   canSeeProduct,
   createBugSchema,
+  formatBugDescription,
   isReopen,
   RESOLVED_STATUSES,
   validateResolution,
@@ -34,6 +35,8 @@ import {
 import { prismaCode } from "./prismaErrors";
 import { paramFlag, paramInt, paramText } from "./paramEffects";
 import { applySearchDefaults } from "./searchParams";
+import { resolveUserEmail } from "./userMatchRepository";
+import { wouldCreateCycle } from "./dependencyRepository";
 import { getSystemParameter } from "./systemParameterRepository";
 import { setBugGroups } from "./groupRepository";
 import { sendBugMail } from "../notifications/bugmail";
@@ -232,8 +235,29 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
     deadline,
     targetMilestoneId,
     customFields,
+    cc,
+    dependsOn,
+    blocks,
+    commentIsPrivate,
+    format,
+    stepsToReproduce,
+    actualResults,
+    expectedResults,
+    additionalInformation,
     ...rest
   } = await applyCreateParams(input, createBugSchema.parse(input));
+  // Guided entry renders the sections into the first comment; default entry
+  // keeps the raw description byte-for-byte. The actor's locale decides which
+  // untouched form placeholders are omitted from a guided description.
+  const actor = actorUserId !== undefined
+    ? await prisma.user.findUnique({ where: { id: actorUserId }, select: { locale: true } })
+    : null;
+  const firstComment = formatBugDescription(
+    format === 'guided'
+      ? { format, stepsToReproduce, actualResults, expectedResults, additionalInformation }
+      : { format: 'default', description },
+    actor?.locale,
+  );
   const data = {
     ...rest,
     deadline: deadline ? new Date(deadline) : deadline,
@@ -301,12 +325,40 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
       await setBugCustomValues(tx, bug.id, data.productId, customFields ?? {}, {
         mode: "create",
       });
-      if (description) {
+      // Clone-style create: direct CCs and dependency edges, with the
+      // related-bug visibility revalidated inside this transaction so an
+      // invisible target rolls back the bug, comment and CC together (404).
+      const relatedIds = [...(dependsOn ?? []), ...(blocks ?? [])];
+      if (relatedIds.length > 0 && actorUserId !== undefined) {
+        for (const relatedId of relatedIds) {
+          if (!(await canViewBug(relatedId, actorUserId)))
+            throw new NotFoundError("bug not found");
+        }
+      }
+      for (const blockerId of dependsOn ?? []) {
+        if (await wouldCreateCycle(tx, bug.id, blockerId))
+          throw new WorkflowError("dependency would create a cycle");
+        await tx.bugDependency.create({ data: { blockerId, blocksId: bug.id } });
+      }
+      for (const blockedId of blocks ?? []) {
+        if (await wouldCreateCycle(tx, blockedId, bug.id))
+          throw new WorkflowError("dependency would create a cycle");
+        await tx.bugDependency.create({ data: { blockerId: bug.id, blocksId: blockedId } });
+      }
+      for (const typed of cc ?? []) {
+        const email = await resolveUserEmail(typed);
+        const existing = await tx.bugCc.findUnique({
+          where: { bugId_email: { bugId: bug.id, email } },
+        });
+        if (!existing) await tx.bugCc.create({ data: { bugId: bug.id, email } });
+      }
+      if (firstComment) {
         await tx.bugComment.create({
           data: {
             bugId: bug.id,
             authorEmail: data.reporterEmail,
-            text: description,
+            text: firstComment,
+            isPrivate: commentIsPrivate ?? false,
           },
         });
       }
@@ -568,6 +620,404 @@ async function assertChangeParams(
   }
 }
 
+/** The exact interactive-transaction client type from `prisma.$transaction`. */
+type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+
+/**
+ * The complete update pipeline for one bug (validation through mutation),
+ * run inside the caller's transaction so multi-bug callers (mass change) can
+ * commit or roll every bug back as one unit.
+ */
+export async function applyBugUpdate(
+  tx: TxClient,
+  { id, patch, actorEmail, actorUserId }: { id: number; patch: BugPatch; actorEmail: string; actorUserId?: number },
+) {
+  // Snapshot of the pre-update bug (with component/CCs) so old recipients
+  // can be notified on reassignment.
+  const current = await tx.bug.findUnique({
+    where: { id },
+    include: { component: { include: { ccs: true } }, ccs: true },
+  });
+  if (!current) throw new NotFoundError("bug not found");
+
+  // MOVED is the product-move marker: a manual MOVED resolution is a 409
+  // before any mutation.
+  if (patch.resolution === "MOVED")
+    throw new WorkflowError("a bug cannot be manually resolved as MOVED");
+
+  if (patch.whiteboard !== undefined && (await getSystemParameter("usestatuswhiteboard")) === "0")
+    patch = { ...patch, whiteboard: undefined };
+  // The effective taxonomy tuple after the patch; validation and the
+  // target-product gates run against it.
+  const effective = {
+    productId: patch.productId ?? current.productId,
+    componentId: patch.componentId ?? current.componentId,
+    versionId: patch.versionId ?? current.versionId,
+  };
+  if (
+    patch.productId !== undefined ||
+    patch.componentId !== undefined ||
+    patch.versionId !== undefined
+  )
+    await assertTupleConsistent(tx, effective);
+  const productMoved = effective.productId !== current.productId;
+  // A product move reconciles the bug's groups automatically, so an
+  // explicit group list in the same request is refused.
+  if (productMoved && patch.groups !== undefined)
+    throw new ValidationError(
+      "groups cannot be set in the same request as a product move",
+    );
+  if (productMoved && actorUserId !== undefined)
+    await assertMoveAllowed(actorUserId, effective.productId);
+  // A retained (not re-supplied) milestone must belong to the new product.
+  const effectiveMilestoneId =
+    patch.targetMilestoneId !== undefined
+      ? patch.targetMilestoneId
+      : current.targetMilestoneId;
+  if (effectiveMilestoneId != null)
+    await assertMilestoneInProduct(effectiveMilestoneId, effective.productId);
+  // Marking a still-open bug DUPLICATE moves it to the configured status.
+  let duplicateMove = false;
+  if (
+    patch.resolution === "DUPLICATE" &&
+    patch.status === undefined &&
+    !RESOLVED_STATUSES.includes(current.status as BugStatus)
+  ) {
+    patch = {
+      ...patch,
+      status: (await paramText("duplicate_or_move_bug_status")) as BugStatus,
+    };
+    duplicateMove = true;
+  }
+
+  const currentStatus = current.status as BugStatus;
+  let { status, statusChanged, resolution, duplicateOfId } = deriveBugState(
+    current,
+    patch,
+  );
+
+  if (actorUserId !== undefined) {
+    const [groupIds, controls] = await Promise.all([
+      getUserGroupIds(actorUserId),
+      getProductControls(current.productId),
+    ]);
+    if (!canEditBug(groupIds, controls))
+      throw new ForbiddenError("not allowed to edit this bug");
+    // Time patches are refused (before any write) to callers outside the
+    // configured time-tracking group.
+    if (
+      (patch.estimatedTime !== undefined || patch.remainingTime !== undefined) &&
+      !(await isTimeTrackingMember(actorUserId))
+    ) {
+      throw new ForbiddenError("not allowed to set time tracking fields");
+    }
+    if (
+      statusChanged &&
+      status === BugStatus.CONFIRMED &&
+      !canConfirmBug(groupIds, controls)
+    ) {
+      throw new ForbiddenError("not allowed to confirm this bug");
+    }
+  }
+
+  if (statusChanged) {
+    const transition = duplicateMove
+      ? { commentRequired: false }
+      : await findTransition(tx, currentStatus, status);
+    if (!transition)
+      throw new WorkflowError(
+        `invalid status transition: ${currentStatus} -> ${status}`,
+      );
+    if (transition.commentRequired && !patch.comment?.trim())
+      throw new WorkflowError(
+        `transition ${currentStatus} -> ${status} requires a comment`,
+      );
+  }
+  await assertChangeParams(tx, current, patch, {
+    status,
+    statusChanged,
+    resolution,
+  });
+  // Duplicate-target safety, before any mutation: a target the actor cannot
+  // see is a 404 (existence is never leaked), and a back-reference is a 409.
+  let dupTarget: {
+    id: number;
+    reporterEmail: string;
+    productId: number;
+    reporterAccessible: boolean;
+    cclistAccessible: boolean;
+    duplicateOfId: number | null;
+    ccs: { email: string }[];
+    groups: { group: { id: number } }[];
+  } | null = null;
+  if (duplicateOfId != null) {
+    if (duplicateOfId === id)
+      throw new WorkflowError("a bug cannot duplicate itself");
+    dupTarget = await tx.bug.findUnique({
+      where: { id: duplicateOfId },
+      select: {
+        id: true,
+        reporterEmail: true,
+        productId: true,
+        reporterAccessible: true,
+        cclistAccessible: true,
+        duplicateOfId: true,
+        ccs: { select: { email: true } },
+        groups: { select: { group: { select: { id: true } } } },
+      },
+    });
+    if (
+      !dupTarget ||
+      (actorUserId !== undefined &&
+        !(await canViewBugRow(dupTarget, { id: actorUserId, email: actorEmail })))
+    )
+      throw new NotFoundError("duplicate target not found");
+    let cursor: { duplicateOfId: number | null } | null = dupTarget;
+    const seen = new Set<number>([id]);
+    while (cursor?.duplicateOfId != null) {
+      if (cursor.duplicateOfId === id)
+        throw new WorkflowError("duplicate target would create a cycle");
+      if (seen.has(cursor.duplicateOfId)) break;
+      seen.add(cursor.duplicateOfId);
+      cursor = await tx.bug.findUnique({
+        where: { id: cursor.duplicateOfId },
+        select: { duplicateOfId: true },
+      });
+    }
+  }
+  // Re-submitting an unchanged duplicate relationship is a no-op: the
+  // supplied comment is not stored and no marker/CC artifacts repeat.
+  const duplicateUnchanged =
+    patch.duplicateOfId != null && patch.duplicateOfId === current.duplicateOfId;
+
+  if (patch.comment?.trim() && !duplicateUnchanged) {
+    await tx.bugComment.create({
+      data: { bugId: id, authorEmail: actorEmail, text: patch.comment },
+    });
+  }
+
+  if (
+    statusChanged ||
+    patch.resolution !== undefined ||
+    patch.duplicateOfId !== undefined
+  ) {
+    assertOk(validateResolution(status, resolution, duplicateOfId));
+  }
+
+  // Extension seam: onBugBeforeUpdate runs after validation, before mutation.
+  // Handlers may mutate their patch view (writes persist) or throw HookVetoError
+  // to abort the update with no mutation.
+  await runBugBeforeUpdateHooks({
+    id,
+    patch: patch as Record<string, unknown>,
+    actorEmail,
+  });
+
+  // Recompute so hook mutations to the derived fields persist as well.
+  ({ status, statusChanged, resolution, duplicateOfId } = deriveBugState(
+    current,
+    patch,
+  ));
+
+  const deadline =
+    patch.deadline == null ? patch.deadline : new Date(patch.deadline);
+  const next = { ...patch, status, resolution, duplicateOfId, deadline };
+  const norm = (v: unknown) => (v instanceof Date ? v.toISOString() : v);
+  // Stored time columns are two-decimal strings; compare numerically so a
+  // patch that repeats the stored value is a no-op (no activity row).
+  const timeValue = (field: (typeof UPDATABLE_FIELDS)[number]) =>
+    (current[field] as string | null) == null
+      ? null
+      : Number(current[field] as string);
+  const isTimeField = (field: string) =>
+    field === "estimatedTime" || field === "remainingTime";
+  const changes = UPDATABLE_FIELDS.filter((field) => {
+    if (next[field] === undefined) return false;
+    if (isTimeField(field)) {
+      return (next[field] as number | null) !== timeValue(field);
+    }
+    return norm(next[field]) !== norm(current[field]);
+  });
+
+  const data: Record<string, unknown> = Object.fromEntries(
+    changes.map((field) => [
+      field,
+      isTimeField(field)
+        ? toTimeStorage(next[field] as number | null)
+        : next[field],
+    ]),
+  );
+  const everconfirmed =
+    statusChanged &&
+    status === BugStatus.CONFIRMED &&
+    !current.everconfirmed;
+  if (everconfirmed) data.everconfirmed = true;
+
+  const activity: ActivityChange[] = [];
+  for (const field of changes) {
+    activity.push(
+      await recordActivity(
+        tx,
+        id,
+        actorEmail,
+        field,
+        current[field],
+        // Canonicalize time newValues to the stored two-decimal form so
+        // history old/new values match the column representation.
+        isTimeField(field)
+          ? toTimeStorage(next[field] as number | null)
+          : next[field],
+      ),
+    );
+  }
+  if (everconfirmed)
+    activity.push(
+      await recordActivity(
+        tx,
+        id,
+        actorEmail,
+        "everconfirmed",
+        false,
+        true,
+      ),
+    );
+  if (patch.keywords !== undefined) {
+    const { before, after } = await setBugKeywords(tx, id, patch.keywords);
+    if (before.join(",") !== after.join(","))
+      activity.push(
+        await recordActivity(
+          tx,
+          id,
+          actorEmail,
+          "keywords",
+          before.join(",") || null,
+          after.join(",") || null,
+        ),
+      );
+  }
+  if (patch.groups !== undefined) {
+    if (actorUserId !== undefined)
+      await assertGroupChangeAllowed(tx, id, patch.groups, actorUserId);
+    const { before, after } = await setBugGroups(tx, id, patch.groups);
+    if (before.join(",") !== after.join(","))
+      activity.push(
+        await recordActivity(
+          tx,
+          id,
+          actorEmail,
+          "bug_group",
+          before.join(",") || "",
+          after.join(",") || "",
+        ),
+      );
+  }
+  // A product move re-validates the bug's groups automatically (one sorted
+  // diff row); explicit groups were refused above for the same request.
+  if (productMoved) {
+    const { before, after } = await reconcileBugGroupsOnMove(
+      tx,
+      id,
+      effective.productId,
+    );
+    if (before.join(",") !== after.join(","))
+      activity.push(
+        await recordActivity(
+          tx,
+          id,
+          actorEmail,
+          "bug_group",
+          before.join(",") || "",
+          after.join(",") || "",
+        ),
+      );
+  }
+  if (patch.see_also !== undefined) {
+    // Inside this transaction, so a see-also failure (disabled parameter,
+    // unknown local target, missing edit permission on a reciprocal bug)
+    // rolls the whole update back. Permission needs the actor's user id.
+    if (actorUserId === undefined)
+      throw new ForbiddenError("not allowed to edit this bug");
+    const replacement = await replaceSeeAlsoInTx(
+      tx,
+      id,
+      patch.see_also,
+      actorEmail,
+      actorUserId,
+    );
+    for (const change of replacement.activity) activity.push(change);
+  }
+  if (patch.customFields !== undefined) {
+    // Lock the bug row first so concurrent custom-value syncs serialise: no deadlock
+    // (P2034) and the 'before' values read below are not stale.
+    await tx.$queryRaw`SELECT id FROM Bug WHERE id = ${id} FOR UPDATE`;
+    const cfChanges = await setBugCustomValues(
+      tx,
+      id,
+      current.productId,
+      patch.customFields,
+      {
+        mode: "update",
+      },
+    );
+    for (const change of cfChanges)
+      activity.push(
+        await recordActivity(
+          tx,
+          id,
+          actorEmail,
+          change.name,
+          change.before,
+          change.after,
+        ),
+      );
+  }
+
+  // Duplicate side effects (marker comments both ways; source reporter CC'd
+  // onto the target when registered, unrelated to it, and able to see it)
+  // run only when the duplicate relationship actually changes.
+  let duplicateTargetId: number | null = null;
+  if (duplicateOfId != null && duplicateOfId !== current.duplicateOfId && dupTarget) {
+    duplicateTargetId = duplicateOfId;
+    await tx.bugComment.create({
+      data: {
+        bugId: id,
+        authorEmail: actorEmail,
+        text: `*** This bug has been marked as a duplicate of bug ${duplicateOfId} ***`,
+      },
+    });
+    await tx.bugComment.create({
+      data: {
+        bugId: duplicateOfId,
+        authorEmail: actorEmail,
+        text: `*** Bug ${id} has been marked as a duplicate of this bug. ***`,
+      },
+    });
+    const reporter = await tx.user.findFirst({
+      where: { email: current.reporterEmail },
+      select: { id: true, email: true },
+    });
+    const reporterKey = (reporter?.email ?? current.reporterEmail).toLowerCase();
+    const alreadyRelated =
+      dupTarget.reporterEmail.toLowerCase() === reporterKey ||
+      dupTarget.ccs.some((c) => c.email.toLowerCase() === reporterKey);
+    if (
+      reporter &&
+      !alreadyRelated &&
+      (await canViewBugRow(dupTarget, { id: reporter.id, email: reporter.email }))
+    ) {
+      await tx.bugCc.create({ data: { bugId: duplicateOfId, email: reporter.email } });
+      await recordActivity(tx, duplicateOfId, actorEmail, "cc", null, reporter.email);
+    }
+  }
+
+  return {
+    bug: await tx.bug.update({ where: { id }, data }),
+    activity,
+    oldBug: current,
+    duplicateTargetId,
+  };
+}
+
 export async function updateBug(
   id: number,
   patch: BugPatch,
@@ -576,392 +1026,9 @@ export async function updateBug(
 ) {
   let result;
   try {
-    result = await prisma.$transaction(async (tx) => {
-      // Snapshot of the pre-update bug (with component/CCs) so old recipients
-      // can be notified on reassignment.
-      const current = await tx.bug.findUnique({
-        where: { id },
-        include: { component: { include: { ccs: true } }, ccs: true },
-      });
-      if (!current) throw new NotFoundError("bug not found");
-
-      // MOVED is the product-move marker: a manual MOVED resolution is a 409
-      // before any mutation.
-      if (patch.resolution === "MOVED")
-        throw new WorkflowError("a bug cannot be manually resolved as MOVED");
-
-      if (patch.whiteboard !== undefined && (await getSystemParameter("usestatuswhiteboard")) === "0")
-        patch = { ...patch, whiteboard: undefined };
-      // The effective taxonomy tuple after the patch; validation and the
-      // target-product gates run against it.
-      const effective = {
-        productId: patch.productId ?? current.productId,
-        componentId: patch.componentId ?? current.componentId,
-        versionId: patch.versionId ?? current.versionId,
-      };
-      if (
-        patch.productId !== undefined ||
-        patch.componentId !== undefined ||
-        patch.versionId !== undefined
-      )
-        await assertTupleConsistent(tx, effective);
-      const productMoved = effective.productId !== current.productId;
-      // A product move reconciles the bug's groups automatically, so an
-      // explicit group list in the same request is refused.
-      if (productMoved && patch.groups !== undefined)
-        throw new ValidationError(
-          "groups cannot be set in the same request as a product move",
-        );
-      if (productMoved && actorUserId !== undefined)
-        await assertMoveAllowed(actorUserId, effective.productId);
-      // A retained (not re-supplied) milestone must belong to the new product.
-      const effectiveMilestoneId =
-        patch.targetMilestoneId !== undefined
-          ? patch.targetMilestoneId
-          : current.targetMilestoneId;
-      if (effectiveMilestoneId != null)
-        await assertMilestoneInProduct(effectiveMilestoneId, effective.productId);
-      // Marking a still-open bug DUPLICATE moves it to the configured status.
-      let duplicateMove = false;
-      if (
-        patch.resolution === "DUPLICATE" &&
-        patch.status === undefined &&
-        !RESOLVED_STATUSES.includes(current.status as BugStatus)
-      ) {
-        patch = {
-          ...patch,
-          status: (await paramText("duplicate_or_move_bug_status")) as BugStatus,
-        };
-        duplicateMove = true;
-      }
-
-      const currentStatus = current.status as BugStatus;
-      let { status, statusChanged, resolution, duplicateOfId } = deriveBugState(
-        current,
-        patch,
-      );
-
-      if (actorUserId !== undefined) {
-        const [groupIds, controls] = await Promise.all([
-          getUserGroupIds(actorUserId),
-          getProductControls(current.productId),
-        ]);
-        if (!canEditBug(groupIds, controls))
-          throw new ForbiddenError("not allowed to edit this bug");
-        // Time patches are refused (before any write) to callers outside the
-        // configured time-tracking group.
-        if (
-          (patch.estimatedTime !== undefined || patch.remainingTime !== undefined) &&
-          !(await isTimeTrackingMember(actorUserId))
-        ) {
-          throw new ForbiddenError("not allowed to set time tracking fields");
-        }
-        if (
-          statusChanged &&
-          status === BugStatus.CONFIRMED &&
-          !canConfirmBug(groupIds, controls)
-        ) {
-          throw new ForbiddenError("not allowed to confirm this bug");
-        }
-      }
-
-      if (statusChanged) {
-        const transition = duplicateMove
-          ? { commentRequired: false }
-          : await findTransition(tx, currentStatus, status);
-        if (!transition)
-          throw new WorkflowError(
-            `invalid status transition: ${currentStatus} -> ${status}`,
-          );
-        if (transition.commentRequired && !patch.comment?.trim())
-          throw new WorkflowError(
-            `transition ${currentStatus} -> ${status} requires a comment`,
-          );
-      }
-      await assertChangeParams(tx, current, patch, {
-        status,
-        statusChanged,
-        resolution,
-      });
-      // Duplicate-target safety, before any mutation: a target the actor cannot
-      // see is a 404 (existence is never leaked), and a back-reference is a 409.
-      let dupTarget: {
-        id: number;
-        reporterEmail: string;
-        productId: number;
-        reporterAccessible: boolean;
-        cclistAccessible: boolean;
-        duplicateOfId: number | null;
-        ccs: { email: string }[];
-        groups: { group: { id: number } }[];
-      } | null = null;
-      if (duplicateOfId != null) {
-        if (duplicateOfId === id)
-          throw new WorkflowError("a bug cannot duplicate itself");
-        dupTarget = await tx.bug.findUnique({
-          where: { id: duplicateOfId },
-          select: {
-            id: true,
-            reporterEmail: true,
-            productId: true,
-            reporterAccessible: true,
-            cclistAccessible: true,
-            duplicateOfId: true,
-            ccs: { select: { email: true } },
-            groups: { select: { group: { select: { id: true } } } },
-          },
-        });
-        if (
-          !dupTarget ||
-          (actorUserId !== undefined &&
-            !(await canViewBugRow(dupTarget, { id: actorUserId, email: actorEmail })))
-        )
-          throw new NotFoundError("duplicate target not found");
-        let cursor: { duplicateOfId: number | null } | null = dupTarget;
-        const seen = new Set<number>([id]);
-        while (cursor?.duplicateOfId != null) {
-          if (cursor.duplicateOfId === id)
-            throw new WorkflowError("duplicate target would create a cycle");
-          if (seen.has(cursor.duplicateOfId)) break;
-          seen.add(cursor.duplicateOfId);
-          cursor = await tx.bug.findUnique({
-            where: { id: cursor.duplicateOfId },
-            select: { duplicateOfId: true },
-          });
-        }
-      }
-      // Re-submitting an unchanged duplicate relationship is a no-op: the
-      // supplied comment is not stored and no marker/CC artifacts repeat.
-      const duplicateUnchanged =
-        patch.duplicateOfId != null && patch.duplicateOfId === current.duplicateOfId;
-
-      if (patch.comment?.trim() && !duplicateUnchanged) {
-        await tx.bugComment.create({
-          data: { bugId: id, authorEmail: actorEmail, text: patch.comment },
-        });
-      }
-
-      if (
-        statusChanged ||
-        patch.resolution !== undefined ||
-        patch.duplicateOfId !== undefined
-      ) {
-        assertOk(validateResolution(status, resolution, duplicateOfId));
-      }
-
-      // Extension seam: onBugBeforeUpdate runs after validation, before mutation.
-      // Handlers may mutate their patch view (writes persist) or throw HookVetoError
-      // to abort the update with no mutation.
-      await runBugBeforeUpdateHooks({
-        id,
-        patch: patch as Record<string, unknown>,
-        actorEmail,
-      });
-
-      // Recompute so hook mutations to the derived fields persist as well.
-      ({ status, statusChanged, resolution, duplicateOfId } = deriveBugState(
-        current,
-        patch,
-      ));
-
-      const deadline =
-        patch.deadline == null ? patch.deadline : new Date(patch.deadline);
-      const next = { ...patch, status, resolution, duplicateOfId, deadline };
-      const norm = (v: unknown) => (v instanceof Date ? v.toISOString() : v);
-      // Stored time columns are two-decimal strings; compare numerically so a
-      // patch that repeats the stored value is a no-op (no activity row).
-      const timeValue = (field: (typeof UPDATABLE_FIELDS)[number]) =>
-        (current[field] as string | null) == null
-          ? null
-          : Number(current[field] as string);
-      const isTimeField = (field: string) =>
-        field === "estimatedTime" || field === "remainingTime";
-      const changes = UPDATABLE_FIELDS.filter((field) => {
-        if (next[field] === undefined) return false;
-        if (isTimeField(field)) {
-          return (next[field] as number | null) !== timeValue(field);
-        }
-        return norm(next[field]) !== norm(current[field]);
-      });
-
-      const data: Record<string, unknown> = Object.fromEntries(
-        changes.map((field) => [
-          field,
-          isTimeField(field)
-            ? toTimeStorage(next[field] as number | null)
-            : next[field],
-        ]),
-      );
-      const everconfirmed =
-        statusChanged &&
-        status === BugStatus.CONFIRMED &&
-        !current.everconfirmed;
-      if (everconfirmed) data.everconfirmed = true;
-
-      const activity: ActivityChange[] = [];
-      for (const field of changes) {
-        activity.push(
-          await recordActivity(
-            tx,
-            id,
-            actorEmail,
-            field,
-            current[field],
-            // Canonicalize time newValues to the stored two-decimal form so
-            // history old/new values match the column representation.
-            isTimeField(field)
-              ? toTimeStorage(next[field] as number | null)
-              : next[field],
-          ),
-        );
-      }
-      if (everconfirmed)
-        activity.push(
-          await recordActivity(
-            tx,
-            id,
-            actorEmail,
-            "everconfirmed",
-            false,
-            true,
-          ),
-        );
-      if (patch.keywords !== undefined) {
-        const { before, after } = await setBugKeywords(tx, id, patch.keywords);
-        if (before.join(",") !== after.join(","))
-          activity.push(
-            await recordActivity(
-              tx,
-              id,
-              actorEmail,
-              "keywords",
-              before.join(",") || null,
-              after.join(",") || null,
-            ),
-          );
-      }
-      if (patch.groups !== undefined) {
-        if (actorUserId !== undefined)
-          await assertGroupChangeAllowed(tx, id, patch.groups, actorUserId);
-        const { before, after } = await setBugGroups(tx, id, patch.groups);
-        if (before.join(",") !== after.join(","))
-          activity.push(
-            await recordActivity(
-              tx,
-              id,
-              actorEmail,
-              "bug_group",
-              before.join(",") || "",
-              after.join(",") || "",
-            ),
-          );
-      }
-      // A product move re-validates the bug's groups automatically (one sorted
-      // diff row); explicit groups were refused above for the same request.
-      if (productMoved) {
-        const { before, after } = await reconcileBugGroupsOnMove(
-          tx,
-          id,
-          effective.productId,
-        );
-        if (before.join(",") !== after.join(","))
-          activity.push(
-            await recordActivity(
-              tx,
-              id,
-              actorEmail,
-              "bug_group",
-              before.join(",") || "",
-              after.join(",") || "",
-            ),
-          );
-      }
-      if (patch.see_also !== undefined) {
-        // Inside this transaction, so a see-also failure (disabled parameter,
-        // unknown local target, missing edit permission on a reciprocal bug)
-        // rolls the whole update back. Permission needs the actor's user id.
-        if (actorUserId === undefined)
-          throw new ForbiddenError("not allowed to edit this bug");
-        const replacement = await replaceSeeAlsoInTx(
-          tx,
-          id,
-          patch.see_also,
-          actorEmail,
-          actorUserId,
-        );
-        for (const change of replacement.activity) activity.push(change);
-      }
-      if (patch.customFields !== undefined) {
-        // Lock the bug row first so concurrent custom-value syncs serialise: no deadlock
-        // (P2034) and the 'before' values read below are not stale.
-        await tx.$queryRaw`SELECT id FROM Bug WHERE id = ${id} FOR UPDATE`;
-        const cfChanges = await setBugCustomValues(
-          tx,
-          id,
-          current.productId,
-          patch.customFields,
-          {
-            mode: "update",
-          },
-        );
-        for (const change of cfChanges)
-          activity.push(
-            await recordActivity(
-              tx,
-              id,
-              actorEmail,
-              change.name,
-              change.before,
-              change.after,
-            ),
-          );
-      }
-
-      // Duplicate side effects (marker comments both ways; source reporter CC'd
-      // onto the target when registered, unrelated to it, and able to see it)
-      // run only when the duplicate relationship actually changes.
-      let duplicateTargetId: number | null = null;
-      if (duplicateOfId != null && duplicateOfId !== current.duplicateOfId && dupTarget) {
-        duplicateTargetId = duplicateOfId;
-        await tx.bugComment.create({
-          data: {
-            bugId: id,
-            authorEmail: actorEmail,
-            text: `*** This bug has been marked as a duplicate of bug ${duplicateOfId} ***`,
-          },
-        });
-        await tx.bugComment.create({
-          data: {
-            bugId: duplicateOfId,
-            authorEmail: actorEmail,
-            text: `*** Bug ${id} has been marked as a duplicate of this bug. ***`,
-          },
-        });
-        const reporter = await tx.user.findFirst({
-          where: { email: current.reporterEmail },
-          select: { id: true, email: true },
-        });
-        const reporterKey = (reporter?.email ?? current.reporterEmail).toLowerCase();
-        const alreadyRelated =
-          dupTarget.reporterEmail.toLowerCase() === reporterKey ||
-          dupTarget.ccs.some((c) => c.email.toLowerCase() === reporterKey);
-        if (
-          reporter &&
-          !alreadyRelated &&
-          (await canViewBugRow(dupTarget, { id: reporter.id, email: reporter.email }))
-        ) {
-          await tx.bugCc.create({ data: { bugId: duplicateOfId, email: reporter.email } });
-          await recordActivity(tx, duplicateOfId, actorEmail, "cc", null, reporter.email);
-        }
-      }
-
-      return {
-        bug: await tx.bug.update({ where: { id }, data }),
-        activity,
-        oldBug: current,
-        duplicateTargetId,
-      };
-    });
+    result = await prisma.$transaction((tx) =>
+      applyBugUpdate(tx, { id, patch, actorEmail, actorUserId }),
+    );
   } catch (err) {
     throw mapAliasConflict(err);
   }
@@ -1001,6 +1068,62 @@ export async function updateBug(
     });
   }
   return toApiBug(bug);
+}
+
+/** The bug's current version: the newest change timestamp plus high-water
+ * activity/comment ids. delta_ts covers comments and CC changes, which do not
+ * bump the bug row's updatedAt, so a version is stable until a real change. */
+export interface BugVersion {
+  deltaTs: string;
+  activityId: number;
+  commentId: number;
+}
+
+export async function getBugVersion(bugId: number): Promise<BugVersion> {
+  // Single-row aggregates (max id + max createdAt per table) instead of
+  // loading every activity/comment row of the bug.
+  const [bug, activity, comment] = await prisma.$transaction([
+    prisma.bug.findUniqueOrThrow({ where: { id: bugId }, select: { updatedAt: true } }),
+    prisma.bugActivity.aggregate({ where: { bugId }, _max: { id: true, createdAt: true } }),
+    prisma.bugComment.aggregate({ where: { bugId }, _max: { id: true, createdAt: true } }),
+  ]);
+  const newest = [bug.updatedAt, activity._max.createdAt, comment._max.createdAt].filter(
+    (d): d is Date => d !== null,
+  );
+  return {
+    deltaTs: newest.reduce((max, d) => (d > max ? d : max)).toISOString(),
+    activityId: activity._max.id ?? 0,
+    commentId: comment._max.id ?? 0,
+  };
+}
+
+/**
+ * Activity and comment rows written after `version`; same-timestamp rows are
+ * ordered by their high-water id, so a change in the very same millisecond is
+ * still detected. Rows are raw — the caller filters visibility for the reply.
+ */
+export async function findMidairChanges(
+  bugId: number,
+  version: Pick<BugVersion, "deltaTs" | "activityId" | "commentId">,
+) {
+  const delta = new Date(version.deltaTs);
+  const [activity, comments] = await prisma.$transaction([
+    prisma.bugActivity.findMany({
+      where: {
+        bugId,
+        OR: [{ createdAt: { gt: delta } }, { createdAt: delta, id: { gt: version.activityId } }],
+      },
+      orderBy: { id: "asc" },
+    }),
+    prisma.bugComment.findMany({
+      where: {
+        bugId,
+        OR: [{ createdAt: { gt: delta } }, { createdAt: delta, id: { gt: version.commentId } }],
+      },
+      orderBy: { id: "asc" },
+    }),
+  ]);
+  return { activity, comments };
 }
 
 /**
@@ -1131,6 +1254,23 @@ function customFieldValue(
     case "BOOLEAN":
       return rows[0] ? rows[0].value === "1" : null;
   }
+}
+
+/**
+ * Clone-draft custom fields: the detail view's mapping, but TEXT/LARGE_TEXT
+ * values fall back to the raw `value` column so whatever is stored on the
+ * source bug travels into the prefilled form.
+ */
+export function cloneCustomFieldValues(
+  defs: CustomFieldView[],
+  productId: number,
+  rows: CustomValueRow[],
+): Record<string, unknown> {
+  return customFieldValues(
+    defs,
+    productId,
+    rows.map((r) => ({ ...r, valueText: r.valueText ?? r.value })),
+  );
 }
 
 /** Adds the sorted keyword names to a bug row (for API responses). */

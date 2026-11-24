@@ -44,6 +44,9 @@ interface Bug {
   estimatedTime: number | null;
   remainingTime: number | null;
   actualTime: number | null;
+  /** Rendered version for mid-air protection; absent when the version stamp failed. */
+  delta_ts?: string;
+  updateToken?: string;
 }
 interface ProductOption {
   id: number;
@@ -104,6 +107,9 @@ export default async function BugPage({
   const history = historyRes.body.data ?? [];
   const myVote = bug.myVote ?? 0;
   const error = await firstParam(searchParams, 'error');
+  // A submitted edit that collided with a concurrent change lands here with
+  // the submitted delta, so the page can warn that the edit was not applied.
+  const midair = await firstParam(searchParams, 'midair');
   const me = await currentUser();
   // A `?reply=N` link prefills the composer with a Bugzilla-style quoted reply.
   const replyParam = Number(await firstParam(searchParams, 'reply'));
@@ -149,8 +155,9 @@ export default async function BugPage({
 
       <h3>{t('bug.editHeading')}</h3>
       <ErrorAlert message={error} />
+      {midair && <p className="error">{t('bug.midairWarning')}</p>}
       <EditForm
-        bug={bug}
+        bug={{ ...bug, deltaTs: bug.delta_ts, updateToken: bug.updateToken }}
         products={products}
         initialFields={customFieldDefs}
         action={updateBugAction.bind(null, {
@@ -161,6 +168,8 @@ export default async function BugPage({
           status: bug.status,
           resolution: bug.resolution,
           duplicateOfId: bug.duplicateOfId,
+          deltaTs: bug.delta_ts,
+          updateToken: bug.updateToken,
         })}
         locale={locale}
         timeMember={isTimeMember(bug)}

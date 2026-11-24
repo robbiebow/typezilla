@@ -52,6 +52,9 @@ export const bugSchema = z.object({
   customFields: z.record(z.string(), z.unknown()).nullable(),
   createdAt: isoDate,
   updatedAt: isoDate,
+  /** Rendered version for mid-air protection (detail read and update responses). */
+  delta_ts: z.string().optional(),
+  updateToken: z.string().optional(),
 });
 
 /** GET/POST/DELETE /rest/bug/:id/see_also response. */

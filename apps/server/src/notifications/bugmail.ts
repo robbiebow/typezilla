@@ -136,6 +136,7 @@ export async function sendBugMail(
   // Resolved lazily so a per-file transport mock applies even when this module is cached.
   const { getTransport } = await import("./transport");
   const transport = getTransport();
+
   // Only custom-field changes can be mailhead, so other change sets skip the lookup.
   const mailheadFields = new Set(
     changes.some((c) => c.field.startsWith("cf_"))

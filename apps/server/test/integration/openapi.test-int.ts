@@ -11,7 +11,10 @@ afterEach(async () => {
 
 const EXPECTED: Record<string, string[]> = {
   '/rest/bug': ['get', 'post'],
+  '/rest/bug/mass-change': ['post'],
+  '/rest/bug/mass-change/token': ['post'],
   '/rest/bug/{id}': ['get', 'put'],
+  '/rest/bug/{id}/clone': ['get'],
   '/rest/bug/{id}/comment': ['get', 'post'],
   '/rest/bug/{id}/comment/{commentId}': ['put'],
   '/rest/flag-type': ['get', 'post'],
@@ -101,6 +104,18 @@ describe('OpenAPI document', () => {
     const bugGet = doc.paths['/rest/bug/{id}'].get.responses?.['200']?.content?.['application/json']?.schema;
     expect(bugGet?.properties?.id,      'GET /rest/bug/:id: id').toBeDefined();
     expect(bugGet?.properties?.summary, 'GET /rest/bug/:id: summary').toBeDefined();
+    expect(bugGet?.properties?.delta_ts, 'GET /rest/bug/:id: delta_ts').toBeDefined();
+    expect(bugGet?.properties?.updateToken, 'GET /rest/bug/:id: updateToken').toBeDefined();
+
+    const massToken = doc.paths['/rest/bug/mass-change/token'].post.requestBody.content['application/json'].schema;
+    const massUpdate = doc.paths['/rest/bug/mass-change'].post;
+    expect(massToken.properties.ids).toBeDefined();
+    expect(massUpdate.requestBody.content['application/json'].schema.properties).toMatchObject({
+      ids: expect.any(Object), patch: expect.any(Object), token: expect.any(Object),
+    });
+    expect(massUpdate.responses['200'].content['application/json'].schema.properties).toMatchObject({
+      data: expect.any(Object), total: expect.any(Object),
+    });
 
     // Comment list — must document paginated envelope
     const commentList = doc.paths['/rest/bug/{id}/comment'].get.responses?.['200']?.content?.['application/json']?.schema;

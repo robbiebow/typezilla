@@ -84,3 +84,17 @@ export class CodedHttpError extends Error {
     this.code = code;
   }
 }
+
+/**
+ * A stale (mid-air) bug update: 409 with the code `midair_collision`, plus the
+ * bug's current version (delta_ts/token) and the intervening public
+ * activity/comments so the client can rebase its edit.
+ */
+export class MidairCollisionError extends CodedHttpError {
+  readonly extras: Record<string, unknown>;
+  constructor(extras: Record<string, unknown>) {
+    super(409, 'midair_collision', 'bug changed while you were editing it');
+    this.name = 'MidairCollisionError';
+    this.extras = extras;
+  }
+}
