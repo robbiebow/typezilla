@@ -138,6 +138,30 @@ describe('mass request validation and token security', () => {
     expect((await prisma.bug.findUniqueOrThrow({ where: { id: f.first.id } })).priority).toBe('P3');
   });
 
+  it('caps a selection at the maximum mass-change ids and rejects larger ones with a 400 envelope and no side effects', async () => {
+    const f = await editorFixture('mass-cap');
+    const idsUpTo = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+
+    // Boundary: exactly the cap is accepted, one over is rejected. The cap is a
+    // schema-level 400 (not a token/5xx) so it fires before any read or write.
+    const atCap = await token(f.headers, idsUpTo(100));
+    expect(atCap).toEqual(expect.any(String));
+
+    const over = idsUpTo(101);
+    const overToken = await app.inject({ method: 'POST', url: '/rest/bug/mass-change/token', headers: f.headers, payload: { ids: over } });
+    expect(overToken.statusCode).toBe(400);
+    expect(overToken.json()).toEqual({ error: true, code: 400, message: expect.any(String) });
+
+    const overApply = await app.inject({ method: 'POST', url: '/rest/bug/mass-change', headers: f.headers, payload: { ids: over, patch: { priority: 'P1' }, token: 'not-a-real-token' } });
+    expect(overApply.statusCode).toBe(400);
+    expect(overApply.json()).toEqual({ error: true, code: 400, message: expect.any(String) });
+
+    // Rejected before any read/mutation: no bug changed, no activity, no mail.
+    expect((await prisma.bug.findUniqueOrThrow({ where: { id: f.first.id } })).priority).toBe('P3');
+    expect(await prisma.bugActivity.count()).toBe(0);
+    expect(getSentMails()).toEqual([]);
+  });
+
   it('requires a token and rejects tampered and cross-user tokens', async () => {
     const f = await editorFixture('mass-token');
     const other = await createUser({ email: 'mass-other@x.io' });

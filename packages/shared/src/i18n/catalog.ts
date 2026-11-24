@@ -381,6 +381,15 @@ export const en: Catalog = {
   'search.colId': 'ID',
   'search.colSummary': 'Summary',
 
+  // apps/web — attachment view page
+  'attachment.bug': 'Bug',
+  'attachment.author': 'Author',
+  'attachment.type': 'Type',
+  'attachment.obsolete': ' (obsolete)',
+  'attachment.private': ' (private)',
+  'attachment.sizeBytes': '{size} bytes',
+  'attachment.previousRevision': ' — previous revision',
+
   // apps/web — admin: users
   'admin.users.heading': 'Users',
 
@@ -792,6 +801,15 @@ export const catalog: Record<Locale, Catalog> = {
     'search.noBugs': 'Ingen feil funnet.',
     'search.colId': 'ID',
     'search.colSummary': 'Sammendrag',
+
+    // apps/web — attachment view page
+    'attachment.bug': 'Feil',
+    'attachment.author': 'Forfatter',
+    'attachment.type': 'Type',
+    'attachment.obsolete': ' (utgått)',
+    'attachment.private': ' (privat)',
+    'attachment.sizeBytes': '{size} byte',
+    'attachment.previousRevision': ' — forrige revisjon',
 
     // apps/web — admin: users
     'admin.users.heading': 'Brukere',

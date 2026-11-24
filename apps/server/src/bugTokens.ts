@@ -11,7 +11,34 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
  */
 
 const TOKEN_TTL_MS = 15 * 60 * 1000;
-const SECRET = process.env.BUG_TOKEN_SECRET ?? 'typezilla-form-token-secret';
+
+/**
+ * Resolves the HMAC signing secret. The deterministic fallback is for
+ * test/dev only; in production a missing `BUG_TOKEN_SECRET` is a
+ * misconfiguration that must fail closed (see `assertTokenSecretConfigured`).
+ */
+export function resolveTokenSecret(
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  const configured = env.BUG_TOKEN_SECRET;
+  if (configured) return configured;
+  if (env.NODE_ENV === 'production') {
+    throw new Error('BUG_TOKEN_SECRET must be set in production');
+  }
+  return 'typezilla-form-token-secret';
+}
+
+/** Fails closed at startup: production without BUG_TOKEN_SECRET refuses to boot. */
+export function assertTokenSecretConfigured(): void {
+  resolveTokenSecret();
+}
+
+/** Lazily resolved, cached secret: importing this module never throws. */
+let secretCache: string | null = null;
+function secret(): string {
+  if (secretCache === null) secretCache = resolveTokenSecret();
+  return secretCache;
+}
 
 /** Canonical version data captured when a bug detail was rendered. */
 export interface UpdateVersion {
@@ -45,7 +72,7 @@ interface TokenPayload {
 }
 
 function sign(payload: string): string {
-  return createHmac('sha256', SECRET).update(payload).digest('hex');
+  return createHmac('sha256', secret()).update(payload).digest('hex');
 }
 
 function encode(payload: TokenPayload): string {
@@ -58,7 +85,7 @@ function decode(token: string, now: Date): TokenPayload | null {
   if (dot <= 0) return null;
   const body = token.slice(0, dot);
   const mac = token.slice(dot + 1);
-  const expected = createHmac('sha256', SECRET).update(body).digest();
+  const expected = createHmac('sha256', secret()).update(body).digest();
   if (!/^[0-9a-f]+$/.test(mac) || mac.length !== expected.length * 2) return null;
   if (!timingSafeEqual(Buffer.from(mac, 'hex'), expected)) return null;
   let parsed: unknown;

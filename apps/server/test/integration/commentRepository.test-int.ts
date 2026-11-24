@@ -255,12 +255,26 @@ describe('addComment (M7 task 13)', () => {
     expect(await prisma.bugComment.findUnique({ where: { id: c.id } })).not.toBeNull();
   });
 
-  it('stores the isPrivate flag when given', async () => {
+  it('stores the isPrivate flag when an insider requests it', async () => {
     const bug = await makeBug('1');
+    const insider = await createUser({ email: 'insider-cf@x.io' });
+    const insiderGroup = await prisma.group.findFirst({ where: { name: 'insider' } });
+    await addToGroup(insider.id, (insiderGroup ?? (await createGroupRow('insider'))).id);
 
-    const c = await addComment(bug.id, 'me@x.io', 'secret', true);
+    const c = await addComment(bug.id, insider.email, 'secret', true, undefined, insider.id);
 
     expect(c.isPrivate).toBe(true);
+  });
+
+  it('ignores isPrivate for non-insider and unknown callers', async () => {
+    const bug = await makeBug('1');
+    const outsider = await createUser({ email: 'outsider-cf@x.io' });
+
+    const byOutsider = await addComment(bug.id, outsider.email, 'secret2', true, undefined, outsider.id);
+    expect(byOutsider.isPrivate).toBe(false);
+
+    const byUnknown = await addComment(bug.id, 'ghost@x.io', 'secret3', true);
+    expect(byUnknown.isPrivate).toBe(false);
   });
 
   it('throws NotFoundError for a missing bug', async () => {

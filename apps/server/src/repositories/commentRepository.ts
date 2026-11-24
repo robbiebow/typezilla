@@ -8,7 +8,7 @@ import { canSeeComment } from '@typezilla/shared';
 import { prisma } from '../db';
 import { sendBugMail } from '../notifications/bugmail';
 import { ForbiddenError, NotFoundError, ValidationError } from '../errors';
-import { getInsiderGroupId, getUserGroupIds } from './permissionRepository';
+import { getInsiderGroupId, getUserGroupIds, isInsider } from './permissionRepository';
 import { inGroupParam } from './paramEffects';
 import { isTimeTrackingMember, toTimeStorage } from './timeTrackingRepository';
 import { recordActivity } from './activity';
@@ -176,10 +176,15 @@ export async function addComment(
   if (workTime !== undefined && !(await isTimeTrackingMember(actorUserId ?? 0))) {
     throw new ForbiddenError('not allowed to log work time');
   }
+  // Bugzilla 5.2 ignores the private flag for users who cannot see private
+  // comments: the private action is never granted, so the comment is stored
+  // public (and stays visible to its author). Unknown callers fail closed.
+  const effectivePrivate =
+    isPrivate && actorUserId !== undefined && (await isInsider(actorUserId));
   const comment = await prisma.$transaction(async (tx) => {
     const created = await tx.bugComment.create({
       data: {
-        bugId, authorEmail, text, isPrivate, isMarkdown,
+        bugId, authorEmail, text, isPrivate: effectivePrivate, isMarkdown,
         ...(workTime !== undefined && { workTime: toTimeStorage(workTime) }),
       },
     });
@@ -189,7 +194,7 @@ export async function addComment(
     }
     return created;
   });
-  if (!isPrivate) await sendBugMail(bugId, authorEmail, [], 'COMMENT', text).catch((err: unknown) => {
+  if (!effectivePrivate) await sendBugMail(bugId, authorEmail, [], 'COMMENT', text).catch((err: unknown) => {
     console.error('[bugmail] failed to send comment notification for bug %d: %s', bugId, err);
   });
   return {

@@ -13,6 +13,7 @@
 import { beforeEach, afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
+import { setSystemParameter } from '../../src/repositories/systemParameterRepository';
 import {
   addToGroup,
   createGroupRow,
@@ -150,5 +151,91 @@ describe('GET /bug/:idOrAlias/export.xml product visibility', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('CONFIDENTIAL xmlvis insider comment');
+  });
+});
+
+/**
+ * M3 gate security warning: the XML export leaked time-activity history rows
+ * (estimatedTime/remainingTime/workTime, native and imported snake_case names)
+ * to every viewer. Bugzilla keeps time data visible only to members of
+ * `timetrackinggroup`; the export must use the same centralized redaction as
+ * the REST history (redactTimeActivity).
+ */
+describe('GET /bug/:idOrAlias/export.xml time activity redaction', () => {
+  let app: ReturnType<typeof buildApp>;
+  beforeEach(() => {
+    app = buildApp();
+  });
+  afterEach(async () => {
+    await app.close();
+  });
+
+  async function timeSetup() {
+    await setSystemParameter('timetrackinggroup', 'timers');
+    const timers = await createGroupRow('timers');
+    const taxonomy = await createTaxonomy('timexml');
+    const bug = await insertBug(taxonomy, { summary: 'timexml bug' });
+    await prisma.bugActivity.createMany({
+      data: [
+        { bugId: bug.id, actorEmail: 'a@x.io', field: 'status', oldValue: 'UNCONFIRMED', newValue: 'CONFIRMED' },
+        { bugId: bug.id, actorEmail: 'a@x.io', field: 'estimatedTime', oldValue: null, newValue: '10.25' },
+        { bugId: bug.id, actorEmail: 'a@x.io', field: 'remainingTime', oldValue: '5.00', newValue: null },
+        { bugId: bug.id, actorEmail: 'a@x.io', field: 'workTime', oldValue: null, newValue: '1.50' },
+        { bugId: bug.id, actorEmail: 'a@x.io', field: 'estimated_time', oldValue: null, newValue: '7.77' },
+      ],
+    });
+    return { timers, bug };
+  }
+
+  async function exportBody(bugId: number, user?: { email: string; password: string }): Promise<string> {
+    let headers: Record<string, string> = {};
+    if (user) {
+      const login = await app.inject({
+        method: 'POST',
+        url: '/auth/login',
+        payload: { email: user.email, password: user.password },
+      });
+      headers = { cookie: `sid=${login.cookies.find((c) => c.name === 'sid')!.value}` };
+    }
+    const res = await app.inject({ method: 'GET', url: `/bug/${bugId}/export.xml`, headers });
+    expect(res.statusCode).toBe(200);
+    return res.body;
+  }
+
+  it('hides time activity rows (native and imported names) from a non-member', async () => {
+    const { bug } = await timeSetup();
+    const viewer = await createUser();
+
+    const body = await exportBody(bug.id, viewer);
+
+    expect(body).toContain('<field>status</field>');
+    expect(body).not.toContain('<field>estimatedTime</field>');
+    expect(body).not.toContain('<field>remainingTime</field>');
+    expect(body).not.toContain('<field>workTime</field>');
+    expect(body).not.toContain('<field>estimated_time</field>');
+  });
+
+  it('hides time activity rows from an anonymous caller', async () => {
+    const { bug } = await timeSetup();
+
+    const body = await exportBody(bug.id);
+
+    expect(body).toContain('<field>status</field>');
+    expect(body).not.toContain('<field>estimatedTime</field>');
+    expect(body).not.toContain('<field>workTime</field>');
+  });
+
+  it('keeps time activity rows for a timetrackinggroup member', async () => {
+    const { bug, timers } = await timeSetup();
+    const member = await createUser();
+    await addToGroup(member.id, timers.id);
+
+    const body = await exportBody(bug.id, member);
+
+    expect(body).toContain('<field>estimatedTime</field>');
+    expect(body).toContain('<field>remainingTime</field>');
+    expect(body).toContain('<field>workTime</field>');
+    expect(body).toContain('<field>estimated_time</field>');
+    expect(body).toContain('<added>10.25</added>');
   });
 });

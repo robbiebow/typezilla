@@ -186,6 +186,11 @@ pnpm --filter @typezilla/server import --source mysql://user@localhost/bz_scratc
 | Feature | Notes |
 |---|---|
 | Bug lifecycle | Data-driven status/resolution state machine with `validateTransition` and `validateResolution` pure functions |
+| Comments & markdown | Per-bug threads via `GET/POST /rest/bug/:id/comment` (edit `PUT /rest/bug/:id/comment/:commentId`); Markdown comments render as sanitized HTML, plain ones as escaped text; comments can be private and carry work time |
+| Time tracking | Estimated and remaining time on the bug; actual time is the summed comment work time; `/reports?mode=time` groups time totals by field |
+| Dependencies | Blocks / depends-on edges with a dependency tree at `/bugs/[id]/tree` (`GET /rest/bug/:id/dependencytree`, `GET /rest/bug/:id/dependencygraph`) |
+| Move, duplicates & mass | Product/component/version moves and "duplicate of" on the bug form; multi-bug mass changes from the `/bugs` list (checkbox selection, token-gated `POST /rest/bug/mass-change`) |
+| Bug templates | Bookmarkable, prefilled new-bug form at `/bugs/new/template` |
 | Permission engine | `canSeeProduct`, `canEnterBug`, `canConfirmBug`, `canEditBug`, `canSeeComment` — pure functions in `packages/shared`, property-tested with fast-check |
 | Authentication | bcrypt passwords, signed session cookies, SHA-256-hashed API keys, single-use activation tokens |
 | Search | Quicksearch token parser and boolean chart query builder (AND of OR groups) compiled to Prisma `where` clauses |
@@ -194,6 +199,7 @@ pnpm --filter @typezilla/server import --source mysql://user@localhost/bz_scratc
 | Reports | Grouped counts with CSS bar charts on `/reports` |
 | Whining | Scheduled result mails over saved searches, with per-user opt-out |
 | Attachments | Stored as bytes in MySQL; metadata-only list endpoint; obsolete marking |
+| Patches & interdiff | `/attachments/[id]` shows the raw patch text, the bug's other revisions, and marks the immediately-older one; `GET /rest/attachment/:id/diff` and `GET /rest/attachment/interdiff` |
 | Flags | Requestable and non-requestable flag types with multiplicable option |
 | Notifications | nodemailer-based bugmail with per-event preferences, own-change suppression, and user watches |
 | REST API | Bugzilla-style error envelope `{ error, code, message }`, pagination, rate limiting, OpenAPI spec via `@fastify/swagger` |

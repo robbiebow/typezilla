@@ -16,6 +16,11 @@ for (const envPath of [
   }
 }
 
+// Fail closed before the app loads: in production the form-token HMAC secret
+// must come from BUG_TOKEN_SECRET (the deterministic fallback is test/dev only).
+const { assertTokenSecretConfigured } = await import('./bugTokens');
+assertTokenSecretConfigured();
+
 // Must load after the env files above: db.ts (transitively) reads DATABASE_URL at import time.
 const { buildApp } = await import('./app');
 

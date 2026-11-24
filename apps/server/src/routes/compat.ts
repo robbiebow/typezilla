@@ -236,7 +236,9 @@ export async function compatRoutes(app: FastifyInstance) {
     const text = input.comment ?? input.text;
     if (typeof text !== 'string' || text.length === 0) throw new ValidationError('comment is required');
     const isPrivate = input.is_private ?? input.isPrivate ?? false;
-    const created = await addComment(id, u.email, text, Boolean(isPrivate));
+    // Bugzilla 5.2 honors is_private only for users who can see private
+    // comments; addComment enforces that from the actor id.
+    const created = await addComment(id, u.email, text, Boolean(isPrivate), undefined, u.id);
     return reply.code(201).send(wrapCreate(created.id));
   });
 

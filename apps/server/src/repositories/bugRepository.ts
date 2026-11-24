@@ -36,7 +36,7 @@ import { prismaCode } from "./prismaErrors";
 import { paramFlag, paramInt, paramText } from "./paramEffects";
 import { applySearchDefaults } from "./searchParams";
 import { resolveUserEmail } from "./userMatchRepository";
-import { wouldCreateCycle } from "./dependencyRepository";
+import { applyCreateDependencies } from "./dependencyRepository";
 import { getSystemParameter } from "./systemParameterRepository";
 import { setBugGroups } from "./groupRepository";
 import { sendBugMail } from "../notifications/bugmail";
@@ -48,10 +48,12 @@ import {
   ConflictError,
   ForbiddenError,
   InvalidReferenceError,
+  MidairCollisionError,
   NotFoundError,
   ValidationError,
   WorkflowError,
 } from "../errors";
+import { issueUpdateToken } from "../bugTokens";
 import {
   bugGroupVisibilityCondition,
   canViewBug,
@@ -63,6 +65,7 @@ import {
   isInsider,
 } from "./permissionRepository";
 import {
+  isTimeActivityField,
   isTimeTrackingMember,
   redactTimeActivity,
   sumBugCommentWorkTimes,
@@ -289,6 +292,13 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
   const component = await prisma.component.findUniqueOrThrow({
     where: { id: data.componentId },
   });
+  // Bugzilla 5.2 ignores commentIsPrivate for non-insiders: the first comment
+  // is stored public, so the private action is never granted. Unknown actors
+  // (no user id) fail closed.
+  const firstCommentPrivate =
+    (commentIsPrivate ?? false) &&
+    actorUserId !== undefined &&
+    (await isInsider(actorUserId));
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -326,26 +336,27 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
       await setBugCustomValues(tx, bug.id, data.productId, customFields ?? {}, {
         mode: "create",
       });
-      // Clone-style create: direct CCs and dependency edges, with the
-      // related-bug visibility revalidated inside this transaction so an
-      // invisible target rolls back the bug, comment and CC together (404).
-      const relatedIds = [...(dependsOn ?? []), ...(blocks ?? [])];
-      if (relatedIds.length > 0 && actorUserId !== undefined) {
-        for (const relatedId of relatedIds) {
-          if (!(await canViewBug(relatedId, actorUserId)))
-            throw new NotFoundError("bug not found");
-        }
-      }
-      for (const blockerId of dependsOn ?? []) {
-        if (await wouldCreateCycle(tx, bug.id, blockerId))
-          throw new WorkflowError("dependency would create a cycle");
-        await tx.bugDependency.create({ data: { blockerId, blocksId: bug.id } });
-      }
-      for (const blockedId of blocks ?? []) {
-        if (await wouldCreateCycle(tx, blockedId, bug.id))
-          throw new WorkflowError("dependency would create a cycle");
-        await tx.bugDependency.create({ data: { blockerId: bug.id, blocksId: blockedId } });
-      }
+      // Clone-style create: dependency edges, written with the related bugs
+      // locked and revalidated inside this transaction (see-also pattern):
+      // an invisible target rolls the whole create back (404), a target the
+      // actor cannot edit refuses it (403), and each related bug records its
+      // `blocks`/`dependson` row atomically.
+      await applyCreateDependencies(
+        tx,
+        bug.id,
+        dependsOn ?? [],
+        blocks ?? [],
+        {
+          userId: actorUserId,
+          email:
+            actorUserId === undefined
+              ? data.reporterEmail
+              : ((await tx.user.findUnique({
+                  where: { id: actorUserId },
+                  select: { email: true },
+                }))?.email ?? data.reporterEmail),
+        },
+      );
       for (const typed of cc ?? []) {
         const email = await resolveUserEmail(typed);
         const existing = await tx.bugCc.findUnique({
@@ -359,7 +370,7 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
             bugId: bug.id,
             authorEmail: data.reporterEmail,
             text: firstComment,
-            isPrivate: commentIsPrivate ?? false,
+            isPrivate: firstCommentPrivate,
           },
         });
       }
@@ -631,8 +642,15 @@ type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
  */
 export async function applyBugUpdate(
   tx: TxClient,
-  { id, patch, actorEmail, actorUserId }: { id: number; patch: BugPatch; actorEmail: string; actorUserId?: number },
+  { id, patch, actorEmail, actorUserId, expectedVersion }: { id: number; patch: BugPatch; actorEmail: string; actorUserId?: number; expectedVersion?: Pick<BugVersion, "deltaTs" | "activityId" | "commentId"> },
 ) {
+  // Versioned updates lock the bug row before any read: concurrent updates
+  // on the same bug serialize here, and under REPEATABLE READ the first
+  // consistent read below establishes its snapshot only after the lock, so
+  // the re-check sees everything committed before this transaction won the
+  // race. (Unversioned callers keep the legacy, lock-free behavior.)
+  if (expectedVersion !== undefined)
+    await tx.$queryRaw`SELECT id FROM Bug WHERE id = ${id} FOR UPDATE`;
   // Snapshot of the pre-update bug (with component/CCs) so old recipients
   // can be notified on reassignment.
   const current = await tx.bug.findUnique({
@@ -640,6 +658,13 @@ export async function applyBugUpdate(
     include: { component: { include: { ccs: true } }, ccs: true },
   });
   if (!current) throw new NotFoundError("bug not found");
+
+  // Transactional mid-air re-check: a stale version that passed the route
+  // pre-check but lost the race is a 409 with no side effects.
+  if (expectedVersion !== undefined) {
+    const collision = await midairCollision(tx, id, expectedVersion, { actorEmail, actorUserId });
+    if (collision) throw collision;
+  }
 
   // MOVED is the product-move marker: a manual MOVED resolution is a 409
   // before any mutation.
@@ -855,21 +880,40 @@ export async function applyBugUpdate(
   if (everconfirmed) data.everconfirmed = true;
 
   const activity: ActivityChange[] = [];
+  // Taxonomy history (productId/componentId/versionId) records the human-readable
+  // NAME, matching Bugzilla 5.2 bugs_activity and the importer's verbatim names.
+  // The REST envelope is unchanged: activity values are strings either way.
+  const taxonomyTable = (field: string): "product" | "component" | "version" | null =>
+    field === "productId" ? "product" : field === "componentId" ? "component" : field === "versionId" ? "version" : null;
+  // Resolve every taxonomy id touched by this update to its name once, so a
+  // three-field move issues at most three lookups total.
+  const taxonomyNames = new Map<string, string>();
+  const addTaxonomyName = async (table: "product" | "component" | "version", value: unknown): Promise<string> => {
+    const key = `${table}:${String(value)}`;
+    const cached = taxonomyNames.get(key);
+    if (cached !== undefined) return cached;
+    const id = Number(value);
+    const row =
+      table === "product"
+        ? await tx.product.findUnique({ where: { id }, select: { name: true } })
+        : table === "component"
+          ? await tx.component.findUnique({ where: { id }, select: { name: true } })
+          : await tx.version.findUnique({ where: { id }, select: { name: true } });
+    const name = row?.name ?? String(value);
+    taxonomyNames.set(key, name);
+    return name;
+  };
   for (const field of changes) {
-    activity.push(
-      await recordActivity(
-        tx,
-        id,
-        actorEmail,
-        field,
-        current[field],
+    const table = taxonomyTable(field);
+    const oldValue = table ? await addTaxonomyName(table, current[field]) : current[field];
+    const newValue = table
+      ? await addTaxonomyName(table, next[field])
+      : isTimeField(field)
         // Canonicalize time newValues to the stored two-decimal form so
         // history old/new values match the column representation.
-        isTimeField(field)
-          ? toTimeStorage(next[field] as number | null)
-          : next[field],
-      ),
-    );
+        ? toTimeStorage(next[field] as number | null)
+        : next[field];
+    activity.push(await recordActivity(tx, id, actorEmail, field, oldValue, newValue));
   }
   if (everconfirmed)
     activity.push(
@@ -951,10 +995,13 @@ export async function applyBugUpdate(
     // Lock the bug row first so concurrent custom-value syncs serialise: no deadlock
     // (P2034) and the 'before' values read below are not stale.
     await tx.$queryRaw`SELECT id FROM Bug WHERE id = ${id} FOR UPDATE`;
+    // On a product move the values are validated against the product the bug
+    // will be in AFTER the move (effective.productId), like Bugzilla — a
+    // source-only field is refused and a target-only field is accepted.
     const cfChanges = await setBugCustomValues(
       tx,
       id,
-      current.productId,
+      effective.productId,
       patch.customFields,
       {
         mode: "update",
@@ -1024,11 +1071,12 @@ export async function updateBug(
   patch: BugPatch,
   actorEmail: string,
   actorUserId?: number,
+  expectedVersion?: Pick<BugVersion, "deltaTs" | "activityId" | "commentId">,
 ) {
   let result;
   try {
     result = await prisma.$transaction((tx) =>
-      applyBugUpdate(tx, { id, patch, actorEmail, actorUserId }),
+      applyBugUpdate(tx, { id, patch, actorEmail, actorUserId, expectedVersion }),
     );
   } catch (err) {
     throw mapAliasConflict(err);
@@ -1081,12 +1129,20 @@ export interface BugVersion {
 }
 
 export async function getBugVersion(bugId: number): Promise<BugVersion> {
+  return bugVersionIn(prisma, bugId);
+}
+
+/** Same computation as `getBugVersion`, read through the given client. */
+async function bugVersionIn(
+  db: Pick<typeof prisma, "bug" | "bugActivity" | "bugComment" | "$transaction">,
+  bugId: number,
+): Promise<BugVersion> {
   // Single-row aggregates (max id + max createdAt per table) instead of
   // loading every activity/comment row of the bug.
-  const [bug, activity, comment] = await prisma.$transaction([
-    prisma.bug.findUniqueOrThrow({ where: { id: bugId }, select: { updatedAt: true } }),
-    prisma.bugActivity.aggregate({ where: { bugId }, _max: { id: true, createdAt: true } }),
-    prisma.bugComment.aggregate({ where: { bugId }, _max: { id: true, createdAt: true } }),
+  const [bug, activity, comment] = await db.$transaction([
+    db.bug.findUniqueOrThrow({ where: { id: bugId }, select: { updatedAt: true } }),
+    db.bugActivity.aggregate({ where: { bugId }, _max: { id: true, createdAt: true } }),
+    db.bugComment.aggregate({ where: { bugId }, _max: { id: true, createdAt: true } }),
   ]);
   const newest = [bug.updatedAt, activity._max.createdAt, comment._max.createdAt].filter(
     (d): d is Date => d !== null,
@@ -1107,16 +1163,24 @@ export async function findMidairChanges(
   bugId: number,
   version: Pick<BugVersion, "deltaTs" | "activityId" | "commentId">,
 ) {
+  return findMidairChangesIn(prisma, bugId, version);
+}
+
+async function findMidairChangesIn(
+  db: Pick<typeof prisma, "bugActivity" | "bugComment" | "$transaction">,
+  bugId: number,
+  version: Pick<BugVersion, "deltaTs" | "activityId" | "commentId">,
+) {
   const delta = new Date(version.deltaTs);
-  const [activity, comments] = await prisma.$transaction([
-    prisma.bugActivity.findMany({
+  const [activity, comments] = await db.$transaction([
+    db.bugActivity.findMany({
       where: {
         bugId,
         OR: [{ createdAt: { gt: delta } }, { createdAt: delta, id: { gt: version.activityId } }],
       },
       orderBy: { id: "asc" },
     }),
-    prisma.bugComment.findMany({
+    db.bugComment.findMany({
       where: {
         bugId,
         OR: [{ createdAt: { gt: delta } }, { createdAt: delta, id: { gt: version.commentId } }],
@@ -1125,6 +1189,56 @@ export async function findMidairChanges(
     }),
   ]);
   return { activity, comments };
+}
+
+/**
+ * Builds the 409 mid-air collision (or null) for an update based on
+ * `version`, visibility-filtering the intervening history for the actor.
+ * Shared by the route pre-check and the in-transaction re-check, so both
+ * produce the same `{ delta_ts, token, activity, comments }` envelope.
+ * Under REPEATABLE READ the caller must have already locked the bug row
+ * (the pre-check has no such requirement: it is only an early exit).
+ */
+export async function midairCollision(
+  db: Pick<typeof prisma, "bug" | "bugActivity" | "bugComment" | "$transaction">,
+  bugId: number,
+  version: Pick<BugVersion, "deltaTs" | "activityId" | "commentId">,
+  actor: { actorEmail: string; actorUserId?: number },
+): Promise<MidairCollisionError | null> {
+  const { activity, comments } = await findMidairChangesIn(db, bugId, version);
+  if (activity.length === 0 && comments.length === 0) return null;
+  // CC-only changes are merged silently, like the legacy pre-check.
+  if (comments.length === 0 && activity.every((row) => row.field === "cc")) return null;
+  const insider =
+    actor.actorUserId !== undefined && (await isInsider(actor.actorUserId));
+  const canSeeTime =
+    actor.actorUserId !== undefined && (await isTimeTrackingMember(actor.actorUserId));
+  const current = await bugVersionIn(db, bugId);
+  return new MidairCollisionError({
+    delta_ts: current.deltaTs,
+    token: issueUpdateToken({ credential: actor.actorEmail, bugId, ...current }, new Date()),
+    activity: (insider ? activity : activity.filter((row) => !row.isPrivate))
+      .filter((row) => canSeeTime || !isTimeActivityField(row.field))
+      .map((row) => ({
+        id: row.id,
+        bugId: row.bugId,
+        actorEmail: row.actorEmail,
+        field: row.field,
+        oldValue: row.oldValue,
+        newValue: row.newValue,
+        createdAt: row.createdAt,
+      })),
+    comments: (insider ? comments : comments.filter((c) => !c.isPrivate)).map((c) => ({
+      id: c.id,
+      bugId: c.bugId,
+      authorEmail: c.authorEmail,
+      text: c.text,
+      isPrivate: c.isPrivate,
+      createdAt: c.createdAt,
+      isMarkdown: c.isMarkdown,
+      workTime: canSeeTime && c.workTime != null ? Number(c.workTime) : null,
+    })),
+  });
 }
 
 /**

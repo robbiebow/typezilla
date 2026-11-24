@@ -22,7 +22,7 @@ import multipart from '@fastify/multipart';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { NotFoundError, ValidationError, CodedHttpError, ForbiddenError, MidairCollisionError } from '../errors';
+import { NotFoundError, ValidationError, CodedHttpError, ForbiddenError } from '../errors';
 import { readAttachmentUpload } from './attachmentUpload';
 import { buildAttachmentBaseRedirect } from './attachmentBase';
 import { requireAuth, resolveUser } from '../middleware/auth';
@@ -39,11 +39,11 @@ import {
   cloneCustomFieldValues,
   createBug,
   DEFAULT_COLUMNS,
-  findMidairChanges,
   getBug,
   getBugVersion,
   listActivity,
   listBugs,
+  midairCollision,
   updateBug,
   withCustomFields,
   withKeywords,
@@ -52,7 +52,7 @@ import {
 } from '../repositories/bugRepository';
 import { issueMassToken, issueUpdateToken, verifyMassToken, verifyUpdateToken } from '../bugTokens';
 import { addComment, editComment, listComments } from '../repositories/commentRepository';
-import { withTimeTracking, isTimeTrackingMember, isTimeActivityField } from '../repositories/timeTrackingRepository';
+import { withTimeTracking, isTimeTrackingMember } from '../repositories/timeTrackingRepository';
 import { clearFlag, createFlagType, listFlags, listFlagTypes, setFlag } from '../repositories/flagRepository';
 import { runReport } from '../repositories/reportRepository';
 import { prisma } from '../db';
@@ -389,49 +389,21 @@ export async function restRoutes(fastify: FastifyInstance) {
       }
       // Mid-air check, before any mutation: intervening activity/comments
       // since the rendered version are a conflict unless they are CC-only.
+      // The authoritative re-check runs inside the update transaction (see
+      // applyBugUpdate); this pre-check is the fast path.
       if (version !== null) {
-        const { activity, comments } = await findMidairChanges(request.params.id, version);
-        if (activity.length > 0 || comments.length > 0) {
-          const ccOnly = comments.length === 0 && activity.every((row) => row.field === 'cc');
-          if (!ccOnly) {
-            const insider = await isInsider(u.id);
-            const canSeeTime = await isTimeTrackingMember(u.id);
-            const visibleActivity = (insider ? activity : activity.filter((row) => !row.isPrivate))
-              .filter((row) => canSeeTime || !isTimeActivityField(row.field))
-              .map((row) => ({
-                id: row.id,
-                bugId: row.bugId,
-                actorEmail: row.actorEmail,
-                field: row.field,
-                oldValue: row.oldValue,
-                newValue: row.newValue,
-                createdAt: row.createdAt,
-              }));
-            const visibleComments = (insider ? comments : comments.filter((c) => !c.isPrivate)).map((c) => ({
-              id: c.id,
-              bugId: c.bugId,
-              authorEmail: c.authorEmail,
-              text: c.text,
-              isPrivate: c.isPrivate,
-              createdAt: c.createdAt,
-              isMarkdown: c.isMarkdown,
-              workTime: canSeeTime && c.workTime != null ? Number(c.workTime) : null,
-            }));
-            const current = await getBugVersion(request.params.id);
-            throw new MidairCollisionError({
-              delta_ts: current.deltaTs,
-              token: issueUpdateToken({ credential: u.email, bugId: request.params.id, ...current }, new Date()),
-              activity: visibleActivity,
-              comments: visibleComments,
-            });
-          }
-        }
+        const collision = await midairCollision(prisma, request.params.id, version, {
+          actorEmail: u.email,
+          actorUserId: u.id,
+        });
+        if (collision) throw collision;
       }
       const bug = await updateBug(
         request.params.id,
         patch,
         u.email,
         u.id,
+        version ?? undefined,
       );
       // The PUT response always carries the current see-also set, even when the
       // patch omitted it, plus the time-tracking view for this caller and the

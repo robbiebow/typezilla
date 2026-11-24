@@ -1,9 +1,10 @@
 import { Prisma } from '../generated/prisma/client';
+import { canEditBug } from '@typezilla/shared';
 import { prisma } from '../db';
-import { ConflictError, NotFoundError, ValidationError, WorkflowError } from '../errors';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError, WorkflowError } from '../errors';
 import { prismaCode } from './prismaErrors';
 import { recordActivity } from './activity';
-import { canViewBug } from './permissionRepository';
+import { canViewBug, getProductControls, getUserGroupIds } from './permissionRepository';
 
 /** Minimal duck type for the parts of the transaction client that reaches() uses. */
 type TX = Pick<typeof prisma, 'bugDependency'>;
@@ -23,6 +24,57 @@ export async function wouldCreateCycle(tx: TX, start: number, target: number): P
     for (const e of edges) stack.push(e.blocksId);
   }
   return false;
+}
+
+/**
+ * Writes a new bug's dependency edges inside the caller's create transaction
+ * (see-also pattern): the related bugs are locked in ascending id order
+ * (deterministic, so no deadlocks), an invisible or missing target is a 404
+ * (existence never leaks), a target the actor cannot edit is a 403, and each
+ * related bug records one `blocks`/`dependson` activity row — all atomically
+ * with the bug create, so a failing target rolls back the bug, its comment
+ * and every edge together.
+ */
+export async function applyCreateDependencies(
+  tx: Pick<typeof prisma, 'bug' | 'bugDependency' | 'bugActivity' | '$queryRaw'>,
+  bugId: number,
+  dependsOn: number[],
+  blocks: number[],
+  actor: { userId?: number; email: string },
+): Promise<void> {
+  const related = [...new Set([...dependsOn, ...blocks])];
+  if (related.length === 0) return;
+  const rows = new Map<number, { id: number; productId: number }>();
+  for (const id of [...related].sort((a, b) => a - b)) {
+    await tx.$queryRaw`SELECT id FROM Bug WHERE id = ${id} FOR UPDATE`;
+    const row = await tx.bug.findUnique({ where: { id }, select: { id: true, productId: true } });
+    // A target the actor cannot see is an indistinguishable 404.
+    if (!row || (actor.userId !== undefined && !(await canViewBug(row.id, actor.userId))))
+      throw new NotFoundError('bug not found');
+    rows.set(id, row);
+  }
+  // The edge modifies each related bug, so the actor needs edit permission
+  // on every one of them (the see-also create rule).
+  if (actor.userId !== undefined) {
+    const groupIds = await getUserGroupIds(actor.userId);
+    for (const { productId } of rows.values()) {
+      const controls = await getProductControls(productId);
+      if (!canEditBug(groupIds, controls))
+        throw new ForbiddenError('not allowed to edit this bug');
+    }
+  }
+  for (const blockerId of dependsOn) {
+    if (await wouldCreateCycle(tx, bugId, blockerId))
+      throw new WorkflowError('dependency would create a cycle');
+    await tx.bugDependency.create({ data: { blockerId, blocksId: bugId } });
+    await recordActivity(tx, blockerId, actor.email, 'blocks', null, bugId);
+  }
+  for (const blockedId of blocks) {
+    if (await wouldCreateCycle(tx, blockedId, bugId))
+      throw new WorkflowError('dependency would create a cycle');
+    await tx.bugDependency.create({ data: { blockerId: bugId, blocksId: blockedId } });
+    await recordActivity(tx, blockedId, actor.email, 'dependson', null, bugId);
+  }
 }
 
 export async function addDependency(blockerId: number, blocksId: number, actorEmail?: string) {

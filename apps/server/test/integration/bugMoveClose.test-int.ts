@@ -3,6 +3,7 @@ import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
 import { clearSentMails, getSentMails } from '../../src/notifications/transport';
 import { updateBug } from '../../src/repositories/bugRepository';
+import { createCustomField } from '../../src/repositories/customFieldRepository';
 import { setSystemParameter } from '../../src/repositories/systemParameterRepository';
 import {
   addToGroup,
@@ -122,9 +123,25 @@ describe('native taxonomy updates and atomic validation', () => {
       fixture.move,
     );
     expect(await taxonomyActivity(fixture.bug.id)).toEqual([
-      { field: 'productId', oldValue: String(fixture.source.product.id), newValue: String(fixture.target.product.id) },
-      { field: 'componentId', oldValue: String(fixture.source.component.id), newValue: String(fixture.target.component.id) },
-      { field: 'versionId', oldValue: String(fixture.source.version.id), newValue: String(fixture.target.version.id) },
+      { field: 'productId', oldValue: fixture.source.product.name, newValue: fixture.target.product.name },
+      { field: 'componentId', oldValue: fixture.source.component.name, newValue: fixture.target.component.name },
+      { field: 'versionId', oldValue: fixture.source.version.name, newValue: fixture.target.version.name },
+    ]);
+  });
+
+  it('records move history as human-readable names, matching the imported Bugzilla 5.2 history', async () => {
+    const fixture = await moveFixture('move-names');
+
+    const res = await putBug(fixture, fixture.move);
+
+    expect(res.statusCode).toBe(200);
+    // Bugzilla 5.2 bugs_activity stores the names; the importer keeps them
+    // verbatim (field product/component/version -> productId/componentId/
+    // versionId). Native moves must record the same name values.
+    expect(await taxonomyActivity(fixture.bug.id)).toEqual([
+      { field: 'productId', oldValue: fixture.source.product.name, newValue: fixture.target.product.name },
+      { field: 'componentId', oldValue: fixture.source.component.name, newValue: fixture.target.component.name },
+      { field: 'versionId', oldValue: fixture.source.version.name, newValue: fixture.target.version.name },
     ]);
   });
 
@@ -399,7 +416,7 @@ describe('move authorization and automatic group reconciliation', () => {
       expect(recipients.filter((recipient) => recipient === email)).toHaveLength(1);
     }
     expect(mail.some((message) => String(message.text).includes(
-      `componentId: ${fixture.source.component.id} → ${fixture.target.component.id}`,
+      `componentId: ${fixture.source.component.name} → ${fixture.target.component.name}`,
     ))).toBe(true);
   });
 });
@@ -615,5 +632,56 @@ describe('duplicate side effects, target safety, and close guards', () => {
     expect(await comments(fixture.bug.id)).toEqual([]);
     expect(await prisma.bugActivity.count()).toBe(0);
     expect(getSentMails()).toEqual([]);
+  });
+});
+
+/**
+ * M3 gate data warning: a product move that also sets custom fields validated
+ * them against the bug's CURRENT product. Bugzilla validates the submitted
+ * values against the product the bug will be in after the move.
+ */
+describe('product move custom-field validation', () => {
+  it('validates customFields against the NEW product on a move', async () => {
+    const fixture = await moveFixture('move-cf-target');
+    // A text custom field that only applies to the TARGET product.
+    await createCustomField({
+      name: 'cf_move_target_only',
+      label: 'Target only',
+      type: 'TEXT',
+      productIds: [fixture.target.product.id],
+    });
+
+    const res = await putBug(fixture, {
+      ...fixture.move,
+      customFields: { cf_move_target_only: 'hello' },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(await prisma.bug.findUniqueOrThrow({ where: { id: fixture.bug.id } })).toMatchObject(fixture.move);
+    const value = await prisma.bugCustomValue.findFirst({
+      where: { bugId: fixture.bug.id, field: { name: 'cf_move_target_only' } },
+    });
+    expect(value?.valueText).toBe('hello');
+  });
+
+  it('refuses a source-only custom field on a move and rolls the move back', async () => {
+    const fixture = await moveFixture('move-cf-source');
+    await createCustomField({
+      name: 'cf_move_source_only',
+      label: 'Source only',
+      type: 'TEXT',
+      productIds: [fixture.source.product.id],
+    });
+
+    const res = await putBug(fixture, {
+      ...fixture.move,
+      customFields: { cf_move_source_only: 'x' },
+    });
+
+    expect(res.statusCode).toBe(400);
+    const bug = await prisma.bug.findUniqueOrThrow({ where: { id: fixture.bug.id } });
+    expect(bug.productId).toBe(fixture.source.product.id);
+    expect(bug.componentId).toBe(fixture.source.component.id);
+    expect(await prisma.bugCustomValue.count({ where: { bugId: fixture.bug.id } })).toBe(0);
   });
 });
