@@ -15,7 +15,7 @@ assessed a row below (CGI-007, CGI-035, CGI-048, CGI-049).
 | Stable ID | Capability | Exact reference path | Modes / actions (from dispatch) | Status | Owning task(s) |
 |---|---|---|---|---|---|
 | CGI-001 | Admin front menu | /tmp/bugzilla-5.2/admin.cgi | — | pending matrix assessment | 35 |
-| CGI-002 | Attachment view/create/edit/delete/diff | /tmp/bugzilla-5.2/attachment.cgi | view, viewall, enter, insert, edit, update, delete, diff, interdiff | pending matrix assessment | 18, 51, 55 |
+| CGI-002 | Attachment view/create/edit/delete/diff | /tmp/bugzilla-5.2/attachment.cgi | view, viewall, enter, insert, edit, update, delete, diff, interdiff | partial (M3) — task 55: view/metadata via `/rest/attachment/:id/tools` and the web `/attachments/:id` page, enter/insert/edit/update with multipart `data`, `ispatch`, `description`, `is_private`, delete, rendered diff and post-image interdiff (`/rest/attachment/:id/diff`, `/rest/attachment/interdiff`) with the KB `maxattachmentsize` budgets, and the `attachment_base` policy with host:port loop prevention and anonymous content on the base host only (`attachmentTools*.test-int.ts`, `attachmentBase*.test.ts`, `P/test/patch/*`, `attachmentTools.spec.ts`). `viewall`, binary interdiff, and one-time private-attachment tokens remain outside task 51 | 18, 51, 55 |
 | CGI-003 | Bug list / saved searches | /tmp/bugzilla-5.2/buglist.cgi | remaction: run, runseries, forget | pending matrix assessment | 65, 77 |
 | CGI-004 | Charts / series assembly | /tmp/bugzilla-5.2/chart.cgi | assemble, add, remove, sum, search, subscribe, unsubscribe | pending matrix assessment | 67, 78 |
 | CGI-005 | Column chooser | /tmp/bugzilla-5.2/colchange.cgi | — | pending matrix assessment | 65, 77 |
