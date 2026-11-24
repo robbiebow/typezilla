@@ -1,6 +1,7 @@
 // @typezilla/shared — schemas and types shared between server and web.
 export const VERSION = '0.0.0';
 export * from './schemas/bug';
+export * from './bugTemplates';
 export * from './schemas/comment';
 export * from './comments';
 export * from './schemas/auth';

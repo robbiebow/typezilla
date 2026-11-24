@@ -22,6 +22,7 @@ vi.mock('../src/lib/api', () => ({
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
 vi.mock('../src/lib/i18n', () => ({ getLocale: async () => 'en' }));
 
+import { redirect } from 'next/navigation';
 import { updateBugAction, type EditBugSnapshot } from '../src/lib/actions';
 
 const bug: EditBugSnapshot = {
@@ -49,6 +50,37 @@ function sentJson(): Record<string, unknown> {
 
 afterEach(() => {
   vi.clearAllMocks();
+});
+
+describe('updateBugAction optimistic concurrency', () => {
+  const versionedBug = { ...bug, deltaTs: '2026-03-01T12:00:00.000Z', updateToken: 'signed-version' };
+  const editForm = () => form({
+    productId: 1,
+    componentId: 10,
+    versionId: 100,
+    assigneeEmail: '',
+    qaContactEmail: '',
+    whiteboard: '',
+    status: 'CONFIRMED',
+    resolution: '',
+    duplicateOfId: '',
+    delta_ts: versionedBug.deltaTs,
+    token: versionedBug.updateToken,
+  });
+
+  it('sends the rendered delta_ts and token with the update', async () => {
+    await updateBugAction(versionedBug, editForm());
+
+    expect(sentJson()).toMatchObject({ delta_ts: versionedBug.deltaTs, token: versionedBug.updateToken });
+  });
+
+  it('redirects a mid-air conflict with the submitted delta for the warning', async () => {
+    apiAuthed.mockResolvedValueOnce({ ok: false, status: 409, body: { code: 'midair_collision' } });
+
+    await updateBugAction(versionedBug, editForm());
+
+    expect(redirect).toHaveBeenCalledWith(`/bugs/42?midair=${encodeURIComponent(versionedBug.deltaTs)}`);
+  });
 });
 
 describe('updateBugAction taxonomy payload', () => {

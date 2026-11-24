@@ -26,6 +26,9 @@ interface EditBug extends BugTimes {
   qaContactEmail: string | null;
   whiteboard: string | null;
   customFields: Record<string, unknown>;
+  /** Rendered version for mid-air protection, returned as hidden form fields. */
+  deltaTs?: string;
+  updateToken?: string;
 }
 
 /** MOVED is generated only by a real product move, so it is not an option here. */
@@ -123,6 +126,13 @@ export function EditForm({
       <input id="edit-whiteboard" name="whiteboard" defaultValue={bug.whiteboard ?? ''} />
       <CustomFieldInputs fields={fields} values={bug.customFields} locale={locale} />
       {timeMember && <TimeTrackingFields t={tr} bug={bug} />}
+      {/* Rendered version for mid-air protection: the action sends it back with the update. */}
+      {bug.deltaTs && bug.updateToken && (
+        <>
+          <input type="hidden" name="delta_ts" value={bug.deltaTs} readOnly />
+          <input type="hidden" name="token" value={bug.updateToken} readOnly />
+        </>
+      )}
       <button type="submit">{tr('bug.saveChanges')}</button>
     </form>
   );

@@ -77,7 +77,7 @@ setting is deleted by `update_settings` and is not inventoried as a capability.
 |---|---|---|---|---|---|
 | SET-001 | display_quips | /tmp/bugzilla-5.2/Bugzilla/Install.pm (SETTINGS, display_quips) | options on/off; default on | pending matrix assessment | 70, 80 |
 | SET-002 | comment_sort_order | /tmp/bugzilla-5.2/Bugzilla/Install.pm (SETTINGS, comment_sort_order) | oldest_to_newest / newest_to_oldest / newest_to_oldest_desc_first; default oldest_to_newest | pending matrix assessment | 70, 80 |
-| SET-003 | post_bug_submit_action | /tmp/bugzilla-5.2/Bugzilla/Install.pm (SETTINGS, post_bug_submit_action) | next_bug / same_bug / nothing; default next_bug; consumed by process_bug.cgi | pending matrix assessment | 49 |
+| SET-003 | post_bug_submit_action | /tmp/bugzilla-5.2/Bugzilla/Install.pm (SETTINGS, post_bug_submit_action) | next_bug / same_bug / nothing; default next_bug; consumed by process_bug.cgi | deferred (M3 task 49: post-submit navigation stays fixed — new bugs open on their own page; the user setting itself is not implemented) | 49 |
 | SET-004 | csv_colsepchar | /tmp/bugzilla-5.2/Bugzilla/Install.pm (SETTINGS, csv_colsepchar) | , or ;; default , | pending matrix assessment | 65, 77 |
 | SET-005 | zoom_textareas | /tmp/bugzilla-5.2/Bugzilla/Install.pm (SETTINGS, zoom_textareas) | on/off; default on | pending matrix assessment | 70, 80 |
 | SET-006 | state_addselfcc | /tmp/bugzilla-5.2/Bugzilla/Install.pm (SETTINGS, state_addselfcc) | always / never / cc_unless_role; default cc_unless_role | pending matrix assessment | 70, 80 |

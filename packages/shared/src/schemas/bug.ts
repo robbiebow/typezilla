@@ -47,6 +47,21 @@ export const createBugSchema = z.object({
   targetMilestoneId: z.number().int().nullable().optional(),
   estimatedTime: timeInputSchema.nullable().optional(),
   remainingTime: timeInputSchema.nullable().optional(),
+  hardware: z.string().max(40).optional(),
+  os: z.string().max(40).optional(),
+  /** Direct CC list applied at creation; each entry must be a valid email. */
+  cc: z.array(z.string().min(1)).optional(),
+  /** Bug ids this bug depends on (blockers) and blocks, applied at creation. */
+  dependsOn: z.array(z.number().int().positive()).optional(),
+  blocks: z.array(z.number().int().positive()).optional(),
+  /** Marks the first (description) comment private. */
+  commentIsPrivate: z.boolean().optional(),
+  /** Description format: `default` keeps the raw description, `guided` renders the sections. */
+  format: z.enum(['default', 'guided']).optional(),
+  stepsToReproduce: z.string().optional(),
+  actualResults: z.string().optional(),
+  expectedResults: z.string().optional(),
+  additionalInformation: z.string().optional(),
 });
 
 export type CreateBugInput = z.input<typeof createBugSchema>;

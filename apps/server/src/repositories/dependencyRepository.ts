@@ -8,11 +8,10 @@ import { canViewBug } from './permissionRepository';
 /** Minimal duck type for the parts of the transaction client that reaches() uses. */
 type TX = Pick<typeof prisma, 'bugDependency'>;
 
-/**
- * Depth-first search: can `target` be reached from `start` following blocks edges?
+/** Depth-first search: can `target` be reached from `start` following blocks edges?
  * Must run inside a transaction so the read is part of the same serializable unit.
- */
-async function reaches(tx: TX, start: number, target: number): Promise<boolean> {
+ * Exported so creation-time dependency edges reuse the same cycle guard. */
+export async function wouldCreateCycle(tx: TX, start: number, target: number): Promise<boolean> {
   const seen = new Set<number>();
   const stack = [start];
   while (stack.length > 0) {
@@ -40,7 +39,7 @@ export async function addDependency(blockerId: number, blocksId: number, actorEm
         // rolls back one of them and Prisma surfaces error P2034. The caller receives
         // a ConflictError telling them to retry. This replaces the former TOCTOU gap
         // documented in M4-concurrency-revision.
-        if (await reaches(tx, blocksId, blockerId))
+        if (await wouldCreateCycle(tx, blocksId, blockerId))
           throw new WorkflowError('dependency would create a cycle');
         const dep = await tx.bugDependency.create({ data: { blockerId, blocksId } });
         if (actorEmail) {
