@@ -75,13 +75,13 @@ behavior analysis was performed.
 
 | Stable id | Parameter | Default | Type | Reference path | Status | Owning task |
 |---|---|---|---|---|---|---|
-| bugchange-1 | `duplicate_or_move_bug_status` | `$closed_bug_statuses[0]` (computed; hardcoded fallback `'RESOLVED'`, first closed status) | s | Bugzilla/Config/BugChange.pm → `get_param_list` → entry 1 | pending matrix assessment | 8 |
+| bugchange-1 | `duplicate_or_move_bug_status` | `$closed_bug_statuses[0]` (computed; hardcoded fallback `'RESOLVED'`, first closed status) | s | Bugzilla/Config/BugChange.pm → `get_param_list` → entry 1 | implemented | 48 |
 | bugchange-2 | `letsubmitterchoosepriority` | `1` | b | Bugzilla/Config/BugChange.pm → `get_param_list` → entry 2 | pending matrix assessment | 8 |
 | bugchange-3 | `letsubmitterchoosemilestone` | `1` | b | Bugzilla/Config/BugChange.pm → `get_param_list` → entry 3 | pending matrix assessment | 8 |
 | bugchange-4 | `musthavemilestoneonaccept` | `0` | b | Bugzilla/Config/BugChange.pm → `get_param_list` → entry 4 | pending matrix assessment | 8 |
 | bugchange-5 | `commentonchange_resolution` | `0` | b | Bugzilla/Config/BugChange.pm → `get_param_list` → entry 5 | pending matrix assessment | 8 |
-| bugchange-6 | `commentonduplicate` | `0` | b | Bugzilla/Config/BugChange.pm → `get_param_list` → entry 6 | pending matrix assessment | 8 |
-| bugchange-7 | `noresolveonopenblockers` | `0` | b | Bugzilla/Config/BugChange.pm → `get_param_list` → entry 7 | pending matrix assessment | 8 |
+| bugchange-6 | `commentonduplicate` | `0` | b | Bugzilla/Config/BugChange.pm → `get_param_list` → entry 6 | implemented | 48 |
+| bugchange-7 | `noresolveonopenblockers` | `0` | b | Bugzilla/Config/BugChange.pm → `get_param_list` → entry 7 | implemented | 48 |
 
 ## Panel: BugFields (`Bugzilla/Config/BugFields.pm`, sortkey 600) — 10 parameters
 

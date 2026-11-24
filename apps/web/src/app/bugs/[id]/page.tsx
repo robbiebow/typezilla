@@ -14,9 +14,9 @@ import { apiAuthed, applicableCustomFields, currentUser, errorMessage, type Page
 import { customFieldDisplay } from '../../../lib/customFields';
 import { getLocale, getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
-import { CustomFieldInputs } from '../customFieldInputs';
 import { Comment } from './Comment';
-import { TimeTrackingFields, TimeTrackingWorkInput, isTimeMember } from './TimeTracking';
+import { EditForm } from './EditForm';
+import { TimeTrackingWorkInput, isTimeMember } from './TimeTracking';
 import { VoteControls } from './VoteControls';
 import { ErrorAlert } from '../../ErrorAlert';
 
@@ -25,6 +25,7 @@ interface Bug {
   summary: string;
   status: string;
   resolution: string | null;
+  duplicateOfId: number | null;
   severity: string;
   priority: string;
   reporterEmail: string;
@@ -44,7 +45,14 @@ interface Bug {
   remainingTime: number | null;
   actualTime: number | null;
 }
-interface ProductWithMilestones { id: number; votesPerUser: number; milestones: { id: number; name: string }[] }
+interface ProductOption {
+  id: number;
+  name: string;
+  votesPerUser: number;
+  components: { id: number; name: string }[];
+  versions: { id: number; name: string }[];
+  milestones: { id: number; name: string }[];
+}
 interface CommentRow { id: number; authorEmail: string; text: string; createdAt: string; isMarkdown: boolean; tags?: string[]; collapsed?: boolean; canTag?: boolean }
 interface Attachment { id: number; filename: string; mimeType: string; size: number; authorEmail: string; isObsolete: boolean }
 interface Activity {
@@ -79,9 +87,10 @@ export default async function BugPage({
     apiAuthed<{ blocks: number[]; dependsOn: number[] }>(`/rest/bug/${id}/dependency`),
     apiAuthed<{ data: string[] }>(`/rest/bug/${id}/cc`),
     apiAuthed<Page<Activity>>(`/rest/bug/${id}/history`),
-    apiAuthed<Page<ProductWithMilestones>>('/rest/product'),
+    apiAuthed<Page<ProductOption>>('/rest/product'),
     applicableCustomFields(bug.productId),
   ]);
+  const products = productsRes.body.data ?? [];
   const customFieldLabels = Object.fromEntries(customFieldDefs.map((f) => [f.name, f.label]));
   const setCustomFields = Object.entries(bug.customFields ?? {}).filter(
     ([, v]) => v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0),
@@ -140,21 +149,22 @@ export default async function BugPage({
 
       <h3>{t('bug.editHeading')}</h3>
       <ErrorAlert message={error} />
-      <form action={updateBugAction.bind(null, bug.id, bug.productId)} className="stack">
-        <label>{t('bug.assignee')} <input name="assigneeEmail" type="email" defaultValue={bug.assigneeEmail ?? ''} /></label>
-        <label>{t('bug.qaContact')} <input name="qaContactEmail" type="email" defaultValue={bug.qaContactEmail ?? ''} /></label>
-        <label>{t('bug.whiteboard')} <input name="whiteboard" defaultValue={bug.whiteboard ?? ''} /></label>
-        <label>
-          {t('bug.targetMilestone')}
-          <select name="targetMilestoneId" defaultValue={bug.targetMilestoneId ?? ''}>
-            <option value="">{t('bug.noMilestone')}</option>
-            {milestones.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
-        </label>
-        <CustomFieldInputs fields={customFieldDefs} values={bug.customFields} locale={locale} />
-        {isTimeMember(bug) && <TimeTrackingFields t={t} bug={bug} />}
-        <button type="submit">{t('bug.saveChanges')}</button>
-      </form>
+      <EditForm
+        bug={bug}
+        products={products}
+        initialFields={customFieldDefs}
+        action={updateBugAction.bind(null, {
+          id: bug.id,
+          productId: bug.productId,
+          componentId: bug.componentId,
+          versionId: bug.versionId,
+          status: bug.status,
+          resolution: bug.resolution,
+          duplicateOfId: bug.duplicateOfId,
+        })}
+        locale={locale}
+        timeMember={isTimeMember(bug)}
+      />
 
       <h3>{t('bug.commentsHeading')}</h3>
       {comments.body.data?.map((c, i) => (

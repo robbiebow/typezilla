@@ -147,10 +147,17 @@ describe('bug pages thread the locale into the client components', () => {
     expect(source).toMatch(/<BugForm[\s\S]*?locale=/);
   });
 
-  it('bugs/[id] page resolves the locale and passes it to VoteControls and CustomFieldInputs', () => {
+  it('bugs/[id] page resolves the locale and passes it to VoteControls and the edit form', () => {
     const source = src('app/bugs/[id]/page.tsx');
     expect(source).toMatch(/\bgetLocale\(/);
     expect(source).toMatch(/<VoteControls[\s\S]*?locale=/);
+    expect(source).toMatch(/<EditForm[\s\S]*?locale=/);
+  });
+
+  it('bugs/[id] EditForm threads the locale into CustomFieldInputs', () => {
+    const source = src('app/bugs/[id]/EditForm.tsx');
     expect(source).toMatch(/<CustomFieldInputs[\s\S]*?locale=/);
+    expect(source).toMatch(/from ['"]@typezilla\/shared['"]/);
+    expect(source).not.toMatch(/lib\/i18n/);
   });
 });

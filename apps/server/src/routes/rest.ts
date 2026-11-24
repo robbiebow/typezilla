@@ -163,6 +163,10 @@ export const updateBugBody = z.object({
   status: z.enum(Object.values(BugStatus) as [string, ...string[]]).optional(),
   resolution: z.enum(Object.values(Resolution) as [string, ...string[]]).nullable().optional(),
   duplicateOfId: z.number().int().nullable().optional(),
+  /** Taxonomy move: the effective (product, component, version) tuple. */
+  productId: z.number().int().optional(),
+  componentId: z.number().int().optional(),
+  versionId: z.number().int().optional(),
   severity: z.string().optional(),
   priority: z.string().optional(),
   assigneeEmail: z.email().nullable().optional(),
@@ -179,6 +183,8 @@ export const updateBugBody = z.object({
   see_also: seeAlsoReplacementSchema.optional(),
   groups: z.array(z.string()).optional(),
   customFields: createBugSchema.shape.customFields,
+  /** Comment stored with the update; required by comment-required transitions. */
+  comment: z.string().optional(),
 });
 
 const addCommentBody = z.object({

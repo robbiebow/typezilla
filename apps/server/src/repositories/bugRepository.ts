@@ -11,6 +11,7 @@ import {
   canEditBug,
   BugStatus,
   canEnterBug,
+  canSeeProduct,
   createBugSchema,
   isReopen,
   RESOLVED_STATUSES,
@@ -51,6 +52,7 @@ import {
 import {
   bugGroupVisibilityCondition,
   canViewBug,
+  canViewBugRow,
   getProductControls,
   getUserGroupIds,
   getViewer,
@@ -94,6 +96,93 @@ async function assertReferencesExist({
   const version = await prisma.version.findUnique({ where: { id: versionId } });
   if (version?.productId !== productId)
     throw new InvalidReferenceError("version not found");
+}
+
+/**
+ * Same tuple check as `assertReferencesExist`, but inside the caller's
+ * transaction and with a 400: an invalid move must roll back, not 500.
+ */
+async function assertTupleConsistent(
+  db: Pick<typeof prisma, "product" | "component" | "version">,
+  { productId, componentId, versionId }: BugReferences,
+) {
+  const product = await db.product.findUnique({ where: { id: productId } });
+  if (!product) throw new ValidationError("product not found");
+  const component = await db.component.findUnique({ where: { id: componentId } });
+  if (component?.productId !== productId)
+    throw new ValidationError("component not found");
+  const version = await db.version.findUnique({ where: { id: versionId } });
+  if (version?.productId !== productId)
+    throw new ValidationError("version not found");
+}
+
+/**
+ * Product-move gates: the target product must be visible, and the actor must
+ * satisfy its entry and edit requirements. The entry check reuses
+ * `canEnterBug` (membership in at least one entry-flagged group) so a move is
+ * allowed exactly when entering a bug is; stock Bugzilla 5.2 applies the same
+ * `can_enter_product` check to moves (Bug.pm `_check_product`) and to bug
+ * entry (`enter_bug.cgi`).
+ */
+async function assertMoveAllowed(actorUserId: number, targetProductId: number) {
+  const [groupIds, controls] = await Promise.all([
+    getUserGroupIds(actorUserId),
+    getProductControls(targetProductId),
+  ]);
+  if (!canSeeProduct(groupIds, controls))
+    throw new ForbiddenError("not allowed to move the bug to that product");
+  if (!canEnterBug(groupIds, controls))
+    throw new ForbiddenError("not allowed to move the bug to that product");
+  if (!canEditBug(groupIds, controls))
+    throw new ForbiddenError("not allowed to move the bug to that product");
+}
+
+/**
+ * Re-validates a bug's groups after a product move: groups the target product
+ * does not open (Open/Shown member control) are dropped, target Mandatory
+ * groups are added, and the sorted before/after name lists are returned for
+ * the history row.
+ */
+async function reconcileBugGroupsOnMove(
+  tx: Pick<typeof prisma, "bugGroup" | "group">,
+  bugId: number,
+  targetProductId: number,
+): Promise<{ before: string[]; after: string[] }> {
+  const [current, controls] = await Promise.all([
+    tx.bugGroup.findMany({
+      where: { bugId },
+      include: { group: { select: { id: true, name: true } } },
+    }),
+    getProductControls(targetProductId),
+  ]);
+  const retainable = new Set(
+    controls
+      .filter((c) => c.memberControl === "Open" || c.memberControl === "Shown")
+      .map((c) => c.groupId),
+  );
+  const mandatory = controls.filter((c) => c.memberControl === "Mandatory");
+  const before = current.map((bg) => bg.group.name).sort();
+  const kept = current.filter((bg) => retainable.has(bg.groupId));
+  const added = mandatory.length
+    ? (
+        await tx.group.findMany({
+          where: { id: { in: mandatory.map((c) => c.groupId) } },
+          select: { id: true, name: true },
+        })
+      ).filter((g) => !kept.some((k) => k.groupId === g.id))
+    : [];
+  if (current.length > 0)
+    await tx.bugGroup.deleteMany({
+      where: { bugId, groupId: { notIn: kept.map((k) => k.groupId) } },
+    });
+  if (added.length > 0)
+    await tx.bugGroup.createMany({
+      data: added.map((g) => ({ bugId, groupId: g.id })),
+    });
+  return {
+    before,
+    after: [...kept.map((k) => k.group.name), ...added.map((g) => g.name)].sort(),
+  };
 }
 
 /** Field defaults and submitter-choice switches driven by the BugFields/BugChange parameters. */
@@ -276,6 +365,9 @@ async function assertMilestoneInProduct(
  * CHART_FIELDS (shared search). Write history through recordActivity.
  */
 const UPDATABLE_FIELDS = [
+  "productId",
+  "componentId",
+  "versionId",
   "summary",
   "status",
   "resolution",
@@ -297,6 +389,10 @@ export type BugPatch = Partial<
   status?: BugStatus;
   resolution?: Resolution | null;
   duplicateOfId?: number | null;
+  /** Taxonomy move: the effective (product, component, version) tuple. */
+  productId?: number;
+  componentId?: number;
+  versionId?: number;
   assigneeEmail?: string | null;
   qaContactEmail?: string | null;
   alias?: string | null;
@@ -485,12 +581,46 @@ export async function updateBug(
       // can be notified on reassignment.
       const current = await tx.bug.findUnique({
         where: { id },
-        include: { component: true, ccs: true },
+        include: { component: { include: { ccs: true } }, ccs: true },
       });
       if (!current) throw new NotFoundError("bug not found");
 
+      // MOVED is the product-move marker: a manual MOVED resolution is a 409
+      // before any mutation.
+      if (patch.resolution === "MOVED")
+        throw new WorkflowError("a bug cannot be manually resolved as MOVED");
+
       if (patch.whiteboard !== undefined && (await getSystemParameter("usestatuswhiteboard")) === "0")
         patch = { ...patch, whiteboard: undefined };
+      // The effective taxonomy tuple after the patch; validation and the
+      // target-product gates run against it.
+      const effective = {
+        productId: patch.productId ?? current.productId,
+        componentId: patch.componentId ?? current.componentId,
+        versionId: patch.versionId ?? current.versionId,
+      };
+      if (
+        patch.productId !== undefined ||
+        patch.componentId !== undefined ||
+        patch.versionId !== undefined
+      )
+        await assertTupleConsistent(tx, effective);
+      const productMoved = effective.productId !== current.productId;
+      // A product move reconciles the bug's groups automatically, so an
+      // explicit group list in the same request is refused.
+      if (productMoved && patch.groups !== undefined)
+        throw new ValidationError(
+          "groups cannot be set in the same request as a product move",
+        );
+      if (productMoved && actorUserId !== undefined)
+        await assertMoveAllowed(actorUserId, effective.productId);
+      // A retained (not re-supplied) milestone must belong to the new product.
+      const effectiveMilestoneId =
+        patch.targetMilestoneId !== undefined
+          ? patch.targetMilestoneId
+          : current.targetMilestoneId;
+      if (effectiveMilestoneId != null)
+        await assertMilestoneInProduct(effectiveMilestoneId, effective.productId);
       // Marking a still-open bug DUPLICATE moves it to the configured status.
       let duplicateMove = false;
       if (
@@ -553,7 +683,59 @@ export async function updateBug(
         statusChanged,
         resolution,
       });
-      if (patch.comment?.trim()) {
+      // Duplicate-target safety, before any mutation: a target the actor cannot
+      // see is a 404 (existence is never leaked), and a back-reference is a 409.
+      let dupTarget: {
+        id: number;
+        reporterEmail: string;
+        productId: number;
+        reporterAccessible: boolean;
+        cclistAccessible: boolean;
+        duplicateOfId: number | null;
+        ccs: { email: string }[];
+        groups: { group: { id: number } }[];
+      } | null = null;
+      if (duplicateOfId != null) {
+        if (duplicateOfId === id)
+          throw new WorkflowError("a bug cannot duplicate itself");
+        dupTarget = await tx.bug.findUnique({
+          where: { id: duplicateOfId },
+          select: {
+            id: true,
+            reporterEmail: true,
+            productId: true,
+            reporterAccessible: true,
+            cclistAccessible: true,
+            duplicateOfId: true,
+            ccs: { select: { email: true } },
+            groups: { select: { group: { select: { id: true } } } },
+          },
+        });
+        if (
+          !dupTarget ||
+          (actorUserId !== undefined &&
+            !(await canViewBugRow(dupTarget, { id: actorUserId, email: actorEmail })))
+        )
+          throw new NotFoundError("duplicate target not found");
+        let cursor: { duplicateOfId: number | null } | null = dupTarget;
+        const seen = new Set<number>([id]);
+        while (cursor?.duplicateOfId != null) {
+          if (cursor.duplicateOfId === id)
+            throw new WorkflowError("duplicate target would create a cycle");
+          if (seen.has(cursor.duplicateOfId)) break;
+          seen.add(cursor.duplicateOfId);
+          cursor = await tx.bug.findUnique({
+            where: { id: cursor.duplicateOfId },
+            select: { duplicateOfId: true },
+          });
+        }
+      }
+      // Re-submitting an unchanged duplicate relationship is a no-op: the
+      // supplied comment is not stored and no marker/CC artifacts repeat.
+      const duplicateUnchanged =
+        patch.duplicateOfId != null && patch.duplicateOfId === current.duplicateOfId;
+
+      if (patch.comment?.trim() && !duplicateUnchanged) {
         await tx.bugComment.create({
           data: { bugId: id, authorEmail: actorEmail, text: patch.comment },
         });
@@ -566,21 +748,6 @@ export async function updateBug(
       ) {
         assertOk(validateResolution(status, resolution, duplicateOfId));
       }
-
-      if (patch.duplicateOfId != null) {
-        if (patch.duplicateOfId === id)
-          throw new WorkflowError("a bug cannot duplicate itself");
-        const target = await tx.bug.findUnique({
-          where: { id: patch.duplicateOfId },
-        });
-        if (!target) throw new NotFoundError("duplicate target not found");
-      }
-
-      if (patch.targetMilestoneId != null)
-        await assertMilestoneInProduct(
-          patch.targetMilestoneId,
-          current.productId,
-        );
 
       // Extension seam: onBugBeforeUpdate runs after validation, before mutation.
       // Handlers may mutate their patch view (writes persist) or throw HookVetoError
@@ -689,6 +856,26 @@ export async function updateBug(
             ),
           );
       }
+      // A product move re-validates the bug's groups automatically (one sorted
+      // diff row); explicit groups were refused above for the same request.
+      if (productMoved) {
+        const { before, after } = await reconcileBugGroupsOnMove(
+          tx,
+          id,
+          effective.productId,
+        );
+        if (before.join(",") !== after.join(","))
+          activity.push(
+            await recordActivity(
+              tx,
+              id,
+              actorEmail,
+              "bug_group",
+              before.join(",") || "",
+              after.join(",") || "",
+            ),
+          );
+      }
       if (patch.see_also !== undefined) {
         // Inside this transaction, so a see-also failure (disabled parameter,
         // unknown local target, missing edit permission on a reciprocal bug)
@@ -730,16 +917,55 @@ export async function updateBug(
           );
       }
 
+      // Duplicate side effects (marker comments both ways; source reporter CC'd
+      // onto the target when registered, unrelated to it, and able to see it)
+      // run only when the duplicate relationship actually changes.
+      let duplicateTargetId: number | null = null;
+      if (duplicateOfId != null && duplicateOfId !== current.duplicateOfId && dupTarget) {
+        duplicateTargetId = duplicateOfId;
+        await tx.bugComment.create({
+          data: {
+            bugId: id,
+            authorEmail: actorEmail,
+            text: `*** This bug has been marked as a duplicate of bug ${duplicateOfId} ***`,
+          },
+        });
+        await tx.bugComment.create({
+          data: {
+            bugId: duplicateOfId,
+            authorEmail: actorEmail,
+            text: `*** Bug ${id} has been marked as a duplicate of this bug. ***`,
+          },
+        });
+        const reporter = await tx.user.findFirst({
+          where: { email: current.reporterEmail },
+          select: { id: true, email: true },
+        });
+        const reporterKey = (reporter?.email ?? current.reporterEmail).toLowerCase();
+        const alreadyRelated =
+          dupTarget.reporterEmail.toLowerCase() === reporterKey ||
+          dupTarget.ccs.some((c) => c.email.toLowerCase() === reporterKey);
+        if (
+          reporter &&
+          !alreadyRelated &&
+          (await canViewBugRow(dupTarget, { id: reporter.id, email: reporter.email }))
+        ) {
+          await tx.bugCc.create({ data: { bugId: duplicateOfId, email: reporter.email } });
+          await recordActivity(tx, duplicateOfId, actorEmail, "cc", null, reporter.email);
+        }
+      }
+
       return {
         bug: await tx.bug.update({ where: { id }, data }),
         activity,
         oldBug: current,
+        duplicateTargetId,
       };
     });
   } catch (err) {
     throw mapAliasConflict(err);
   }
-  const { bug, activity, oldBug } = result;
+  const { bug, activity, oldBug, duplicateTargetId } = result;
   // Extension seam: onBugAfterUpdate runs after the commit, before bugmail.
   await runBugAfterUpdateHooks({ id, bug, activity, oldBug, actorEmail });
   if (activity.length > 0) {
@@ -754,6 +980,22 @@ export async function updateBug(
       console.error(
         "[bugmail] failed to send field-change notification for bug %d: %s",
         id,
+        err,
+      );
+    });
+  }
+  // The target's marker comment mails like an ordinary comment.
+  if (duplicateTargetId !== null) {
+    await sendBugMail(
+      duplicateTargetId,
+      actorEmail,
+      [],
+      "COMMENT",
+      `*** Bug ${id} has been marked as a duplicate of this bug. ***`,
+    ).catch((err: unknown) => {
+      console.error(
+        "[bugmail] failed to send duplicate marker notification for bug %d: %s",
+        duplicateTargetId,
         err,
       );
     });
