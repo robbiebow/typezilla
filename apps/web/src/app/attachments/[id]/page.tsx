@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import { apiAuthed, errorMessage, numericIdOrNotFound } from '../../../lib/api';
-import { getLocale } from '../../../lib/i18n';
+import { getLocale, getT } from '../../../lib/i18n';
 
 interface ToolAttachment {
   id: number;
@@ -37,6 +37,7 @@ interface ToolsResponse {
 export default async function AttachmentPage({ params }: { params: Promise<{ id: string }> }) {
   const id = numericIdOrNotFound((await params).id);
   const locale = await getLocale();
+  const t = await getT();
   const res = await apiAuthed<ToolsResponse>(`/rest/attachment/${id}/tools`);
   if (res.status === 404) notFound();
   if (!res.ok) return <p className="error">{errorMessage(res, locale)}</p>;
@@ -46,20 +47,20 @@ export default async function AttachmentPage({ params }: { params: Promise<{ id:
     <>
       <h1>
         <a href={`/api/attachment/${attachment.id}`}>{attachment.filename}</a>
-        {attachment.isObsolete ? ' (obsolete)' : ''}
-        {attachment.isPrivate ? ' (private)' : ''}
+        {attachment.isObsolete ? t('attachment.obsolete') : ''}
+        {attachment.isPrivate ? t('attachment.private') : ''}
       </h1>
       {attachment.description ? <p>{attachment.description}</p> : null}
       <dl>
-        <dt>Bug</dt>
+        <dt>{t('attachment.bug')}</dt>
         <dd>
           <a href={`/bugs/${attachment.bugId}`}>{attachment.bugId}</a>
         </dd>
-        <dt>Author</dt>
+        <dt>{t('attachment.author')}</dt>
         <dd>{attachment.authorEmail}</dd>
-        <dt>Type</dt>
+        <dt>{t('attachment.type')}</dt>
         <dd>
-          {attachment.mimeType} ({attachment.size} bytes)
+          {attachment.mimeType} ({t('attachment.sizeBytes', { size: attachment.size })})
         </dd>
       </dl>
       {otherPatches.length > 0 && (
@@ -67,8 +68,8 @@ export default async function AttachmentPage({ params }: { params: Promise<{ id:
           {otherPatches.map((patch) => (
             <li key={patch.id}>
               <a href={`/attachments/${patch.id}`}>{patch.filename}</a>
-              {patch.isObsolete ? ' (obsolete)' : ''}
-              {patch.selected ? ' — previous revision' : ''}
+              {patch.isObsolete ? t('attachment.obsolete') : ''}
+              {patch.selected ? t('attachment.previousRevision') : ''}
             </li>
           ))}
         </ul>

@@ -5,6 +5,7 @@ import {
   getInsiderGroupId,
   getVisibleProductIds,
 } from './permissionRepository';
+import { isTimeActivityField, redactTimeActivity } from './timeTrackingRepository';
 import type {
   XmlExportActivity,
   XmlExportAttachment,
@@ -97,6 +98,11 @@ export async function loadBugExport(
       prisma.attachment.findMany({ where: { bugId: bug.id }, orderBy: { id: 'asc' } }),
       prisma.bugActivity.findMany({ where: { bugId: bug.id }, orderBy: { id: 'asc' } }),
     ]);
+  // Time activity is timetrackinggroup-only, via the same centralized redaction
+  // as the REST history. An anonymous viewer is not a member.
+  const visibleActivity = viewerUserId === undefined
+    ? activity.filter((h) => !isTimeActivityField(h.field))
+    : await redactTimeActivity(activity, viewerUserId);
 
   return {
     bug: {
@@ -136,7 +142,7 @@ export async function loadBugExport(
           when: a.createdAt.toISOString(),
         }),
       ),
-    activity: activity
+    activity: visibleActivity
       // Private activity rows (e.g. a private attachment's history) stay
       // insider-only in the export, like the attachment element itself.
       .filter((h) => insider || !h.isPrivate)

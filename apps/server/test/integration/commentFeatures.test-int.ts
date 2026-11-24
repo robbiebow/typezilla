@@ -430,3 +430,94 @@ describe('Bugzilla compatibility comment output', () => {
     expect(comments[0]).not.toHaveProperty('is_markdown');
   });
 });
+
+/**
+ * M3 gate security warning: a non-insider could set isPrivate on a comment
+ * (added or the first comment at bug creation). Bugzilla 5.2 ignores the flag
+ * for users who cannot see private comments (can_user_see_private_comments):
+ * the private action is never granted, so the author's own comment is stored
+ * public and stays visible to them. Insiders are unchanged.
+ */
+describe('isPrivate is honored only for insiders (create and add)', () => {
+  async function ensureInsiderGroup(): Promise<number> {
+    const existing = await prisma.group.findFirst({ where: { name: 'insider' } });
+    return (existing ?? (await createGroupRow('insider'))).id;
+  }
+
+  it('stores a non-insider added comment as public when isPrivate is requested', async () => {
+    const author = await actor('nonins-add@example.com');
+    const bug = await makeBug('nonins-add');
+    await ensureInsiderGroup();
+
+    const created = await request('POST', `/rest/bug/${bug.id}/comment`, author.headers, {
+      text: 'secret?',
+      isPrivate: true,
+    });
+
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toMatchObject({ text: 'secret?', isPrivate: false });
+    const stored = await prisma.bugComment.findFirst({ where: { bugId: bug.id } });
+    expect(stored?.isPrivate).toBe(false);
+    // The author's own comment must not be hidden from them.
+    const listed = await request('GET', `/rest/bug/${bug.id}/comment`, author.headers);
+    expect(listed.json().data).toHaveLength(1);
+    expect(listed.json().data[0]).toMatchObject({ text: 'secret?' });
+  });
+
+  it('stores a non-insider created-bug first comment as public when commentIsPrivate is requested', async () => {
+    const reporter = await actor('nonins-create@example.com');
+    const t = await createTaxonomy('nonins-create');
+    await ensureInsiderGroup();
+
+    const res = await request('POST', '/rest/bug', reporter.headers, {
+      summary: 'nonins create',
+      productId: t.product.id,
+      componentId: t.component.id,
+      versionId: t.version.id,
+      reporterEmail: reporter.user.email,
+      description: 'desc',
+      commentIsPrivate: true,
+    });
+
+    expect(res.statusCode).toBe(201);
+    const stored = await prisma.bugComment.findFirst({ where: { bugId: res.json().id } });
+    expect(stored).not.toBeNull();
+    expect(stored?.isPrivate).toBe(false);
+  });
+
+  it('still stores an insider added comment as private', async () => {
+    const insider = await actor('ins-add@example.com');
+    await addToGroup(insider.user.id, await ensureInsiderGroup());
+    const bug = await makeBug('ins-add');
+
+    const created = await request('POST', `/rest/bug/${bug.id}/comment`, insider.headers, {
+      text: 'insider secret',
+      isPrivate: true,
+    });
+
+    expect(created.statusCode).toBe(201);
+    expect(created.json()).toMatchObject({ isPrivate: true });
+    const stored = await prisma.bugComment.findFirst({ where: { bugId: bug.id } });
+    expect(stored?.isPrivate).toBe(true);
+  });
+
+  it('still stores an insider created-bug first comment as private', async () => {
+    const insider = await actor('ins-create@example.com');
+    await addToGroup(insider.user.id, await ensureInsiderGroup());
+    const t = await createTaxonomy('ins-create');
+
+    const res = await request('POST', '/rest/bug', insider.headers, {
+      summary: 'insider create',
+      productId: t.product.id,
+      componentId: t.component.id,
+      versionId: t.version.id,
+      reporterEmail: insider.user.email,
+      description: 'desc',
+      commentIsPrivate: true,
+    });
+
+    expect(res.statusCode).toBe(201);
+    const stored = await prisma.bugComment.findFirst({ where: { bugId: res.json().id } });
+    expect(stored?.isPrivate).toBe(true);
+  });
+});

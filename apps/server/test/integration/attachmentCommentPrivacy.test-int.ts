@@ -114,17 +114,20 @@ describe('attachment privacy flip: creation comment targeting', () => {
     const author = await createUser({ email: 'acp-author-acp3@x.io' });
     await addToGroup(author.id, insiderGroup.id);
     const commenter = await createUser({ email: 'acp-commenter-acp3@x.io' });
+    await addToGroup(commenter.id, insiderGroup.id);
     const bug = await insertBug(taxonomy, { summary: 'acp3 comment privacy restore' });
     // A private attachment from birth; its creation comment starts private.
     const flipId = await createAttachment(bug.id, author.email, {
       ...file('flip-acp3.bin', { isPrivate: true }),
     });
-    // An unrelated PRIVATE comment quoting the same creation-comment prefix.
+    // An unrelated PRIVATE comment (by an insider) quoting the same creation-comment prefix.
     await addComment(
       bug.id,
       commenter.email,
       `Created attachment ${flipId}\nflip-acp3.bin\nacp3 quoted prefix, not a creation comment`,
       true,
+      undefined,
+      commenter.id,
     );
 
     await updateAttachment(flipId, author.id, { isPrivate: false });

@@ -490,8 +490,10 @@ describe('POST /rest/bug/:id/comment', () => {
     expect(res.json()).toMatchObject({ text: 'hello', authorEmail: user.email, isPrivate: false });
   });
 
-  it('honours isPrivate', async () => {
-    const { headers } = await authed();
+  it('honours isPrivate for an insider', async () => {
+    const { user, headers } = await authed();
+    const insiderGroup = await prisma.group.findFirst({ where: { name: 'insider' } });
+    await addToGroup(user.id, (insiderGroup ?? (await createGroupRow('insider'))).id);
     const bug = await insertBug(await createTaxonomy());
 
     const res = await req('POST', `/rest/bug/${bug.id}/comment`, headers, { text: 'secret', isPrivate: true });
@@ -499,6 +501,16 @@ describe('POST /rest/bug/:id/comment', () => {
     expect(res.statusCode).toBe(201);
     expect(res.json().isPrivate).toBe(true);
     expect((await prisma.bugComment.findFirstOrThrow({ where: { bugId: bug.id } })).isPrivate).toBe(true);
+  });
+
+  it('stores isPrivate=false for a non-insider', async () => {
+    const { headers } = await authed();
+    const bug = await insertBug(await createTaxonomy());
+
+    const res = await req('POST', `/rest/bug/${bug.id}/comment`, headers, { text: 'secret', isPrivate: true });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.json().isPrivate).toBe(false);
   });
 
   it('returns 400 for empty text', async () => {

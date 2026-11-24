@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assertTokenSecretConfigured,
   issueMassToken,
   issueUpdateToken,
+  resolveTokenSecret,
   verifyMassToken,
   verifyUpdateToken,
 } from '../../src/bugTokens';
@@ -57,5 +59,48 @@ describe('mass token binding', () => {
     });
     expect(verifyMassToken(token, { credential: 'mass-session', ids: [2, 4] }, LATER)).toBeNull();
     expect(verifyMassToken(token, { credential: 'other-session', ids: [2, 4, 9] }, LATER)).toBeNull();
+  });
+});
+
+/**
+ * M3 gate security warning: the HMAC secret fell back to a hardcoded string.
+ * In production a missing BUG_TOKEN_SECRET must fail closed (no token
+ * handling at all); the deterministic fallback stays for test/dev.
+ */
+describe('token secret resolution', () => {
+  it('uses the configured secret when present', () => {
+    expect(resolveTokenSecret({ BUG_TOKEN_SECRET: 'configured' })).toBe('configured');
+  });
+
+  it('falls back deterministically for test and dev', () => {
+    expect(resolveTokenSecret({ NODE_ENV: 'test' })).toBe('typezilla-form-token-secret');
+    expect(resolveTokenSecret({ NODE_ENV: 'development' })).toBe('typezilla-form-token-secret');
+    expect(resolveTokenSecret({})).toBe('typezilla-form-token-secret');
+  });
+
+  it('fails closed in production when BUG_TOKEN_SECRET is missing', () => {
+    expect(() => resolveTokenSecret({ NODE_ENV: 'production' })).toThrow(/BUG_TOKEN_SECRET/);
+    expect(() => resolveTokenSecret({ NODE_ENV: 'production', BUG_TOKEN_SECRET: '' })).toThrow(/BUG_TOKEN_SECRET/);
+    expect(resolveTokenSecret({ NODE_ENV: 'production', BUG_TOKEN_SECRET: 'prod-secret' })).toBe('prod-secret');
+  });
+
+  it('assertTokenSecretConfigured only throws for a production process without the secret', () => {
+    const saved = { nodeEnv: process.env.NODE_ENV, secret: process.env.BUG_TOKEN_SECRET };
+    try {
+      process.env.NODE_ENV = 'development';
+      delete process.env.BUG_TOKEN_SECRET;
+      expect(() => assertTokenSecretConfigured()).not.toThrow();
+
+      process.env.NODE_ENV = 'production';
+      expect(() => assertTokenSecretConfigured()).toThrow(/BUG_TOKEN_SECRET/);
+
+      process.env.BUG_TOKEN_SECRET = 'boot-secret';
+      expect(() => assertTokenSecretConfigured()).not.toThrow();
+    } finally {
+      if (saved.nodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = saved.nodeEnv;
+      if (saved.secret === undefined) delete process.env.BUG_TOKEN_SECRET;
+      else process.env.BUG_TOKEN_SECRET = saved.secret;
+    }
   });
 });

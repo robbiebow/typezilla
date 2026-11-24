@@ -202,3 +202,66 @@ describe('mid-air privacy redaction', () => {
     expect(res.body).not.toContain('8.25');
   });
 });
+
+/**
+ * M3 gate security warning: the mid-air check ran in the route, outside the
+ * update transaction (TOCTOU): an intervening change committed after the
+ * pre-check but before the update's write was not detected. The expected
+ * version must be re-checked inside the update transaction, after the bug
+ * row lock, so a stale update that lost the race is a 409 with no side
+ * effects (REST envelope preserved).
+ */
+describe('stale update race (transactional re-check)', () => {
+  it('409s a versioned update whose pre-check passed but whose transaction lost the row lock, with no side effects', async () => {
+    const f = await fixture('midair-race');
+    const stale = await version(f.bug.id, f.headers);
+
+    // T1 holds the bug row lock, then commits an intervening change.
+    const holder = prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM Bug WHERE id = ${f.bug.id} FOR UPDATE`;
+      await new Promise((r) => setTimeout(r, 2000));
+      await tx.bugActivity.create({
+        data: {
+          bugId: f.bug.id,
+          actorEmail: 'other@x.io',
+          field: 'summary',
+          oldValue: 'original',
+          newValue: 'committed while you waited',
+        },
+      });
+    });
+
+    // T2 starts while T1 holds the lock: the route pre-check sees no
+    // intervening rows, but the transactional re-check must see T1's row.
+    const res = await put(f.bug.id, f.headers, {
+      priority: 'P1',
+      delta_ts: stale.delta_ts,
+      token: stale.updateToken,
+    });
+
+    await holder;
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({
+      error: true,
+      code: 'midair_collision',
+      message: 'bug changed while you were editing it',
+      delta_ts: expect.any(String),
+      token: expect.any(String),
+      activity: [expect.objectContaining({ field: 'summary', newValue: 'committed while you waited' })],
+      comments: [],
+    });
+    // No side effects from the stale update.
+    expect((await prisma.bug.findUniqueOrThrow({ where: { id: f.bug.id } })).priority).toBe('P3');
+    expect(await prisma.bugActivity.count({ where: { bugId: f.bug.id, field: 'priority' } })).toBe(0);
+
+    // Rebasing with the fresh version from the 409 succeeds.
+    const retry = await put(f.bug.id, f.headers, {
+      priority: 'P1',
+      delta_ts: res.json().delta_ts,
+      token: res.json().token,
+    });
+    expect(retry.statusCode).toBe(200);
+    expect((await prisma.bug.findUniqueOrThrow({ where: { id: f.bug.id } })).priority).toBe('P1');
+  });
+});

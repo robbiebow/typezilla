@@ -19,7 +19,19 @@ import type { BugPatch } from '../../repositories/bugRepository';
  * Mass patches never carry alias or duplicateOfId (duplicate safety needs a
  * per-bug target, which a shared patch cannot express): the strict schema
  * rejects them with a 400.
+ *
+ * A selection is capped at MAX_MASS_CHANGE_IDS bug ids; a larger one is
+ * rejected with a 400 at the schema boundary, before any token check, read,
+ * or mutation.
  */
+
+/** Upper bound on how many bugs one mass change may target. */
+const MAX_MASS_CHANGE_IDS = 100;
+
+/** Shared selection model for both mass routes: positive, unique ids, capped. */
+const massIds = z
+  .array(z.number().int().positive())
+  .max(MAX_MASS_CHANGE_IDS, `a mass change may target at most ${MAX_MASS_CHANGE_IDS} bugs`);
 
 const massPatchSchema = z
   .object({
@@ -54,7 +66,7 @@ const massChangeRoutes: FastifyPluginAsync = async (app) => {
     {
       schema: {
         tags: ['bugs'],
-        body: z.object({ ids: z.array(z.number().int().positive()) }),
+        body: z.object({ ids: massIds }),
         response: { 200: z.object({ token: z.string() }) },
       },
       preHandler: requireAuth,
@@ -72,7 +84,7 @@ const massChangeRoutes: FastifyPluginAsync = async (app) => {
       schema: {
         tags: ['bugs'],
         body: z.object({
-          ids: z.array(z.number().int().positive()).min(1, 'ids must not be empty'),
+          ids: massIds.min(1, 'ids must not be empty'),
           patch: massPatchSchema,
           token: z.string().optional(),
         }),

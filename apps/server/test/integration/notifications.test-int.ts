@@ -6,7 +6,7 @@ import { addCc } from '../../src/repositories/bugCcRepository';
 import { addComment } from '../../src/repositories/commentRepository';
 import { setPreference } from '../../src/repositories/emailPreferenceRepository';
 import { addWatch } from '../../src/repositories/watchUserRepository';
-import { createTaxonomy, createUser } from '../helpers/fixtures';
+import { createTaxonomy, createUser, createGroupRow, addToGroup } from '../helpers/fixtures';
 
 const ACTOR = 'actor@x.io';
 
@@ -120,9 +120,13 @@ describe('addComment mail (M7 task 15)', () => {
 
 describe('edge cases (M7 task 16)', () => {
   it('does not mail for a private comment (assumption: confirm with the owner)', async () => {
-    const { bug } = await seed();
+    const { bug, actor } = await seed();
+    // Private comments are only possible for insiders (Bugzilla 5.2 ignores
+    // the flag otherwise); the no-mail rule applies to a truly private one.
+    const insiderGroup = await prisma.group.findFirst({ where: { name: 'insider' } });
+    await addToGroup(actor.id, (insiderGroup ?? (await createGroupRow('insider'))).id);
 
-    await addComment(bug.id, ACTOR, 'secret', true);
+    await addComment(bug.id, ACTOR, 'secret', true, undefined, actor.id);
 
     expect(getSentMails()).toEqual([]);
   });
