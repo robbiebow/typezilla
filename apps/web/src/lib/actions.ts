@@ -375,11 +375,26 @@ export async function toggleObsoleteAction(bugId: number, attachmentId: number, 
   redirect(`/bugs/${bugId}`);
 }
 
-export async function updateBugAction(bugId: number, productId: number, form: FormData) {
+/** The rendered bug values the action diffs the status/resolution/duplicate triple against. */
+export interface EditBugSnapshot {
+  id: number;
+  productId: number;
+  componentId: number;
+  versionId: number;
+  status: string;
+  resolution: string | null;
+  duplicateOfId: number | null;
+}
+
+export async function updateBugAction(bug: EditBugSnapshot, form: FormData) {
   const milestone = field(form, 'targetMilestoneId');
   const estimatedTime = timeField(form, 'estimatedTime');
   const remainingTime = timeField(form, 'remainingTime');
-  const json = {
+  const comment = field(form, 'comment').trim();
+  const productId = Number(field(form, 'productId')) || bug.productId;
+  const componentId = Number(field(form, 'componentId')) || bug.componentId;
+  const versionId = Number(field(form, 'versionId')) || bug.versionId;
+  const json: Record<string, unknown> = {
     assigneeEmail: field(form, 'assigneeEmail').trim() || null,
     qaContactEmail: field(form, 'qaContactEmail').trim() || null,
     whiteboard: field(form, 'whiteboard') || null,
@@ -388,12 +403,29 @@ export async function updateBugAction(bugId: number, productId: number, form: Fo
     ...(estimatedTime !== undefined ? { estimatedTime } : {}),
     ...(remainingTime !== undefined ? { remainingTime } : {}),
   };
-  const res = await apiAuthed(`/rest/bug/${bugId}`, { method: 'PUT', json });
+  // The taxonomy triple travels only when it differs from the rendered values:
+  // a move sends all three (they cascade together), and an unrelated edit skips
+  // the server's three tuple-consistency queries.
+  if (productId !== bug.productId) json.productId = productId;
+  if (componentId !== bug.componentId) json.componentId = componentId;
+  if (versionId !== bug.versionId) json.versionId = versionId;
+  // Status/resolution/duplicateOfId travel only when they differ from the
+  // rendered values: a reopen must not re-submit the pair the server would
+  // clear anyway, and an unchanged pair must stay a no-op.
+  const status = field(form, 'status');
+  if (status && status !== bug.status) json.status = status;
+  const resolution = field(form, 'resolution') || null;
+  if (resolution !== bug.resolution) json.resolution = resolution;
+  const duplicateRaw = field(form, 'duplicateOfId').trim();
+  const duplicateOfId = duplicateRaw ? Number(duplicateRaw) : null;
+  if (duplicateOfId !== bug.duplicateOfId) json.duplicateOfId = duplicateOfId;
+  if (comment) json.comment = comment;
+  const res = await apiAuthed(`/rest/bug/${bug.id}`, { method: 'PUT', json });
   if (!res.ok) {
     const locale = await getLocale();
-    fail(`/bugs/${bugId}`, errorMessage(res, locale));
+    fail(`/bugs/${bug.id}`, errorMessage(res, locale));
   }
-  redirect(`/bugs/${bugId}`);
+  redirect(`/bugs/${bug.id}`);
 }
 
 export async function createKeywordAction(form: FormData) {

@@ -1311,6 +1311,14 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
                     "type": "string",
                   },
+                  "comment": {
+                    "type": "string",
+                  },
+                  "componentId": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer",
+                  },
                   "customFields": {
                     "additionalProperties": {},
                     "type": "object",
@@ -1347,6 +1355,11 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                   },
                   "priority": {
                     "type": "string",
+                  },
+                  "productId": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
+                    "type": "integer",
                   },
                   "qaContactEmail": {
                     "format": "email",
@@ -1401,6 +1414,11 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "maximum": 9007199254740991,
                     "minimum": -9007199254740991,
                     "nullable": true,
+                    "type": "integer",
+                  },
+                  "versionId": {
+                    "maximum": 9007199254740991,
+                    "minimum": -9007199254740991,
                     "type": "integer",
                   },
                   "whiteboard": {

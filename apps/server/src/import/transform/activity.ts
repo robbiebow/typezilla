@@ -4,6 +4,9 @@ import type { Warn } from './workflow';
 export const ACTIVITY_FIELD_NAMES: Record<string, string> = {
   bug_status: 'status',
   short_desc: 'summary',
+  product: 'productId',
+  component: 'componentId',
+  version: 'versionId',
   bug_severity: 'severity',
   priority: 'priority',
   resolution: 'resolution',

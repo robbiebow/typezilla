@@ -4,6 +4,9 @@ export const API_PORT = 3001;
 
 export default async function globalSetup(): Promise<void> {
   process.env.BCRYPT_ROUNDS = '4';
+  // The full serial suite issues well over 600 requests per user per minute,
+  // which would 429 the later specs; raise the per-user bucket for e2e only.
+  process.env.RATE_LIMIT_AUTHED_MAX = '100000';
   const db = await startMysqlOnce(); // sets DATABASE_URL and migrates
   process.env.E2E_DB_PORT = String(db.port);
   process.env.API_URL = `http://localhost:${API_PORT}`;

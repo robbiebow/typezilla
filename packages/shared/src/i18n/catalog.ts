@@ -38,6 +38,9 @@ export const en: Catalog = {
   // apps/web — bug view page
   'bug.heading': 'Bug {id}',
   'bug.status': 'Status',
+  'bug.resolution': 'Resolution',
+  'bug.duplicateOf': 'Duplicate of',
+  'bug.updateComment': 'Update comment',
   'bug.votes': 'Votes',
   'bug.severity': 'Severity',
   'bug.priority': 'Priority',
@@ -416,6 +419,9 @@ export const catalog: Record<Locale, Catalog> = {
     // apps/web — bug view page
     'bug.heading': 'Feil {id}',
     'bug.status': 'Status',
+    'bug.resolution': 'Oppløsning',
+    'bug.duplicateOf': 'Duplikat av',
+    'bug.updateComment': 'Oppdateringskommentar',
     'bug.votes': 'Stemmer',
     'bug.severity': 'Alvorlighetsgrad',
     'bug.priority': 'Prioritet',

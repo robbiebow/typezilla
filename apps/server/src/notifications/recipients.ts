@@ -1,16 +1,19 @@
 export interface BugForRecipients {
   reporterEmail: string;
-  component: { defaultAssignee: string };
+  component: { defaultAssignee: string; ccs?: { email: string }[] };
   assigneeEmail?: string | null;
   qaContactEmail?: string | null;
   ccs: { email: string }[];
 }
 
 /**
- * Reporter, default assignee, bug assignee, QA contact, CCs and watchers, de-duplicated
+ * Reporter, component default assignees and component CCs (new and, with an old
+ * snapshot, old component), bug assignee, QA contact, CCs and watchers, de-duplicated
  * case-insensitively (first spelling wins); never the actor.
  * With an old (pre-change) bug snapshot, the previous assignee/QA contact joins the list
- * only when the respective field changed case-insensitively. Opted-out emails are dropped
+ * only when the respective field changed case-insensitively, and the old component's
+ * default assignee and CCs join unconditionally (case-insensitive dedup keeps a
+ * component move from doubling the shared recipients). Opted-out emails are dropped
  * case-insensitively.
  */
 export function resolveRecipients(
@@ -31,6 +34,9 @@ export function resolveRecipients(
   for (const email of [
     bug.reporterEmail,
     bug.component.defaultAssignee,
+    oldBug?.component.defaultAssignee,
+    ...(bug.component.ccs ?? []).map((c) => c.email),
+    ...(oldBug?.component.ccs ?? []).map((c) => c.email),
     bug.assigneeEmail,
     previousIfChanged('assigneeEmail'),
     bug.qaContactEmail,

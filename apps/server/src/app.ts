@@ -24,8 +24,6 @@ import { restRoutes } from './routes/rest';
 import { xmlExportRoutes } from './routes/xmlExport';
 import { featureRoutes } from './routes/features';
 
-const AUTHED_RATE_LIMIT = 600;
-
 const firstHeader = (value: string | string[] | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : value;
 
@@ -55,9 +53,14 @@ export function buildApp(options: { logStream?: { write(line: string): void } } 
   app.setSerializerCompiler(serializerCompiler);
 
   app.register(cookie);
+  // The authenticated (per-user) bucket defaults to 600; RATE_LIMIT_AUTHED_MAX
+  // overrides it for test environments (e.g. the e2e suite, which exceeds 600
+  // requests per user per minute). Read when buildApp() runs, like
+  // anonymousMax below.
+  const authedMax = Number(process.env.RATE_LIMIT_AUTHED_MAX ?? 600);
   app.register(rateLimit, {
     global: false,
-    max: (request) => (request.user ? AUTHED_RATE_LIMIT : anonymousMax),
+    max: (request) => (request.user ? authedMax : anonymousMax),
     allowList: (request) => request.url === '/health',
     keyGenerator: async (request) => {
       if (request.url === '/health') return `ip:${request.ip}`;

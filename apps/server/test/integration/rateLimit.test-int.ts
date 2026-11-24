@@ -89,3 +89,26 @@ describe('rate limiting', () => {
     }
   });
 });
+
+describe('rate limiting: RATE_LIMIT_AUTHED_MAX override', () => {
+  const original = process.env.RATE_LIMIT_AUTHED_MAX;
+  beforeEach(() => {
+    process.env.RATE_LIMIT_AUTHED_MAX = '2';
+    app = buildApp();
+  });
+  afterEach(async () => {
+    await app.close();
+    if (original === undefined) delete process.env.RATE_LIMIT_AUTHED_MAX;
+    else process.env.RATE_LIMIT_AUTHED_MAX = original;
+  });
+
+  it('caps the authenticated bucket at RATE_LIMIT_AUTHED_MAX', async () => {
+    const user = await createUser();
+    const { key } = await createApiKeyFor(user);
+    const headers = { authorization: `ApiKey ${key}` };
+
+    expect((await app.inject({ method: 'GET', url: '/rest/bug', headers })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: '/rest/bug', headers })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: '/rest/bug', headers })).statusCode).toBe(429);
+  });
+});

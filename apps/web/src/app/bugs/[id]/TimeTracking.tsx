@@ -1,6 +1,6 @@
 import type { Translate } from '../../../lib/i18n';
 
-interface BugTimes {
+export interface BugTimes {
   estimatedTime: number | null;
   remainingTime: number | null;
   actualTime: number | null;

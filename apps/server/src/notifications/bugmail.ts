@@ -34,7 +34,8 @@ export async function sendBugMail(
   const bug = await prisma.bug.findUnique({
     where: { id: bugId },
     include: {
-      component: true,
+      // Component CCs ride along for old/new-component recipient resolution on moves.
+      component: { include: { ccs: true } },
       product: true,
       ccs: true,
       groups: { include: { group: true } },
