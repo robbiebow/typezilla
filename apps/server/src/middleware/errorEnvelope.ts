@@ -3,6 +3,7 @@ import { getUserGroupIds } from '../repositories/permissionRepository';
 import { inGroupParam } from '../repositories/paramEffects';
 import { getSystemParameter } from '../repositories/systemParameterRepository';
 import {
+  CodedHttpError,
   ConflictError,
   ForbiddenError,
   MfaRequiredError,
@@ -15,7 +16,7 @@ import {
 
 type HttpError = Error & { statusCode?: number };
 
-export function errorEnvelope(code: number, message: string) {
+export function errorEnvelope(code: number | string, message: string) {
   return { error: true as const, code, message };
 }
 
@@ -48,7 +49,10 @@ export function registerErrorEnvelope(app: FastifyInstance): void {
         statusCode: status,
       }, error.message);
     }
-    const body = errorEnvelope(status, status === 500 ? 'internal server error' : error.message);
+    // CodedHttpError carries a stable string code; every other error reports
+    // its numeric status.
+    const code = error instanceof CodedHttpError ? error.code : status;
+    const body = errorEnvelope(code, status === 500 ? 'internal server error' : error.message);
     // MFA-required logins extend the envelope with the challenge/enrollment fields.
     if (request.user && (await showsDebug(request.user.id))) {
       Object.assign(body, { debug: { name: error.name, stack: error.stack } });

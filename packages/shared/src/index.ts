@@ -22,3 +22,4 @@ export * from './votes';
 export * from './i18n';
 export * from './import/xml';
 export * from './params/registry';
+export * from './patch';

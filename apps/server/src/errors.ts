@@ -68,3 +68,19 @@ export class WatchError extends Error {
     this.name = 'WatchError';
   }
 }
+
+/**
+ * A 4xx error carrying a stable string code for the envelope (Bugzilla-style,
+ * e.g. `attachment_bug_id_mismatch`). Unlike `WatchError`, its code replaces
+ * the numeric status code in the error envelope.
+ */
+export class CodedHttpError extends Error {
+  readonly statusCode: number;
+  readonly code: string;
+  constructor(statusCode: number, code: string, message: string) {
+    super(message);
+    this.name = 'CodedHttpError';
+    this.statusCode = statusCode;
+    this.code = code;
+  }
+}

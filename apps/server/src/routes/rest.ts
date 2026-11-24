@@ -24,6 +24,7 @@ import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { NotFoundError, ValidationError } from '../errors';
 import { readAttachmentUpload } from './attachmentUpload';
+import { buildAttachmentBaseRedirect } from './attachmentBase';
 import { requireAuth, resolveUser } from '../middleware/auth';
 import {
   createAttachment,
@@ -33,7 +34,7 @@ import {
   markObsolete,
   unmarkObsolete,
 } from '../repositories/attachmentRepository';
-import { getSystemParameterValues, isParamOn } from '../repositories/systemParameterRepository';
+import { getSystemParameterValues, getSystemParameterValuesFresh, isParamOn } from '../repositories/systemParameterRepository';
 import {
   createBug,
   DEFAULT_COLUMNS,
@@ -435,11 +436,15 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.get(
     '/rest/bug/:id/attachment',
-    { schema: { tags: ['attachments'], params: idParams, querystring: paginationSchema, response: { 200: paginatedResponseSchema(attachmentMetaSchema) } } },
+    { schema: { tags: ['attachments'], params: idParams, querystring: paginationSchema, response: { 200: paginatedResponseSchema(attachmentMetaSchema).extend({ attachments: z.array(attachmentMetaSchema) }) } } },
     async (request) => {
       const u = user(request);
       await getBug(request.params.id, u.id, u.email);
-      return page(await listAttachments(request.params.id, { viewerId: u.id }), request.query);
+      const rows = await listAttachments(request.params.id, { viewerId: u.id });
+      // The named `attachments` alias is part of the OpenAPI contract (same
+      // convention as `comments` on the comment list): the complete visible
+      // list alongside the paginated `data` slice.
+      return { ...page(rows, request.query), attachments: rows };
     },
   );
 
@@ -448,12 +453,14 @@ export async function restRoutes(fastify: FastifyInstance) {
     { schema: { tags: ['attachments'], consumes: ['multipart/form-data'], params: idParams, response: { 201: attachmentCreatedSchema } } },
     async (request, reply) => {
       const u = await authorizeBug(request);
-      const { filename, mimeType, content, isPrivate } = await readAttachmentUpload(request, u.id);
+      const { filename, mimeType, content, isPrivate, description, isPatch } = await readAttachmentUpload(request, u.id);
       const attachmentId = await createAttachment(request.params.id, u.email, {
         filename,
         mimeType,
         content,
         isPrivate,
+        ...(description !== undefined && { description }),
+        ...(isPatch !== undefined && { isPatch }),
       });
       return reply.code(201).send({ id: attachmentId });
     },
@@ -468,15 +475,18 @@ export async function restRoutes(fastify: FastifyInstance) {
       throw new NotFoundError('attachment not found');
     }
     const filename = attachment.filename.replace(/["\\\r\n]/g, '_');
-    const { allow_attachment_display: display, attachment_base: base } = await getSystemParameterValues([
+    const { allow_attachment_display: display, attachment_base: base, urlbase, sslbase } = await getSystemParameterValuesFresh([
       'allow_attachment_display',
       'attachment_base',
+      'urlbase',
+      'sslbase',
     ]);
-    const baseUrl = base.trim().replace(/\/+$/, '');
     // Serve from the alternate attachment host (never redirect a request already addressed to it).
-    if (baseUrl && URL.canParse(baseUrl) && new URL(baseUrl).host !== request.host) {
-      return reply.redirect(`${baseUrl}/rest/attachment/${attachment.id}`, 302);
-    }
+    const redirect = buildAttachmentBaseRedirect(
+      { attachmentBase: base, urlbase, sslbase },
+      { bugId: attachment.bugId, host: request.host, path: request.url },
+    );
+    if (redirect !== null) return reply.redirect(redirect, 302);
     const inline = isParamOn(display);
     // Inline display is sandboxed so an active-content attachment cannot run in the application origin.
     if (inline) reply.header('content-security-policy', 'sandbox').header('x-content-type-options', 'nosniff');

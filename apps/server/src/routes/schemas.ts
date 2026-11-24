@@ -108,9 +108,12 @@ export const attachmentMetaSchema = z.object({
   bugId: z.number().int(),
   authorEmail: z.string(),
   filename: z.string(),
+  description: z.string(),
   mimeType: z.string(),
   size: z.number().int(),
   isObsolete: z.boolean(),
+  isPrivate: z.boolean(),
+  isPatch: z.boolean(),
   createdAt: isoDate,
 });
 
