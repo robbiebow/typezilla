@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1 and **pv3 M2** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. pv3 M3 is under way as vertical slices (spec -> implementation -> green per feature) rather than the plan's all-red tester wave, so the normal suites stay green; See Also, the M3 schema slice and the M3 importer are landed; time tracking, comment features, moves/closes, mass change, the dep tree and the patch viewer are open.
+Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1 and **pv3 M2** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are now implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The current wave is finishing See Also's web UI and M3 hardening before final review and milestone approval; M3 is not yet approved.
 
 ## Milestones
 
@@ -19,24 +19,19 @@ Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1 and **pv3 M2** are **done**, approv
 | pv2 (pv2-018) | Parity gaps: impersonation, XML import/export, localization, LDAP, reassign mail, whine multi-instance, extension hooks, /rest/v1 compat | Done (approved) | 1248 / 1337 / 41 |
 | pv3 M1 | Per-bug groups, account security/recovery, MFA, private attachments, M1 importer | Done (approved) | 1369 / 1551 / 41 |
 | pv3 M2 | Admin configuration, sanity checks, M2 importer, parameter effects | Done (approved) | 1572 / 1875 / 46 |
-| pv3 M3 | Bug features: time tracking, See Also, comments, moves/closes, mass change, dep tree, patch viewer, M3 importer | In progress — See Also, M3 schema, importer M3 landed; 6 features open | 1638 / 1917 / 46 |
+| pv3 M3 | Bug features: time tracking, See Also, comments, moves/closes, mass change, dep tree, patch viewer, M3 importer | Feature slices complete; final review/gate open | 1790 / 2170 / 59 |
 
 ## Next up (pv3 M3)
 
-Land the remaining M3 features as vertical slices (spec -> implementation -> green), one commit each, so the normal suites stay green:
+1. Land the current See Also web UI and hardening wave: create-dependency deduplication/cycle rejection, caller-scoped compat update diffs (including impersonation), safe rendering of imported See Also URLs, and linear-time Markdown bracket matching.
+2. Complete the final combined review and wave 14–18 builders, then run the M3 milestone gate.
+3. Before M3 approval, unify the three dual-declared optional import columns and confirm the earlier suite flakiness is resolved; the latest full integration and E2E runs were green.
 
-1. **45 time tracking** — `PUT`/create time fields, comment `work_time`, `timetrackinggroup` gating, buglist/CSV columns, time-summary report. Schema and importer groundwork landed.
-2. **50 dependency tree/graph** — cheapest next: the repository and REST surface exist; depth, hide-resolved, SVG and the tree UI are missing.
-3. **47 comment features**, then **51 patch viewer/interdiff**, **48 moves/closes/dupes**, **49 mass change + mid-air + templates** (heaviest, mostly UI).
-4. Then wave 14–18 builders and the M3 gate.
+## Current suite state (pv3 M3 feature slices + hardening)
 
-Before the M3 gate: investigate the suite flakiness (see the last execution-log entry) and unify the three dual-declared optional import columns.
-
-## Current suite state (pv3 M2 + MTA persistence follow-up)
-
-- `corepack pnpm test` — 123 files, 1638 passed, 0 failed
-- `corepack pnpm test:integration` — 123 files, 1917 passed, 0 failed
-- `corepack pnpm e2e` — 46 passed, 0 failed
+- `corepack pnpm test` — 148 files, 1790 passed, 0 failed
+- `corepack pnpm test:integration` — 143 files, 2170 passed, 0 failed
+- `corepack pnpm e2e` — 59 passed, 0 failed
 - `corepack pnpm typecheck` — clean
 - Future parity suites: `corepack pnpm test:contract` and `corepack pnpm test:fidelity` remain explicitly separate and red for M6/M7.
 
@@ -65,6 +60,7 @@ The initial review found four blockers: XML-export product visibility, duplicate
 
 ## Current review follow-ups
 
+- pv3 M3 (open): the caller-scoped compat update diff prevents cross-actor leaks and preserves impersonated updates, but two concurrent updates by the same acting identity can still cross-contaminate their `changes` responses. A request-scoped marker is needed to close that residual same-privilege race.
 - pv3 M3 (open): the three new time-tracking source columns are declared in both `SOURCE_COLUMNS` and `OPTIONAL_SOURCE_COLUMNS`, unlike the older optional-only precedent; unify them when the next import column lands.
 - pv3 M3 (open): `MailQueueEntry` and `WhineNagState` rows are never pruned — delivered/abandoned mail and the day marker accumulate. Retention needs a cleanup job before volume matters.
 - pv2: whine delivery is at-least-once if a send exceeds the 90-minute claim TTL or crashes after partial delivery; failed sends may retry every 90 minutes within the period. Mail-queue delivery is likewise at-least-once if a process crashes between claim and delivery (10-minute reclaim).

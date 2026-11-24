@@ -210,10 +210,18 @@ export async function compatRoutes(app: FastifyInstance) {
     }
     const validated = updateBugBody.parse(patch);
     // `changes` is derived from the activity rows this update writes: diff by id.
-    const before = await listActivity(id);
+    // The diff is scoped to the caller — viewer redaction (private/time) plus a
+    // caller-only actor filter — so a concurrent other-actor row committed inside
+    // the (outside-transaction) diff window cannot leak into the response.
+    const before = await listActivity(id, u.id);
     await updateBug(id, validated as Parameters<typeof updateBug>[1], u.email, u.id);
     const maxBefore = before.reduce((max, row) => Math.max(max, row.id), 0);
-    const changes = toChanges((await listActivity(id)).filter((row) => row.id > maxBefore));
+    // Under impersonation, activityEntry stamps the acting admin's email on the
+    // written row, not the impersonated user's; match the caller's stamped email.
+    const callerEmail = u.impersonatedBy ?? u.email;
+    const changes = toChanges(
+      (await listActivity(id, u.id)).filter((row) => row.id > maxBefore && row.actorEmail === callerEmail),
+    );
     return wrapUpdate(id, changes);
   });
 

@@ -99,6 +99,81 @@ describe('createBug dependsOn/blocks with related-bug edit permission', () => {
     expect(await prisma.bugActivity.findMany({ where: { bugId: newId, field: { in: ['blocks', 'dependson'] } } })).toEqual([]);
   });
 
+  it('dedupes duplicate dependsOn ids: one edge, one activity row, no conflict', async () => {
+    const f = await fixture('dep-create-dupe-deps');
+    const bugA = await insertBug(f.p1, { summary: 'dep-create-dupe-deps blocker A' });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/rest/bug',
+      headers: f.headers,
+      payload: createPayload(f, { dependsOn: [bugA.id, bugA.id] }),
+    });
+
+    expect(res.statusCode).toBe(201);
+    const newId = res.json().id as number;
+    // Bugzilla collapses duplicate ids (ValidateDependencies) before writing:
+    // a single edge and a single related-bug activity row, never a 409.
+    expect(
+      await prisma.bugDependency.count({
+        where: { OR: [{ blockerId: bugA.id }, { blocksId: bugA.id }] },
+      }),
+    ).toBe(1);
+    expect(await prisma.bugDependency.findUnique({ where: { blockerId_blocksId: { blockerId: bugA.id, blocksId: newId } } })).not.toBeNull();
+    expect(await activityOf(bugA.id)).toEqual([
+      { field: 'blocks', oldValue: null, newValue: String(newId) },
+    ]);
+  });
+
+  it('dedupes duplicate blocks ids: one edge, one activity row, no conflict', async () => {
+    const f = await fixture('dep-create-dupe-blocks');
+    const bugB = await insertBug(f.p1, { summary: 'dep-create-dupe-blocks blocked B' });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/rest/bug',
+      headers: f.headers,
+      payload: createPayload(f, { blocks: [bugB.id, bugB.id] }),
+    });
+
+    expect(res.statusCode).toBe(201);
+    const newId = res.json().id as number;
+    expect(
+      await prisma.bugDependency.count({
+        where: { OR: [{ blockerId: bugB.id }, { blocksId: bugB.id }] },
+      }),
+    ).toBe(1);
+    expect(await prisma.bugDependency.findUnique({ where: { blockerId_blocksId: { blockerId: newId, blocksId: bugB.id } } })).not.toBeNull();
+    expect(await activityOf(bugB.id)).toEqual([
+      { field: 'dependson', oldValue: null, newValue: String(newId) },
+    ]);
+  });
+
+  it('refuses an id listed in both dependsOn and blocks as a dependency loop (no partial writes)', async () => {
+    const f = await fixture('dep-create-both');
+    const bugA = await insertBug(f.p1, { summary: 'dep-create-both A' });
+
+    const res = await app.inject({
+      method: 'POST',
+      url: '/rest/bug',
+      headers: f.headers,
+      payload: createPayload(f, { dependsOn: [bugA.id], blocks: [bugA.id] }),
+    });
+
+    // Bugzilla answers dependency_loop_multi; here the dependency-cycle
+    // convention is WorkflowError (409), and the whole create rolls back.
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toEqual(envelope(409));
+    const created = await prisma.bug.findFirst({ where: { summary: createPayload(f).summary } });
+    expect(created).toBeNull();
+    expect(
+      await prisma.bugDependency.count({
+        where: { OR: [{ blockerId: bugA.id }, { blocksId: bugA.id }] },
+      }),
+    ).toBe(0);
+    expect(await activityOf(bugA.id)).toEqual([]);
+  });
+
   it('returns 403 without creating the bug or any edge when the actor cannot edit a target', async () => {
     const f = await fixture('dep-create-denied');
 

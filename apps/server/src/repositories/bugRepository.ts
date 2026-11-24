@@ -1259,9 +1259,8 @@ export async function listActivity(bugId: number, viewerId?: number) {
     viewerId !== undefined && (await isInsider(viewerId))
       ? rows
       : rows.filter((row) => !row.isPrivate);
-  // Time redaction applies to viewer-scoped reads only: the compat update
-  // diff (undefined viewer) reads the full set, and time rows can only be
-  // written by timetracking members, so its diff reaches only them.
+  // Time redaction applies to viewer-scoped reads only: a read with no
+  // resolved viewer is returned without time redaction.
   if (viewerId === undefined) return visible;
   return redactTimeActivity(visible, viewerId);
 }

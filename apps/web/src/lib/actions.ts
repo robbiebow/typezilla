@@ -8,10 +8,12 @@ import {
   parseQuickSearch,
   productGroupControlSchema,
   registerSchema,
+  t,
   votePolicySchema,
 } from '@typezilla/shared';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { SeeAlsoUrlError, normalizeSeeAlsoUrl } from '@typezilla/shared/seeAlso';
 import { api, apiAuthed, applicableCustomFields, currentUser, errorMessage, SESSION_COOKIE } from './api';
 import { customFieldsFromForm } from './customFields';
 import { TEMPLATE_FIELDS } from './bugTemplate';
@@ -291,6 +293,39 @@ export async function addCcAction(bugId: number, form: FormData) {
 
 export async function removeCcAction(bugId: number, email: string) {
   await apiAuthed(`/rest/bug/${bugId}/cc/${encodeURIComponent(email)}`, { method: 'DELETE' });
+  redirect(`/bugs/${bugId}`);
+}
+
+/**
+ * Adds a see-also link (M3). A refused request (invalid URL, disabled
+ * feature, no edit permission) returns the display message instead of
+ * redirecting, so the add form keeps the entered value. A success redirects
+ * so the page re-renders and reciprocal local rows are surfaced.
+ */
+export async function addSeeAlsoAction(bugId: number, form: FormData): Promise<{ error?: string }> {
+  const locale = await getLocale();
+  const rawUrl = field(form, 'url').trim();
+  if (!rawUrl) return { error: t('error.seeAlsoUrlRequired', undefined, locale) };
+  // Validate with the shared rule before the round-trip so the form surfaces
+  // the readable reason (the REST body schema reports a raw Zod issue list).
+  try {
+    normalizeSeeAlsoUrl(rawUrl);
+  } catch (err) {
+    if (err instanceof SeeAlsoUrlError) return { error: err.message };
+    throw err;
+  }
+  const res = await apiAuthed(`/rest/bug/${bugId}/see_also`, { method: 'POST', json: { url: rawUrl } });
+  if (!res.ok) return { error: errorMessage(res, locale) };
+  redirect(`/bugs/${bugId}`);
+}
+
+/** Removes a see-also link (M3); the stored (normalized) URL travels back. */
+export async function removeSeeAlsoAction(bugId: number, url: string) {
+  const res = await apiAuthed(`/rest/bug/${bugId}/see_also`, { method: 'DELETE', json: { url } });
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail(`/bugs/${bugId}`, errorMessage(res, locale));
+  }
   redirect(`/bugs/${bugId}`);
 }
 

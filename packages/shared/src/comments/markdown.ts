@@ -64,8 +64,18 @@ const codeToken = (index: number) => `\u0000${index}\u0000`;
  * the closing `)`. The previous regex form of this grammar backtracked
  * quadratically on long unterminated destinations (ReDoS); this scanner is
  * linear. Unsafe destinations render as their label only, exactly as before.
+ *
+ * Each `[` also resolves its matching `]` from a backward-pass cache of the
+ * next `]` at/after every position, instead of a fresh `indexOf(']')` — the
+ * per-bracket lookup is quadratic on long runs of `[`. The whole function is
+ * O(n) time and memory.
  */
 function renderLinks(text: string): string {
+  const nextClose = new Int32Array(text.length + 1);
+  nextClose[text.length] = -1;
+  for (let j = text.length - 1; j >= 0; j--) {
+    nextClose[j] = text[j] === ']' ? j : nextClose[j + 1];
+  }
   let out = '';
   let i = 0;
   while (i < text.length) {
@@ -74,7 +84,7 @@ function renderLinks(text: string): string {
       out += text.slice(i);
       break;
     }
-    const closeBracket = text.indexOf(']', open + 1);
+    const closeBracket = nextClose[open + 1];
     let close = -1;
     let href = '';
     if (closeBracket !== -1 && text[closeBracket + 1] === '(') {
