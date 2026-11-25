@@ -189,6 +189,7 @@ pnpm --filter @typezilla/server import --source mysql://user@localhost/bz_scratc
 | Comments & markdown | Per-bug threads via `GET/POST /rest/bug/:id/comment` (edit `PUT /rest/bug/:id/comment/:commentId`); Markdown comments render as sanitized HTML, plain ones as escaped text; comments can be private and carry work time |
 | Time tracking | Estimated and remaining time on the bug; actual time is the summed comment work time; `/reports?mode=time` groups time totals by field |
 | Dependencies | Blocks / depends-on edges with a dependency tree at `/bugs/[id]/tree` (`GET /rest/bug/:id/dependencytree`, `GET /rest/bug/:id/dependencygraph`) |
+| See Also | Cross-bug and cross-tracker links on `GET/POST/DELETE /rest/bug/:id/see_also` and `see_also` on `PUT /rest/bug/:id`; Bugzilla/Launchpad/Jira/Google/RT/SourceForge URLs are validated and classified, and a local link maintains its reciprocal row |
 | Move, duplicates & mass | Product/component/version moves and "duplicate of" on the bug form; multi-bug mass changes from the `/bugs` list (checkbox selection, token-gated `POST /rest/bug/mass-change`) |
 | Bug templates | Bookmarkable, prefilled new-bug form at `/bugs/new/template` |
 | Permission engine | `canSeeProduct`, `canEnterBug`, `canConfirmBug`, `canEditBug`, `canSeeComment` — pure functions in `packages/shared`, property-tested with fast-check |
@@ -351,6 +352,22 @@ delete).
   (`WHINE_INTERVAL_MS` overrides) and mails each due schedule at most once per
   period. `WHINE_ENABLED=1`/`0` switches it explicitly; unset means on in
   production and off otherwise, and `NODE_ENV=test` is a hard off switch.
+
+### Mail queue and nag retention
+
+The persisted mail queue and the whine nag marker are pruned on an hourly
+in-process tick (started after `listen`, never on import; `NODE_ENV=test` is a
+hard off switch, `RETENTION_ENABLED=1`/`0` overrides the production default, and
+`RETENTION_INTERVAL_MS` changes the interval).
+
+- `mail_queue_retention_days` (default `7`) deletes **only** delivered or
+  abandoned mail rows older than the window; pending and claimed rows are never
+  touched.
+- `whine_nag_retention_days` (default `7`) resets — never deletes — the
+  `WhineNagState` singleton's `lastNagDay` once it is older than the window.
+- An empty, non-numeric, negative or overflowing value disables that one prune;
+  the other still runs. `0` keeps only rows strictly before the current instant
+  (for the nag marker, before today's UTC day).
 
 ## Architecture decisions
 

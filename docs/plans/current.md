@@ -1,0 +1,18 @@
+# Typezilla current plan
+
+Canonical checklist for pi `/todos`. Detailed milestone status and gate counts live in `docs/STATUS.md`; the full parity breakdown is in `docs/plans/pv3-019-parallel-plan.md`, with execution history in `docs/plans/pv3-019-execution.md`.
+
+Plan:
+
+- [x] Complete v1, post-v1, pv2, and pv3 M0–M2
+- [x] Implement all pv3 M3 feature slices and the current See Also/hardening wave
+- [x] Unify the three dual-declared optional time-tracking import columns
+- [x] Add request-scoped correlation for concurrent compat updates by the same acting identity
+- [x] Add retention cleanup for delivered/abandoned mail queue rows and whine nag state
+- [x] Confirm suite stability and complete the pv3 M3 gate run (unit 1800, integration 2175, e2e 59, typecheck clean)
+- [x] Sign off pv3 M3 at the milestone gate
+- [ ] Complete pv3 M4 — search, lists, reports, charts, request queues, user pages, and importer M4
+- [ ] Complete pv3 M5 — mail parity, watching, digests, email-in, whines, and importer M5
+- [ ] Complete pv3 M6 — REST, XML-RPC, JSON-RPC, authentication, and real-client contracts
+- [ ] Complete pv3 M7 — importer and XML completeness
+- [ ] Complete pv3 M8 — final checks and release gate

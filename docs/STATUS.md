@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1 and **pv3 M2** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are now implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The current wave is finishing See Also's web UI and M3 hardening before final review and milestone approval; M3 is not yet approved.
+Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off.
 
 ## Milestones
 
@@ -19,21 +19,30 @@ Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1 and **pv3 M2** are **done**, approv
 | pv2 (pv2-018) | Parity gaps: impersonation, XML import/export, localization, LDAP, reassign mail, whine multi-instance, extension hooks, /rest/v1 compat | Done (approved) | 1248 / 1337 / 41 |
 | pv3 M1 | Per-bug groups, account security/recovery, MFA, private attachments, M1 importer | Done (approved) | 1369 / 1551 / 41 |
 | pv3 M2 | Admin configuration, sanity checks, M2 importer, parameter effects | Done (approved) | 1572 / 1875 / 46 |
-| pv3 M3 | Bug features: time tracking, See Also, comments, moves/closes, mass change, dep tree, patch viewer, M3 importer | Feature slices complete; final review/gate open | 1790 / 2170 / 59 |
+| pv3 M3 | Bug features: time tracking, See Also, comments, moves/closes, mass change, dep tree, patch viewer, M3 importer | Done (approved) | 1800 / 2175 / 59 |
 
-## Next up (pv3 M3)
+## Next up (pv3 M4)
 
-1. Land the current See Also web UI and hardening wave: create-dependency deduplication/cycle rejection, caller-scoped compat update diffs (including impersonation), safe rendering of imported See Also URLs, and linear-time Markdown bracket matching.
-2. Complete the final combined review and wave 14–18 builders, then run the M3 milestone gate.
-3. Before M3 approval, unify the three dual-declared optional import columns and confirm the earlier suite flakiness is resolved; the latest full integration and E2E runs were green.
+1. Start pv3 M4: search, lists, reports, charts, request queues, user pages, and importer M4.
 
-## Current suite state (pv3 M3 feature slices + hardening)
+## Current suite state (pv3 M3 gate)
 
-- `corepack pnpm test` — 148 files, 1790 passed, 0 failed
-- `corepack pnpm test:integration` — 143 files, 2170 passed, 0 failed
+- `corepack pnpm test` — 150 files, 1800 passed, 0 failed
+- `corepack pnpm test:integration` — 144 files, 2175 passed, 0 failed
 - `corepack pnpm e2e` — 59 passed, 0 failed
 - `corepack pnpm typecheck` — clean
 - Future parity suites: `corepack pnpm test:contract` and `corepack pnpm test:fidelity` remain explicitly separate and red for M6/M7.
+
+## pv3 M3 final gate review
+
+The gate ran locally over `7c07dec..HEAD` (173 files, +21,979/−1,163) plus the hardening wave left uncommitted on top. All four suites were green before sign-off: **150 files / 1,800 unit**, **144 files / 2,175 integration**, **59 e2e**, typecheck clean. TDD discipline held: no test file was deleted or skipped, and the only removed assertions were documented contract corrections (private comments are insider-only, non-insiders get `not found` rather than `forbidden` on private-comment edits, and the fidelity fixtures now use the real 5.2 `BugSeeAlso.url` / `BugCommentTag.commentId` column names).
+
+The hardening wave itself was reviewed before the gate and approved with no critical findings; its two warnings were fixed red-first:
+
+- **Correlation, not a wider watermark.** Same-identity concurrent compat updates could still attribute each other's activity rows, because the diff filtered only by `id > maxBefore` plus actor email. Every activity row now carries the originating request's `BugActivity.requestId` (UUID seeded in the existing actor ALS; caller-supplied ids preserved), and `PUT /rest/v1/bug/:id` returns only its own rows. Legacy/imported rows keep `NULL` by design — no backfill — and three regression specs pin different-actor, same-actor-different-request, and unstamped-legacy rows. `requestId` is never serialized.
+- **Retention for MTA state.** `MailQueueEntry` and `WhineNagState` had no cleanup, so delivered/abandoned mail and the whine nag marker grew forever. `runRetention(now)` deletes only terminal mail rows strictly past `mail_queue_retention_days` and resets — never deletes — the nag singleton's stale `lastNagDay` past `whine_nag_retention_days`. Both are MTA parameters defaulting to 7 days, served by an hourly unref'd scheduler started after `listen` (never on import, hard-off under `NODE_ENV=test`). Invalid or negative values disable just that prune; one prune's failure does not block the other.
+
+The only gate suggestion was documentation: README's feature table did not list See Also or the MTA retention parameters. Both are now documented.
 
 ## pv3 M2 final gate review
 
@@ -60,9 +69,9 @@ The initial review found four blockers: XML-export product visibility, duplicate
 
 ## Current review follow-ups
 
-- pv3 M3 (open): the caller-scoped compat update diff prevents cross-actor leaks and preserves impersonated updates, but two concurrent updates by the same acting identity can still cross-contaminate their `changes` responses. A request-scoped marker is needed to close that residual same-privilege race.
-- pv3 M3 (open): the three new time-tracking source columns are declared in both `SOURCE_COLUMNS` and `OPTIONAL_SOURCE_COLUMNS`, unlike the older optional-only precedent; unify them when the next import column lands.
-- pv3 M3 (open): `MailQueueEntry` and `WhineNagState` rows are never pruned — delivered/abandoned mail and the day marker accumulate. Retention needs a cleanup job before volume matters.
+- pv3 M3 (closed): same-identity concurrent compat updates no longer cross-contaminate their `changes`. Every activity row is stamped with the originating request's `BugActivity.requestId` (seeded in the existing actor ALS), and `PUT /rest/v1/bug/:id` attributes only its own rows. Imported/legacy rows stay `NULL` by design — no backfill — and the leak regression tests pin both the differently-stamped and the legacy-row cases.
+- pv3 M3 (closed): `MailQueueEntry` and `WhineNagState` now have retention. `runRetention(now)` deletes only terminal (delivered/abandoned) mail rows older than `mail_queue_retention_days` and resets — never deletes — the whine nag singleton's stale `lastNagDay` past `whine_nag_retention_days`. Both are MTA parameters defaulting to 7 days, on an hourly unref'd scheduler that is hard-off under `NODE_ENV=test` and never starts on import.
+- pv3 M3 (closed): the three time-tracking source columns are optional-only, enforced by `test/unit/import/m3TimeTracking.test.ts`.
 - pv2: whine delivery is at-least-once if a send exceeds the 90-minute claim TTL or crashes after partial delivery; failed sends may retry every 90 minutes within the period. Mail-queue delivery is likewise at-least-once if a process crashes between claim and delivery (10-minute reclaim).
 
 The final M5 review warnings and actionable suggestions are resolved, including chart enforcement/range checks, aggregate-total overflow rollback, consistent total recomputation, vote-removal errors, sorting/pagination, non-empty policy updates, and disabled-voting UX. The follow-up reviewer approved with no critical findings or warnings; details and original recommendations remain in `docs/plans/pv1-017-m5-brief.md`.

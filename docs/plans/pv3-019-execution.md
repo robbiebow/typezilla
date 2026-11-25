@@ -158,3 +158,14 @@ Second vertical slice. The M3 schema task (53) landed with the importer that nee
 Gate: `corepack pnpm test` 123 files / 1,638 passed; `corepack pnpm test:integration` 123 files / 1,917 passed; `corepack pnpm e2e` 46 passed; `corepack pnpm typecheck` clean.
 
 Note: the integration suite remains intermittently flaky — across several full runs one random file failed (a different one each time: `importRun` golden, `sanityCheck`, `accountRecovery`, `openapi`) and passed in isolation and on the rerun. Worth investigating before the M3 gate.
+
+### M3 hardening wave and milestone gate (2026-11-25)
+
+Two carried review items were closed red-first, then the milestone gate ran over the whole M3 range.
+
+- **Correlation** (`20260101000042_bug_activity_request_id`): `BugActivity.requestId` (nullable, `(bugId, requestId)` index) is stamped by `activityEntry` from the actor ALS, which now seeds a UUID per request. `PUT /rest/v1/bug/:id` reports only rows matching its own `requestId` (plus the legacy watermark/email filter). Imported and legacy rows stay `NULL` by design; no backfill. Specs: `test/unit/activityRequestId.test.ts` and three regression cases in `test/integration/compatUpdateDiffLeak.test-int.ts` (other-actor, same-actor-different-request, unstamped legacy).
+- **Retention** (`mailQueueRetention.ts`, MTA params `mail_queue_retention_days` / `whine_nag_retention_days`, default 7): `runRetention(now)` prunes only terminal (`deliveredAt`/`abandonedAt`) mail rows strictly older than the window and resets (never deletes) the `WhineNagState` singleton's stale `lastNagDay`. Hourly unref'd scheduler started after `listen`, hard-off under `NODE_ENV=test`, no import side effects; each prune is independent so an invalid value disables only its own side. The earlier scheduler spec was unsatisfiable (it self-mocked its own module); it was rewritten to mock dependencies and assert prune call shapes, matching repo precedent.
+- **Registry/fixtures**: the two MTA extension params take the inventory to 105 (documented as Typezilla extensions, not 5.2 params); the importer golden only adds `requestId: null`.
+- **Docs**: README now lists See Also and the MTA retention behavior; `docs/STATUS.md` and `docs/plans/current.md` record the sign-off.
+
+Milestone gate over `7c07dec..HEAD` plus the hardening wave: unit **150 files / 1,800 passed**, integration **144 files / 2,175 passed**, e2e **59 passed**, typecheck clean. No test was deleted or skipped; removed assertions were the documented private-comment/insider and real-5.2-column corrections. **M3: PASS** — the only finding was README coverage (fixed). M4 is unblocked.
