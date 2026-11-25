@@ -79,12 +79,25 @@ test('mass change updates only selected bugs, adds shared history, and preserves
   const second = await createBug(page, 'Mass change selected B');
   const unselected = await createBug(page, 'Mass change unselected');
 
+  // The change is a single POST; a slow one must still be awaited, never
+  // abandoned by navigating away (that aborts the request and silently
+  // applies nothing). Real-world latency here is not bounded by the dev server.
+  await page.route('**/rest/bug/mass-change', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+
   await page.goto('/bugs?q=Mass%20change&sort=id&dir=asc');
   await page.getByLabel(`Select bug ${first}`).check();
   await page.getByLabel(`Select bug ${second}`).check();
   await page.getByLabel('Priority', { exact: true }).selectOption('P1');
   await page.getByLabel('Mass change comment').fill('bulk triage from browser');
+
+  const applied = page.waitForResponse(
+    (res) => res.url().endsWith('/rest/bug/mass-change') && res.request().method() === 'POST',
+  );
   await page.getByRole('button', { name: 'Change selected bugs' }).click();
+  expect((await applied).status()).toBe(200);
 
   await expect(page).toHaveURL(/\/bugs\?.*q=Mass(%20|\+)change.*sort=id.*dir=asc/);
   for (const id of [first, second]) {
