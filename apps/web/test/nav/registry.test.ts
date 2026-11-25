@@ -15,6 +15,7 @@ describe('loadNavItems', () => {
     expect(items.map((item) => item.href)).toEqual([
       '/bugs',
       '/bugs/new',
+      '/requests',
       '/profile',
       '/saved-searches',
       '/admin/products',

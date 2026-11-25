@@ -68,6 +68,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
   return (
     <>
       <h1>{t('reports.heading')}</h1>
+      <p>
+        <a href="/reports/duplicates">{t('duplicates.heading')}</a>
+      </p>
       <form className="stack" method="get">
         <label>
           {t('reports.mode')}{' '}
