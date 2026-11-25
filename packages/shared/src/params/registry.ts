@@ -131,6 +131,9 @@ const PARAMS: readonly ParamSpec[] = [
   { name: 'smtp_ssl', panel: 'MTA', type: 'b', default: false },
   { name: 'smtp_debug', panel: 'MTA', type: 'b', default: false },
   { name: 'whinedays', panel: 'MTA', type: 't', default: '7' },
+  // Typezilla extensions (not Bugzilla 5.2 parameters).
+  { name: 'mail_queue_retention_days', panel: 'MTA', type: 't', default: '7' },
+  { name: 'whine_nag_retention_days', panel: 'MTA', type: 't', default: '7' },
   { name: 'globalwatchers', panel: 'MTA', type: 't', default: '' },
   { name: 'quip_list_entry_control', panel: 'Query', type: 's', default: 'open' },
   { name: 'mybugstemplate', panel: 'Query', type: 't', default: 'buglist.cgi?resolution=---&emailassigned_to1=1&emailreporter1=1&emailtype1=exact&email1=%userid%' },

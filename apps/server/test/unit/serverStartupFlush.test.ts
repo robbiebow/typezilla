@@ -4,12 +4,17 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // lifetime must not decide whether it is delivered. `startServer` drains the queue on
 // startup and again before `close()` resolves.
 const flushMailQueue = vi.fn(async (): Promise<void> => undefined);
+const startRetentionScheduler = vi.fn();
 
 vi.mock('../../src/notifications/transport', () => ({
   flushMailQueue,
   getTransport: () => ({ sendMail: vi.fn(async () => ({ messageId: '0' })) }),
   getSentMails: () => [],
   clearSentMails: () => undefined,
+}));
+
+vi.mock('../../src/notifications/mailQueueRetention', () => ({
+  startRetentionScheduler,
 }));
 
 import { startServer } from '../../src/server';
@@ -23,6 +28,15 @@ describe('startServer and the persisted mail queue', () => {
     await running?.close().catch(() => undefined);
     running = undefined;
     flushMailQueue.mockClear();
+    startRetentionScheduler.mockClear();
+  });
+
+  it('starts mail queue retention once after the server begins listening, not at import time', async () => {
+    expect(startRetentionScheduler).not.toHaveBeenCalled();
+
+    running = await startServer({ port: 0 });
+
+    expect(startRetentionScheduler).toHaveBeenCalledTimes(1);
   });
 
   it('drains persisted queued mail on startup', async () => {

@@ -41,6 +41,9 @@ export async function startServer(
   // Decision 13 (M4): the whine scheduler starts only here, never from buildApp().
   const { startWhineScheduler } = await import('./whine/scheduler');
   startWhineScheduler();
+  // Retention scheduler: imported lazily (keeps Prisma out of import time), started once here.
+  const { startRetentionScheduler } = await import('./notifications/mailQueueRetention');
+  startRetentionScheduler();
   // Queued mail is durable (MailQueueEntry): drain what earlier instances left behind,
   // fire-and-forget so a startup failure never kills the process.
   void flushMailQueue().catch((err) => console.error('mail queue flush failed:', err));

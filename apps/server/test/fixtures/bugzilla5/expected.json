@@ -160,7 +160,8 @@
       "impersonatedBy": null,
       "isPrivate": 0,
       "newValue": "1",
-      "oldValue": "0"
+      "oldValue": "0",
+      "requestId": null
     },
     {
       "actorEmail": "alice@example.com",
@@ -172,7 +173,8 @@
       "impersonatedBy": null,
       "isPrivate": 0,
       "newValue": "+",
-      "oldValue": null
+      "oldValue": null,
+      "requestId": null
     },
     {
       "actorEmail": "alice@example.com",
@@ -184,7 +186,8 @@
       "impersonatedBy": null,
       "isPrivate": 0,
       "newValue": "bar",
-      "oldValue": null
+      "oldValue": null,
+      "requestId": null
     },
     {
       "actorEmail": "alice@example.com",
@@ -196,7 +199,8 @@
       "impersonatedBy": null,
       "isPrivate": 0,
       "newValue": "B",
-      "oldValue": "A"
+      "oldValue": "A",
+      "requestId": null
     },
     {
       "actorEmail": "alice@example.com",
@@ -208,7 +212,8 @@
       "impersonatedBy": null,
       "isPrivate": 0,
       "newValue": "bob@example.com",
-      "oldValue": "alice@example.com"
+      "oldValue": "alice@example.com",
+      "requestId": null
     },
     {
       "actorEmail": "alice@example.com",
@@ -220,7 +225,8 @@
       "impersonatedBy": null,
       "isPrivate": 0,
       "newValue": "dave@example.com",
-      "oldValue": null
+      "oldValue": null,
+      "requestId": null
     },
     {
       "actorEmail": "bob@example.com",
@@ -232,7 +238,8 @@
       "impersonatedBy": null,
       "isPrivate": 0,
       "newValue": "NEW",
-      "oldValue": "UNCONFIRMED"
+      "oldValue": "UNCONFIRMED",
+      "requestId": null
     }
   ],
   "BugCc": [

@@ -1,7 +1,8 @@
 /**
  * M2 task 22: parameter registry persistence + admin-only REST/UI surface.
  *
- * Contract (see docs/parity/bugzilla-5.2-params.md, 103 parameters):
+ * Contract (see docs/parity/bugzilla-5.2-params.md, 103 parameters, plus two
+ * Typezilla MTA extensions: `mail_queue_retention_days`, `whine_nag_retention_days`):
  *
  * Repository (apps/server/src/repositories/systemParameterRepository.ts):
  *   getSystemParameterValue(name): Promise<string>
@@ -13,7 +14,7 @@
  *
  * REST (admin group only; standard error envelope { error, code, message }):
  *   GET  /rest/param        → 200 { data: { params: [{ name, value }], total } }
- *                              — every one of the 103 params, stored value or default.
+ *                              — every one of the 105 params, stored value or default.
  *   GET  /rest/param/:name  → 200 { data: { name, value } } | 404 unknown.
  *   PUT  /rest/param/:name  body { value } → 200 { data: { name, value } }
  *                              | 400 invalid value | 404 unknown | 403 non-admin.
@@ -51,7 +52,7 @@ afterEach(async () => {
   });
 });
 
-/** The 103 real parameter names (full inventory, not samples). */
+/** The 103 upstream parameter names plus the 2 Typezilla extensions (full inventory). */
 const ALL_NAMES = [
   // Core
   'urlbase', 'ssl_redirect', 'sslbase', 'cookiepath',
@@ -87,6 +88,8 @@ const ALL_NAMES = [
   // MTA
   'mail_delivery_method', 'mailfrom', 'use_mailer_queue', 'smtpserver', 'smtp_username',
   'smtp_password', 'smtp_ssl', 'smtp_debug', 'whinedays', 'globalwatchers',
+  // MTA — Typezilla extensions (not Bugzilla 5.2 parameters)
+  'mail_queue_retention_days', 'whine_nag_retention_days',
   // Query
   'quip_list_entry_control', 'mybugstemplate', 'defaultquery', 'search_allow_no_criteria',
   'default_search_limit', 'max_search_results',
@@ -210,13 +213,13 @@ describe('systemParameterRepository — read cache', () => {
 });
 
 describe('GET /rest/param', () => {
-  it('returns all 103 parameters with stored values or defaults (admin only)', async () => {
+  it('returns all 105 parameters with stored values or defaults (admin only)', async () => {
     const headers = await adminHeaders();
     const res = await app.inject({ method: 'GET', url: '/rest/param', headers });
 
     expect(res.statusCode).toBe(200);
     const body = res.json().data;
-    expect(body.total).toBe(103);
+    expect(body.total).toBe(105);
     const names = body.params.map((p: { name: string }) => p.name).sort();
     expect(names).toEqual([...ALL_NAMES].sort());
     const byName = new Map(body.params.map((p: { name: string; value: string }) => [p.name, p.value]));
