@@ -4,7 +4,27 @@ on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Mirrors the local pre-push hook (~/apps/git-hooks/bin/pre-push-trivy):
+      # the hook is advisory (git push --no-verify skips it), this job is not.
+      - name: Scan for secrets and misconfigurations
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: secret,misconfig
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+          skip-dirs: node_modules,dist,coverage,.git,graphify-out,.next
+          cache: 'true'
+
   test:
     runs-on: ubuntu-latest
     steps:
