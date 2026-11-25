@@ -17,6 +17,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
+import { runWithActor } from '../../src/middleware/actorContext';
 import { setSystemParameter } from '../../src/repositories/systemParameterRepository';
 import {
   addToGroup,
@@ -96,6 +97,85 @@ describe('compat PUT /rest/v1/bug/:id history-diff privacy (M3 gate)', () => {
     expect(Object.keys(changes).sort()).toEqual(['summary']);
     expect(changes.summary).toEqual({ removed: 's', added: 'updated by caller' });
     expect(changes.estimated_time).toBeUndefined();
+  });
+
+  it('excludes a concurrent same-actor row with a different request id from changes', async () => {
+    // Arrange: the caller and the concurrent writer share an acting identity.
+    const caller = await createUser({ email: 'same-actor@example.com' });
+    const t = await createTaxonomy('sameactordiff');
+    const bug = await insertBug(t, { reporterEmail: caller.email });
+    const { key } = await createApiKeyFor(caller);
+
+    // Act: pause the real update in its post-commit diff window.
+    const pending = app.inject({
+      method: 'PUT',
+      url: `/rest/v1/bug/${bug.id}`,
+      headers: { authorization: `ApiKey ${key}` },
+      payload: { summary: 'updated by same actor' },
+    });
+    await waitForActivity({ bugId: bug.id, field: 'summary', actorEmail: caller.email });
+
+    await runWithActor({ requestId: 'concurrent-same-actor-request' }, async () => {
+      await prisma.bugActivity.create({
+        data: {
+          bugId: bug.id,
+          actorEmail: caller.email,
+          field: 'status',
+          oldValue: 'NEW',
+          newValue: 'RESOLVED',
+        },
+      });
+    });
+
+    const res = await pending;
+
+    // Assert: only activity stamped with this request's id belongs in its diff.
+    expect(res.statusCode).toBe(200);
+    const payload = res.json();
+    const changes = payload.bugs[0].changes as Record<string, unknown>;
+    expect(changes).toEqual({ summary: { removed: 's', added: 'updated by same actor' } });
+    expect(changes.status).toBeUndefined();
+    expect(JSON.stringify(payload)).not.toContain('"requestId"');
+  });
+
+  it('excludes a concurrent same-actor legacy row without a request id from changes', async () => {
+    // Arrange: the concurrent legacy row has the caller's identity but no request stamp.
+    const caller = await createUser({ email: 'legacy-same-actor@example.com' });
+    const t = await createTaxonomy('legacysameactordiff');
+    const bug = await insertBug(t, { reporterEmail: caller.email });
+    const { key } = await createApiKeyFor(caller);
+
+    // Act: write the unstamped row while the real update is in its diff window.
+    const pending = app.inject({
+      method: 'PUT',
+      url: `/rest/v1/bug/${bug.id}`,
+      headers: { authorization: `ApiKey ${key}` },
+      payload: { summary: 'updated beside legacy activity' },
+    });
+    await waitForActivity({ bugId: bug.id, field: 'summary', actorEmail: caller.email });
+
+    await prisma.bugActivity.create({
+      data: {
+        bugId: bug.id,
+        actorEmail: caller.email,
+        field: 'status',
+        oldValue: 'NEW',
+        newValue: 'RESOLVED',
+        requestId: null,
+      },
+    });
+
+    const res = await pending;
+
+    // Assert: an unstamped legacy row cannot be attributed to this request.
+    expect(res.statusCode).toBe(200);
+    const payload = res.json();
+    const changes = payload.bugs[0].changes as Record<string, unknown>;
+    expect(changes).toEqual({
+      summary: { removed: 's', added: 'updated beside legacy activity' },
+    });
+    expect(changes.status).toBeUndefined();
+    expect(JSON.stringify(payload)).not.toContain('"requestId"');
   });
 
   it('includes the acting admin change when impersonating another user', async () => {

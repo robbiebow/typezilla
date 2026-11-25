@@ -206,10 +206,12 @@ model BugActivity {
   attachId       Int?
   impersonatedBy String? // acting admin's email when the change was made while impersonating
   isPrivate      Boolean  @default(false) // insider-group-only visibility (attachment activities)
+  requestId      String?  @db.VarChar(36) // correlates the rows written by one request
   createdAt      DateTime @default(now())
   bug            Bug      @relation(fields: [bugId], references: [id])
 
   @@index([attachId])
+  @@index([bugId, requestId])
 }
 
 model User {

@@ -1,7 +1,7 @@
 /**
  * M2 task 22: typed parameter registry for the Bugzilla 5.2 parameter
  * inventory (docs/parity/bugzilla-5.2-params.md — 103 real parameters
- * across 17 panels, NOT samples).
+ * across 17 panels, NOT samples) plus 2 Typezilla extension parameters.
  *
  * Contract (packages/shared/src/params/registry.ts, exported as
  * `@typezilla/shared/params`):
@@ -9,7 +9,7 @@
  *   interface ParamSpec { name: string; panel: string; type: ParamType;
  *                        default: string | boolean }
  *   PARAM_PANELS: readonly string[]     — panels in sortkey (presentation) order
- *   PARAM_NAMES: readonly string[]       — all 103 names, registry order
+ *   PARAM_NAMES: readonly string[]       — all 105 names, registry order
  *   PARAM_REGISTRY: Readonly<Record<string, ParamSpec>>
  *   isKnownParam(name: string): boolean
  *   validateParameterValue(name: string, value: unknown):
@@ -33,7 +33,7 @@ import { describe, expect, it } from 'vitest';
 
 const load = () => import(/* @vite-ignore */ '../../src/params/registry');
 
-/** The full 103-name inventory from docs/parity/bugzilla-5.2-params.md. */
+/** The 103 upstream Bugzilla names from docs/parity/bugzilla-5.2-params.md plus 2 Typezilla extensions. */
 const EXPECTED: ReadonlyArray<{ name: string; panel: string; type: string; default: string | boolean }> = [
   // Core (sortkey 100)
   { name: 'urlbase', panel: 'Core', type: 't', default: '' },
@@ -134,6 +134,9 @@ const EXPECTED: ReadonlyArray<{ name: string; panel: string; type: string; defau
   { name: 'smtp_ssl', panel: 'MTA', type: 'b', default: false },
   { name: 'smtp_debug', panel: 'MTA', type: 'b', default: false },
   { name: 'whinedays', panel: 'MTA', type: 't', default: '7' },
+  // Typezilla extensions
+  { name: 'mail_queue_retention_days', panel: 'MTA', type: 't', default: '7' },
+  { name: 'whine_nag_retention_days', panel: 'MTA', type: 't', default: '7' },
   { name: 'globalwatchers', panel: 'MTA', type: 't', default: '' },
   // Query (sortkey 1400)
   { name: 'quip_list_entry_control', panel: 'Query', type: 's', default: 'open' },
@@ -194,11 +197,11 @@ const EXPECTED_PANELS = [
   'Advanced', // 1700
 ] as const;
 
-describe('parameter registry — full 5.2 inventory', () => {
-  it('contains exactly the 103 real parameters, no more and no fewer', async () => {
+describe('parameter registry — full 5.2 inventory and Typezilla extensions', () => {
+  it('contains exactly 103 upstream Bugzilla parameters and 2 Typezilla extensions', async () => {
     const { PARAM_REGISTRY } = await load();
+    expect(Object.keys(PARAM_REGISTRY)).toHaveLength(105);
     expect(Object.keys(PARAM_REGISTRY).sort()).toEqual(EXPECTED.map((e) => e.name).sort());
-    expect(Object.keys(PARAM_REGISTRY)).toHaveLength(103);
   });
 
   it('exposes PARAM_NAMES covering every inventory name', async () => {

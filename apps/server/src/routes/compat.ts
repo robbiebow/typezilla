@@ -17,6 +17,7 @@ import multipart from '@fastify/multipart';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { NotFoundError, ValidationError } from '../errors';
 import { prisma } from '../db';
+import { currentRequestId } from '../middleware/actorContext';
 import { requireAuth } from '../middleware/auth';
 import { createApiKey, login, logout } from '../repositories/authRepository';
 import {
@@ -213,14 +214,27 @@ export async function compatRoutes(app: FastifyInstance) {
     // The diff is scoped to the caller — viewer redaction (private/time) plus a
     // caller-only actor filter — so a concurrent other-actor row committed inside
     // the (outside-transaction) diff window cannot leak into the response.
+    const requestId = currentRequestId();
     const before = await listActivity(id, u.id);
     await updateBug(id, validated as Parameters<typeof updateBug>[1], u.email, u.id);
     const maxBefore = before.reduce((max, row) => Math.max(max, row.id), 0);
     // Under impersonation, activityEntry stamps the acting admin's email on the
     // written row, not the impersonated user's; match the caller's stamped email.
     const callerEmail = u.impersonatedBy ?? u.email;
+    // Rows are stamped with the request id by activityEntry; a concurrent row
+    // sharing the caller's identity but written outside this request's actor
+    // scope (different or no request id) cannot be attributed to this update.
+    // The `requestId === undefined` branch is defence in depth only: it is
+    // unreachable over HTTP because `requireAuth` always enters the actor
+    // context and therefore always seeds a request id. Callers that invoke this
+    // handler without that context keep the legacy watermark + email filter.
     const changes = toChanges(
-      (await listActivity(id, u.id)).filter((row) => row.id > maxBefore && row.actorEmail === callerEmail),
+      (await listActivity(id, u.id)).filter(
+        (row) =>
+          row.id > maxBefore &&
+          row.actorEmail === callerEmail &&
+          (requestId === undefined || row.requestId === requestId),
+      ),
     );
     return wrapUpdate(id, changes);
   });
