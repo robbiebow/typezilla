@@ -4,6 +4,7 @@ import type { NavItem } from '../types';
 export const navItems: NavItem[] = [
   { href: '/bugs', labelKey: 'nav.bugs', audience: 'all' },
   { href: '/bugs/new', labelKey: 'nav.newBug', audience: 'signed-in' },
+  { href: '/requests', labelKey: 'nav.requests', audience: 'signed-in' },
   { href: '/profile', labelKey: 'nav.profile', audience: 'signed-in' },
   { href: '/saved-searches', labelKey: 'nav.savedSearches', audience: 'signed-in' },
   { href: '/admin/products', labelKey: 'admin.products.heading', audience: 'signed-in' },

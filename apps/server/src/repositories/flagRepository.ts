@@ -153,7 +153,7 @@ export async function setFlag(
   }
 
   // Atomicity-tested via controlled throw of the second write (bugActivity.create).
-  const flag = await prisma.$transaction(async (tx) => {
+  const { flag, previous } = await prisma.$transaction(async (tx) => {
     const existing = flagType.isMultiplicable
       ? null
       : await tx.flag.findFirst({ where: { bugId, attachmentId, flagTypeId } });
@@ -174,16 +174,28 @@ export async function setFlag(
         input.status,
       ),
     });
-    return flag;
+    return { flag, previous: existing };
   });
+  // Flag request mail (request.cgi): the requestee hears about a new request, and the
+  // original requester hears when someone else resolves it. Both ride the FLAG mail,
+  // so FLAG preferences and per-bug visibility still filter them.
+  const extraRecipients = ccAddresses(flagType.ccList);
+  if (input.status === "?" && input.requesteeEmail) extraRecipients.push(input.requesteeEmail);
+  if (
+    (input.status === "+" || input.status === "-") &&
+    previous?.status === "?" &&
+    previous.setterEmail
+  ) {
+    extraRecipients.push(previous.setterEmail);
+  }
   await sendBugMail(
     bugId,
     setterEmail,
-    [{ field: `flag:${flagType.name}`, oldValue: null, newValue: status }],
+    [{ field: `flag:${flagType.name}`, oldValue: previous?.status ?? null, newValue: status }],
     "FLAG",
     undefined,
     undefined,
-    ccAddresses(flagType.ccList),
+    extraRecipients,
   );
   return flag;
 }

@@ -189,6 +189,7 @@ pnpm --filter @typezilla/server import --source mysql://user@localhost/bz_scratc
 | Comments & markdown | Per-bug threads via `GET/POST /rest/bug/:id/comment` (edit `PUT /rest/bug/:id/comment/:commentId`); Markdown comments render as sanitized HTML, plain ones as escaped text; comments can be private and carry work time |
 | Time tracking | Estimated and remaining time on the bug; actual time is the summed comment work time; `/reports?mode=time` groups time totals by field |
 | Dependencies | Blocks / depends-on edges with a dependency tree at `/bugs/[id]/tree` (`GET /rest/bug/:id/dependencytree`, `GET /rest/bug/:id/dependencygraph`) |
+| Flag requests | Pending flag requests at `/requests` (`GET /rest/request`): requester/requestee (`-` = none) filters with `do_union`, product/component/type filters, and grouping by requester/requestee/category/type. Requestees are mailed when a flag is requested; the requester is mailed when someone else grants or denies it |
 | See Also | Cross-bug and cross-tracker links on `GET/POST/DELETE /rest/bug/:id/see_also` and `see_also` on `PUT /rest/bug/:id`; Bugzilla/Launchpad/Jira/Google/RT/SourceForge URLs are validated and classified, and a local link maintains its reciprocal row |
 | Move, duplicates & mass | Product/component/version moves and "duplicate of" on the bug form; multi-bug mass changes from the `/bugs` list (checkbox selection, token-gated `POST /rest/bug/mass-change`) |
 | Bug templates | Bookmarkable, prefilled new-bug form at `/bugs/new/template` |
@@ -197,7 +198,7 @@ pnpm --filter @typezilla/server import --source mysql://user@localhost/bz_scratc
 | Search | Quicksearch token parser and boolean chart query builder (AND of OR groups) compiled to Prisma `where` clauses |
 | Saved searches | Persist and re-run boolean chart queries; shareable across users |
 | CSV export | `GET /rest/bug.csv` with injection-safe escaping and a 10,000-row cap |
-| Reports | Grouped counts with CSS bar charts on `/reports` |
+| Reports | Grouped counts with CSS bar charts on `/reports`; most-frequently-reported duplicates at `/reports/duplicates` (`GET /rest/report/duplicates`) with count/delta, a 2-duplicate threshold and Bugzilla's default status exclusions |
 | Whining | Scheduled result mails over saved searches, with per-user opt-out |
 | Attachments | Stored as bytes in MySQL; metadata-only list endpoint; obsolete marking |
 | Patches & interdiff | `/attachments/[id]` shows the raw patch text, the bug's other revisions, and marks the immediately-older one; `GET /rest/attachment/:id/diff` and `GET /rest/attachment/interdiff` |

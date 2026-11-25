@@ -169,3 +169,14 @@ Two carried review items were closed red-first, then the milestone gate ran over
 - **Docs**: README now lists See Also and the MTA retention behavior; `docs/STATUS.md` and `docs/plans/current.md` record the sign-off.
 
 Milestone gate over `7c07dec..HEAD` plus the hardening wave: unit **150 files / 1,800 passed**, integration **144 files / 2,175 passed**, e2e **59 passed**, typecheck clean. No test was deleted or skipped; removed assertions were the documented private-comment/insider and real-5.2-column corrections. **M3: PASS** — the only finding was README coverage (fixed). M4 is unblocked.
+
+### pv3 M4 — wave 1 (2026-11-25)
+
+Slice brief: `docs/plans/pv3-020-m4.md`. M3 was signed off and pushed (`8b309db`) before M4 started.
+
+- **Request queue** (`requestQueueRepository.ts`, `GET /rest/request`): pending flags by default; `status`, `group`, exact requester/requestee (`-` = none), product/component/type filters and `do_union`; private attachments hidden from non-insiders (request.cgi), every row gated by `canViewBugRow`. Flag request mail: requestees hear about `?`, requesters hear when someone else resolves it, through the existing FLAG bugmail (so FLAG prefs and visibility apply). Web `/requests` page, nav + en/no catalog, Playwright journey.
+- **Most-frequently-reported** (`standardReportRepository.ts`, `GET /rest/report/duplicates`): duplicate chains aggregate under the ultimate target, `count`/`delta` (resolution → DUPLICATE inside `changedsince`), 2-duplicate threshold, Bugzilla's default status exclusions, `openonly`, product filter, `sortby`, `maxrows`, visibility-gated. Web `/reports/duplicates` page.
+- Weekly summary deliberately deferred to the charts/series slice, which owns collectstat series.
+- Focused red-first: requestQueue 9 cases + flag mail 4; standard reports 9. Existing flag/notification specs unchanged and green.
+
+Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed** (147 files; one run hit the pre-existing random single-file flake, the immediate rerun was fully green), e2e **60 passed**, typecheck clean.

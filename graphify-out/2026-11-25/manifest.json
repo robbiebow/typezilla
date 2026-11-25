@@ -2064,9 +2064,9 @@
     "semantic_hash": "d971306403f0115f31af5121666a28e4"
   },
   "README.md": {
-    "mtime": 1795525193.344707,
-    "seen": 1795525352.276538,
-    "ast_hash": "6b5757d819370babc43108a28dbbd685",
+    "mtime": 1795643061.996708,
+    "seen": 1795643090.4749117,
+    "ast_hash": "87817ce40319188f8ce9240b5a0930c8",
     "semantic_hash": ""
   },
   "apps/server/test/fixtures/bugzilla5/README.md": {
@@ -2082,9 +2082,9 @@
     "semantic_hash": ""
   },
   "docs/STATUS.md": {
-    "mtime": 1795572895.599984,
-    "seen": 1795572964.6353397,
-    "ast_hash": "b9b5f05b92d3cd77456ac1f46acb2f9f",
+    "mtime": 1795642982.9762003,
+    "seen": 1795643090.4749203,
+    "ast_hash": "79044856f6e5552ed8b886745e6f2984",
     "semantic_hash": ""
   },
   "docs/plans/ops-015-harness-and-hygiene.md": {
@@ -2874,9 +2874,9 @@
     "semantic_hash": ""
   },
   "docs/plans/pv3-019-execution.md": {
-    "mtime": 1795390739.4883885,
-    "seen": 1795390758.2291443,
-    "ast_hash": "0eaeff716495d538c3ad384f3a7b7088",
+    "mtime": 1795643064.1657217,
+    "seen": 1795643090.4749467,
+    "ast_hash": "e748e61a029e29559a7502038bc7d75b",
     "semantic_hash": ""
   },
   "apps/server/src/repositories/systemParameterRepository.ts": {
@@ -4110,9 +4110,9 @@
     "semantic_hash": ""
   },
   "docs/plans/current.md": {
-    "mtime": 1795572957.716197,
-    "seen": 1795572964.6355448,
-    "ast_hash": "3753fd95649c09b5226ad7fa54a90dd8",
+    "mtime": 1795643064.181082,
+    "seen": 1795643090.4749298,
+    "ast_hash": "4ed2f1982ba04ccd5106c71e825ef200",
     "semantic_hash": ""
   },
   "apps/server/src/notifications/mailQueueRetention.ts": {
@@ -4135,7 +4135,7 @@
   },
   "apps/server/prisma/migrations/20260101000042_bug_activity_request_id/migration.sql": {
     "mtime": 1795564718.524546,
-    "seen": 1795582311.2559783,
+    "seen": 1795643166.9583583,
     "ast_hash": "bac64933b43f9e8adc0bc155e66467f2",
     "semantic_hash": ""
   },
