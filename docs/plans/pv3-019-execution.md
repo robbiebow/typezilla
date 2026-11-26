@@ -189,3 +189,9 @@ Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed
 - Red-first review hardening covers >50 bugs/comments, mixed or unauthorized saved time sorts, stale saved-sort web fallback, bounded/deduplicated preferences and owner-leaves-group revocation. Both HTML outputs preserve list visibility and private-data gates.
 - Full gates caught and fixed legacy `dir`-without-sort behavior, OpenAPI/golden fixtures, Next.js dynamic catalog discovery, and loss of legacy votes/time default columns. Feature catalogs now use static imports in the web bundle.
 - Final gate: unit **151 files / 1,806 passed**, integration **152 files / 2,234 passed**, e2e **61 passed**, typecheck clean. Reviewer APPROVE; empty-column and stale-sort decode hardening are non-blocking follow-ups.
+
+### pv3 M4 — wave 5 tabular reports (2026-11-26)
+
+- Implemented `report.cgi`-style 1D/2D/3D visibility-gated tables, quicksearch/saved-search/boolean-chart sources, CSV and deterministic bar/line/pie SVG/PNG, plus `/reports` cross-tab UI and downloads. The existing count/time report remains the default and is reachable through an explicit mode switch.
+- Review findings were fixed red-first: full-circle single-slice pie, count navigation, all-page/all-column chart aggregation and dynamic sizing, capped-total signaling, formula-safe/CRLF CSV, XML-control stripping and saved-search/chart proxy support.
+- Final gate: unit **154 files / 1,832 passed**, integration **153 files / 2,246 passed**, e2e **63 passed**, typecheck clean. Final reviewer APPROVE.
