@@ -671,3 +671,20 @@ export async function saveProductSettingsAction(productId: number, form: FormDat
     defaultMilestone: field(form, 'defaultMilestone') || null,
   });
 }
+
+/** Toggles the session user's per-series subscription (M4 charts). */
+export async function toggleSeriesSubscriptionAction(form: FormData) {
+  const seriesId = Number(field(form, 'seriesId'));
+  const lines = field(form, 'lines');
+  const query = lines ? `?lines=${encodeURIComponent(lines)}` : '';
+  if (!Number.isInteger(seriesId) || seriesId <= 0) redirect(`/charts${query}`);
+  const subscribed = field(form, 'subscribed') === '1';
+  const res = await apiAuthed(`/rest/series/${seriesId}/subscription`, {
+    method: subscribed ? 'DELETE' : 'POST',
+  });
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail(`/charts${query}`, errorMessage(res, locale));
+  }
+  redirect(`/charts${query}`);
+}

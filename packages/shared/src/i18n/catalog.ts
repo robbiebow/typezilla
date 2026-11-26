@@ -439,6 +439,26 @@ export const en: Catalog = {
   'duplicates.colDuplicates': 'Duplicates',
   'duplicates.colDelta': 'New in the last {days} days',
 
+  'nav.charts': 'Charts',
+
+  // apps/web — charts page
+  'charts.heading': 'Charts',
+  'charts.addToChart': 'Add to chart',
+  'charts.subscribe': 'Subscribe',
+  'charts.unsubscribe': 'Unsubscribe',
+  'charts.noSeries': 'No series yet.',
+  'charts.title': 'Chart',
+  'charts.subscriptionFailed': 'Subscription failed.',
+
+  // apps/web — weekly standard report
+  'weekly.heading': 'Weekly summary',
+  'weekly.back': 'Back to reports',
+  'weekly.weekEnding': 'Week ending',
+  'weekly.open': 'Open',
+  'weekly.resolved': 'Resolved',
+  'weekly.total': 'Total',
+  'weekly.none': 'No snapshots collected yet.',
+
   // apps/web — search page
   'search.heading': 'Search',
   'search.missingChartField': 'Missing chart field',
@@ -927,7 +947,27 @@ export const catalog: Record<Locale, Catalog> = {
     'duplicates.colDuplicates': 'Duplikater',
     'duplicates.colDelta': 'Nye siste {days} dager',
 
-    // apps/web — search page
+    'nav.charts': 'Diagrammer',
+
+  // apps/web — charts page
+  'charts.heading': 'Diagrammer',
+  'charts.addToChart': 'Legg til i diagram',
+  'charts.subscribe': 'Abonner',
+  'charts.unsubscribe': 'Avbryt abonnement',
+  'charts.noSeries': 'Ingen serier ennå.',
+  'charts.title': 'Diagram',
+  'charts.subscriptionFailed': 'Abonnement feilet.',
+
+  // apps/web — weekly standard report
+  'weekly.heading': 'Ukentlig sammendrag',
+  'weekly.back': 'Tilbake til rapporter',
+  'weekly.weekEnding': 'Uke slutt',
+  'weekly.open': 'Åpne',
+  'weekly.resolved': 'Løst',
+  'weekly.total': 'Totalt',
+  'weekly.none': 'Ingen snapshots samlet ennå.',
+
+  // apps/web — search page
     'search.heading': 'Søk',
     'search.missingChartField': 'Mangler diagramfelt',
     'search.exportCsv': 'Eksporter CSV',

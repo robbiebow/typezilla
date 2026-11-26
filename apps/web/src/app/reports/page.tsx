@@ -104,6 +104,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
         {modeSwitch}
         <p>
           <a href="/reports/duplicates">{t('duplicates.heading')}</a>
+          {' · '}
+          <a href="/reports/weekly">{t('weekly.heading')}</a>
+          {' · '}
+          <a href="/charts">{t('charts.heading')}</a>
         </p>
         <TableReportForm
           defaults={{
@@ -225,6 +229,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
       {modeSwitch}
       <p>
         <a href="/reports/duplicates">{t('duplicates.heading')}</a>
+        {' · '}
+        <a href="/reports/weekly">{t('weekly.heading')}</a>
+        {' · '}
+        <a href="/charts">{t('charts.heading')}</a>
       </p>
       <form className="stack" method="get">
         <input type="hidden" name="reportType" value="count" />
