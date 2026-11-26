@@ -8,8 +8,7 @@ import { loadFeatureCatalogs, mergeFeatureCatalogs } from '../../src/i18n';
  * - files merge in sorted filename order, later files winning on overlap;
  * - a locale absent from a file is simply not merged (per-key `en` fallback
  *   happens in `t()`, matching the shared catalog's omission policy);
- * - the live `src/i18n` directory has no JSON catalogs yet, so it loads
- *   without error and changes nothing about existing translations.
+ * - the live `src/i18n` directory loads its feature catalogs (buglist.json).
  */
 describe('mergeFeatureCatalogs', () => {
   it('merges locales across features in order, later files winning on overlap', () => {
@@ -37,8 +36,9 @@ describe('loadFeatureCatalogs', () => {
     expect(merged.no?.['fixture.other.key']).toBeUndefined();
   });
 
-  it('loads the live src/i18n directory without JSON catalogs', () => {
+  it('loads the live src/i18n feature catalogs', () => {
     const merged = loadFeatureCatalogs();
-    expect(Object.keys(merged)).toEqual([]);
+    expect(merged.en?.['bugs.list.columns']).toBe('Columns');
+    expect(merged.no?.['bugs.list.columns']).toBe('Kolonner');
   });
 });

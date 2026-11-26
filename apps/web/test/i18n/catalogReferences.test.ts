@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { catalog, t } from '@typezilla/shared';
+import { loadFeatureCatalogs } from '../../src/i18n';
 
 /**
  * Cross-file localization contract (Task: bugs/page.tsx renders literal
@@ -11,7 +12,9 @@ import { catalog, t } from '@typezilla/shared';
  * Contract being driven:
  * - Recursively scan apps/web/src/app and apps/web/src/lib TS/TSX sources for
  *   literal `t('key')` calls.
- * - Every referenced key must exist in both the `en` and the `no` catalog.
+ * - Every referenced key must exist in both the `en` and the `no` catalog —
+ *   the shared catalog merged with the live per-feature web catalogs
+ *   (`apps/web/src/i18n/<feature>.json`), where web-only keys now live.
  * - Regression: `bugs.list.heading` must resolve to "Bugs" through `t()`.
  */
 const SRC_ROOTS = ['app', 'lib'] as const;
@@ -43,8 +46,9 @@ function referencedKeys(): Record<string, string[]> {
 
 describe('every t() key referenced in apps/web exists in both catalogs', () => {
   const keys = referencedKeys();
-  const enCatalog = catalog.en as Record<string, string>;
-  const noCatalog = catalog.no as Record<string, string>;
+  const features = loadFeatureCatalogs();
+  const enCatalog = { ...catalog.en, ...(features.en ?? {}) } as Record<string, string>;
+  const noCatalog = { ...catalog.no, ...(features.no ?? {}) } as Record<string, string>;
 
   it('the scan finds referenced keys', () => {
     expect(Object.keys(keys).length).toBeGreaterThan(0);

@@ -8,6 +8,15 @@ export function xmlEscape(value: unknown): string {
     .replaceAll("'", '&apos;');
 }
 
+/** HTML text escaping for the buglist HTML outputs. */
+export function htmlEscape(value: unknown): string {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
 /** iCalendar text escaping (RFC 5545 §3.3.11) plus CRLF line folding. */
 export function icsText(value: unknown): string {
   return String(value ?? '')

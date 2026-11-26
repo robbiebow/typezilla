@@ -1,6 +1,16 @@
 import { headers } from 'next/headers';
 import { t as translate, SUPPORTED_LOCALES, type Locale, type TranslateParams } from '@typezilla/shared';
+import { mergeFeatureCatalogs, type FeatureCatalog } from '../i18n';
+import buglistCatalog from '../i18n/buglist.json';
 import { currentUser } from './api';
+
+/** Static imports keep filesystem discovery out of the Next.js server bundle. */
+const featureCatalogs = mergeFeatureCatalogs([buglistCatalog as FeatureCatalog]);
+
+/** A key's feature-catalog string for the locale, with per-key `en` fallback. */
+function featureString(key: string, locale: Locale): string | undefined {
+  return (featureCatalogs[locale] ?? {})[key] ?? (featureCatalogs.en ?? {})[key];
+}
 
 /** A translator bound to a single locale: `t(key, params?)`. */
 export type Translate = (key: string, params?: TranslateParams) => string;
@@ -67,5 +77,13 @@ export async function getLocale(): Promise<Locale> {
  */
 export async function getT(): Promise<Translate> {
   const locale = await getLocale();
-  return (key: string, params?: TranslateParams) => translate(key, params, locale);
+  return (key: string, params?: TranslateParams) => {
+    const feature = featureString(key, locale);
+    if (feature !== undefined) {
+      return feature.replace(/\{(\w+)\}/g, (match, name: string) =>
+        params && name in params ? String(params[name]) : match,
+      );
+    }
+    return translate(key, params, locale);
+  };
 }
