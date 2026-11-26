@@ -643,30 +643,6 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
             "name": "sort",
             "required": false,
             "schema": {
-              "enum": [
-                "id",
-                "summary",
-                "status",
-                "priority",
-                "severity",
-                "resolution",
-                "createdAt",
-                "updatedAt",
-                "assigneeEmail",
-                "qaContactEmail",
-                "alias",
-                "whiteboard",
-                "targetMilestoneId",
-                "deadline",
-                "everconfirmed",
-                "votes",
-                "assignee",
-                "product",
-                "component",
-                "estimatedTime",
-                "remainingTime",
-                "actualTime",
-              ],
               "type": "string",
             },
           },
@@ -675,10 +651,6 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
             "name": "dir",
             "required": false,
             "schema": {
-              "enum": [
-                "asc",
-                "desc",
-              ],
               "type": "string",
             },
           },
@@ -4594,6 +4566,150 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
           {
             "in": "path",
             "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "204": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "enum": [
+                    null,
+                  ],
+                  "nullable": true,
+                  "type": "string",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "saved-search",
+        ],
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "chart": {},
+                    "createdAt": {
+                      "format": "date-time",
+                      "type": "string",
+                    },
+                    "id": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "isShared": {
+                      "type": "boolean",
+                    },
+                    "name": {
+                      "type": "string",
+                    },
+                    "userId": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                  },
+                  "required": [
+                    "id",
+                    "userId",
+                    "name",
+                    "chart",
+                    "isShared",
+                    "createdAt",
+                  ],
+                  "type": "object",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "saved-search",
+        ],
+      },
+    },
+    "/rest/saved-search/{id}/groups/{groupId}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+          {
+            "in": "path",
+            "name": "groupId",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+        ],
+        "responses": {
+          "204": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "enum": [
+                    null,
+                  ],
+                  "nullable": true,
+                  "type": "string",
+                },
+              },
+            },
+            "description": "Default Response",
+          },
+        },
+        "tags": [
+          "saved-search",
+        ],
+      },
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^\\d+$",
+              "type": "string",
+            },
+          },
+          {
+            "in": "path",
+            "name": "groupId",
             "required": true,
             "schema": {
               "pattern": "^\\d+$",

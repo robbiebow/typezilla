@@ -1494,8 +1494,10 @@ export type BugListQuery = {
   quickSearch?: string;
   chart?: BooleanChart;
   columns?: string[];
+  /** Comma-separated sortable columns, applied left-to-right. */
   sort?: string;
-  dir?: "asc" | "desc";
+  /** Comma-separated `asc`/`desc`, one per `sort` key (missing keys default to asc). */
+  dir?: string;
   limit?: number;
   offset?: number;
 };
@@ -1663,40 +1665,49 @@ export async function listBugs(
     options.maxLimit ?? MAX_LIMIT,
     maxSearchResults ?? Infinity,
   );
-  // Opt-in sort (M5): default remains id asc; ties on any other key fall back to id asc.
-  const sort = query.sort ?? "id";
-  const dir = query.sort === undefined ? "asc" : (query.dir ?? "asc");
+  // Opt-in sort (M5, multi-column in M4): comma-separated keys apply left-to-right,
+  // each with its corresponding `dir` (missing dirs default to asc); ties on every
+  // requested key fall back to id asc. The default remains id asc.
+  const sortKeys = (query.sort ?? "id").split(",").filter((key) => key !== "");
+  const dirKeys = (query.sort === undefined ? "" : (query.dir ?? "")).split(",").filter((dir) => dir !== "");
+  const dirOf = (i: number): "asc" | "desc" => (dirKeys[i] ?? "asc") as "asc" | "desc";
   const isTimeColumn = (c: string) => (TIME_CHART_FIELDS as readonly string[]).includes(c);
   const canSeeTime = await isTimeTrackingMember(viewerUserId);
   // Sorting a time column leaks time ordering even when the values are redacted.
-  if (!canSeeTime && isTimeColumn(sort)) {
+  if (!canSeeTime && sortKeys.some(isTimeColumn)) {
     throw new ForbiddenError("not allowed to sort by time columns");
   }
-  const orderBy: Prisma.BugOrderByWithRelationInput[] = [
-    orderByInput(sort, dir),
-  ];
-  if (sort !== "id") orderBy.push({ id: "asc" });
+  // The JS time-ordering path handles exactly one time key; mixing time keys with
+  // other sort keys is refused rather than approximated lexicographically.
+  if (sortKeys.length > 1 && sortKeys.some(isTimeColumn)) {
+    throw new ValidationError("time columns cannot be mixed with other sort keys");
+  }
+  const orderBy: Prisma.BugOrderByWithRelationInput[] = sortKeys.map((key, i) =>
+    orderByInput(key, dirOf(i)),
+  );
+  if (!sortKeys.includes("id")) orderBy.push({ id: "asc" });
   const total = await prisma.bug.count({ where });
   let rows: any[];
-  if (isTimeColumn(sort)) {
+  const timeKey = sortKeys.length === 1 && isTimeColumn(sortKeys[0]) ? sortKeys[0] : null;
+  if (timeKey) {
     // Time ordering is numeric over a stored two-decimal string (or the derived
     // comment-work sum for actualTime), never lexicographic. Order the full
     // matching set in JS (paging after sorting), then fetch the page in that
     // order, so page boundaries are the global top-N.
     const offset = query.offset ?? 0;
     const timeSelect: Record<string, boolean> = { id: true };
-    if (sort !== "actualTime") timeSelect[sort] = true;
+    if (timeKey !== "actualTime") timeSelect[timeKey] = true;
     const candidates = (await prisma.bug.findMany({
       where,
       select: timeSelect,
     })) as unknown as { id: number; estimatedTime?: string | null; remainingTime?: string | null }[];
     const candidateIds = candidates.map((row) => row.id);
     const workSums =
-      sort === "actualTime" ? await sumBugCommentWorkTimes(candidateIds) : null;
+      timeKey === "actualTime" ? await sumBugCommentWorkTimes(candidateIds) : null;
     const candidateById = new Map(candidates.map((row) => [row.id, row]));
     const timeOf = (bugId: number): number | null => {
-      if (sort === "actualTime") return workSums!.get(bugId) ?? 0;
-      const v = (sort === "estimatedTime" ? candidateById.get(bugId)?.estimatedTime : candidateById.get(bugId)?.remainingTime) ?? null;
+      if (timeKey === "actualTime") return workSums!.get(bugId) ?? 0;
+      const v = (timeKey === "estimatedTime" ? candidateById.get(bugId)?.estimatedTime : candidateById.get(bugId)?.remainingTime) ?? null;
       return v == null ? null : Number(v);
     };
     // Match SQL NULL ordering: unset times sort first ascending, last descending.
@@ -1704,7 +1715,7 @@ export async function listBugs(
     const ordered = [...candidateIds].sort((a, b) => {
       const ta = nullRank(timeOf(a));
       const tb = nullRank(timeOf(b));
-      return dir === "desc" ? tb - ta || a - b : ta - tb || a - b;
+      return dirOf(0) === "desc" ? tb - ta || a - b : ta - tb || a - b;
     });
     const pageIds = ordered.slice(offset, offset + limit);
     const pageRows = await prisma.bug.findMany({
@@ -1761,4 +1772,19 @@ export async function listBugs(
     ),
   );
   return { bugs: bugs as BugRow[], total, limit };
+}
+
+/** Returns every visible match in stable list order, without silently truncating exports. */
+export async function listAllBugs(viewerUserId: number, query: BugListQuery = {}): Promise<BugRow[]> {
+  const rows: BugRow[] = [];
+  let offset = 0;
+  let total = 0;
+  do {
+    const page = await listBugs(viewerUserId, { ...query, limit: 250, offset });
+    rows.push(...page.bugs);
+    total = page.total;
+    offset += page.bugs.length;
+    if (page.bugs.length === 0) break;
+  } while (offset < total);
+  return rows;
 }

@@ -182,3 +182,10 @@ Slice brief: `docs/plans/pv3-020-m4.md`. M3 was signed off and pushed (`8b309db`
 pv3 M4 wave 3 (bug list feeds): Atom/iCal/RDF on `/rest/buglist/{atom,ics,rdf}` with identical listBugs visibility/defaults, saved-search support, serializers with format escaping/folding, web proxy and /bugs links; `reporterEmail` added to the selectable columns. Tests: 8 integration (verified red by removing the route module), 1 Playwright. Column chooser, long format/time summary and shared/footer searches remain.
 
 Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed** (147 files; one run hit the pre-existing random single-file flake, the immediate rerun was fully green), e2e **60 passed**, typecheck clean.
+
+### pv3 M4 — wave 4 remaining bug-list outputs (2026-11-26)
+
+- Added persistent per-user bug-list columns and multi-sort, complete long HTML and time-summary outputs, and owner-managed group-shared saved searches with inherited membership and footer listing. Migration `20260101000043_saved_search_shares` adds the share relation and group index.
+- Red-first review hardening covers >50 bugs/comments, mixed or unauthorized saved time sorts, stale saved-sort web fallback, bounded/deduplicated preferences and owner-leaves-group revocation. Both HTML outputs preserve list visibility and private-data gates.
+- Full gates caught and fixed legacy `dir`-without-sort behavior, OpenAPI/golden fixtures, Next.js dynamic catalog discovery, and loss of legacy votes/time default columns. Feature catalogs now use static imports in the web bundle.
+- Final gate: unit **151 files / 1,806 passed**, integration **152 files / 2,234 passed**, e2e **61 passed**, typecheck clean. Reviewer APPROVE; empty-column and stale-sort decode hardening are non-blocking follow-ups.

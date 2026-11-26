@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { booleanChartSchema, DEFAULT_COLUMNS, MAX_PAGE_SIZE, SORTABLE_COLUMNS, type BooleanChart } from '@typezilla/shared';
+import { booleanChartSchema, DEFAULT_COLUMNS, MAX_PAGE_SIZE, sortColumnsQuerySchema, sortDirectionsQuerySchema, type BooleanChart } from '@typezilla/shared';
 import { ValidationError } from '../../errors';
 import { resolveUser } from '../../middleware/auth';
 import { listBugs } from '../../repositories/bugRepository';
@@ -19,8 +19,8 @@ const formatQuery = z.object({
   chart: z.string().optional(),
   savedSearchId: z.coerce.number().int().positive().optional(),
   columns: z.string().optional(),
-  sort: z.enum(SORTABLE_COLUMNS as [string, ...string[]]).optional(),
-  dir: z.enum(['asc', 'desc']).optional(),
+  sort: sortColumnsQuerySchema,
+  dir: sortDirectionsQuerySchema,
   limit: z.coerce.number().int().min(0).max(MAX_PAGE_SIZE).optional(),
   offset: z.coerce.number().int().min(0).optional(),
   title: z.string().optional(),

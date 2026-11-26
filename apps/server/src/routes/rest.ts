@@ -14,7 +14,8 @@ import {
   paginationSchema,
   Resolution,
   setFlagSchema,
-  SORTABLE_COLUMNS,
+  sortColumnsQuerySchema,
+  sortDirectionsQuerySchema,
   timeInputSchema,
   type BooleanChart,
 } from '@typezilla/shared';
@@ -72,8 +73,11 @@ import { getPreferences, setPreference } from '../repositories/emailPreferenceRe
 import {
   createSavedSearch,
   deleteSavedSearch,
+  getSavedSearch,
   listSavedSearches,
   runSavedSearch,
+  shareSavedSearchWithGroup,
+  unshareSavedSearchFromGroup,
 } from '../repositories/savedSearchRepository';
 import { createWhine, deleteWhine, listWhines } from '../repositories/whineRepository';
 import { createFieldValue, deleteFieldValue, listFieldValues, updateFieldValue } from '../repositories/fieldValueRepository';
@@ -118,6 +122,7 @@ import {
 const id = z.string().regex(/^\d+$/, 'id must be a positive integer').transform(Number);
 const idParams = z.object({ id });
 const optionIdParams = z.object({ id, optionId: id });
+const savedSearchGroupParams = z.object({ id, groupId: id });
 /** Numeric strings are bug ids; anything else is an alias. */
 const idOrAliasParams = z.object({
   id: z.string().min(1).transform((v) => (/^\d+$/.test(v) ? Number(v) : v)),
@@ -128,8 +133,8 @@ const listBugsQuery = paginationSchema.extend({
   quicksearch: z.string().optional(),
   columns: z.string().optional(),
   chart: z.string().optional(),
-  sort: z.enum(SORTABLE_COLUMNS as [string, ...string[]]).optional(),
-  dir: z.enum(['asc', 'desc']).optional(),
+  sort: sortColumnsQuerySchema,
+  dir: sortDirectionsQuerySchema,
 });
 
 /**
@@ -1042,6 +1047,30 @@ export async function restRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const { name, chart, isShared } = request.body;
       return reply.code(201).send(await createSavedSearch(user(request).id, name, chart, isShared));
+    },
+  );
+
+  app.get(
+    '/rest/saved-search/:id',
+    { schema: { tags: ['saved-search'], params: idParams, response: { 200: savedSearchSchema } } },
+    async (request) => getSavedSearch(request.params.id, user(request).id),
+  );
+
+  app.put(
+    '/rest/saved-search/:id/groups/:groupId',
+    { schema: { tags: ['saved-search'], params: savedSearchGroupParams, response: { 204: z.null() } } },
+    async (request, reply) => {
+      await shareSavedSearchWithGroup(request.params.id, user(request).id, request.params.groupId);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.delete(
+    '/rest/saved-search/:id/groups/:groupId',
+    { schema: { tags: ['saved-search'], params: savedSearchGroupParams, response: { 204: z.null() } } },
+    async (request, reply) => {
+      await unshareSavedSearchFromGroup(request.params.id, user(request).id, request.params.groupId);
+      return reply.code(204).send(null);
     },
   );
 

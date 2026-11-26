@@ -356,6 +356,7 @@ model Group {
   inherits          GroupInheritance[]    @relation("MemberGroup")
   grantFlagTypes    FlagType[]            @relation("FlagGrantGroup")
   requestFlagTypes  FlagType[]            @relation("FlagRequestGroup")
+  savedSearchShares SavedSearchShare[]
 }
 
 // Membership in `memberGroupId` also grants membership in `groupId` (Bugzilla
@@ -494,6 +495,19 @@ model SavedSearch {
   createdAt     DateTime       @default(now())
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   whineSchedules WhineSchedule[]
+  shares         SavedSearchShare[]
+}
+
+// A saved search shared with a group: active members (direct or inherited)
+// may read and run it. Only the owner manages shares.
+model SavedSearchShare {
+  savedSearchId Int
+  groupId       Int
+  savedSearch   SavedSearch @relation(fields: [savedSearchId], references: [id], onDelete: Cascade)
+  group         Group       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([savedSearchId, groupId])
+  @@index([groupId])
 }
 
 enum WhineCadence {
