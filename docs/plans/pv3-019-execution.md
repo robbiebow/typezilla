@@ -195,3 +195,10 @@ Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed
 - Implemented `report.cgi`-style 1D/2D/3D visibility-gated tables, quicksearch/saved-search/boolean-chart sources, CSV and deterministic bar/line/pie SVG/PNG, plus `/reports` cross-tab UI and downloads. The existing count/time report remains the default and is reachable through an explicit mode switch.
 - Review findings were fixed red-first: full-circle single-slice pie, count navigation, all-page/all-column chart aggregation and dynamic sizing, capped-total signaling, formula-safe/CRLF CSV, XML-control stripping and saved-search/chart proxy support.
 - Final gate: unit **154 files / 1,832 passed**, integration **153 files / 2,246 passed**, e2e **63 passed**, typecheck clean. Final reviewer APPROVE.
+
+### pv3 M4 — wave 6 charts/series and weekly summary (2026-11-26)
+
+- Added series/category CRUD, immutable new/old chart samples, per-user subscriptions, request-scoped collectstats, chart UI and the deferred weekly standard report. Migration `20260101000044_charts_series` is hand-written.
+- Red-first reviews fixed nondeterministic due-date fixtures, PATCH daily-cadence authorization, stale zero recollection, per-series failures, date/input validation, category pruning, line dedupe and public historical-count visibility. Stored public data now fails closed to owner/admin.
+- Cross-instance collection uses a per-date MySQL lock on a dedicated mysql2 connection, with checked release and guaranteed close. Regression tests cover concurrent runs, a >5s failure and external lock holders.
+- Gate: unit **155 files / 1,838 passed**, integration **155 files / 2,281 passed** after refreshing only the six new empty golden tables, e2e **65 passed**, typecheck clean. Final reviewer APPROVE.

@@ -249,6 +249,8 @@ model User {
   mfaRecoveryCodes MfaRecoveryCode[]
   previousEmails   PreviousUserEmail[]
   settingPreferences UserSettingPreference[]
+  ownedSeries      Series[]
+  seriesSubscriptions SeriesSubscription[]
 }
 
 // A retired email address reserved against re-registration after an email change.
@@ -357,6 +359,7 @@ model Group {
   grantFlagTypes    FlagType[]            @relation("FlagGrantGroup")
   requestFlagTypes  FlagType[]            @relation("FlagRequestGroup")
   savedSearchShares SavedSearchShare[]
+  categoryGroupMaps CategoryGroupMap[]
 }
 
 // Membership in `memberGroupId` also grants membership in `groupId` (Bugzilla
@@ -758,4 +761,68 @@ model MailQueueEntry {
 model WhineNagState {
   id         Int     @id @db.TinyInt
   lastNagDay String? @db.VarChar(10)
+}
+
+// M4 old/new charts (chart.cgi). request-scoped collection; no background process.
+model SeriesCategory {
+  id           Int       @id @default(autoincrement())
+  name         String    @unique
+  series       Series[]
+  groupMaps    CategoryGroupMap[]
+}
+
+model Series {
+  id          Int          @id @default(autoincrement())
+  name        String
+  categoryId  Int
+  category    SeriesCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  subcategory String
+  quicksearch String
+  // Cadence in days: 1 = daily (admin only), 7 = weekly (default). 0 pauses collection.
+  frequency   Int          @default(7)
+  ownerId     Int
+  owner       User         @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  isPublic    Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  data        SeriesData[]
+  subscriptions SeriesSubscription[]
+}
+
+model SeriesData {
+  id      Int    @id @default(autoincrement())
+  seriesId Int
+  series  Series @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  date    String @db.VarChar(10)
+  value   Int
+
+  @@unique([seriesId, date])
+}
+
+model OldChartData {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  date      String   @db.VarChar(10)
+  dataset   String   @db.VarChar(32)
+  value     Int
+
+  @@unique([productId, date, dataset])
+}
+
+model SeriesSubscription {
+  id      Int    @id @default(autoincrement())
+  seriesId Int
+  series  Series @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  userId  Int
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([seriesId, userId])
+}
+
+model CategoryGroupMap {
+  categoryId Int
+  category   SeriesCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  groupId    Int
+  group      Group          @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@id([categoryId, groupId])
 }

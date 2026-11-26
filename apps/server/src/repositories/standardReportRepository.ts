@@ -1,4 +1,7 @@
 import { prisma } from '../db';
+import { NotFoundError } from '../errors';
+import { OPEN_DATASETS, RESOLVED_DATASETS } from '../charts/collectstats';
+import { getVisibleProductIds } from './permissionRepository';
 import { canViewBugRow, type Viewer } from './permissionRepository';
 
 const DAY_MS = 86_400_000;
@@ -148,4 +151,79 @@ export async function duplicateReport(
     return b[key] - a[key] || b.count - a.count || a.bugId - b.bugId;
   });
   return { changedsince, sortby, rows: rows.slice(0, maxrows) };
+}
+
+
+// ── Weekly standard report (charts/series slice) ────────────────────────────
+
+export interface WeeklyRow {
+  weekEnding: string;
+  open: number;
+  resolved: number;
+  total: number;
+}
+
+export interface WeeklyReport {
+  productId: number;
+  data: WeeklyRow[];
+  total: number;
+}
+
+/**
+ * Weekly summary from old collectstats snapshots (immutable at read time; live
+ * bugs never recompute collected weeks). Product 0 aggregates only products
+ * visible to the viewer; an inaccessible/unknown product 404s.
+ */
+export async function weeklyReport(
+  viewer: Viewer,
+  query: { productId?: number; weeks?: number; end?: string } = {},
+): Promise<WeeklyReport> {
+  const productId = query.productId ?? 0;
+  const weeks = query.weeks ?? 8;
+
+  const visible = await getVisibleProductIds(viewer.id);
+  let ids: number[];
+  if (productId === 0) {
+    ids = visible;
+  } else {
+    const product = await prisma.product.findUnique({ where: { id: productId } });
+    if (!product || !visible.includes(productId)) {
+      throw new NotFoundError('product not found');
+    }
+    ids = [productId];
+  }
+
+  let end = query.end;
+  if (end === undefined) {
+    const latest = await prisma.oldChartData.findFirst({
+      where: { productId: { in: ids } },
+      orderBy: { date: 'desc' },
+      select: { date: true },
+    });
+    end = latest?.date;
+  }
+
+  const rows = await prisma.oldChartData.findMany({
+    where: {
+      productId: { in: ids },
+      ...(end ? { date: { lte: end } } : {}),
+    },
+  });
+
+  const byDate = new Map<string, { open: number; resolved: number }>();
+  for (const row of rows) {
+    const entry = byDate.get(row.date) ?? { open: 0, resolved: 0 };
+    if ((OPEN_DATASETS as readonly string[]).includes(row.dataset)) entry.open += row.value;
+    else if ((RESOLVED_DATASETS as readonly string[]).includes(row.dataset)) entry.resolved += row.value;
+    byDate.set(row.date, entry);
+  }
+
+  const sortedDates = [...byDate.keys()].sort();
+  const selected = sortedDates.slice(-weeks);
+  const data = selected.map((date) => {
+    const { open, resolved } = byDate.get(date)!;
+    return { weekEnding: date, open, resolved, total: open + resolved };
+  });
+  const total = data.reduce((sum, row) => sum + row.total, 0);
+  return { productId, data, total };
 }

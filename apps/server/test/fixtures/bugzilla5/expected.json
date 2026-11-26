@@ -453,6 +453,7 @@
   ],
   "BugSeeAlso": [],
   "BugVote": [],
+  "CategoryGroupMap": [],
   "Classification": [
     {
       "description": null,
@@ -1048,6 +1049,7 @@
       "sortKey": 0
     }
   ],
+  "OldChartData": [],
   "PasswordResetToken": [],
   "PreviousUserEmail": [],
   "Product": [
@@ -1131,6 +1133,10 @@
     }
   ],
   "SavedSearchShare": [],
+  "Series": [],
+  "SeriesCategory": [],
+  "SeriesData": [],
+  "SeriesSubscription": [],
   "Session": [],
   "SettingDefinition": [],
   "SystemParameter": [],
