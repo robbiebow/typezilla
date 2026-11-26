@@ -179,4 +179,6 @@ Slice brief: `docs/plans/pv3-020-m4.md`. M3 was signed off and pushed (`8b309db`
 - Weekly summary deliberately deferred to the charts/series slice, which owns collectstat series.
 - Focused red-first: requestQueue 9 cases + flag mail 4; standard reports 9. Existing flag/notification specs unchanged and green.
 
+pv3 M4 wave 3 (bug list feeds): Atom/iCal/RDF on `/rest/buglist/{atom,ics,rdf}` with identical listBugs visibility/defaults, saved-search support, serializers with format escaping/folding, web proxy and /bugs links; `reporterEmail` added to the selectable columns. Tests: 8 integration (verified red by removing the route module), 1 Playwright. Column chooser, long format/time summary and shared/footer searches remain.
+
 Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed** (147 files; one run hit the pre-existing random single-file flake, the immediate rerun was fully green), e2e **60 passed**, typecheck clean.

@@ -43,6 +43,10 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
     return `/bugs?${p}`;
   })();
 
+  // Feed links carry the same quicksearch so the list and the feed agree.
+  const feedParams = new URLSearchParams();
+  if (q) feedParams.set('quicksearch', q);
+
   return (
     <>
       <h1>{t('bugs.list.heading')}</h1>
@@ -50,6 +54,12 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
         <input type="search" name="q" defaultValue={q} placeholder={t('bugs.list.quickSearch')} aria-label={t('bugs.list.quickSearch')} />
         <button type="submit">{t('bugs.list.search')}</button>
       </form>
+      <p>
+        {t('bugs.list.feeds')}:{' '}
+        <a href={`/api/buglist/atom?${feedParams.toString()}`}>{t('bugs.list.feed.atom')}</a>{' '}
+        <a href={`/api/buglist/ics?${feedParams.toString()}`}>{t('bugs.list.feed.ics')}</a>{' '}
+        <a href={`/api/buglist/rdf?${feedParams.toString()}`}>{t('bugs.list.feed.rdf')}</a>
+      </p>
       <MassChangeTable bugs={bugs} votesSortHref={votesSortHref} locale={locale} />
       <p>
         {total === 0 ? t('bugs.list.empty') : t('bugs.list.showing', { from: offset + 1, to: Math.min(offset + limit, total), total })}

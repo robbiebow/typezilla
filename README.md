@@ -196,6 +196,7 @@ pnpm --filter @typezilla/server import --source mysql://user@localhost/bz_scratc
 | Permission engine | `canSeeProduct`, `canEnterBug`, `canConfirmBug`, `canEditBug`, `canSeeComment` — pure functions in `packages/shared`, property-tested with fast-check |
 | Authentication | bcrypt passwords, signed session cookies, SHA-256-hashed API keys, single-use activation tokens |
 | Search | Quicksearch token parser and boolean chart query builder (AND of OR groups) compiled to Prisma `where` clauses |
+| Bug list feeds | Atom, iCalendar and RDF outputs at `/rest/buglist/{atom,ics,rdf}` (and `/api/buglist/*` for the web), sharing the JSON list's query, saved searches and per-bug visibility |
 | Saved searches | Persist and re-run boolean chart queries; shareable across users |
 | CSV export | `GET /rest/bug.csv` with injection-safe escaping and a 10,000-row cap |
 | Reports | Grouped counts with CSS bar charts on `/reports`; most-frequently-reported duplicates at `/reports/duplicates` (`GET /rest/report/duplicates`) with count/delta, a 2-duplicate threshold and Bugzilla's default status exclusions |
