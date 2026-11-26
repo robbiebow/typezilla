@@ -1,0 +1,34 @@
+{
+  "en": {
+    "reports.reportType": "Report type",
+    "reports.typeCount": "Bug count",
+    "reports.typeTable": "Cross-tab",
+    "reports.rowDimension": "Row dimension",
+    "reports.columnDimension": "Column dimension",
+    "reports.pageDimension": "Page dimension",
+    "reports.outputFormat": "Output format",
+    "reports.formatTable": "Table",
+    "reports.formatCsv": "CSV",
+    "reports.formatSvg": "SVG",
+    "reports.formatPng": "PNG",
+    "reports.total": "Total",
+    "reports.noBugs": "No bugs found.",
+    "reports.plot": "Plot"
+  },
+  "no": {
+    "reports.reportType": "Rapporttype",
+    "reports.typeCount": "Feiltelling",
+    "reports.typeTable": "Kryss-tabell",
+    "reports.rowDimension": "Rad-dimensjon",
+    "reports.columnDimension": "Kolonne-dimensjon",
+    "reports.pageDimension": "Side-dimensjon",
+    "reports.outputFormat": "Utdataformat",
+    "reports.formatTable": "Tabell",
+    "reports.formatCsv": "CSV",
+    "reports.formatSvg": "SVG",
+    "reports.formatPng": "PNG",
+    "reports.total": "Sum",
+    "reports.noBugs": "Ingen feil funnet.",
+    "reports.plot": "Plot"
+  }
+}

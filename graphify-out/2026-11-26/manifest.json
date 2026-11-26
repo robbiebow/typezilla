@@ -20,145 +20,145 @@
   "apps/server/prisma/migrations/20260101000001_taxonomy_base/migration.sql": {
     "mtime": 1794538594.0477822,
     "seen": 1795561474.3310704,
-    "ast_hash": "82912e726908d97094e82aa85f03f0da",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000002_component_cc/migration.sql": {
     "mtime": 1794538594.0477822,
     "seen": 1795561474.3310733,
-    "ast_hash": "c58c83de32efa77ab18bb1571ec9b568",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000003_version_milestone/migration.sql": {
     "mtime": 1794538594.0477822,
     "seen": 1795561474.331075,
-    "ast_hash": "0284c2c27c9c08ebe90ae626f201487d",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000004_bug_base/migration.sql": {
     "mtime": 1794538594.0485609,
     "seen": 1795561474.3310769,
-    "ast_hash": "c3fbdbce6b0910ea69cb61720435f181",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000005_bug_comment/migration.sql": {
     "mtime": 1794538594.0485609,
     "seen": 1795561474.331078,
-    "ast_hash": "d9b5290fb9066a9c707245a32356c6ac",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000006_bug_activity/migration.sql": {
     "mtime": 1794538594.0485609,
     "seen": 1795561474.33108,
-    "ast_hash": "cf2b878d17908efe81bdc7a6a6dca549",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000007_user_session/migration.sql": {
     "mtime": 1794538594.0485609,
     "seen": 1795561474.3310812,
-    "ast_hash": "5fef483bd02e8a0e3b4082ef495883e9",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000008_activation_token/migration.sql": {
     "mtime": 1794538594.0495608,
     "seen": 1795561474.3310828,
-    "ast_hash": "61bd33c69f300d89063661642fbb5eeb",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000009_api_key/migration.sql": {
     "mtime": 1794538594.0495608,
     "seen": 1795561474.3310843,
-    "ast_hash": "62843954e29a39fda2e97b0404a5c82d",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000010_group_member/migration.sql": {
     "mtime": 1794538594.0495608,
     "seen": 1795561474.331086,
-    "ast_hash": "43c226bd6affdc7714e6ad1964f98ded",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000011_product_group_control/migration.sql": {
     "mtime": 1794538594.0495608,
     "seen": 1795561474.3310874,
-    "ast_hash": "834b4729e17331c3bedfc90d53cf7122",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000012_bug_duplicate_field/migration.sql": {
     "mtime": 1794538594.0505607,
     "seen": 1795561474.3310885,
-    "ast_hash": "81841c6dc78c88bd48fc1f7bba1ae03d",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000013_bug_dependency/migration.sql": {
     "mtime": 1794538594.0505607,
     "seen": 1795561474.3310902,
-    "ast_hash": "04e5d4d04985b168a06cfd4cbdd4187e",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000014_attachment/migration.sql": {
     "mtime": 1794538594.0505607,
     "seen": 1795561474.3310914,
-    "ast_hash": "b48e9d1f8bd6d0df8a371d0a8f79839d",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000015_flag_type_flag/migration.sql": {
     "mtime": 1794538594.0505607,
     "seen": 1795561474.331093,
-    "ast_hash": "2b0085bc4c3bf80042dfe75a79f81ac9",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000016_saved_search/migration.sql": {
     "mtime": 1794538594.0515609,
     "seen": 1795561474.3310943,
-    "ast_hash": "4bcbc8a474ebbb78c71c125ef3651113",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000017_email_preference/migration.sql": {
     "mtime": 1794538594.0515609,
     "seen": 1795561474.3310955,
-    "ast_hash": "dd2751142b64a9c155cc5245bb6ca83d",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000018_watch_user/migration.sql": {
     "mtime": 1794538594.0515609,
     "seen": 1795561474.331097,
-    "ast_hash": "0c455a1eb55559c3690b612d67cfaa12",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000019_bug_cc/migration.sql": {
     "mtime": 1794538594.0515609,
     "seen": 1795561474.331098,
-    "ast_hash": "bfeed83ac3da7e191fd48c5f8de13b63",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000020_parity_fields/migration.sql": {
     "mtime": 1794538594.0525608,
     "seen": 1795561474.3310997,
-    "ast_hash": "7b4559f56c6b627868f1784d58958712",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000021_import_map/migration.sql": {
     "mtime": 1794538594.0525608,
     "seen": 1795561474.331101,
-    "ast_hash": "07e1fc2c4ee915538a6dc0856d05fb98",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000022_custom_fields/migration.sql": {
     "mtime": 1794538594.0525608,
     "seen": 1795561474.3311021,
-    "ast_hash": "6606f4e69e83fd106a2149493720c0b1",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000023_bug_custom_value_unique/migration.sql": {
     "mtime": 1794538594.0525608,
     "seen": 1795561474.3311038,
-    "ast_hash": "81ad11aae49711488e35ebc646d0d0db",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000024_whining/migration.sql": {
     "mtime": 1794538594.0535607,
     "seen": 1795561474.3311052,
-    "ast_hash": "79f992e3f20d103bdc44e677bf6092e8",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/src/app.ts": {
@@ -450,9 +450,9 @@
     "semantic_hash": "1900483f858107bf3e1ad1b1964309ba"
   },
   "apps/server/src/repositories/bugRepository.ts": {
-    "mtime": 1795709137.3152754,
-    "seen": 1795709324.0097919,
-    "ast_hash": "1d36d998dd4d4a85e0b1560b18eb78b2",
+    "mtime": 1795710540.3265796,
+    "seen": 1795714720.602836,
+    "ast_hash": "f688a9271966016215fac4c30575402f",
     "semantic_hash": ""
   },
   "apps/server/src/repositories/commentRepository.ts": {
@@ -510,10 +510,10 @@
     "semantic_hash": "f31981e5ba301aed65075be5ab0991b2"
   },
   "apps/server/src/repositories/reportRepository.ts": {
-    "mtime": 1795451607.3925743,
-    "seen": 1795532731.2970636,
-    "ast_hash": "98b3a40fc4a5def5a4c5d2d54e3a07c1",
-    "semantic_hash": "98b3a40fc4a5def5a4c5d2d54e3a07c1"
+    "mtime": 1795717397.6480908,
+    "seen": 1795717816.7372506,
+    "ast_hash": "c510696c6033b231f20da06cc43f5a79",
+    "semantic_hash": ""
   },
   "apps/server/src/repositories/savedSearchRepository.ts": {
     "mtime": 1795709152.5414233,
@@ -596,19 +596,19 @@
   "apps/server/test/fixtures/bugzilla5/data.sql": {
     "mtime": 1795244431.1480684,
     "seen": 1795561474.3313968,
-    "ast_hash": "87a80f03c73eb2331c8f9955cf84bcb6",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/test/fixtures/bugzilla5/expected.json": {
-    "mtime": 1795570514.7478435,
-    "seen": 1795572964.6130908,
-    "ast_hash": "5b7a59f27dfcb24697117a37f4f754fd",
+    "mtime": 1795710594.7571251,
+    "seen": 1795714720.6077578,
+    "ast_hash": "d2267283251d919e7e561a0e94b6aa34",
     "semantic_hash": ""
   },
   "apps/server/test/fixtures/bugzilla5/schema.sql": {
     "mtime": 1795389719.1212761,
     "seen": 1795561474.3314,
-    "ast_hash": "f437dea4b4bb272fcdbb434f3d1a1232",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/test/helpers/bugzillaFixture.ts": {
@@ -978,10 +978,10 @@
     "semantic_hash": "bf6d8b8daa3ca2a1a35d7a8c268ad3d8"
   },
   "apps/server/test/integration/openapi.test-int.ts": {
-    "mtime": 1795496414.3628361,
-    "seen": 1795532731.2973537,
-    "ast_hash": "a8daed8fa237f5a7d08184b0fd48c612",
-    "semantic_hash": "a8daed8fa237f5a7d08184b0fd48c612"
+    "mtime": 1795710540.3265796,
+    "seen": 1795714720.6139216,
+    "ast_hash": "aaff02413c4df33cb11feaa4d171db39",
+    "semantic_hash": ""
   },
   "apps/server/test/integration/permissionRepository.test-int.ts": {
     "mtime": 1794538594.085561,
@@ -1530,9 +1530,9 @@
     "semantic_hash": "cb821e154b0425b3b495ac0b37b5de57"
   },
   "apps/web/src/app/bugs/page.tsx": {
-    "mtime": 1795709137.3182755,
-    "seen": 1795709324.0352309,
-    "ast_hash": "fec0df86be756dcbb1b4887c31b26b8b",
+    "mtime": 1795713082.3294058,
+    "seen": 1795714720.6227179,
+    "ast_hash": "466c6780005da84c577faa5d9ec6ca2b",
     "semantic_hash": ""
   },
   "apps/web/src/app/layout.tsx": {
@@ -1566,9 +1566,9 @@
     "semantic_hash": "5f663b8fbdb33c47ce99c1c7691ac3da"
   },
   "apps/web/src/app/reports/page.tsx": {
-    "mtime": 1795647345.0275319,
-    "seen": 1795650207.2034132,
-    "ast_hash": "6c87942bdab6c51b60f6bb60a9f9c535",
+    "mtime": 1795717553.2275028,
+    "seen": 1795717816.75814,
+    "ast_hash": "04c277096c8ffde1080fc1c53702a0f7",
     "semantic_hash": ""
   },
   "apps/web/src/app/rest/product/route.ts": {
@@ -1698,10 +1698,10 @@
     "semantic_hash": "e59aeedcae238f4bc752df9a2dcf7501"
   },
   "packages/shared/package.json": {
-    "mtime": 1795476744.984106,
-    "seen": 1795532731.297684,
-    "ast_hash": "483688d60a8faadeb3394149040d791e",
-    "semantic_hash": "483688d60a8faadeb3394149040d791e"
+    "mtime": 1795715074.827555,
+    "seen": 1795717165.536757,
+    "ast_hash": "6bad9c77d8fa478b732f15308c366a47",
+    "semantic_hash": ""
   },
   "packages/shared/src/index.ts": {
     "mtime": 1795497382.4623446,
@@ -1788,9 +1788,9 @@
     "semantic_hash": "ff065ca9a90cdb37049fdd82d8f456be"
   },
   "packages/shared/src/search/columns.ts": {
-    "mtime": 1795706103.8896275,
-    "seen": 1795708349.0925379,
-    "ast_hash": "fd1378badd67ff09155c77b013452982",
+    "mtime": 1795713082.3284056,
+    "seen": 1795714720.6270306,
+    "ast_hash": "0e39b630d0a805c41adecc63d9647536",
     "semantic_hash": ""
   },
   "packages/shared/src/search/csv.ts": {
@@ -2082,9 +2082,9 @@
     "semantic_hash": ""
   },
   "docs/STATUS.md": {
-    "mtime": 1795704302.4506435,
-    "seen": 1795704335.798694,
-    "ast_hash": "3f2c66abd5cace34b24d53876327840b",
+    "mtime": 1795714702.0477617,
+    "seen": 1795714720.6305299,
+    "ast_hash": "26687d419e94d38e028860f3bab9ec46",
     "semantic_hash": ""
   },
   "docs/plans/ops-015-harness-and-hygiene.md": {
@@ -2198,7 +2198,7 @@
   "apps/server/prisma/migrations/20260101000025_voting/migration.sql": {
     "mtime": 1794810984.6966531,
     "seen": 1795561474.3311071,
-    "ast_hash": "248be1ecd318a87f723c0c314e5402fc",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "AGENTS.md": {
@@ -2430,9 +2430,9 @@
     "semantic_hash": "b570f2f18d83a23ee9e2755e9429dcb9"
   },
   "apps/web/src/lib/i18n.ts": {
-    "mtime": 1795706384.4732003,
-    "seen": 1795708349.0879493,
-    "ast_hash": "3ce0ca2d5e13b01476430e196cea9b94",
+    "mtime": 1795715335.5236619,
+    "seen": 1795717165.5346346,
+    "ast_hash": "3aa590ba505013b81dc98fbccd5398a3",
     "semantic_hash": ""
   },
   "packages/shared/src/i18n/mailCatalog.ts": {
@@ -2546,37 +2546,37 @@
   "apps/server/prisma/migrations/20260101000026_impersonation/migration.sql": {
     "mtime": 1795024001.7423818,
     "seen": 1795561474.3311088,
-    "ast_hash": "1081f6ffc6dd7564bf95fb0f271e03a9",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000027_user_role/migration.sql": {
     "mtime": 1795024001.7423818,
     "seen": 1795561474.3311105,
-    "ast_hash": "d441ae3fe686f83937d4ce489121fbe2",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000028_impersonation_stop/migration.sql": {
     "mtime": 1795024001.7423818,
     "seen": 1795561474.331112,
-    "ast_hash": "1fe2986ba5c5e3371639f35948106f4a",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000029_user_locale/migration.sql": {
     "mtime": 1795024001.7432916,
     "seen": 1795561474.331113,
-    "ast_hash": "43fd6ab7cb976deff35c04e3a3f5cdbf",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000030_whine_claim_completion/migration.sql": {
     "mtime": 1795024001.7432916,
     "seen": 1795561474.3311155,
-    "ast_hash": "3dee460ec84c6784918c5c38fb6ca112",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000031_auth_provider/migration.sql": {
     "mtime": 1795024479.6582644,
     "seen": 1795561474.3311176,
-    "ast_hash": "7feec9ab643d1b0acaddc250524c749f",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/src/routes/features/index.ts": {
@@ -2874,9 +2874,9 @@
     "semantic_hash": ""
   },
   "docs/plans/pv3-019-execution.md": {
-    "mtime": 1795666869.170083,
-    "seen": 1795670118.6903682,
-    "ast_hash": "ac40d11005d91b5840db7d38a17c8912",
+    "mtime": 1795714702.0497615,
+    "seen": 1795714720.631171,
+    "ast_hash": "e02b7c0338d2e4a6790f148a7bb66ca8",
     "semantic_hash": ""
   },
   "apps/server/src/repositories/systemParameterRepository.ts": {
@@ -3488,43 +3488,43 @@
   "apps/server/prisma/migrations/20260101000032_m1_security_parity/migration.sql": {
     "mtime": 1795181468.7473247,
     "seen": 1795561474.331119,
-    "ast_hash": "50c10869850b8499d987f7557b028d60",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000033_m1_gate_schema_correction/migration.sql": {
     "mtime": 1795181468.7473247,
     "seen": 1795561474.331121,
-    "ast_hash": "3703070a722f7a441c6bbef96ca484f4",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000034_m1_gate2_mfa_persistence/migration.sql": {
     "mtime": 1795181468.7473247,
     "seen": 1795561474.3311222,
-    "ast_hash": "2bb0486bc4e427001356f45a6e13de3d",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000035_m1_gate4_comment_attachment/migration.sql": {
     "mtime": 1795181468.7473247,
     "seen": 1795561474.3311238,
-    "ast_hash": "ae01f119ec576b6130a0598fee417676",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/test/fidelity/bz52-full.sql": {
     "mtime": 1795181468.7503984,
     "seen": 1795561474.3313937,
-    "ast_hash": "e7655c89b7be9f585e5cc91deb0fda6f",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000036_m2_admin_configuration/migration.sql": {
     "mtime": 1795246115.1399193,
     "seen": 1795561474.3311253,
-    "ast_hash": "ba4d57871f1c33ccb60a3498838ce2a8",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/prisma/migrations/20260101000037_m2_1_value_field_fk/migration.sql": {
     "mtime": 1795288355.9327085,
     "seen": 1795561474.3311265,
-    "ast_hash": "77126870312d3ea5bb5f808b4555bf26",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/test/integration/mailQueuePersistence.test-int.ts": {
@@ -3584,7 +3584,7 @@
   "apps/server/prisma/migrations/20260101000038_mta_persistence/migration.sql": {
     "mtime": 1795368990.1187468,
     "seen": 1795561474.3311281,
-    "ast_hash": "51f8c89a0293bbe1b39adcdb7c5ff5dd",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/test/unit/import/m3CommentTags.test.ts": {
@@ -3662,7 +3662,7 @@
   "apps/server/prisma/migrations/20260101000039_m3_bug_time_tracking/migration.sql": {
     "mtime": 1795388231.9618826,
     "seen": 1795561474.3311307,
-    "ast_hash": "a45f1c3f4b91db9e5b8a34e4fa027ddf",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/test/integration/depTree.test-int.ts": {
@@ -3704,7 +3704,7 @@
   "apps/server/prisma/migrations/20260101000040_m3_time_tracking_string/migration.sql": {
     "mtime": 1795454004.5289328,
     "seen": 1795561474.3311327,
-    "ast_hash": "522fbb7674a950bccb1f94440e58c51f",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/test/integration/commentFeatures.test-int.ts": {
@@ -3920,7 +3920,7 @@
   "apps/server/prisma/migrations/20260101000041_m3_comment_markdown/migration.sql": {
     "mtime": 1795470413.62856,
     "seen": 1795561474.3311348,
-    "ast_hash": "3cbd5ad0806a4cb1a36cd2666e393b4f",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/test/integration/bugMoveClose.test-int.ts": {
@@ -4136,7 +4136,7 @@
   "apps/server/prisma/migrations/20260101000042_bug_activity_request_id/migration.sql": {
     "mtime": 1795564718.524546,
     "seen": 1795643166.9583583,
-    "ast_hash": "bac64933b43f9e8adc0bc155e66467f2",
+    "ast_hash": "",
     "semantic_hash": ""
   },
   "apps/server/src/repositories/requestQueueRepository.ts": {
@@ -4200,9 +4200,9 @@
     "semantic_hash": ""
   },
   "docs/plans/pv3-020-m4.md": {
-    "mtime": 1795666869.1551971,
-    "seen": 1795670118.690371,
-    "ast_hash": "2fb60cb84c4dc5f6ed4758a1525bef16",
+    "mtime": 1795714710.0277169,
+    "seen": 1795714720.631213,
+    "ast_hash": "404626c7e8c27db886bca0e682495410",
     "semantic_hash": ""
   },
   "apps/server/src/routes/features/buglistFormats.ts": {
@@ -4272,21 +4272,21 @@
     "semantic_hash": ""
   },
   "apps/server/test/integration/buglistColumns.test-int.ts": {
-    "mtime": 1795709020.425209,
-    "seen": 1795709324.0198827,
-    "ast_hash": "79fb7979fc53cd985f307ab7f8e8bcb2",
+    "mtime": 1795713082.3314056,
+    "seen": 1795714720.610536,
+    "ast_hash": "7c4dfa0834d5c29f6f27393f9a699227",
     "semantic_hash": ""
   },
   "apps/web/test/buglistColumns.test.ts": {
-    "mtime": 1795709137.3182755,
-    "seen": 1795709324.0373883,
-    "ast_hash": "1c628e8309f9462320127158c954f33a",
+    "mtime": 1795713091.337545,
+    "seen": 1795714720.6243901,
+    "ast_hash": "058d1fb476ab2493e0518d8c60d90999",
     "semantic_hash": ""
   },
   "apps/server/src/repositories/buglistPreferencesRepository.ts": {
-    "mtime": 1795709244.7293587,
-    "seen": 1795709324.009796,
-    "ast_hash": "7f33a64f4e54ad7cce5a570a315d87bd",
+    "mtime": 1795713082.3294058,
+    "seen": 1795714720.6028388,
+    "ast_hash": "e17bb9cf8134157213e9c38309f8f268",
     "semantic_hash": ""
   },
   "apps/server/src/routes/features/buglistLongFormat.ts": {
@@ -4323,6 +4323,78 @@
     "mtime": 1795706373.408916,
     "seen": 1795708349.0874758,
     "ast_hash": "804634878c6274f27774e75b7eff2acb",
+    "semantic_hash": ""
+  },
+  "apps/server/src/routes/features/tabularReports.ts": {
+    "mtime": 1795717684.583678,
+    "seen": 1795717816.7406976,
+    "ast_hash": "9796ef6776ef7b2fed8da8f51a0a55e8",
+    "semantic_hash": ""
+  },
+  "apps/server/test/integration/tabularReports.test-int.ts": {
+    "mtime": 1795717507.4989326,
+    "seen": 1795717816.7497833,
+    "ast_hash": "2ce2070094c675cb228211eaff4dc4da",
+    "semantic_hash": ""
+  },
+  "apps/web/e2e/tabularReports.spec.ts": {
+    "mtime": 1795717560.1024964,
+    "seen": 1795717816.7556064,
+    "ast_hash": "c20faabf41e73c0448ea0293acbac790",
+    "semantic_hash": ""
+  },
+  "apps/web/src/app/api/report/table/route.ts": {
+    "mtime": 1795715338.4344409,
+    "seen": 1795717165.5321984,
+    "ast_hash": "e1aff53ecc418a140ff4f47858cc56e5",
+    "semantic_hash": ""
+  },
+  "apps/web/src/app/reports/TableReportForm.tsx": {
+    "mtime": 1795717535.1215975,
+    "seen": 1795717816.7580822,
+    "ast_hash": "b687e4ed15b69f9ccedfbb00b7116b55",
+    "semantic_hash": ""
+  },
+  "apps/web/src/i18n/reports.json": {
+    "mtime": 1795715364.4620984,
+    "seen": 1795717165.5342538,
+    "ast_hash": "db9cf8a56b8a2d94a8033711dd6fddac",
+    "semantic_hash": ""
+  },
+  "packages/shared/src/charts/tabularReport.ts": {
+    "mtime": 1795717397.6483371,
+    "seen": 1795717816.761736,
+    "ast_hash": "56ca187766986843f6824f329790a38c",
+    "semantic_hash": ""
+  },
+  "packages/shared/test/charts/tabularReport.test.ts": {
+    "mtime": 1795717397.6484754,
+    "seen": 1795717816.7636774,
+    "ast_hash": "a07a85029341f884ed41c92c3ca744fb",
+    "semantic_hash": ""
+  },
+  "apps/web/e2e/reportMode.spec.ts": {
+    "mtime": 1795717560.1026027,
+    "seen": 1795717816.755385,
+    "ast_hash": "fff6623c0be1c4eead056f7c4ee03388",
+    "semantic_hash": ""
+  },
+  "apps/web/src/lib/reportMode.ts": {
+    "mtime": 1795717516.7800188,
+    "seen": 1795717816.7593803,
+    "ast_hash": "2c01da5b6c8031aee05f90921f2f7d01",
+    "semantic_hash": ""
+  },
+  "apps/web/test/reportMode.test.ts": {
+    "mtime": 1795717512.707478,
+    "seen": 1795717816.761277,
+    "ast_hash": "2e3cc5a3f9845ff050e9baaaa8df610c",
+    "semantic_hash": ""
+  },
+  "apps/web/test/reportTableProxy.test.ts": {
+    "mtime": 1795717524.5616822,
+    "seen": 1795717816.7612793,
+    "ast_hash": "183fbe4ba5f8107015bb2406ca00816f",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {

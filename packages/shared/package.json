@@ -14,7 +14,8 @@
     "./import/xml": "./src/import/xml.ts",
     "./params": "./src/params/registry.ts",
     "./patch": "./src/patch/index.ts",
-    "./whine/cadence": "./src/whine/cadence.ts"
+    "./whine/cadence": "./src/whine/cadence.ts",
+    "./charts/tabularReport": "./src/charts/tabularReport.ts"
   },
   "dependencies": {
     "zod": "^4.6.7"

@@ -1,13 +1,17 @@
 import { apiAuthed, errorMessage, type Page } from '../../lib/api';
 import { getLocale, getT } from '../../lib/i18n';
 import { barWidth } from '../../lib/reportBars';
+import { resolveReportMode } from '../../lib/reportMode';
 import { firstParam, type SearchParams } from '../../lib/search';
+import { TableReportForm } from './TableReportForm';
 
 /**
- * Grouped-count report driven by query params (`M4 Wave B`):
- * `/reports?groupBy=<field>` plus exactly one source — `savedSearchId`, a
- * `quicksearch` term, or the `/search` chart params (`chart`/`operator`/`value`).
- * Table + CSS horizontal bars (inline widths via `barWidth`); no chart library.
+ * Grouped-count report (default) and the tabular cross-tab (M4):
+ * - count mode: `/reports?groupBy=<field>` plus exactly one source — `savedSearchId`,
+ *   a `quicksearch` term, or the `/search` chart params (`chart`/`operator`/`value`).
+ * - table mode: `/reports?reportType=table&row=<field>[&column=<field>][&page=<field>]`
+ *   rendered as an HTML cross-tab, or downloaded via the session-forwarding
+ *   `/api/report/table` proxy (CSV/SVG/PNG).
  */
 
 /** The nine built-in groupable fields (kept in sync with GROUP_BY_FIELDS). */
@@ -28,17 +32,167 @@ interface Report { groupBy: string; total: number; capped: boolean; groups: Repo
 interface TimeReportGroup extends ReportGroup { estimatedTime: number; remainingTime: number; actualTime: number }
 interface TimeReport { groupBy: string; total: number; capped: boolean; groups: TimeReportGroup[] }
 interface SavedSearch { id: number; name: string }
+interface TabularPage {
+  value: string | null;
+  rows: string[];
+  columns: string[];
+  cells: number[][];
+  rowTotals: number[];
+  columnTotals: number[];
+  total: number;
+}
+interface TabularTable {
+  row: string;
+  column: string | null;
+  page: string | null;
+  total: number;
+  capped: boolean;
+  pages: TabularPage[];
+}
 
 export default async function ReportsPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
   const locale = await getLocale();
-  const mode = (await firstParam(searchParams, 'mode')) === 'time' ? 'time' : 'count';
-  const groupBy = (await firstParam(searchParams, 'groupBy')) ?? 'status';
+  const reportType = await firstParam(searchParams, 'reportType');
+  const mode = resolveReportMode({ reportType, groupBy: await firstParam(searchParams, 'groupBy') });
+
+  const modeSwitch = (
+    <nav aria-label={t('reports.reportType')} className="mode-switch">
+      <a href="/reports?reportType=count" aria-current={mode === 'count' ? 'page' : undefined}>
+        {t('reports.typeCount')}
+      </a>
+      <a href="/reports?reportType=table" aria-current={mode === 'table' ? 'page' : undefined}>
+        {t('reports.typeTable')}
+      </a>
+    </nav>
+  );
+
+  if (mode === 'table') {
+    const row = (await firstParam(searchParams, 'row')) ?? 'status';
+    const column = await firstParam(searchParams, 'column');
+    const page = await firstParam(searchParams, 'page');
+    const quicksearch = await firstParam(searchParams, 'quicksearch');
+    const savedSearchId = await firstParam(searchParams, 'savedSearchId');
+    const chartField = await firstParam(searchParams, 'chart');
+    const operator = (await firstParam(searchParams, 'operator')) ?? 'equals';
+    const value = (await firstParam(searchParams, 'value')) ?? '';
+    const format = (await firstParam(searchParams, 'format')) ?? 'table';
+    const plot = (await firstParam(searchParams, 'plot')) ?? 'bar';
+
+    const saved = await apiAuthed<Page<SavedSearch>>('/rest/saved-search');
+    const searches = saved.ok ? saved.body.data : [];
+
+    // Exactly one query source, matching the server contract.
+    let table: TabularTable | null = null;
+    let error: string | null = null;
+    const params = new URLSearchParams({ row, format: 'json' });
+    if (column) params.set('column', column);
+    if (page) params.set('page', page);
+    if (savedSearchId) params.set('savedSearchId', savedSearchId);
+    else if (chartField) {
+      params.set('chart', JSON.stringify([[{ field: chartField, operator, value }]]));
+    } else if (quicksearch) params.set('quicksearch', quicksearch);
+    if (savedSearchId || chartField || quicksearch) {
+      const res = await apiAuthed<TabularTable>(`/rest/report/table?${params.toString()}`);
+      if (res.ok) table = res.body as TabularTable;
+      else error = errorMessage(res, locale);
+    }
+
+    return (
+      <>
+        <h1>{t('reports.heading')}</h1>
+        {modeSwitch}
+        <p>
+          <a href="/reports/duplicates">{t('duplicates.heading')}</a>
+        </p>
+        <TableReportForm
+          defaults={{
+            row,
+            column: column ?? '',
+            page: page ?? '',
+            quicksearch: quicksearch ?? '',
+            format,
+            plot,
+            savedSearchId: savedSearchId ?? '',
+            chartField: chartField ?? '',
+            operator,
+            value,
+          }}
+          labels={{
+            rowDimension: t('reports.rowDimension'),
+            columnDimension: t('reports.columnDimension'),
+            pageDimension: t('reports.pageDimension'),
+            quickSearch: t('reports.quickSearch'),
+            savedSearch: t('reports.savedSearch'),
+            outputFormat: t('reports.outputFormat'),
+            plot: t('reports.plot'),
+            formatTable: t('reports.formatTable'),
+            formatCsv: t('reports.formatCsv'),
+            formatSvg: t('reports.formatSvg'),
+            formatPng: t('reports.formatPng'),
+            none: t('reports.none'),
+            run: t('reports.run'),
+          }}
+          fields={GROUP_BY_FIELDS}
+          searches={searches}
+        />
+        {error ? <p className="error">{error}</p> : null}
+        {table ? (
+          table.pages.map((tabPage) => (
+            <section key={tabPage.value ?? 'table'}>
+              {table.page !== null ? (
+                <h2>{`${table.page}: ${tabPage.value ?? t('reports.none')}`}</h2>
+              ) : null}
+              {tabPage.rows.length === 0 ? (
+                <p>{t('reports.noBugs')}</p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>{table.column ? `${table.row}/${table.column}` : table.row}</th>
+                      {tabPage.columns.map((c) => (
+                        <th key={`col-${c}`}>{c === '' ? t('reports.none') : c}</th>
+                      ))}
+                      {table.column ? <th>{t('reports.total')}</th> : null}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tabPage.rows.map((rowValue, i) => (
+                      <tr key={`row-${rowValue}`}>
+                        <th scope="row">{rowValue === '' ? t('reports.none') : rowValue}</th>
+                        {tabPage.cells[i].map((cell, j) => (
+                          <td key={`cell-${j}`}>{cell}</td>
+                        ))}
+                        {table.column ? <td>{tabPage.rowTotals[i]}</td> : null}
+                      </tr>
+                    ))}
+                    <tr>
+                      <th scope="row">{t('reports.total')}</th>
+                      {tabPage.columnTotals.map((total, j) => (
+                        <td key={`total-${j}`}>{total}</td>
+                      ))}
+                      {table.column ? <td>{tabPage.total}</td> : null}
+                    </tr>
+                  </tbody>
+                </table>
+              )}
+              <p>{t('reports.total')}: {tabPage.total}</p>
+            </section>
+          ))
+        ) : null}
+        {table?.capped ? <p>{t('reports.capped')}</p> : null}
+      </>
+    );
+  }
+
+  // ── count mode (grouped-count report) ──
+  const groupByName = (await firstParam(searchParams, 'groupBy')) ?? 'status';
   const savedSearchId = await firstParam(searchParams, 'savedSearchId');
   const quicksearch = await firstParam(searchParams, 'quicksearch');
   const chartField = await firstParam(searchParams, 'chart');
   const operator = (await firstParam(searchParams, 'operator')) ?? 'equals';
   const value = (await firstParam(searchParams, 'value')) ?? '';
+  const reportMode = (await firstParam(searchParams, 'mode')) === 'time' ? 'time' : 'count';
 
   const saved = await apiAuthed<Page<SavedSearch>>('/rest/saved-search');
   const searches = saved.ok ? saved.body.data : [];
@@ -56,10 +210,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
   let timeReport: TimeReport | null = null;
   let error: string | null = null;
   if (source) {
-    const endpoint = mode === 'time' ? '/rest/report/time' : '/rest/report';
-    const res = await apiAuthed<Report | TimeReport>(`${endpoint}?groupBy=${encodeURIComponent(groupBy)}&${source}`);
+    const endpoint = reportMode === 'time' ? '/rest/report/time' : '/rest/report';
+    const res = await apiAuthed<Report | TimeReport>(`${endpoint}?groupBy=${encodeURIComponent(groupByName)}&${source}`);
     if (res.ok) {
-      if (mode === 'time') timeReport = res.body as TimeReport;
+      if (reportMode === 'time') timeReport = res.body as TimeReport;
       else report = res.body as Report;
     } else error = errorMessage(res, locale);
   }
@@ -68,20 +222,22 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
   return (
     <>
       <h1>{t('reports.heading')}</h1>
+      {modeSwitch}
       <p>
         <a href="/reports/duplicates">{t('duplicates.heading')}</a>
       </p>
       <form className="stack" method="get">
+        <input type="hidden" name="reportType" value="count" />
         <label>
           {t('reports.mode')}{' '}
-          <select name="mode" defaultValue={mode}>
+          <select name="mode" defaultValue={reportMode}>
             <option value="count">{t('reports.modeCount')}</option>
             <option value="time">{t('reports.modeTime')}</option>
           </select>
         </label>
         <label>
           {t('reports.groupBy')}{' '}
-          <select name="groupBy" defaultValue={groupBy}>
+          <select name="groupBy" defaultValue={groupByName}>
             {GROUP_BY_FIELDS.map((f) => (
               <option key={f} value={f}>{f}</option>
             ))}
