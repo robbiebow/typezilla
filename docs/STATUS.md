@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is in progress** (`docs/plans/pv3-020-m4.md`): the flag request queue (with requestee/requester mail) the most-frequently-reported duplicates report, and the Atom/iCal/RDF bug-list feeds have landed; search/lists, tabular reports, charts/series, user pages/preferences, the weekly summary and the M4 importer remain.
+Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is in progress** (`docs/plans/pv3-020-m4.md`): the flag request queue (with requestee/requester mail), the most-frequently-reported duplicates report, and the Atom/iCal/RDF bug-list feeds have landed and are committed; the buglist column chooser/long format, tabular reports, charts/series (with the weekly summary), user pages/preferences, advanced search and the M4 importer remain.
 
 ## Milestones
 
@@ -26,13 +26,14 @@ Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **do
 
 1. Continue `docs/plans/pv3-020-m4.md`: buglist column chooser/long format, tabular reports, charts/series (with the weekly summary), user pages/preferences, advanced search, importer M4, then the M4 gate.
 
-## Current suite state (pv3 M4, wave 2)
+## Current suite state (pv3 M4, wave 3)
 
 - `corepack pnpm test` — 150 files, 1800 passed, 0 failed
-- `corepack pnpm test:integration` — 148 files, 2205 passed, 0 failed (one run hit the pre-existing random single-file flake; the rerun was clean)
+- `corepack pnpm test:integration` — 148 files, 2205 passed, 0 failed
 - `corepack pnpm e2e` — 61 passed, 0 failed
 - `corepack pnpm typecheck` — clean
 - Future parity suites: `corepack pnpm test:contract` and `corepack pnpm test:fidelity` remain explicitly separate and red for M6/M7.
+- Known flake: the integration suite occasionally fails one random file under full-suite load and passes on the immediate rerun (seen in pv3 M3 and once in this wave, on a file unrelated to the change); a genuine wave-3 regression (the `reporterEmail` column) was caught the same way and fixed.
 
 ## pv3 M3 final gate review
 
@@ -96,6 +97,9 @@ Inside a wave, run only the test files a task touches (`corepack pnpm vitest run
 - `ops-015` — harness and hygiene program this work ran under.
 - `pv1-016` — parallel integration suite (complete).
 - `pv1-017` — M5 voting (with outcome notes).
+- `pv3-019` — the pv3 program (M0–M8): `pv3-019-parallel-plan.md` (task/wave breakdown) and `pv3-019-execution.md` (outcome log).
+- `pv3-020-m4` — the current M4 slice brief, decisions and progress log.
+- `current` — the canonical `/todos` checklist.
 
 ## Conventions worth knowing
 
