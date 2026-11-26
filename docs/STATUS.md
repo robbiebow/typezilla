@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is in progress** (`docs/plans/pv3-020-m4.md`): the flag request queue (with requestee/requester mail) and the most-frequently-reported duplicates report have landed; search/lists, tabular reports, charts/series, user pages/preferences, the weekly summary and the M4 importer remain.
+Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is in progress** (`docs/plans/pv3-020-m4.md`): the flag request queue (with requestee/requester mail) the most-frequently-reported duplicates report, and the Atom/iCal/RDF bug-list feeds have landed; search/lists, tabular reports, charts/series, user pages/preferences, the weekly summary and the M4 importer remain.
 
 ## Milestones
 
@@ -20,17 +20,17 @@ Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **do
 | pv3 M1 | Per-bug groups, account security/recovery, MFA, private attachments, M1 importer | Done (approved) | 1369 / 1551 / 41 |
 | pv3 M2 | Admin configuration, sanity checks, M2 importer, parameter effects | Done (approved) | 1572 / 1875 / 46 |
 | pv3 M3 | Bug features: time tracking, See Also, comments, moves/closes, mass change, dep tree, patch viewer, M3 importer | Done (approved) | 1800 / 2175 / 59 |
-| pv3 M4 | Search, lists, reports, charts, request queue, user pages, importer M4 | In progress — request queue + duplicates report done | 1800 / 2197 / 60 |
+| pv3 M4 | Search, lists, reports, charts, request queue, user pages, importer M4 | In progress — request queue, duplicates report, list feeds done | 1800 / 2205 / 61 |
 
 ## Next up (pv3 M4)
 
-1. Continue `docs/plans/pv3-020-m4.md`: buglist outputs, tabular reports, charts/series (with the weekly summary), user pages/preferences, advanced search, importer M4, then the M4 gate.
+1. Continue `docs/plans/pv3-020-m4.md`: buglist column chooser/long format, tabular reports, charts/series (with the weekly summary), user pages/preferences, advanced search, importer M4, then the M4 gate.
 
 ## Current suite state (pv3 M4, wave 2)
 
 - `corepack pnpm test` — 150 files, 1800 passed, 0 failed
-- `corepack pnpm test:integration` — 147 files, 2197 passed, 0 failed (one run hit the pre-existing random single-file flake; the rerun was clean)
-- `corepack pnpm e2e` — 60 passed, 0 failed
+- `corepack pnpm test:integration` — 148 files, 2205 passed, 0 failed (one run hit the pre-existing random single-file flake; the rerun was clean)
+- `corepack pnpm e2e` — 61 passed, 0 failed
 - `corepack pnpm typecheck` — clean
 - Future parity suites: `corepack pnpm test:contract` and `corepack pnpm test:fidelity` remain explicitly separate and red for M6/M7.
 
