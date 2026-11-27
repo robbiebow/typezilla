@@ -235,6 +235,162 @@ describe('series ownership and visibility', () => {
   });
 });
 
+describe('restricted series categories (imported category_group_map)', () => {
+  async function restrictCategory(categoryName: string, groupId: number) {
+    const category = await prisma.seriesCategory.findUniqueOrThrow({ where: { name: categoryName } });
+    await prisma.categoryGroupMap.create({ data: { categoryId: category.id, groupId } });
+  }
+
+  it('hides restricted-category series from nonmembers but shows them to active group members and the owner', async () => {
+    const owner = await authed(['admin']);
+    const member = await authed();
+    const outsider = await authed();
+    const group = await createGroupRow(`restrict-${owner.user.id}`);
+    await addToGroup(member.user.id, group.id);
+    const pub = await createSeries(owner, { name: 'Restricted public', category: 'RestrictedCat', public: true });
+    const priv = await createSeries(owner, { name: 'Restricted private', category: 'RestrictedCat' });
+    await restrictCategory('RestrictedCat', group.id);
+
+    const outsiderRes = await app.inject({ method: 'GET', url: '/rest/series', headers: outsider.headers });
+    expect(outsiderRes.body).not.toContain('Restricted public');
+    expect(outsiderRes.body).not.toContain('Restricted private');
+    expect(outsiderRes.body).not.toContain(`chart-${owner.user.id}`);
+
+    // 5.2 rule: the mapped groups gate the category's PUBLIC series; a private
+    // series stays owner-only, even for a member of every mapped group.
+    const memberRes = await app.inject({ method: 'GET', url: '/rest/series', headers: member.headers });
+    const memberIds = memberRes.json().data.map((s: { id: number }) => s.id);
+    expect(memberIds).toEqual(expect.arrayContaining([pub.id]));
+    expect(memberIds).not.toContain(priv.id);
+
+    const ownerRes = await app.inject({ method: 'GET', url: '/rest/series', headers: owner.headers });
+    const ownerIds = ownerRes.json().data.map((s: { id: number }) => s.id);
+    expect(ownerIds).toEqual(expect.arrayContaining([pub.id, priv.id]));
+  });
+
+  it('hides a restricted category (name and subcategories) from nonmembers but not from members or the owner', async () => {
+    const owner = await authed(['admin']);
+    const member = await authed();
+    const outsider = await authed();
+    const group = await createGroupRow(`restrictcat-${owner.user.id}`);
+    await addToGroup(member.user.id, group.id);
+    const catName = `SecCat${owner.user.id}`;
+    await createSeries(owner, { name: 'In restricted cat', category: catName, public: true });
+    await restrictCategory(catName, group.id);
+
+    const list = (headers: { authorization: string }) =>
+      app.inject({ method: 'GET', url: '/rest/series/categories', headers });
+
+    const outsiderRes = await list(outsider.headers);
+    expect(outsiderRes.body).not.toContain(catName);
+
+    const memberRes = await list(member.headers);
+    expect(memberRes.json().data).toEqual([
+      expect.objectContaining({ name: catName, subcategories: [expect.objectContaining({ name: 'Status' })] }),
+    ]);
+
+    const ownerRes = await list(owner.headers);
+    expect(ownerRes.json().data).toEqual([
+      expect.objectContaining({ name: catName, subcategories: [expect.objectContaining({ name: 'Status' })] }),
+    ]);
+  });
+
+  it('requires membership in EVERY mapped group of a restricted category (one of two is not enough)', async () => {
+    const owner = await authed(['admin']);
+    const oneGroup = await authed();
+    const bothGroups = await authed();
+    const groupA = await createGroupRow(`twogroups-a-${owner.user.id}`);
+    const groupB = await createGroupRow(`twogroups-b-${owner.user.id}`);
+    await addToGroup(oneGroup.user.id, groupA.id);
+    await addToGroup(bothGroups.user.id, groupA.id);
+    await addToGroup(bothGroups.user.id, groupB.id);
+    const catName = `TwoGroups${owner.user.id}`;
+    const pub = await createSeries(owner, { name: 'Two groups public', category: catName, public: true });
+    await restrictCategory(catName, groupA.id);
+    const category = await prisma.seriesCategory.findUniqueOrThrow({ where: { name: catName } });
+    await prisma.categoryGroupMap.create({ data: { categoryId: category.id, groupId: groupB.id } });
+
+    // One of the two mapped groups is not enough: no list entry, no read, no category.
+    const oneRes = await app.inject({ method: 'GET', url: '/rest/series', headers: oneGroup.headers });
+    expect(oneRes.body).not.toContain('Two groups public');
+    expect((await app.inject({ method: 'GET', url: `/rest/series/${pub.id}`, headers: oneGroup.headers })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: '/rest/series/categories', headers: oneGroup.headers })).body)
+      .not.toContain(catName);
+
+    // Belonging to every mapped group is enough for the public series.
+    const bothRes = await app.inject({ method: 'GET', url: '/rest/series', headers: bothGroups.headers });
+    const bothIds = bothRes.json().data.map((s: { id: number }) => s.id);
+    expect(bothIds).toEqual(expect.arrayContaining([pub.id]));
+    expect((await app.inject({ method: 'GET', url: `/rest/series/${pub.id}`, headers: bothGroups.headers })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: '/rest/series/categories', headers: bothGroups.headers })).body)
+      .toContain(catName);
+  });
+
+  it('never shows a restricted-category private series to a viewer in every mapped group', async () => {
+    const owner = await authed(['admin']);
+    const fullMember = await authed();
+    const groupA = await createGroupRow(`twopriv-a-${owner.user.id}`);
+    const groupB = await createGroupRow(`twopriv-b-${owner.user.id}`);
+    await addToGroup(fullMember.user.id, groupA.id);
+    await addToGroup(fullMember.user.id, groupB.id);
+    const catName = `TwoPriv${owner.user.id}`;
+    const priv = await createSeries(owner, { name: 'Two groups private', category: catName });
+    await restrictCategory(catName, groupA.id);
+    const category = await prisma.seriesCategory.findUniqueOrThrow({ where: { name: catName } });
+    await prisma.categoryGroupMap.create({ data: { categoryId: category.id, groupId: groupB.id } });
+
+    // 5.2: a non-owner reads only public series, even in a fully matched
+    // restricted category; the owner still sees their own.
+    const res = await app.inject({ method: 'GET', url: '/rest/series', headers: fullMember.headers });
+    expect(res.body).not.toContain('Two groups private');
+    expect((await app.inject({ method: 'GET', url: `/rest/series/${priv.id}`, headers: fullMember.headers })).statusCode).toBe(404);
+    expect((await app.inject({ method: 'GET', url: '/rest/series', headers: owner.headers })).body)
+      .toContain('Two groups private');
+  });
+
+  it('refuses a subscription from a viewer in only one of two mapped groups and allows one in every group', async () => {
+    const owner = await authed(['admin']);
+    const oneGroup = await authed();
+    const bothGroups = await authed();
+    const groupA = await createGroupRow(`twosub-a-${owner.user.id}`);
+    const groupB = await createGroupRow(`twosub-b-${owner.user.id}`);
+    await addToGroup(oneGroup.user.id, groupA.id);
+    await addToGroup(bothGroups.user.id, groupA.id);
+    await addToGroup(bothGroups.user.id, groupB.id);
+    const catName = `TwoSub${owner.user.id}`;
+    const pub = await createSeries(owner, { name: 'Two groups sub', category: catName, public: true });
+    await restrictCategory(catName, groupA.id);
+    const category = await prisma.seriesCategory.findUniqueOrThrow({ where: { name: catName } });
+    await prisma.categoryGroupMap.create({ data: { categoryId: category.id, groupId: groupB.id } });
+
+    const denied = await app.inject({ method: 'POST', url: `/rest/series/${pub.id}/subscription`, headers: oneGroup.headers });
+    expect(denied.statusCode).toBe(404);
+    expect(denied.json()).toEqual({ error: true, code: 404, message: expect.any(String) });
+
+    const allowed = await app.inject({ method: 'POST', url: `/rest/series/${pub.id}/subscription`, headers: bothGroups.headers });
+    expect(allowed.statusCode).toBe(201);
+  });
+
+  it('returns 404 for a restricted public series to nonmembers while members, the owner and admins read it', async () => {
+    const owner = await authed(['admin']);
+    const member = await authed();
+    const outsider = await authed();
+    const admin = await authed(['admin']);
+    const group = await createGroupRow(`restrictpub-${owner.user.id}`);
+    await addToGroup(member.user.id, group.id);
+    const catName = `PubSec${owner.user.id}`;
+    const series = await createSeries(owner, { name: 'Public restricted', category: catName, public: true });
+    await restrictCategory(catName, group.id);
+
+    const outsiderRes = await app.inject({ method: 'GET', url: `/rest/series/${series.id}`, headers: outsider.headers });
+    expect(outsiderRes.statusCode).toBe(404);
+    expect(outsiderRes.body).not.toContain('Public restricted');
+    expect((await app.inject({ method: 'GET', url: `/rest/series/${series.id}`, headers: member.headers })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: `/rest/series/${series.id}`, headers: owner.headers })).statusCode).toBe(200);
+    expect((await app.inject({ method: 'GET', url: `/rest/series/${series.id}`, headers: admin.headers })).statusCode).toBe(200);
+  });
+});
+
 describe('public series scope safety', () => {
   it('fails closed (no count leak) when a viewer cannot see the owner scope of a public series', async () => {
     const owner = await authed(['admin']);
@@ -629,17 +785,21 @@ describe('collection lock release regression', () => {
     const taxonomy = await createTaxonomy(`releaser-${owner.user.id}`);
     await insertBug(taxonomy, { summary: `chart-${owner.user.id}` });
     const series = await createSeries(owner);
-    const epochDay = Date.UTC(2026, 0, 8) / 86_400_000;
+    // Isolated date pool: MySQL user locks (GET_LOCK) are server-global across
+    // every worker's schema, so the derived January dates could collide with
+    // another file's collection. No other test collects in June 2026.
+    const epochDay = Date.UTC(2026, 5, 1) / 86_400_000;
     const offset = (7 - ((epochDay + series.id) % 7)) % 7;
-    const dueDay = new Date(Date.UTC(2026, 0, 8 + offset)).toISOString().slice(0, 10);
+    const dueDay = new Date(Date.UTC(2026, 5, 1 + offset)).toISOString().slice(0, 10);
 
     const { collectStats } = await import('../../src/charts/collectstats');
 
-    // Force a collection-level (non-series-isolated) failure that outlives a
-    // 5s Prisma interactive-transaction budget: the per-date lock must still
-    // be released so a later collection for the same date succeeds.
+    // Force a collection-level (non-series-isolated) failure that outlives the
+    // 5s Prisma interactive-transaction budget the old implementation relied
+    // on (shortest reliable hold: 5.1s). The per-date lock must still be
+    // released so a later collection for the same date succeeds.
     vi.spyOn(prisma.bug, 'groupBy').mockImplementationOnce((async () => {
-      await new Promise((r) => setTimeout(r, 6000));
+      await new Promise((r) => setTimeout(r, 5100));
       throw new Error('simulated old-chart failure');
     }) as never);
     await expect(collectStats(dueDay)).rejects.toThrow();
@@ -656,9 +816,12 @@ describe('collection lock release regression', () => {
     const taxonomy = await createTaxonomy(`timeout-${owner.user.id}`);
     await insertBug(taxonomy, { summary: `chart-${owner.user.id}` });
     const series = await createSeries(owner);
-    const epochDay = Date.UTC(2026, 0, 8) / 86_400_000;
+    // Isolated date pool (see the lock-release test above): this 30s external
+    // holder must never contend with another file's collection for the same
+    // lock name.
+    const epochDay = Date.UTC(2026, 5, 8) / 86_400_000;
     const offset = (7 - ((epochDay + series.id) % 7)) % 7;
-    const dueDay = new Date(Date.UTC(2026, 0, 8 + offset)).toISOString().slice(0, 10);
+    const dueDay = new Date(Date.UTC(2026, 5, 8 + offset)).toISOString().slice(0, 10);
 
     const mysql = await import('mysql2/promise');
     const holder = await mysql.createConnection(process.env.DATABASE_URL!);

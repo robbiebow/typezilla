@@ -23,7 +23,8 @@
  *   - BugSeeAlso (bugId, url), BugCommentTag (commentId, tag),
  *     UserSetting, Series, BugUserLastVisit tables,
  *   - WhineSchedule + WhineRecipient, WatchUser, EmailPreference models,
- *   - SavedSearch.isShared for namedquery_group_map sharing.
+ *   - SavedSearchShare rows for namedquery_group_map group sharing
+ *     (the search itself stays isShared=false).
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -359,16 +360,33 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
     expect(dropped, 'dropped user settings').toEqual([]);
   });
 
-  it('marks group-shared named queries as shared SavedSearches (namedquery_group_map)', async () => {
+  it('creates a SavedSearchShare for every group-shared named query without global sharing (namedquery_group_map)', async () => {
+    const groupNames = new Map(
+      (await src<{ id: number; name: string }>('SELECT id, name FROM `groups`')).map((r) => [r.id, r.name]),
+    );
+    const targetGroupIds = new Map(
+      (await prisma.group.findMany({ select: { id: true, name: true } })).map((g) => [g.name, g.id]),
+    );
     const rows = await src<{ namedquery_id: number; group_id: number; name: string }>(
       'SELECT m.namedquery_id, m.group_id, q.name FROM namedquery_group_map m JOIN namedqueries q ON q.id = m.namedquery_id',
     );
     const dropped: string[] = [];
     for (const r of rows) {
-      const search = await prisma.savedSearch.findFirst({ where: { name: r.name }, include: { user: true } });
-      if (!search || !search.isShared) dropped.push(`saved search "${r.name}" shared with group ${r.group_id}`);
+      const search = await prisma.savedSearch.findFirst({ where: { name: r.name } });
+      // Group sharing is granted by the share row, not the global isShared flag.
+      if (!search || search.isShared === true) {
+        dropped.push(`saved search "${r.name}" shared with group ${r.group_id}`);
+        continue;
+      }
+      const groupId = targetGroupIds.get(groupNames.get(r.group_id) ?? '');
+      const share = groupId !== undefined
+        ? await prisma.savedSearchShare.findUnique({
+            where: { savedSearchId_groupId: { savedSearchId: search.id, groupId } },
+          })
+        : null;
+      if (!share) dropped.push(`saved search "${r.name}" shared with group ${r.group_id}`);
     }
-    expect(dropped, 'dropped shared-search flags').toEqual([]);
+    expect(dropped, 'dropped saved-search group shares').toEqual([]);
   });
 
   it('imports every series row into Series', async () => {

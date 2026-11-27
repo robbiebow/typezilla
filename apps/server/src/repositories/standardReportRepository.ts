@@ -169,10 +169,18 @@ export interface WeeklyReport {
   total: number;
 }
 
+/** Shift an ISO YYYY-MM-DD UTC date by a number of days. */
+function shiftIsoDate(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
 /**
  * Weekly summary from old collectstats snapshots (immutable at read time; live
- * bugs never recompute collected weeks). Product 0 aggregates only products
- * visible to the viewer; an inaccessible/unknown product 404s.
+ * bugs never recompute collected weeks). Rows are seven-day windows ending at
+ * `end` (then end-7, end-14, …), each reporting the latest snapshot inside its
+ * window, so daily snapshots do not become daily rows labelled weekEnding.
+ * Product 0 aggregates only products visible to the viewer; an
+ * inaccessible/unknown product 404s.
  */
 export async function weeklyReport(
   viewer: Viewer,
@@ -202,11 +210,12 @@ export async function weeklyReport(
     });
     end = latest?.date;
   }
+  if (end === undefined) return { productId, data: [], total: 0 };
 
   const rows = await prisma.oldChartData.findMany({
     where: {
       productId: { in: ids },
-      ...(end ? { date: { lte: end } } : {}),
+      date: { lte: end },
     },
   });
 
@@ -217,13 +226,25 @@ export async function weeklyReport(
     else if ((RESOLVED_DATASETS as readonly string[]).includes(row.dataset)) entry.resolved += row.value;
     byDate.set(row.date, entry);
   }
-
   const sortedDates = [...byDate.keys()].sort();
-  const selected = sortedDates.slice(-weeks);
-  const data = selected.map((date) => {
-    const { open, resolved } = byDate.get(date)!;
-    return { weekEnding: date, open, resolved, total: open + resolved };
-  });
+
+  // Seven-day windows, chronological: [end-7*(weeks-1)-6 .. end-7*(weeks-1)] …
+  // [end-6 .. end]. A window with no snapshots is omitted; a window's values
+  // come from its latest snapshot, so collection frequency never changes the
+  // rows or the (immutable) snapshot counts.
+  const data: WeeklyRow[] = [];
+  for (let k = weeks - 1; k >= 0; k--) {
+    const weekEnding = shiftIsoDate(end, -7 * k);
+    const windowStart = shiftIsoDate(weekEnding, -6);
+    let latest: string | undefined;
+    for (const date of sortedDates) {
+      if (date > weekEnding) break;
+      if (date >= windowStart) latest = date;
+    }
+    if (latest === undefined) continue;
+    const { open, resolved } = byDate.get(latest)!;
+    data.push({ weekEnding, open, resolved, total: open + resolved });
+  }
   const total = data.reduce((sum, row) => sum + row.total, 0);
   return { productId, data, total };
 }

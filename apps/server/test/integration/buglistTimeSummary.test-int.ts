@@ -185,6 +185,33 @@ describe('GET /rest/buglist/timesummary', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('51.00');
     expect(res.body.match(/<tr><td>Bug /g)).toHaveLength(51);
+    // The complete set carries no truncation indicator.
+    expect(res.body).not.toContain('truncated at the max_search_results cap');
+  });
+
+  it('caps rows at max_search_results and marks totals as covering only the shown bugs', async () => {
+    await setSystemParameter('max_search_results', '2');
+    const { memberHeaders } = await setupAccess('cap');
+    const t = await createTaxonomy('time-summary-cap');
+    for (let i = 0; i < 4; i += 1) {
+      const bug = await insertBug(t, { summary: `time cap ${i}` });
+      await setTimes(bug.id, '1.00', '1.00');
+      await addWork(bug.id, '1.00');
+    }
+
+    const res = await app.inject({
+      method: 'GET',
+      url: `/rest/buglist/timesummary?quicksearch=${encodeURIComponent('time cap')}`,
+      headers: memberHeaders,
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.match(/<tr><td>Bug /g)).toHaveLength(2);
+    // Totals cover the shown bugs (2.00), never the capped-out full set (4.00).
+    expect(res.body).toContain('<td>2.00</td>');
+    expect(res.body).not.toContain('<td>4.00</td>');
+    expect(res.body).toContain('of 4 matching bugs');
+    expect(res.body).toContain('truncated at the max_search_results cap');
   });
 
   it.each(['', 'missing-time-summary-group'])('denies the summary when timetrackinggroup is %s', async (groupName) => {

@@ -195,11 +195,14 @@ pnpm --filter @typezilla/server import --source mysql://user@localhost/bz_scratc
 | Bug templates | Bookmarkable, prefilled new-bug form at `/bugs/new/template` |
 | Permission engine | `canSeeProduct`, `canEnterBug`, `canConfirmBug`, `canEditBug`, `canSeeComment` — pure functions in `packages/shared`, property-tested with fast-check |
 | Authentication | bcrypt passwords, signed session cookies, SHA-256-hashed API keys, single-use activation tokens |
-| Search | Quicksearch token parser and boolean chart query builder (AND of OR groups) compiled to Prisma `where` clauses |
+| Search | Advanced `/search` form and specific-bug lookup, `/rest/search/meta`, quicksearch and boolean charts with status shorthands, inclusive comparisons, De Morgan negation, dates, regexp, relation fields and field-specific history operators |
 | Bug list feeds | Atom, iCalendar and RDF outputs at `/rest/buglist/{atom,ics,rdf}` (and `/api/buglist/*` for the web), sharing the JSON list's query, saved searches and per-bug visibility |
-| Saved searches | Persist and re-run boolean chart queries; shareable across users |
+| Saved searches | Persist and re-run boolean chart queries; global or group-only sharing with inherited membership and deduplicated footer results |
 | CSV export | `GET /rest/bug.csv` with injection-safe escaping and a 10,000-row cap |
-| Reports | Grouped counts with CSS bar charts on `/reports`; most-frequently-reported duplicates at `/reports/duplicates` (`GET /rest/report/duplicates`) with count/delta, a 2-duplicate threshold and Bugzilla's default status exclusions |
+| Reports | Grouped counts, 1D/2D/3D cross-tabs with CSV/SVG/PNG, most-frequently-reported duplicates and weekly seven-day summaries at `/reports*` |
+| Charts & series | Series/categories, immutable samples, per-user subscriptions and `/charts`; an administrator explicitly runs `POST /rest/collectstats` to collect a date (no implicit scheduler) |
+| Bug list outputs | Persistent column chooser and multi-sort, Atom/iCal/RDF feeds, bounded long HTML and time-summary output with explicit truncation |
+| Personal pages | `/my/bugs`, `/my/votes`, `/my/requests`, full profile settings and per-user `last_visit` tracking |
 | Whining | Scheduled result mails over saved searches, with per-user opt-out |
 | Attachments | Stored as bytes in MySQL; metadata-only list endpoint; obsolete marking |
 | Patches & interdiff | `/attachments/[id]` shows the raw patch text, the bug's other revisions, and marks the immediately-older one; `GET /rest/attachment/:id/diff` and `GET /rest/attachment/interdiff` |

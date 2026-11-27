@@ -4,8 +4,11 @@
  * Running `collectStats(date)` is a one-shot call from the /rest/collectstats
  * route: it never starts timers or schedules work. Creating a series, building
  * the app or importing this module has no side effect. New-series samples use
- * the series creator's current bug visibility; old-chart snapshots record raw
- * per-product per-dataset values and are filtered at read time by the viewer.
+ * the series creator's current bug visibility. Old-chart snapshots record raw
+ * per-product per-dataset counts WITHOUT per-bug visibility gating — a
+ * deliberate Bugzilla 5.2 parity exception: collectstats.pl wrote server-wide
+ * shadow-DB counts for every product. Visibility is enforced at read time
+ * instead (old-chart and weekly reads only see the viewer's visible products).
  *
  * Collection is serialized per date by a MySQL `GET_LOCK` mutex held across
  * the whole run on a dedicated mysql2 connection (not a Prisma transaction),
@@ -145,6 +148,9 @@ async function runCollection(date: string, tx: typeof prisma): Promise<CollectRe
   }
 
   // Old charts: one snapshot per product per dataset with a non-zero count.
+  // Deliberate 5.2 parity exception: these are raw per-product totals with no
+  // per-bug visibility gating (collectstats.pl collected server-wide); reads
+  // enforce visibility by restricting the products they aggregate.
   const products = await tx.product.findMany({ select: { id: true } });
   let oldSnapshotsWritten = 0;
   for (const product of products) {

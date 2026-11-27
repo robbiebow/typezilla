@@ -1893,8 +1893,25 @@ export async function listBugs(
   return { bugs: bugs as BugRow[], total, limit };
 }
 
-/** Returns every visible match in stable list order, without silently truncating exports. */
-export async function listAllBugs(viewerUserId: number, query: BugListQuery = {}): Promise<BugRow[]> {
+/** Total cap for list-all outputs when max_search_results is unset (registry default). */
+const DEFAULT_ALL_BUGS_CAP = 10000;
+
+export type BugListAll = {
+  bugs: BugRow[];
+  /** Visible matches before the cap was applied. */
+  total: number;
+  /** True when the cap returned fewer rows than there are visible matches. */
+  truncated: boolean;
+};
+
+/**
+ * Returns every visible match in stable list order, capped by the
+ * max_search_results parameter (default 10000). Callers must surface
+ * `truncated` so a capped list is never mistaken for the full set.
+ */
+export async function listAllBugs(viewerUserId: number, query: BugListQuery = {}): Promise<BugListAll> {
+  const maxSearchResults = await paramInt("max_search_results");
+  const cap = maxSearchResults ?? DEFAULT_ALL_BUGS_CAP;
   const rows: BugRow[] = [];
   let offset = 0;
   let total = 0;
@@ -1904,6 +1921,12 @@ export async function listAllBugs(viewerUserId: number, query: BugListQuery = {}
     total = page.total;
     offset += page.bugs.length;
     if (page.bugs.length === 0) break;
+    if (rows.length >= cap) {
+      // listBugs clamps per-page limits to max_search_results too, so the cap is
+      // enforced here over the accumulated total, which also stops fetching work.
+      rows.length = cap;
+      break;
+    }
   } while (offset < total);
-  return rows;
+  return { bugs: rows, total, truncated: rows.length < total };
 }

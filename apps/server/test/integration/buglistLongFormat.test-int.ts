@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
+import { setSystemParameter } from '../../src/repositories/systemParameterRepository';
 import {
   addToGroup,
   createApiKeyFor,
@@ -176,6 +177,35 @@ describe('GET /rest/buglist/long', () => {
     expect(res.statusCode).toBe(200);
     expect(res.body.match(/<h2>Bug /g)).toHaveLength(51);
     expect(res.body).toContain('LONG-COMMENT-50');
+    // The complete set carries no truncation indicator.
+    expect(res.body).not.toContain('truncated at the max_search_results cap');
+  });
+
+  it('caps the list at max_search_results and flags the output as truncated', async () => {
+    await setSystemParameter('max_search_results', '2');
+    const t = await createTaxonomy('long-cap');
+    for (let i = 0; i < 4; i += 1) {
+      const bug = await insertBug(t, { summary: `cap long ${i}` });
+      await prisma.bugComment.create({
+        data: { bugId: bug.id, authorEmail: `cap-${i}@example.com`, text: `CAP-COMMENT-${i}` },
+      });
+    }
+
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/buglist/long?quicksearch=cap%20long',
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.match(/<h2>Bug /g)).toHaveLength(2);
+    expect(res.body).toContain('CAP-COMMENT-0');
+    expect(res.body).toContain('CAP-COMMENT-1');
+    // The cap must stop work, not just trim: capped-out bugs' comments are never fetched.
+    expect(res.body).not.toContain('CAP-COMMENT-2');
+    expect(res.body).not.toContain('CAP-COMMENT-3');
+    // Explicit indicator so the set is never claimed complete.
+    expect(res.body).toContain('of 4 matching bugs');
+    expect(res.body).toContain('truncated at the max_search_results cap');
   });
 
   it('hides private comment text and private attachment metadata from non-insiders but shows both to insiders', async () => {
