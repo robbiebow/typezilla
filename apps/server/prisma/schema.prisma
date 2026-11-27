@@ -110,6 +110,7 @@ model Bug {
   flags         Flag[]
   ccs           BugCc[]
   votes         BugVote[]
+  lastVisits    BugUserLastVisit[]
   votesTotal    Int          @default(0)
   // Per-bug group-visibility overrides (Bugzilla cclist_accessible / reporter_accessible).
   reporterAccessible Boolean @default(true) @map("reporter_accessible") // bug's reporter may see group-restricted bugs
@@ -249,6 +250,7 @@ model User {
   mfaRecoveryCodes MfaRecoveryCode[]
   previousEmails   PreviousUserEmail[]
   settingPreferences UserSettingPreference[]
+  lastVisits       BugUserLastVisit[]
   ownedSeries      Series[]
   seriesSubscriptions SeriesSubscription[]
 }
@@ -714,6 +716,19 @@ model WorkflowTransition {
   commentRequired Boolean @default(false)
 
   @@id([fromStatus, toStatus])
+}
+
+// Per-user last-visit timestamps, one row per (user, bug) — Bugzilla 5.2
+// `bug_user_last_visit` (M4 user pages). Last visit is tracked separately from
+// User.lastVisitAt (last-login timestamp) by the user-last-visit REST surface.
+model BugUserLastVisit {
+  userId      Int
+  bugId       Int
+  lastVisitTs DateTime?
+  user        User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bug         Bug    @relation(fields: [bugId], references: [id], onDelete: Cascade)
+
+  @@id([userId, bugId])
 }
 
 // User preference setting definitions (editsettings) and per-user stored values.

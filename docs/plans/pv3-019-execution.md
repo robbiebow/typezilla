@@ -202,3 +202,9 @@ Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed
 - Red-first reviews fixed nondeterministic due-date fixtures, PATCH daily-cadence authorization, stale zero recollection, per-series failures, date/input validation, category pruning, line dedupe and public historical-count visibility. Stored public data now fails closed to owner/admin.
 - Cross-instance collection uses a per-date MySQL lock on a dedicated mysql2 connection, with checked release and guaranteed close. Regression tests cover concurrent runs, a >5s failure and external lock holders.
 - Gate: unit **155 files / 1,838 passed**, integration **155 files / 2,281 passed** after refreshing only the six new empty golden tables, e2e **65 passed**, typecheck clean. Final reviewer APPROVE.
+
+### pv3 M4 — wave 7 user pages/preferences (2026-11-26)
+
+- Added personal bug/vote/request lists, `/my` UI, per-user last-visit tracking and the remaining 5.2 settings/profile controls. `20260101000045_m4_bug_user_last_visit` adds visit storage and per-login retention.
+- Hardened red-first: 100-id/200-row bounds, shipped `en`/`no` language values, consistent read defaults, empty/stale bug-list preferences and atomic bulk profile saves through `POST /rest/setting/preferences`.
+- Gate: unit **156 files / 1,841 passed**, integration **157 files / 2,348 passed**, e2e **69 passed**, typecheck clean. Final reviewer APPROVE; only advanced search and importer M4 remain before the milestone gate.

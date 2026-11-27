@@ -15,6 +15,7 @@ import { ConflictError, MfaRequiredError, NotFoundError, UnauthorizedError, Vali
 import { requireAdmin } from '../routes/adminGuard';
 import { isMfaRequiredByPolicy, requireMfaChallenge } from './mfaRepository';
 import { prismaCode } from './prismaErrors';
+import { pruneLastVisits } from './bugUserLastVisitRepository';
 import { getSystemParameterValues } from './systemParameterRepository';
 
 const DEFAULT_BCRYPT_ROUNDS = 10;
@@ -189,10 +190,13 @@ export async function login(
   const { last_visit_keep_days: retention } = await getSystemParameterValues(['last_visit_keep_days']);
   const days = Number(retention);
   if (Number.isFinite(days) && days >= 0) {
+    const cutoff = new Date(Date.now() - days * 24 * 3_600_000);
     await prisma.user.updateMany({
-      where: { lastVisitAt: { lt: new Date(Date.now() - days * 24 * 3_600_000) } },
+      where: { lastVisitAt: { lt: cutoff } },
       data: { lastVisitAt: null },
     });
+    // Same window prunes the per-user, per-bug last-visit rows during login maintenance.
+    await pruneLastVisits(user.id, cutoff);
   }
   return { user: { id: user.id, email: user.email, realName: user.realName }, session };
 }

@@ -1,10 +1,20 @@
 import { fileURLToPath } from 'node:url';
+import { USER_PREFERENCE_CATALOG } from '../repositories/userPreferenceRepository';
 import { prisma } from '../db';
 import { ensureCoreGroups } from './groups';
 
 /** Idempotently creates the baseline product taxonomy. */
 export async function runSeed(): Promise<void> {
   await ensureCoreGroups();
+  // The 16 5.2 user-preference settings ship pre-seeded so the settings
+  // surface and per-user preferences work on a fresh install.
+  for (const [name, entry] of Object.entries(USER_PREFERENCE_CATALOG)) {
+    await prisma.settingDefinition.upsert({
+      where: { name },
+      update: {},
+      create: { name, defaultValue: entry.defaultValue },
+    });
+  }
   const classification = await prisma.classification.upsert({
     where: { name: 'Unclassified' },
     update: {},
