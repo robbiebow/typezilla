@@ -9,12 +9,16 @@ const single = (field: string, operator: string, value = '') =>
 const wrapOr = (leaf: unknown) => ({ AND: [{ OR: [leaf] }] });
 
 describe('booleanChartSchema parity fields', () => {
-  it.each(['assigned_to', 'qa_contact', 'alias', 'whiteboard', 'target_milestone', 'keywords', 'everconfirmed', 'deadline'])(
+  it.each(['assigned_to', 'qa_contact', 'alias', 'whiteboard', 'target_milestone', 'keywords', 'everconfirmed'])(
     'accepts the chart field %s',
     (field) => {
       expect(booleanChartSchema.safeParse(one(field, 'equals', 'x')).success).toBe(true);
     },
   );
+
+  it('accepts the chart field deadline (with a valid date value)', () => {
+    expect(booleanChartSchema.safeParse(one('deadline', 'equals', '2030-01-15')).success).toBe(true);
+  });
 });
 
 describe('compileChart parity fields', () => {

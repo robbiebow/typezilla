@@ -113,6 +113,8 @@ const PREDICATE_OPERATOR_SQL: Record<string, string> = {
   notEquals: '<>',
   lessThan: '<',
   greaterThan: '>',
+  lessThanEq: '<=',
+  greaterThanEq: '>=',
 };
 
 export type TimePredicate = { field: string; operator: keyof typeof PREDICATE_OPERATOR_SQL; value: number };
@@ -229,7 +231,7 @@ export async function runTimeReport(userId: number, input: ReportInput): Promise
   const where = await compileBugWhere(userId, { quickSearch: input.quicksearch, chart });
 
   const { select: groupSelect, groupValues } = buildReportSelect(defs, input.groupBy);
-  const select = { id: true, estimatedTime: true, remainingTime: true, ...groupSelect };
+  const select = { id: true, estimatedTime: true, remainingTime: true, ...groupSelect } as Prisma.BugSelect;
 
   const [rows, total] = await prisma.$transaction([
     prisma.bug.findMany({ where, select, orderBy: { id: 'asc' }, take: REPORT_ROW_CAP }),

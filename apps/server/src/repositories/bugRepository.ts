@@ -1,12 +1,14 @@
 import {
   compileChart,
   parseQuickSearch,
+  quickSearchToChart,
+  resolveDateValue,
+  validateDateValue,
   COLUMNS,
   DEFAULT_COLUMNS,
   TIME_CHART_FIELDS,
   type BooleanChart,
   type Condition,
-  type SearchClause,
   canConfirmBug,
   canEditBug,
   BugStatus,
@@ -21,7 +23,7 @@ import {
   type Resolution,
   type ValidationResult,
 } from "@typezilla/shared";
-import type { Prisma } from "../generated/prisma/client";
+import { Prisma } from "../generated/prisma/client";
 import { findTransition } from "./workflowRepository";
 import { prisma } from "../db";
 import { recordActivity, type ActivityChange } from "./activity";
@@ -1524,13 +1526,91 @@ function orderByInput(
 /** Raising the 250-row clamp (CSV export caps at CSV_ROW_CAP instead). */
 export type ListBugsOptions = { maxLimit?: number };
 
-/** Maps a quicksearch clause to a chart condition. */
-function clauseToCondition({ field, value }: SearchClause): Condition {
-  return {
-    field,
-    operator: field === "summary" ? "contains" : "equals",
-    value,
+/** Maps a parsed quicksearch clause set into AND-of-OR-groups (chart layout). */
+function quickSearchGroups(quickSearch: string): BooleanChart {
+  return quickSearchToChart(parseQuickSearch(quickSearch));
+}
+
+/** Chart fields a regex leaf may target (chart field → flat table column). */
+const REGEXP_COLUMNS: Record<string, string> = {
+  summary: 'summary',
+  resolution: 'resolution',
+  status: 'status',
+  severity: 'severity',
+  priority: 'priority',
+  platform: 'hardware',
+  os: 'os',
+  reporter: 'reporterEmail',
+  qa_contact: 'qaContactEmail',
+  assigned_to: 'assigneeEmail',
+  alias: 'alias',
+  whiteboard: 'whiteboard',
+};
+
+const REGEX_OPERATORS = new Set(['regexp', 'notregexp']);
+const HISTORY_OPERATORS = new Set(['changedbefore', 'changedafter', 'changedfrom', 'changedto', 'changedby']);
+
+/** Extracts regexp/history leaves from one OR group. */
+function rawSqlLeaves(group: Condition[]): Condition[] {
+  return group.filter((c) => REGEX_OPERATORS.has(c.operator) || HISTORY_OPERATORS.has(c.operator));
+}
+
+class SearchQueryError extends Error {}
+
+/** Validates a regexp pattern (real regex semantics; invalid patterns map to 400). */
+function validateRegexpPattern(pattern: unknown): string {
+  if (typeof pattern !== 'string' || pattern === '') {
+    throw new SearchQueryError('regexp requires a pattern');
+  }
+  try {
+    // eslint-disable-next-line no-new
+    new RegExp(pattern);
+  } catch (err) {
+    throw new SearchQueryError(`invalid regexp: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  return pattern;
+}
+
+/** Bug ids whose flat column matches the regexp (notregexp is applied by the caller). */
+async function regexpMatchingIds(
+  field: string,
+  pattern: string,
+): Promise<number[]> {
+  const column = REGEXP_COLUMNS[field];
+  if (!column) throw new SearchQueryError(`unsupported regexp field: ${field}`);
+  const value = validateRegexpPattern(pattern);
+  const columnRef = Prisma.raw(column);
+  try {
+    const rows = await prisma.$queryRaw<{ id: number }[]>`SELECT id FROM Bug WHERE ${columnRef} REGEXP ${value}`;
+    return rows.map((row) => row.id);
+  } catch (err) {
+    if (prismaCode(err) === 'P2010' && String((err as { message?: unknown })?.message ?? '').includes('3819')) {
+      throw new SearchQueryError('invalid regexp for database');
+    }
+    throw err;
+  }
+}
+
+/** Bug ids with matching activity on the selected field; private rows are insider-only. */
+async function historyMatchingIds(
+  leaf: Condition,
+  value: string,
+  viewerUserId: number,
+): Promise<number[]> {
+  const where: Prisma.BugActivityWhereInput = {
+    field: leaf.field,
+    ...((await isInsider(viewerUserId)) ? {} : { isPrivate: false }),
   };
+  if (leaf.operator === 'changedfrom') where.oldValue = value;
+  else if (leaf.operator === 'changedto') where.newValue = value;
+  else if (leaf.operator === 'changedby') where.actorEmail = value;
+  else {
+    const date = resolveDateValue(value);
+    if (Number.isNaN(date.getTime())) throw new SearchQueryError(`invalid date value: ${value}`);
+    where.createdAt = leaf.operator === 'changedafter' ? { gt: date } : { lt: date };
+  }
+  const rows = await prisma.bugActivity.findMany({ where, select: { bugId: true }, distinct: ['bugId'] });
+  return rows.map((row) => row.bugId);
 }
 
 /**
@@ -1551,57 +1631,96 @@ export async function compileBugWhere(
   const timePredicate = (c: Condition) =>
     (TIME_CHART_FIELDS as readonly string[]).includes(c.field);
   const chart = query.chart ?? [];
-  // Each OR group's time conditions, parallel to the chart's groups.
-  const timeGroups = timePredicateGroupsFromChart(chart);
-  if (timeGroups.some((group) => group.length > 0) && !(await isTimeTrackingMember(viewerUserId))) {
+  // Each OR group's conditions, kept parallel to the combined groups.
+  let quickGroupsRaw: BooleanChart;
+  try {
+    quickGroupsRaw = quickSearchGroups(query.quickSearch ?? "");
+  } catch (err) {
+    // Quicksearch parser failures (malformed input) surface as a 400 envelope.
+    throw new ValidationError(
+      err instanceof Error ? err.message : "invalid quicksearch",
+    );
+  }
+  // Split every group into the pieces that cannot be compiled by compileChart:
+  // time predicates (string/derived columns), regexp/history leaves (raw SQL).
+  const allGroups: BooleanChart = [...quickGroupsRaw, ...chart];
+  const groupParts = allGroups.map((group) => {
+    const raw = rawSqlLeaves(group);
+    const plain = group.filter((c) => !timePredicate(c) && !raw.includes(c));
+    return { plain, time: timePredicateGroupsFromChart([group])[0] ?? [], raw };
+  });
+  const timeGroupsAll = groupParts.map((p) => p.time);
+  if (timeGroupsAll.some((group) => group.length > 0) && !(await isTimeTrackingMember(viewerUserId))) {
     throw new ForbiddenError("not allowed to search time fields");
   }
-  // Strip the time conditions: they become per-group id sub-filters below.
-  const quickGroups = parseQuickSearch(query.quickSearch ?? "").map((c) => [
-    clauseToCondition(c),
-  ]);
-  const groups: BooleanChart = [
-    ...quickGroups,
-    ...chart.map((group) => group.filter((c) => !timePredicate(c))),
-  ];
   let compiled;
   try {
     // Definitions reach the pure compiler as plain data; unknown cf_ names throw there.
-    compiled = compileChart(groups, {
-      customFields: Object.fromEntries(cfDefs),
-    });
+    compiled = compileChart(
+      groupParts.map((p) => p.plain),
+      { customFields: Object.fromEntries(cfDefs) },
+    );
   } catch (err) {
     throw new ValidationError(
       err instanceof Error ? err.message : "invalid chart",
     );
   }
   const compiledGroups =
-    groups.length === 0
+    groupParts.length === 0
       ? []
       : (compiled.where as { AND: Prisma.BugWhereInput[] }).AND;
+
+  // Build each raw-SQL id sub-filter for the group's regexp/history leaves.
+  let rawFilters: Prisma.BugWhereInput[][];
+  try {
+    rawFilters = [];
+    for (let i = 0; i < groupParts.length; i++) {
+      const filters: Prisma.BugWhereInput[] = [];
+      for (const leaf of groupParts[i]!.raw) {
+        const value = typeof leaf.value === "boolean" ? String(leaf.value) : leaf.value ?? "";
+        if (REGEX_OPERATORS.has(leaf.operator)) {
+          const ids = await regexpMatchingIds(leaf.field, value);
+          const isNeg = leaf.operator === "notregexp" || leaf.negated === true;
+          filters.push(isNeg ? { id: { not: { in: ids } } } : { id: { in: ids } });
+          continue;
+        }
+        const ids = await historyMatchingIds(leaf, value, viewerUserId);
+        filters.push(leaf.negated === true ? { id: { not: { in: ids } } } : { id: { in: ids } });
+      }
+      rawFilters.push(filters);
+    }
+  } catch (err) {
+    if (err instanceof SearchQueryError) throw new ValidationError(err.message);
+    throw err;
+  }
+
   const and: Prisma.BugWhereInput[] = [
     { productId: { in: await getVisibleProductIds(viewerUserId) } },
     bugGroupVisibilityCondition(await getViewer(viewerUserId), {
       orGroups: await paramFlag("or_groups"),
     }),
   ];
-  for (let i = 0; i < groups.length; i++) {
-    const predicates = timeGroups[i - quickGroups.length];
-    if (predicates === undefined || predicates.length === 0) {
+  for (let i = 0; i < groupParts.length; i++) {
+    const parts = groupParts[i]!;
+    const leaves = ((compiledGroups[i] as { OR?: Prisma.BugWhereInput[] })?.OR ?? []).slice();
+    // A group requiring raw-SQL leaves: every condition in the group — compiled
+    // leaves, time predicates and raw-SQL leaves — ORs together.
+    if (parts.raw.length === 0 && parts.time.length === 0) {
+      if (leaves.length === 0) continue;
       and.push(compiledGroups[i]);
       continue;
     }
-    // A group's time conditions OR with the group's remaining leaves.
-    const leaves = ((compiledGroups[i] as { OR?: Prisma.BugWhereInput[] }).OR ?? []).slice();
-    const ids = await timeMatchingIds(predicates);
-    and.push(
-      leaves.length > 0
-        ? { OR: [...leaves, { id: { in: ids } }] }
-        : { id: { in: ids } },
-    );
+    const orLeaves: Prisma.BugWhereInput[] = [...leaves];
+    if (parts.time.length > 0) {
+      const ids = await timeMatchingIds(parts.time);
+      orLeaves.push({ id: { in: ids } });
+    }
+    for (const filter of rawFilters[i]!) orLeaves.push(filter);
+    and.push(orLeaves.length === 1 ? orLeaves[0]! : { OR: orLeaves });
   }
   return { AND: and };
 }
+
 
 export async function listBugs(
   viewerUserId: number,

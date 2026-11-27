@@ -6,6 +6,7 @@ import {
   GROUP_CONTROLS,
   loginSchema,
   parseQuickSearch,
+  quickSearchToChart,
   productGroupControlSchema,
   registerSchema,
   t,
@@ -368,8 +369,14 @@ export async function createSavedSearchAction(form: FormData) {
   const q = field(form, 'q');
   const isShared = form.get('isShared') === '1';
   if (!name) fail('/saved-searches', 'error.nameRequired');
-  // Each quicksearch clause becomes its own AND-ed group.
-  const chart = parseQuickSearch(q).map(({ field, value }) => [{ field, operator: 'contains', value }]);
+  // Each quicksearch clause becomes its own AND-ed group; a malformed query is a
+  // normal form error, never a 500 envelope.
+  let chart;
+  try {
+    chart = quickSearchToChart(parseQuickSearch(q));
+  } catch {
+    fail('/saved-searches', 'error.invalidSavedSearch');
+  }
   const res = await apiAuthed('/rest/saved-search', { method: 'POST', json: { name, chart, isShared } });
   if (!res.ok) {
     const locale = await getLocale();
