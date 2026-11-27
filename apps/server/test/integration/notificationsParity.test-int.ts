@@ -29,6 +29,9 @@ async function seed(overrides: { assigneeEmail?: string; qaContactEmail?: string
     },
   });
   await createUser({ email: ACTOR });
+  await createUser({ email: ASSIGNEE });
+  await createUser({ email: QA });
+  await createUser({ email: 'new@x.io' });
   return bug;
 }
 
@@ -81,7 +84,7 @@ describe('bugmail to assignee and QA contact', () => {
 
   it('does not mail an assignee who opted out of FIELD_CHANGE', async () => {
     const bug = await seed();
-    const assignee = await createUser({ email: ASSIGNEE });
+    const assignee = await prisma.user.findUniqueOrThrow({ where: { email: ASSIGNEE } });
     await setPreference(assignee.id, 'FIELD_CHANGE', false);
 
     await updateBug(bug.id, { status: 'CONFIRMED' }, ACTOR);
@@ -91,7 +94,7 @@ describe('bugmail to assignee and QA contact', () => {
 
   it('does not mail a QA contact who opted out of FIELD_CHANGE', async () => {
     const bug = await seed();
-    const qa = await createUser({ email: QA });
+    const qa = await prisma.user.findUniqueOrThrow({ where: { email: QA } });
     await setPreference(qa.id, 'FIELD_CHANGE', false);
 
     await updateBug(bug.id, { status: 'CONFIRMED' }, ACTOR);
@@ -101,7 +104,7 @@ describe('bugmail to assignee and QA contact', () => {
 
   it('does not mail an assignee who opted out of COMMENT', async () => {
     const bug = await seed();
-    const assignee = await createUser({ email: ASSIGNEE });
+    const assignee = await prisma.user.findUniqueOrThrow({ where: { email: ASSIGNEE } });
     await setPreference(assignee.id, 'COMMENT', false);
 
     await addComment(bug.id, ACTOR, 'hello');
@@ -111,7 +114,7 @@ describe('bugmail to assignee and QA contact', () => {
 
   it('still mails an assignee who opted out of a different event', async () => {
     const bug = await seed();
-    const assignee = await createUser({ email: ASSIGNEE });
+    const assignee = await prisma.user.findUniqueOrThrow({ where: { email: ASSIGNEE } });
     await setPreference(assignee.id, 'COMMENT', false);
 
     await updateBug(bug.id, { status: 'CONFIRMED' }, ACTOR);

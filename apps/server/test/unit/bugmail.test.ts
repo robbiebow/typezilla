@@ -14,8 +14,8 @@ vi.mock('../../src/repositories/watchUserRepository', () => ({
 }));
 vi.mock('../../src/repositories/emailPreferenceRepository', () => ({
   getPreferencesForUsers: vi.fn(
-    async (userIds: number[], event: string) =>
-      new Set(userIds.filter((id) => state.prefs[id]?.[event] === false)),
+    async (userIds: number[], event: number, relationship: number) =>
+      new Set(userIds.filter((id) => state.prefs[id]?.[`${relationship}:${event}`] === false)),
   ),
 }));
 vi.mock('../../src/db', () => {
@@ -99,6 +99,7 @@ describe('resolveRecipients', () => {
 describe('sendBugMail filtering', () => {
   it('does not mail the actor, compared case-insensitively', async () => {
     state.bug = { ...baseBug(), reporterEmail: 'Actor@X.io' };
+    state.users = [{ id: 2, email: 'assignee@x.io' }];
 
     await sendBugMail(5, 'actor@x.io', [change('status', 'A', 'B')], 'FIELD_CHANGE');
 
@@ -106,8 +107,13 @@ describe('sendBugMail filtering', () => {
   });
 
   it('skips a user who disabled the event', async () => {
-    state.users = [{ id: 1, email: 'reporter@x.io' }];
-    state.prefs = { 1: { FIELD_CHANGE: false } };
+    // The reporter (relationship 2) disabled the PROJ_MANAGEMENT (5) cell that a
+    // status change maps to: `relationship:event`.
+    state.users = [
+      { id: 1, email: 'reporter@x.io' },
+      { id: 2, email: 'assignee@x.io' },
+    ];
+    state.prefs = { 1: { '2:5': false } };
 
     await sendBugMail(5, 'actor@x.io', [change('status', 'A', 'B')], 'FIELD_CHANGE');
 
@@ -115,8 +121,12 @@ describe('sendBugMail filtering', () => {
   });
 
   it('keeps a user who disabled a different event', async () => {
-    state.users = [{ id: 1, email: 'reporter@x.io' }];
-    state.prefs = { 1: { COMMENT: false } };
+    // The reporter disabled the COMMENT cell (`2:2`), not the status-change cell.
+    state.users = [
+      { id: 1, email: 'reporter@x.io' },
+      { id: 2, email: 'assignee@x.io' },
+    ];
+    state.prefs = { 1: { '2:2': false } };
 
     await sendBugMail(5, 'actor@x.io', [change('status', 'A', 'B')], 'FIELD_CHANGE');
 
@@ -124,21 +134,29 @@ describe('sendBugMail filtering', () => {
   });
 
   it('keeps a user with no preference row', async () => {
-    state.users = [{ id: 1, email: 'reporter@x.io' }];
+    state.users = [
+      { id: 1, email: 'reporter@x.io' },
+      { id: 2, email: 'assignee@x.io' },
+    ];
 
     await sendBugMail(5, 'actor@x.io', [change('status', 'A', 'B')], 'FIELD_CHANGE');
 
     expect(sentTo()).toEqual(['assignee@x.io', 'reporter@x.io']);
   });
 
-  it('keeps an email that has no User row', async () => {
+  it('suppresses an unregistered (unknown) recipient', async () => {
     await sendBugMail(5, 'actor@x.io', [change('status', 'A', 'B')], 'FIELD_CHANGE');
 
-    expect(sentTo()).toContain('reporter@x.io');
+    expect(sentTo()).toEqual([]);
   });
 
   it("includes the actor's watchers when the actor is a user", async () => {
-    state.users = [{ id: 9, email: 'actor@x.io' }];
+    state.users = [
+      { id: 9, email: 'actor@x.io' },
+      { id: 1, email: 'reporter@x.io' },
+      { id: 2, email: 'assignee@x.io' },
+      { id: 3, email: 'watcher@x.io' },
+    ];
     state.watchers = ['watcher@x.io'];
 
     await sendBugMail(5, 'actor@x.io', [change('status', 'A', 'B')], 'FIELD_CHANGE');
@@ -157,18 +175,33 @@ describe('sendBugMail filtering', () => {
 
 describe('sendBugMail composition', () => {
   it('uses "(changed)" in the subject for FIELD_CHANGE', async () => {
+    state.users = [
+      { id: 1, email: 'reporter@x.io' },
+      { id: 2, email: 'assignee@x.io' },
+    ];
+
     await sendBugMail(5, 'actor@x.io', [change('status', 'A', 'B')], 'FIELD_CHANGE');
 
     expect(sendMail.mock.calls[0][0]).toMatchObject({ subject: '[Bug 5] Summary (changed)' });
   });
 
   it('uses "(comment)" in the subject for COMMENT', async () => {
+    state.users = [
+      { id: 1, email: 'reporter@x.io' },
+      { id: 2, email: 'assignee@x.io' },
+    ];
+
     await sendBugMail(5, 'actor@x.io', [], 'COMMENT', 'hi');
 
     expect(sendMail.mock.calls[0][0]).toMatchObject({ subject: '[Bug 5] Summary (comment)' });
   });
 
   it('writes one "Field: old → new" line per activity row', async () => {
+    state.users = [
+      { id: 1, email: 'reporter@x.io' },
+      { id: 2, email: 'assignee@x.io' },
+    ];
+
     await sendBugMail(
       5,
       'actor@x.io',
@@ -182,6 +215,11 @@ describe('sendBugMail composition', () => {
   });
 
   it('renders a null value as an empty string', async () => {
+    state.users = [
+      { id: 1, email: 'reporter@x.io' },
+      { id: 2, email: 'assignee@x.io' },
+    ];
+
     await sendBugMail(5, 'actor@x.io', [change('resolution', null, 'FIXED')], 'FIELD_CHANGE');
 
     const { text } = sendMail.mock.calls[0][0] as { text: string };
@@ -190,6 +228,11 @@ describe('sendBugMail composition', () => {
   });
 
   it('includes the comment text in a COMMENT body', async () => {
+    state.users = [
+      { id: 1, email: 'reporter@x.io' },
+      { id: 2, email: 'assignee@x.io' },
+    ];
+
     await sendBugMail(5, 'actor@x.io', [], 'COMMENT', 'please retest');
 
     expect((sendMail.mock.calls[0][0] as { text: string }).text).toContain('please retest');
@@ -197,6 +240,11 @@ describe('sendBugMail composition', () => {
 
   it('sends one message per recipient with a single "to"', async () => {
     state.bug = { ...baseBug(), ccs: [{ email: 'cc@x.io' }] };
+    state.users = [
+      { id: 1, email: 'reporter@x.io' },
+      { id: 2, email: 'assignee@x.io' },
+      { id: 3, email: 'cc@x.io' },
+    ];
 
     await sendBugMail(5, 'actor@x.io', [change('status', 'A', 'B')], 'FIELD_CHANGE');
 

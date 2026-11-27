@@ -1,4 +1,9 @@
-import { t, type NotificationEvent } from "@typezilla/shared";
+import { randomUUID } from "node:crypto";
+import {
+  NOTIFICATION_EVENTS,
+  t,
+  type NotificationEvent,
+} from "@typezilla/shared";
 import { prisma } from "../db";
 import { runMailBeforeSendHooks, HookVetoError } from "../extensions/registry";
 import { getPreferencesForUsers } from "../repositories/emailPreferenceRepository";
@@ -22,15 +27,227 @@ export interface BugChange {
   newValue: string | null;
   /** When true the change is private (e.g. a private attachment): only insider recipients see the line. */
   isPrivate?: boolean;
+  /** The activity instant; used for the RFC Date header and the localized body timestamp. */
+  createdAt?: Date;
 }
 
 export { resolveRecipients };
+
+type EventType = NotificationEvent | "changed" | number;
+
+/** Bugzilla 5.2 email_setting event codes (positive 0..11, negative 50/51, flag 100/101). */
+const EVT = {
+  OTHER: 0,
+  ADDED_REMOVED: 1,
+  COMMENT: 2,
+  ATTACHMENT: 3,
+  ATTACHMENT_DATA: 4,
+  PROJ_MANAGEMENT: 5,
+  OPENED_CLOSED: 6,
+  KEYWORD: 7,
+  CC: 8,
+  DEPEND_BLOCK: 9,
+  BUG_CREATED: 10,
+  COMPONENT: 11,
+  UNCONFIRMED: 50,
+  CHANGED_BY_ME: 51,
+  FLAG_REQUESTED: 100,
+  REQUESTED_FLAG: 101,
+} as const;
+
+/** Bugzilla 5.2 email_setting relationship codes. */
+const REL = {
+  ASSIGNEE: 0,
+  QA: 1,
+  REPORTER: 2,
+  CC: 3,
+  GLOBAL_WATCHER: 5,
+  ANY: 100,
+} as const;
+type RelCode = (typeof REL)[keyof typeof REL];
+
+/** Bugzilla field -> email event. Unlisted fields fall back to EVT.OTHER. */
+const FIELD_TO_EVENT: Record<string, number> = {
+  summary: EVT.OTHER,
+  assigned_to: EVT.OTHER,
+  assignee: EVT.OTHER,
+  qa_contact: EVT.OTHER,
+  "attachments.description": EVT.ATTACHMENT_DATA,
+  "attachments.mimetype": EVT.ATTACHMENT_DATA,
+  "attachments.ispatch": EVT.ATTACHMENT_DATA,
+  priority: EVT.PROJ_MANAGEMENT,
+  bug_severity: EVT.PROJ_MANAGEMENT,
+  severity: EVT.PROJ_MANAGEMENT,
+  bug_status: EVT.PROJ_MANAGEMENT,
+  status: EVT.PROJ_MANAGEMENT,
+  target_milestone: EVT.PROJ_MANAGEMENT,
+  targetMilestone: EVT.PROJ_MANAGEMENT,
+  resolution: EVT.OPENED_CLOSED,
+  keywords: EVT.KEYWORD,
+  cc: EVT.CC,
+  dependson: EVT.DEPEND_BLOCK,
+  blocked: EVT.DEPEND_BLOCK,
+  product: EVT.COMPONENT,
+  component: EVT.COMPONENT,
+};
+
+/** The `X-Bugzilla-Reason` label for a recipient relationship. */
+const REASON_LABEL: Record<number, string> = {
+  [REL.ASSIGNEE]: "AssignedTo",
+  [REL.QA]: "QAcontact",
+  [REL.REPORTER]: "Reporter",
+  [REL.CC]: "CC",
+  [REL.GLOBAL_WATCHER]: "GlobalWatcher",
+};
+
+function fieldToEvent(field: string): number {
+  return FIELD_TO_EVENT[field] ?? EVT.OTHER;
+}
+
+/** The numeric email event for a notification: a code passed directly, a mapped
+ * NotificationEvent, or the event of the first changed field for FIELD_CHANGE. */
+function determineEvent(eventType: EventType, changes: BugChange[]): number {
+  if (typeof eventType === "number") return eventType;
+  switch (eventType) {
+    case "COMMENT":
+      return EVT.COMMENT;
+    case "ATTACHMENT":
+      return EVT.ATTACHMENT;
+    case "FLAG":
+      return EVT.FLAG_REQUESTED;
+    case "FIELD_CHANGE":
+    case "changed":
+      return changes.length > 0 ? fieldToEvent(changes[0].field) : EVT.OTHER;
+    default:
+      return EVT.OTHER;
+  }
+}
+
+/** The NotificationEvent used to translate the subject's "(…)" word. */
+function subjectEvent(eventType: EventType): NotificationEvent {
+  if (
+    typeof eventType === "string" &&
+    (NOTIFICATION_EVENTS as readonly string[]).includes(eventType)
+  ) {
+    return eventType as NotificationEvent;
+  }
+  return "FIELD_CHANGE";
+}
+
+/** The recipient's relationship to the bug, in Bugzilla's priority order. */
+function relationshipFor(
+  email: string,
+  bug: Record<string, any>,
+  globalWatchers: string[],
+): RelCode {
+  const e = email.toLowerCase();
+  const eq = (v: string | null | undefined) => (v ?? "").toLowerCase() === e;
+  if (eq(bug.assigneeEmail) || eq(bug.component?.defaultAssignee)) return REL.ASSIGNEE;
+  if (eq(bug.qaContactEmail)) return REL.QA;
+  if (eq(bug.reporterEmail)) return REL.REPORTER;
+  if ((bug.ccs ?? []).some((c: any) => (c.email ?? "").toLowerCase() === e))
+    return REL.CC;
+  if (globalWatchers.some((g: string) => g.toLowerCase() === e))
+    return REL.GLOBAL_WATCHER;
+  return REL.ANY;
+}
+
+/** HTML-escape a value for the HTML alternative (text stays literal). */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/** `YYYY-MM-DD HH:MM:SS <TimeZone>` in the recipient's IANA timezone. */
+function formatInstant(instant: Date, timeZone: string): string {
+  const parts: Record<string, string> = {};
+  const options = {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  } as const;
+  try {
+    for (const { type, value } of new Intl.DateTimeFormat("en-US", {
+      ...options,
+      timeZone,
+    }).formatToParts(instant)) {
+      parts[type] = value;
+    }
+  } catch {
+    for (const { type, value } of new Intl.DateTimeFormat("en-US", {
+      ...options,
+      timeZone: "UTC",
+    }).formatToParts(instant)) {
+      parts[type] = value;
+    }
+  }
+  return `${parts.year}-${parts.month}-${parts.day} ${parts.hour}:${parts.minute}:${parts.second} ${timeZone}`;
+}
+
+/** RFC 5322 Date header at the same UTC instant for every recipient. */
+function rfcDate(instant: Date): string {
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${days[instant.getUTCDay()]}, ${p(instant.getUTCDate())} ${months[instant.getUTCMonth()]} ${instant.getUTCFullYear()} ${p(
+    instant.getUTCHours(),
+  )}:${p(instant.getUTCMinutes())}:${p(instant.getUTCSeconds())} +0000`;
+}
+
+/** The Message-ID domain derived from the urlbase scheme and host. */
+function siteDomain(urlbase: string): string {
+  const m = /^([a-zA-Z][a-zA-Z0-9+.-]*):\/\/([^/]+)/.exec(urlbase);
+  if (!m) return "localhost/";
+  return `${m[1]}.${m[2]}/`;
+}
+
+/** The most recent activity instant, or undefined when no change carries one. */
+function mostRecentCreatedAt(changes: BugChange[]): Date | undefined {
+  let latest: Date | undefined;
+  for (const c of changes) {
+    if (c.createdAt && (!latest || c.createdAt > latest)) latest = c.createdAt;
+  }
+  return latest;
+}
+
+/** A stored user preference value, or `fallback` when the lookup is unavailable.
+ * Resolved lazily (dynamic import) so a per-test module mock applies even when
+ * this module is already cached, matching the transport seam. */
+async function getPrefValue(
+  userId: number,
+  name: string,
+  fallback: string,
+): Promise<string> {
+  try {
+    const { getUserPreference } = await import(
+      "../repositories/userPreferenceRepository"
+    );
+    return (await getUserPreference(userId, name)).value;
+  } catch {
+    return fallback;
+  }
+}
+
+/** A relation or scalar: its string form, or the related object's name. */
+function relationString(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") return value;
+  return (value as { name?: string }).name ?? "";
+}
 
 export async function sendBugMail(
   bugId: number,
   actorEmail: string,
   changes: BugChange[],
-  eventType: NotificationEvent | "changed",
+  eventType: EventType,
   commentText?: string,
   oldBug?: BugForRecipients,
   extraRecipients: string[] = [],
@@ -43,13 +260,18 @@ export async function sendBugMail(
       product: true,
       ccs: true,
       groups: { include: { group: true } },
+      flags: true,
+      version: true,
+      targetMilestone: true,
+      keywords: true,
     },
   });
   if (!bug) return;
 
-  // Legacy alias: callers written against the Bugzilla-style label pass 'changed'.
-  const event: NotificationEvent =
-    eventType === "changed" ? "FIELD_CHANGE" : eventType;
+  const event = determineEvent(eventType, changes);
+  // A "changed by me" notification (EVT.CHANGED_BY_ME) mails the actor their own
+  // change when they hold a role, so the actor is not excluded in that case.
+  const excludeActor = event !== EVT.CHANGED_BY_ME;
 
   const actor = await prisma.user.findUnique({ where: { email: actorEmail } });
   const watchers = actor ? await getWatchers(actor.id) : [];
@@ -59,10 +281,13 @@ export async function sendBugMail(
     actorEmail,
     watchers,
     oldBug,
-  ).filter((e) => e.toLowerCase() !== actorKey);
+    undefined,
+    excludeActor,
+  );
   const known = new Set(candidates.map((e) => e.toLowerCase()));
   for (const extra of extraRecipients) {
-    if (extra.toLowerCase() !== actorKey && !known.has(extra.toLowerCase())) candidates.push(extra);
+    if (extra.toLowerCase() !== actorKey && !known.has(extra.toLowerCase()))
+      candidates.push(extra);
   }
   // MTA `globalwatchers`: copied on every bug mail (still subject to the filters below).
   const globalWatchers = (
@@ -72,14 +297,17 @@ export async function sendBugMail(
     .filter(Boolean);
   for (const watcher of globalWatchers) {
     const key = watcher.toLowerCase();
-    if (key !== actorKey && !candidates.some((e) => e.toLowerCase() === key)) candidates.push(watcher);
+    if (key !== actorKey && !candidates.some((e) => e.toLowerCase() === key))
+      candidates.push(watcher);
   }
-  // A MIXED change set is not a reason to self-mail: own-change suppression
-  // stays consistent whether the actor is an insider or not — the public
-  // lines go to the other recipients, the private lines to insider ones.
-  // A change set that is ENTIRELY private keeps the author's own copy
-  // (gate 3): the author still receives the private change they made.
+  // A change set that is ENTIRELY private keeps the author's own copy (gate 3):
+  // the author still receives the private change they made.
   const hasPrivateChanges = changes.some((c) => c.isPrivate === true);
+  // A private comment (a private longdesc change, e.g. longdescs.isprivate 0→1)
+  // hides its text from non-insiders; insiders still see it.
+  const privateComment =
+    hasPrivateChanges &&
+    changes.some((c) => c.isPrivate === true && c.field.startsWith("longdescs."));
   if (changes.length > 0 && changes.every((c) => c.isPrivate === true))
     candidates.push(actorEmail);
   if (candidates.length === 0) return;
@@ -88,10 +316,17 @@ export async function sendBugMail(
     where: { email: { in: candidates } },
   });
   const userByEmail = new Map(users.map((u) => [u.email.toLowerCase(), u]));
-  const optedOut = await getPreferencesForUsers(
-    users.map((u) => u.id),
-    event,
-  );
+
+  const urlbase = (await getSystemParameter("urlbase").catch(() => null)) ?? "";
+  const domain = siteDomain(urlbase);
+
+  // The flag events (100/101) are global rows under REL_ANY, regardless of the
+  // recipient's role (Bugzilla 5.2); everything else uses the recipient's role.
+  const relFor = (email: string): RelCode =>
+    event === EVT.FLAG_REQUESTED || event === EVT.REQUESTED_FLAG
+      ? REL.ANY
+      : relationshipFor(email, bug, globalWatchers);
+
   const recipients: string[] = [];
   // A bug restricted by a BugGroup is only mailed to verifiable recipients.
   // When no candidate resolves to a registered user there is nothing left to
@@ -100,45 +335,49 @@ export async function sendBugMail(
   if (groupRestricted && users.length === 0) return;
   for (const email of candidates) {
     const user = userByEmail.get(email.toLowerCase());
+    // Unknown-recipient suppression: only a registered user receives bugmail.
+    // Being named on the bug (reporter, CC, assignee, QA, default assignee) is
+    // not authorization — an address with no User row is dropped.
+    if (!user) continue;
     // A disabled account (disabledText set) receives no bugmail (Bugzilla behavior).
-    if (user?.disabledText) continue;
-    if (user && optedOut.has(user.id)) continue;
-    // A recipient who cannot see the bug (per-bug group restriction) gets no
-    // mail about it.
-    if (user) {
-      const viewer: Viewer = { id: user.id, email: user.email };
-      if (!(await canViewBugRow(bug, viewer))) continue;
-    } else if (groupRestricted) {
-      // Every unregistered address is dropped for a group-restricted bug:
-      // being named on the bug (reporter, CC, assignee, QA, default assignee)
-      // is not authorization — only a registered user who can see the
-      // restricted bug receives mail about it.
-      continue;
+    if (user.disabledText) continue;
+    const relationship = relFor(email);
+    // Global watchers bypass the email_setting matrix (Bugzilla 5.2): they are
+    // never opted out per cell.
+    if (relationship !== REL.GLOBAL_WATCHER) {
+      const disabled = await getPreferencesForUsers([user.id], event, relationship);
+      if (disabled.has(user.id)) continue;
     }
+    // A recipient who cannot see the bug (per-bug group restriction) gets no mail.
+    const viewer: Viewer = { id: user.id, email: user.email };
+    if (!(await canViewBugRow(bug, viewer))) continue;
     recipients.push(email);
   }
+
   // Private change lines are only visible to insiders (checked lazily: no
-  // insider lookups happen for ordinary, non-private changes).
+  // insider lookups happen for ordinary, non-private changes). A lookup that
+  // fails is treated as non-insider (fail closed): the line stays redacted.
   const insiderRecipients = hasPrivateChanges
     ? new Set(
         (
           await Promise.all(
             recipients.map(async (email) => {
               const user = userByEmail.get(email.toLowerCase());
-              // Stored case-normalized: the membership check below compares
-              // against the lowercased recipient, so mixed-case addresses
-              // (imported or hand-entered) still match.
-              return user && (await isInsider(user.id))
-                ? email.toLowerCase()
-                : null;
+              if (!user) return null;
+              let insider = false;
+              try {
+                insider = await isInsider(user.id);
+              } catch {
+                insider = false;
+              }
+              return insider ? email.toLowerCase() : null;
             }),
           )
         ).filter((e): e is string => e !== null),
       )
     : new Set<string>();
 
-  // Time lines are visible only to timetrackinggroup members (checked lazily:
-  // no membership lookups happen for change sets without time lines).
+  // Time lines are visible only to timetrackinggroup members (checked lazily).
   const timeRecipients = changes.some((c) => isTimeActivityField(c.field))
     ? new Set(
         (
@@ -164,18 +403,20 @@ export async function sendBugMail(
       ? (await loadDefinitions()).filter((d) => d.isMailhead).map((d) => d.name)
       : [],
   );
+
+  const instant = mostRecentCreatedAt(changes) ?? new Date();
+  const dateHeader = rfcDate(instant);
+  const isBugCreated = event === EVT.BUG_CREATED;
+  const bugType = isBugCreated ? "new" : "changed";
+
   for (const to of recipients) {
+    const user = userByEmail.get(to.toLowerCase())!;
     // Localized per recipient: User.locale, defaulting to 'en' for a missing user.
-    const locale = userByEmail.get(to.toLowerCase())?.locale ?? "en";
-    const subject = t(
-      "mail.bugmail.subject",
-      {
-        bugId: String(bugId),
-        summary: bug.summary,
-        event: t(`mail.bugmail.event.${event}`, undefined, locale),
-      },
-      locale,
-    );
+    const locale = user.locale ?? "en";
+    const emailFormat = await getPrefValue(user.id, "email_format", "html");
+    const timezone = await getPrefValue(user.id, "timezone", "UTC");
+    const relationship = relFor(to);
+
     const nonPrivateChanges = hasPrivateChanges
       ? changes.filter(
           (c) =>
@@ -187,21 +428,6 @@ export async function sendBugMail(
       timeRecipients === null || timeRecipients.has(to.toLowerCase())
         ? nonPrivateChanges
         : nonPrivateChanges.filter((c) => !isTimeActivityField(c.field));
-    const lines = [...visibleChanges]
-      .sort((a, b) => Number(mailheadFields.has(b.field)) - Number(mailheadFields.has(a.field)))
-      .map((c) =>
-      mailheadFields.has(c.field)
-        ? `${c.field}: ${c.newValue ?? ""}`
-        : t(
-        "mail.bugmail.changeLine",
-        {
-          field: c.field,
-          oldValue: c.oldValue ?? "",
-          newValue: c.newValue ?? "",
-        },
-        locale,
-      ),
-    );
     // A non-insider whose entire change set is private (nothing visible
     // left, the comment included) receives no message at all: no empty
     // bugmail. A merely empty change set with a comment still mails.
@@ -215,12 +441,116 @@ export async function sendBugMail(
       !timeRecipients.has(to.toLowerCase())
     )
       continue;
-    if (commentText !== undefined)
-      lines.push(
-        "",
-        t("mail.bugmail.comment", { comment: commentText }, locale),
-      );
-    const message = { to, subject, text: lines.join("\n") };
+
+    const sortedChanges = [...visibleChanges].sort(
+      (a, b) =>
+        Number(mailheadFields.has(b.field)) - Number(mailheadFields.has(a.field)),
+    );
+    const changeLines = sortedChanges.map(
+      (c) =>
+        mailheadFields.has(c.field)
+          ? `${c.field}: ${c.newValue ?? ""}`
+          : t(
+              "mail.bugmail.changeLine",
+              {
+                field: c.field,
+                oldValue: c.oldValue ?? "",
+                newValue: c.newValue ?? "",
+              },
+              locale,
+            ),
+    );
+    const timestampLine = formatInstant(instant, timezone);
+    const commentVisible =
+      commentText !== undefined &&
+      !(privateComment && !insiderRecipients.has(to.toLowerCase()));
+    const commentLine = commentVisible
+      ? t("mail.bugmail.comment", { comment: commentText }, locale)
+      : undefined;
+
+    const subject = t(
+      "mail.bugmail.subject",
+      {
+        bugId: String(bugId),
+        summary: bug.summary,
+        event: t(
+          `mail.bugmail.event.${subjectEvent(eventType)}`,
+          undefined,
+          locale,
+        ),
+      },
+      locale,
+    );
+
+    const textLines = [
+      timestampLine,
+      ...changeLines,
+      ...(commentLine !== undefined ? ["", commentLine] : []),
+    ];
+    const text = textLines.join("\n");
+
+    const htmlParts = [
+      `<h1>${escapeHtml(subject)}</h1>`,
+      `<p>${escapeHtml(bug.summary)}</p>`,
+      `<p>${escapeHtml(timestampLine)}</p>`,
+      ...changeLines.map((line) => `<p>${escapeHtml(line)}</p>`),
+      ...(commentLine !== undefined
+        ? [`<p>${escapeHtml(commentLine)}</p>`]
+        : []),
+    ];
+    const html = `<html><body>${htmlParts.join("")}</body></html>`;
+
+    const rootMessageId = `<bug-${bugId}-${user.id}@${domain}>`;
+    const messageId = isBugCreated
+      ? rootMessageId
+      : `<bug-${bugId}-${user.id}-${randomUUID().slice(0, 8)}@${domain}>`;
+    const headers: Record<string, string> = {
+      "X-Bugzilla-Classification": relationString(
+        (bug as { classification?: string }).classification,
+      ),
+      "X-Bugzilla-Product": relationString(bug.product),
+      "X-Bugzilla-Component": relationString(bug.component),
+      "X-Bugzilla-Version": relationString(bug.version),
+      "X-Bugzilla-Keywords":
+        typeof bug.keywords === "string"
+          ? bug.keywords
+          : (bug.keywords ?? [])
+              .map((k: any) => relationString(k))
+              .join(", "),
+      "X-Bugzilla-Severity": relationString(bug.severity),
+      "X-Bugzilla-ID": String(bugId),
+      "X-Bugzilla-Who": actorEmail,
+      "X-Bugzilla-Status": relationString(bug.status),
+      "X-Bugzilla-Resolution": relationString(bug.resolution),
+      "X-Bugzilla-Priority": relationString(bug.priority),
+      "X-Bugzilla-Assigned-To": relationString(bug.assigneeEmail),
+      "X-Bugzilla-Target-Milestone": relationString(bug.targetMilestone),
+      "X-Bugzilla-Flags": (bug.flags ?? [])
+        .map((f: any) => ` ${f.name}${f.status}`)
+        .join(""),
+      "X-Bugzilla-URL": urlbase,
+      "Auto-Submitted": "auto-generated",
+      "X-Bugzilla-Reason": REASON_LABEL[relationship] ?? "Watch",
+      "X-Bugzilla-Watch-Reason": "None",
+      "X-Bugzilla-Type": bugType,
+      "X-Bugzilla-Changed-Fields": sortedChanges.map((c) => c.field).join(" "),
+      Date: dateHeader,
+      "Message-ID": messageId,
+    };
+    if (bugType === "changed") {
+      headers["In-Reply-To"] = rootMessageId;
+      headers["References"] = rootMessageId;
+    }
+
+    const message: {
+      to: string;
+      subject: string;
+      text: string;
+      html?: string;
+      headers: Record<string, string>;
+    } = { to, subject, text, headers };
+    if (emailFormat !== "text_only") message.html = html;
+
     // Extension seam: onMailBeforeSend runs after body composition, before transport.
     // Mutations apply to this message; a veto skips this recipient only.
     try {

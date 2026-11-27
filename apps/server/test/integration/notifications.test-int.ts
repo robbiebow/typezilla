@@ -31,6 +31,8 @@ async function seed() {
   const watcher = await createUser({ email: 'watcher@x.io' });
   const optout = await createUser({ email: 'optout@x.io' });
   await createUser({ email: 'reporter@x.io' });
+  await createUser({ email: 'assignee@x.io' });
+  await createUser({ email: 'cc@x.io' });
   await addWatch(watcher.id, actor.id);
   await addCc(bug.id, 'cc@x.io');
   await addCc(bug.id, 'optout@x.io');
