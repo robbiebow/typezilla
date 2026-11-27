@@ -738,6 +738,15 @@ model SettingDefinition {
   isActive     Boolean @default(true)
 }
 
+model SettingValue {
+  name      String @db.VarChar(64)
+  value     String @db.VarChar(255)
+  sortindex Int
+
+  @@id([name, value])
+  @@unique([name, sortindex])
+}
+
 model UserSettingPreference {
   userId Int
   name   String @db.VarChar(64)
