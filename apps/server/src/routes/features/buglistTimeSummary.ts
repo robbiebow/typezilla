@@ -42,19 +42,19 @@ const buglistTimeSummaryRoutes: FastifyPluginAsync = async (app) => {
     if (!(await isTimeTrackingMember(userId))) {
       throw new ForbiddenError('not allowed to view time data');
     }
-    const rows = await listAllBugs(userId, {
+    const all = await listAllBugs(userId, {
       quickSearch: query.quicksearch,
       chart: parseTimeSummaryChart(query.chart),
       columns: ['id', 'summary', 'estimatedTime', 'remainingTime', 'actualTime'],
     });
-    const bugs: TimeSummaryBug[] = rows.map((row) => ({
+    const bugs: TimeSummaryBug[] = all.bugs.map((row) => ({
       id: row.id,
       summary: row.summary as string,
       estimatedTime: row.estimatedTime as number | null,
       remainingTime: row.remainingTime as number | null,
       actualTime: (row.actualTime as number | null) ?? 0,
     }));
-    return reply.type('text/html; charset=utf-8').send(buglistTimeSummaryHtml(bugs));
+    return reply.type('text/html; charset=utf-8').send(buglistTimeSummaryHtml(bugs, all.truncated ? all.total : undefined));
   });
 };
 

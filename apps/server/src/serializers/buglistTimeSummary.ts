@@ -15,9 +15,11 @@ function formatTime(value: number | null): string {
 /**
  * Bugzilla's `buglist.cgi?timesummary=1` as HTML: per-bug estimated, remaining
  * and actual time plus the totals over exactly the bugs passed in (the caller
- * must filter and visibility-gate them first). All text is escaped.
+ * must filter and visibility-gate them first). All text is escaped. Pass
+ * `truncatedTotal` (the pre-cap match count) when the list was capped, so the
+ * totals are labelled as covering only the shown bugs, never the full set.
  */
-export function buglistTimeSummaryHtml(bugs: TimeSummaryBug[]): string {
+export function buglistTimeSummaryHtml(bugs: TimeSummaryBug[], truncatedTotal?: number): string {
   const rows = bugs
     .map(
       (bug) =>
@@ -38,6 +40,7 @@ export function buglistTimeSummaryHtml(bugs: TimeSummaryBug[]): string {
     '<head><meta charset="utf-8"><title>Time Summary</title></head>',
     '<body>',
     '<h1>Time Summary</h1>',
+    truncationNote(bugs.length, truncatedTotal),
     '<table>',
     '<thead><tr><th>Bug</th><th>Summary</th><th>Estimated Time</th><th>Remaining Time</th><th>Actual Time</th></tr></thead>',
     `<tbody>\n${rows}\n</tbody>`,
@@ -46,4 +49,10 @@ export function buglistTimeSummaryHtml(bugs: TimeSummaryBug[]): string {
     '</body>',
     '</html>',
   ].join('\n');
+}
+
+/** Explicit indicator for a cap-truncated list; empty for a complete set. */
+function truncationNote(shown: number, truncatedTotal: number | undefined): string {
+  if (truncatedTotal === undefined || truncatedTotal <= shown) return '';
+  return `<p class="truncated">Showing the first ${shown} of ${truncatedTotal} matching bugs (truncated at the max_search_results cap); totals cover only the shown bugs.</p>`;
 }

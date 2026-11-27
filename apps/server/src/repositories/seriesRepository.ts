@@ -9,7 +9,13 @@
  * owner's visibility and cannot be recomputed for the viewer: per-bug reporter
  * and CC accessibility overrides, and mandatory bug groups, cannot be checked
  * against a viewer's visibility at read time. Hidden scope never leaks through
- * a public series. Collection is explicit and request-scoped.
+ * a public series. A category mapped to groups (CategoryGroupMap, imported
+ * from Bugzilla's category_group_map) is restricted exactly as in 5.2: a
+ * non-owner sees its series only when the series is public AND the viewer
+ * belongs to EVERY mapped group — one of several is not enough, and a private
+ * series stays owner-only even in a fully matched restricted category. A
+ * restricted category is never listed for viewers who cannot see it.
+ * Collection is explicit and request-scoped.
  */
 import { buildChartData } from '@typezilla/shared';
 import { isRealCalendarDate } from '../charts/collectstats';
@@ -53,6 +59,45 @@ async function isAdmin(userId: number): Promise<boolean> {
   return admin !== null && (await getUserGroupIds(userId)).includes(admin.id);
 }
 
+/**
+ * Category-group restrictions for a viewer, mirroring 5.2's
+ * category_group_map join: `all` is every category with at least one mapped
+ * group; `full` is the subset whose mapped groups the viewer belongs to ALL
+ * of. Membership in one of several mapped groups is not enough.
+ */
+async function categoryGroupRestrictions(userId: number): Promise<{ all: Set<number>; full: Set<number> }> {
+  const rows = await prisma.categoryGroupMap.findMany({ select: { categoryId: true, groupId: true } });
+  const all = new Set(rows.map((r) => r.categoryId));
+  if (rows.length === 0) return { all, full: new Set() };
+  const userGroupIds = new Set(await getUserGroupIds(userId));
+  const groupsByCategory = new Map<number, number[]>();
+  for (const r of rows) {
+    const list = groupsByCategory.get(r.categoryId) ?? [];
+    list.push(r.groupId);
+    groupsByCategory.set(r.categoryId, list);
+  }
+  const full = new Set(
+    [...groupsByCategory.entries()]
+      .filter(([, groupIds]) => groupIds.every((groupId) => userGroupIds.has(groupId)))
+      .map(([categoryId]) => categoryId),
+  );
+  return { all, full };
+}
+
+/**
+ * Visibility for an ordinary viewer (owner/admin are decided by the caller),
+ * the 5.2 rule: the series must be public, and when its category is mapped to
+ * groups the viewer must belong to every mapped group. A private series is
+ * never visible to a non-owner, even in a fully matched restricted category.
+ */
+function canViewSeries(
+  series: { isPublic: boolean; categoryId: number },
+  restrictions: { all: Set<number>; full: Set<number> },
+): boolean {
+  if (!series.isPublic) return false;
+  return !restrictions.all.has(series.categoryId) || restrictions.full.has(series.categoryId);
+}
+
 function serialize(series: {
   id: number; name: string; frequency: number; ownerId: number; isPublic: boolean;
   createdAt: Date; subcategory: string; quicksearch: string;
@@ -80,7 +125,9 @@ export async function loadVisibleSeries(id: number, viewerId: number) {
   });
   if (!series) throw new NotFoundError('series not found');
   const owner = series.ownerId === viewerId;
-  if (!owner && !series.isPublic && !(await isAdmin(viewerId))) {
+  // Owners and admins see every series; everyone else is subject to the 5.2
+  // public-and-every-mapped-group rule.
+  if (!owner && !(await isAdmin(viewerId)) && !canViewSeries(series, await categoryGroupRestrictions(viewerId))) {
     throw new NotFoundError('series not found');
   }
   return series;
@@ -99,17 +146,18 @@ async function isSubscribed(seriesId: number, userId: number): Promise<boolean> 
 
 export async function listSeries(viewer: Viewer): Promise<SerializedSeries[]> {
   const admin = await isAdmin(viewer.id);
-  const rows = await prisma.series.findMany({
-    where: admin ? {} : { OR: [{ ownerId: viewer.id }, { isPublic: true }] },
-    include: { category: true },
-    orderBy: { id: 'asc' },
-  });
+  const [rows, restrictions] = await Promise.all([
+    prisma.series.findMany({ include: { category: true }, orderBy: { id: 'asc' } }),
+    admin ? Promise.resolve({ all: new Set<number>(), full: new Set<number>() }) : categoryGroupRestrictions(viewer.id),
+  ]);
+  const visible = rows.filter((s) =>
+    admin || s.ownerId === viewer.id || canViewSeries(s, restrictions));
   const subscriptions = await prisma.seriesSubscription.findMany({
-    where: { userId: viewer.id, seriesId: { in: rows.map((row) => row.id) } },
+    where: { userId: viewer.id, seriesId: { in: visible.map((row) => row.id) } },
     select: { seriesId: true },
   });
   const subscribedIds = new Set(subscriptions.map((row) => row.seriesId));
-  return rows.map((s) => serialize(s, subscribedIds.has(s.id)));
+  return visible.map((s) => serialize(s, subscribedIds.has(s.id)));
 }
 
 /** Validate and normalize the create payload; 400s are ValidationErrors. */
@@ -223,21 +271,29 @@ export async function deleteSeries(id: number, viewer: Viewer): Promise<void> {
 
 export async function listCategories(viewer: Viewer): Promise<{ id: number; name: string; subcategories: { name: string }[] }[]> {
   const admin = await isAdmin(viewer.id);
-  const categories = await prisma.seriesCategory.findMany({
-    orderBy: { id: 'asc' },
-    include: {
-      series: {
-        where: admin ? {} : { OR: [{ ownerId: viewer.id }, { isPublic: true }] },
-        select: { subcategory: true },
+  const [categories, restrictions] = await Promise.all([
+    prisma.seriesCategory.findMany({
+      orderBy: { id: 'asc' },
+      include: {
+        series: {
+          select: { categoryId: true, subcategory: true, ownerId: true, isPublic: true },
+        },
       },
-    },
-  });
-  return categories
-    .filter((c) => c.series.length > 0)
-    .map((c) => {
-      const names = [...new Set(c.series.map((s) => s.subcategory))].sort();
-      return { id: c.id, name: c.name, subcategories: names.map((name) => ({ name })) };
-    });
+    }),
+    admin ? Promise.resolve({ all: new Set<number>(), full: new Set<number>() }) : categoryGroupRestrictions(viewer.id),
+  ]);
+  const out: { id: number; name: string; subcategories: { name: string }[] }[] = [];
+  for (const c of categories) {
+    // A restricted category is listed only when the viewer belongs to every
+    // mapped group (or ownership/admin); a hidden category leaks no name or
+    // subcategory.
+    const visible = c.series.filter((s) =>
+      admin || s.ownerId === viewer.id || canViewSeries(s, restrictions));
+    if (visible.length === 0) continue;
+    const names = [...new Set(visible.map((s) => s.subcategory))].sort();
+    out.push({ id: c.id, name: c.name, subcategories: names.map((name) => ({ name })) });
+  }
+  return out;
 }
 
 // ── chart data / old chart ──────────────────────────────────────────────────

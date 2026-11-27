@@ -292,6 +292,7 @@ export async function runImport(args: {
       namedqueryGroupMap: await rows('namedquery_group_map'),
       namedqueriesLinkInFooter: await rows('namedqueries_link_in_footer'),
       bugUserLastVisit: await rows('bug_user_last_visit'),
+      lookups: userLookups,
     }));
 
   await stage('autoIncrement', () => bumpAutoIncrement({ prisma }));

@@ -40,14 +40,14 @@ const buglistLongFormatRoutes: FastifyPluginAsync = async (app) => {
     const query = longFormatQuery.parse(request.query);
     const user = await resolveUser(request);
     const viewerId = user?.id ?? 0;
-    const rows = await listAllBugs(viewerId, {
+    const all = await listAllBugs(viewerId, {
       quickSearch: query.quicksearch,
       chart: parseLongFormatChart(query.chart),
     });
     const details = new Map(
       (
         await prisma.bug.findMany({
-          where: { id: { in: rows.map((bug) => bug.id) } },
+          where: { id: { in: all.bugs.map((bug) => bug.id) } },
           select: {
             id: true,
             summary: true,
@@ -69,7 +69,7 @@ const buglistLongFormatRoutes: FastifyPluginAsync = async (app) => {
       ).map((bug) => [bug.id, bug]),
     );
     const bugs: LongBug[] = [];
-    for (const row of rows) {
+    for (const row of all.bugs) {
       const bug = details.get(row.id);
       if (!bug) continue;
       const [comments, attachments] = await Promise.all([
@@ -119,7 +119,7 @@ const buglistLongFormatRoutes: FastifyPluginAsync = async (app) => {
         })),
       });
     }
-    return reply.type('text/html; charset=utf-8').send(buglistLongHtml(bugs));
+    return reply.type('text/html; charset=utf-8').send(buglistLongHtml(bugs, all.truncated ? all.total : undefined));
   });
 };
 

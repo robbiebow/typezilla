@@ -590,16 +590,8 @@ const QUICKSEARCH_OPERATORS: Record<string, string> = {
   lessthan: 'lessThan',
   substring: 'contains',
   casesubstring: 'contains',
-  notsubstring: 'notEquals',
   regexp: 'regexp',
   notregexp: 'notregexp',
-  anyexact: 'equals',
-  anywordssubstr: 'contains',
-  allwordssubstr: 'contains',
-  nowordssubstr: 'notEquals',
-  anywords: 'contains',
-  allwords: 'contains',
-  nowords: 'notEquals',
   isempty: 'isEmpty',
   isnotempty: 'isNotEmpty',
   changedbefore: 'changedbefore',
@@ -608,6 +600,11 @@ const QUICKSEARCH_OPERATORS: Record<string, string> = {
   changedto: 'changedto',
   changedby: 'changedby',
 };
+
+/** Word operators: the value is a whitespace-separated phrase matched per word. */
+const WORD_OPERATORS = new Set([
+  'anywords', 'anywordssubstr', 'allwords', 'allwordssubstr', 'nowords', 'nowordssubstr',
+]);
 
 /** Execution-only field mapping: quicksearch names → chart/Prisma column names. */
 const EXEC_FIELD_MAP: Record<string, string> = {
@@ -633,7 +630,7 @@ const SUBSTRING_FIELDS = new Set(['summary']);
 
 type SimpleClause = { field: string; value: string; operator?: string; negated?: boolean };
 
-/** Compiles one parsed clause (sans any-group wrapper) into chart conditions. */
+/** Compiles one parsed clause (sans any-group wrapper) into one OR group of chart conditions. */
 export function clauseToConditions(clause: SimpleClause): Condition[] {
   if (!EXECUTABLE_FIELDS.has(clause.field)) {
     throw new Error(`unsupported quicksearch field: ${clause.field}`);
@@ -650,14 +647,39 @@ export function clauseToConditions(clause: SimpleClause): Condition[] {
         negated: clause.negated,
       }));
   }
+  if (clause.operator === 'notsubstring') {
+    // "does not contain the phrase": a negated contains, not an equality test.
+    // A programmatic clause-level negation flips it (NOT NOT contains = contains).
+    return [{ field, operator: 'contains' as const, value: clause.value, negated: clause.negated ? undefined : true }];
+  }
+  if (clause.operator !== undefined && WORD_OPERATORS.has(clause.operator)) {
+    const noWords = clause.operator === 'nowords' || clause.operator === 'nowordssubstr';
+    const negated = noWords !== !!clause.negated;
+    return clause.value
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((word) => ({
+        field,
+        operator: 'contains' as const,
+        value: word,
+        negated: negated ? true : undefined,
+      }));
+  }
   const operator: Operator =
     clause.operator === undefined
       ? SUBSTRING_FIELDS.has(clause.field)
         ? 'contains'
         : 'equals'
-      : ((QUICKSEARCH_OPERATORS[clause.operator] ?? 'equals') as Operator);
+      : resolveOperator(clause.operator);
   const value = clause.field === 'bug_id' ? String(Number(clause.value)) : clause.value;
   return [{ field, operator, value, negated: clause.negated }];
+}
+
+/** Unknown 5.2 operator names are a 400, never a silent equals. */
+function resolveOperator(operator: string): Operator {
+  const mapped = QUICKSEARCH_OPERATORS[operator];
+  if (!mapped) throw new Error(`unknown quicksearch operator: ${operator}`);
+  return mapped as Operator;
 }
 
 function clausesToConditions(clauses: SearchClause[]): Condition[] {
@@ -669,6 +691,26 @@ function clausesToConditions(clauses: SearchClause[]): Condition[] {
   return out;
 }
 
+/**
+ * One top-level clause as one or more AND-bound chart groups. Word-operator
+ * clauses that AND-bind their words (all/no, or a negated any) contribute one
+ * group per word instead of a single OR group.
+ */
+function clauseToGroups(clause: SimpleClause): Condition[][] {
+  const operator = clause.operator;
+  if (operator === 'anyexact' && clause.negated) {
+    return clauseToConditions(clause).map((condition) => [condition]);
+  }
+  if (operator === undefined || !WORD_OPERATORS.has(operator)) {
+    return [clauseToConditions(clause)];
+  }
+  const conditions = clauseToConditions(clause);
+  if (conditions.length === 0) return [];
+  const isAny = operator === 'anywords' || operator === 'anywordssubstr';
+  const andBound = isAny === !!clause.negated;
+  return andBound ? conditions.map((condition) => [condition]) : [conditions];
+}
+
 /** Translates parsed quicksearch clauses into a boolean chart (AND of OR-groups). */
 export function quickSearchToChart(clauses: SearchClause[]): BooleanChart {
   const chart: BooleanChart = [];
@@ -676,7 +718,7 @@ export function quickSearchToChart(clauses: SearchClause[]): BooleanChart {
     if ('any' in clause) {
       chart.push(clausesToConditions(clause.any));
     } else {
-      chart.push(clauseToConditions(clause));
+      chart.push(...clauseToGroups(clause));
     }
   }
   return chart;

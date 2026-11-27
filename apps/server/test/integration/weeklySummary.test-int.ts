@@ -3,12 +3,15 @@
  *
  * GET /rest/report/weekly?productId=0&weeks=2&end=2026-01-14 requires login and
  * returns { productId, data: [{ weekEnding, open, resolved, total }], total }.
- * Rows are chronological, one per collected seven-day snapshot. `open` sums open
+ * Rows are chronological, one per seven-day window ending at `end` (then
+ * end-7, end-14, …); each row reports the latest snapshot inside its window, so
+ * daily snapshots do not become daily rows labelled weekEnding. `open` sums open
  * statuses (UNCONFIRMED, NEW, ASSIGNED, REOPENED); `resolved` sums RESOLVED,
  * VERIFIED and CLOSED regardless of resolution; total is their sum. It reads old
  * collectstats snapshots, not live bugs. Product 0 aggregates only products visible
  * to the requester; an inaccessible/unknown product is 404. weeks defaults to 8,
- * accepts 1..52, and end must be an ISO date on a collected snapshot boundary.
+ * accepts 1..52; end is an ISO date anchoring the latest window (default: the
+ * latest collected date).
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app';
@@ -76,6 +79,26 @@ describe('GET /rest/report/weekly', () => {
       ],
       total: 2,
     });
+  });
+
+  it('groups daily snapshots into seven-day windows instead of one row per collected day', async () => {
+    const viewer = await authed();
+    const admin = await authed(true);
+    const taxonomy = await createTaxonomy('weeklydaily');
+    await insertBug(taxonomy, { status: 'NEW' });
+    // One snapshot per day across a full seven-day window.
+    for (let day = 8; day <= 14; day++) {
+      await snapshot(admin, `2026-01-${String(day).padStart(2, '0')}`);
+    }
+
+    const res = await weekly(viewer, 'weeks=2&end=2026-01-14');
+
+    expect(res.statusCode).toBe(200);
+    // All seven daily snapshots fall in the window ending 2026-01-14; the
+    // earlier window has no snapshots and is omitted. Counts stay the snapshot
+    // values (the latest in the window), not a sum of the seven daily rows.
+    expect(res.json().data).toEqual([{ weekEnding: '2026-01-14', open: 1, resolved: 0, total: 1 }]);
+    expect(res.json().total).toBe(1);
   });
 
   it('does not change a previously collected week when live bugs change without another collection', async () => {

@@ -9,7 +9,9 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createConnection, type Connection, type ConnectionOptions } from 'mysql2/promise';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
+import { addToGroup, createUser, loginAs } from '../helpers/fixtures';
 import { scratchDbName, startMysqlOnceForWorker } from '../helpers/db';
 import { fixtureSql, runFixtureImport } from '../helpers/importRun';
 
@@ -77,7 +79,7 @@ afterAll(async () => {
 });
 
 describe('M4 series writer', () => {
-  it('copies categories and every series field verbatim while resolving creator/category ids through ImportMap', async () => {
+  it('copies categories and every series field, converting the CGI query into an executable quicksearch', async () => {
     const sourceSeries = (await src('SELECT * FROM series WHERE series_id = 1'))[0]!;
     const categoryNames = new Map(
       (await src<{ id: number; name: string }>('SELECT id, name FROM series_categories')).map((r) => [r.id, r.name]),
@@ -90,11 +92,13 @@ describe('M4 series writer', () => {
     expect(await prisma.seriesCategory.findUniqueOrThrow({ where: { id: await targetId('seriesCategory', 2) } })).toMatchObject({
       name: 'Seed Subcategory',
     });
+    // The source `query` is a Bugzilla CGI URL query ('bug_status=CONFIRMED'),
+    // not a quicksearch; the writer stores the converted executable form.
     expect(row).toMatchObject({
       name: sourceSeries.name,
       categoryId: await targetId('seriesCategory', Number(sourceSeries.category)),
       subcategory: categoryNames.get(Number(sourceSeries.subcategory)),
-      quicksearch: sourceSeries.query,
+      quicksearch: 'status:CONFIRMED',
       frequency: sourceSeries.frequency,
       ownerId: await targetId('user', Number(sourceSeries.creator)),
       isPublic: true,
@@ -126,6 +130,119 @@ describe('M4 series writer', () => {
     expect(await prisma.categoryGroupMap.findMany()).toEqual([
       { categoryId: await targetId('seriesCategory', 1), groupId: await targetId('group', 8) },
     ]);
+  });
+});
+
+describe('M4 series collection', () => {
+  it('collects the converted quicksearch semantics (status count), not summary matches on the raw CGI query', async () => {
+    const seriesId = await targetId('series', 1);
+    const epochDay = Date.UTC(2026, 0, 8) / 86_400_000;
+    const offset = (7 - ((epochDay + seriesId) % 7)) % 7;
+    const dueDay = new Date(Date.UTC(2026, 0, 8 + offset)).toISOString().slice(0, 10);
+
+    const { collectStats } = await import('../../src/charts/collectstats');
+    const result = await collectStats(dueDay);
+
+    // The dump holds exactly one bug with status CONFIRMED visible to the
+    // series owner; the verbatim CGI query 'bug_status=CONFIRMED' would match
+    // zero summaries and collect 0.
+    expect(result.errors.map((e) => e.seriesId)).not.toContain(seriesId);
+    const row = await prisma.seriesData.findUniqueOrThrow({
+      where: { seriesId_date: { seriesId, date: dueDay } },
+    });
+    expect(row.value).toBe(1);
+  });
+});
+
+describe('M4 imported value quoting', () => {
+  it('keeps summary shortcuts and commas as literal source values', async () => {
+    await fixtureSql(config, `
+      INSERT INTO series (series_id, creator, category, subcategory, name, frequency, query, is_public)
+      VALUES
+        (8, 4, 1, 2, 'Literal open summary', 7, 'short_desc=open', 1),
+        (9, 4, 1, 2, 'Comma product', 7, 'product=Foo,Bar', 1);
+    `);
+
+    try {
+      await runFixtureImport(config, { allowUnmappedBugGroups: true });
+      expect((await prisma.series.findUniqueOrThrow({ where: { id: await targetId('series', 8) } })).quicksearch)
+        .toBe('summary:open');
+      expect((await prisma.series.findUniqueOrThrow({ where: { id: await targetId('series', 9) } })).quicksearch)
+        .toBe('product:"Foo,Bar"');
+    } finally {
+      await fixtureSql(config, 'DELETE FROM series WHERE series_id IN (8, 9)');
+    }
+  });
+});
+
+describe('M4 series repeated parameter (same-field OR)', () => {
+  it('stores a repeated bug_status CGI source as one comma-joined field term', async () => {
+    await fixtureSql(config, `
+      INSERT INTO series (series_id, creator, category, subcategory, name, frequency, query, is_public)
+      VALUES (7, 4, 1, 2, 'New or assigned', 7, 'bug_status=NEW&bug_status=ASSIGNED', 1);
+    `);
+
+    try {
+      await runFixtureImport(config, { allowUnmappedBugGroups: true });
+      const row = await prisma.series.findUniqueOrThrow({ where: { id: await targetId('series', 7) } });
+
+      // The repeated CGI parameter is an OR of equals on one field: quicksearch
+      // spells that with a comma inside a single field term. A space-joined
+      // pair would parse as AND, which a bug can never satisfy.
+      expect(row.quicksearch).toBe('status:CONFIRMED,IN_PROGRESS');
+    } finally {
+      await fixtureSql(config, `DELETE FROM series WHERE series_id = 7; ALTER TABLE series AUTO_INCREMENT = 2`);
+    }
+  });
+
+  it('stores repeated short_desc CGI sources as OR-joined terms, not a space-joined AND', async () => {
+    await fixtureSql(config, `
+      INSERT INTO series (series_id, creator, category, subcategory, name, frequency, query, is_public)
+      VALUES (8, 4, 1, 2, 'Crash or boot', 7, 'short_desc=crash&short_desc=boot', 1);
+    `);
+
+    try {
+      await runFixtureImport(config, { allowUnmappedBugGroups: true });
+      const row = await prisma.series.findUniqueOrThrow({ where: { id: await targetId('series', 8) } });
+
+      expect(row.quicksearch).toBe('summary:crash OR summary:boot');
+    } finally {
+      await fixtureSql(config, `DELETE FROM series WHERE series_id = 8; ALTER TABLE series AUTO_INCREMENT = 2`);
+    }
+  });
+
+  it('collects both statuses of the repeated bug_status OR group on an isolated June date', async () => {
+    await fixtureSql(config, `
+      INSERT INTO series (series_id, creator, category, subcategory, name, frequency, query, is_public)
+      VALUES (7, 4, 1, 2, 'New or assigned', 7, 'bug_status=NEW&bug_status=ASSIGNED', 1);
+    `);
+
+    try {
+      await runFixtureImport(config, { allowUnmappedBugGroups: true });
+      const seriesId = await targetId('series', 7);
+
+      // Isolated June date pool: MySQL user locks (GET_LOCK) are server-global
+      // across every worker's schema, so the January-derived due days could
+      // collide with another file's collection. No other test collects in
+      // mid-June 2026.
+      const epochDay = Date.UTC(2026, 5, 15) / 86_400_000;
+      const offset = (7 - ((epochDay + seriesId) % 7)) % 7;
+      const dueDay = new Date(Date.UTC(2026, 5, 15 + offset)).toISOString().slice(0, 10);
+
+      const { collectStats } = await import('../../src/charts/collectstats');
+      const result = await collectStats(dueDay);
+      expect(result.errors.map((e) => e.seriesId)).not.toContain(seriesId);
+
+      // The dump holds exactly one CONFIRMED and one IN_PROGRESS bug, both
+      // visible to the owner: the OR group counts both statuses. The old
+      // space-joined AND spelling would collect 0.
+      const row = await prisma.seriesData.findUniqueOrThrow({
+        where: { seriesId_date: { seriesId, date: dueDay } },
+      });
+      expect(row.value).toBe(2);
+    } finally {
+      await fixtureSql(config, `DELETE FROM series WHERE series_id = 7; ALTER TABLE series AUTO_INCREMENT = 2`);
+    }
   });
 });
 
@@ -281,17 +398,40 @@ describe('M4 footer links', () => {
 });
 
 describe('M4 saved-search sharing writer', () => {
-  it('creates the namedquery_group_map share and marks only the group-shared query shared', async () => {
+  it('creates the namedquery_group_map share as a SavedSearchShare only, keeping the search not globally shared', async () => {
     const sharedId = await targetId('savedSearch', 1);
     const footerOnlyId = await targetId('savedSearch', 2);
 
-    expect(await prisma.savedSearch.findUnique({ where: { id: sharedId } })).toMatchObject({ isShared: true });
+    // Group sharing is the only grant: the search itself stays isShared=false
+    // (global sharing is a separate concept).
+    expect(await prisma.savedSearch.findUnique({ where: { id: sharedId } })).toMatchObject({ isShared: false });
     expect(await prisma.savedSearchShare.findMany()).toEqual([
       { savedSearchId: sharedId, groupId: await targetId('group', 8) },
     ]);
     expect(await prisma.savedSearch.findUnique({ where: { id: footerOnlyId } })).toMatchObject({ isShared: false });
   });
 
+  it('lets an active group member GET the imported share (200) while a nonmember gets 404', async () => {
+    const app = buildApp();
+    try {
+      const sharedId = await targetId('savedSearch', 1);
+      const member = await createUser();
+      await addToGroup(member.id, await targetId('group', 8));
+      const outsider = await createUser();
+      const memberRes = await app.inject({
+        method: 'GET', url: `/rest/saved-search/${sharedId}`, headers: { cookie: await loginAs(app, member) },
+      });
+      const outsiderRes = await app.inject({
+        method: 'GET', url: `/rest/saved-search/${sharedId}`, headers: { cookie: await loginAs(app, outsider) },
+      });
+
+      expect(memberRes.statusCode).toBe(200);
+      expect(memberRes.json()).toMatchObject({ id: sharedId, name: 'Seed open bugs' });
+      expect(outsiderRes.statusCode).toBe(404);
+    } finally {
+      await app.close();
+    }
+  });
 });
 
 describe('M4 last-visit writer', () => {

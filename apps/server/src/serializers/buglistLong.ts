@@ -44,8 +44,10 @@ function fieldRow(label: string, value: string | null): string {
  * Bugzilla's `buglist.cgi?format=long` as HTML: every visible field, comment,
  * and attachment's metadata for each bug (attachment bytes are never
  * rendered). All text is escaped; visibility filtering happens upstream.
+ * Pass `truncatedTotal` (the pre-cap match count) when the list was capped so
+ * the page says it shows a prefix, never the full set.
  */
-export function buglistLongHtml(bugs: LongBug[]): string {
+export function buglistLongHtml(bugs: LongBug[], truncatedTotal?: number): string {
   const sections = bugs
     .map((bug) => {
       const rows = [
@@ -101,8 +103,15 @@ export function buglistLongHtml(bugs: LongBug[]): string {
     '<head><meta charset="utf-8"><title>Bug List</title></head>',
     '<body>',
     '<h1>Bug List</h1>',
+    truncationNote(bugs.length, truncatedTotal),
     sections,
     '</body>',
     '</html>',
   ].join('\n');
+}
+
+/** Explicit indicator for a cap-truncated list; empty for a complete set. */
+function truncationNote(shown: number, truncatedTotal: number | undefined): string {
+  if (truncatedTotal === undefined || truncatedTotal <= shown) return '';
+  return `<p class="truncated">Showing the first ${shown} of ${truncatedTotal} matching bugs (truncated at the max_search_results cap).</p>`;
 }

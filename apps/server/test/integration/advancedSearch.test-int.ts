@@ -227,6 +227,80 @@ describe('advanced quicksearch execution', () => {
   });
 });
 
+describe('word-operator quicksearch matching', () => {
+  /** Tags a bug with the given keywords (5.2 keyword set, exact names). */
+  async function withKeywords(bugId: number, names: string[]) {
+    for (const name of names) {
+      const kw = await prisma.keyword.upsert({ where: { name }, update: {}, create: { name } });
+      await prisma.bugKeyword.create({ data: { bugId, keywordId: kw.id } });
+    }
+  }
+
+  async function bugList(user: TestUser, query: string) {
+    return app.inject({ method: 'GET', url: `/rest/bug?quicksearch=${encodeURIComponent(query)}`, headers: await auth(user) });
+  }
+
+  function bugIds(res: { json(): any }): number[] {
+    return (res.json().bugs as { id: number }[]).map((bug) => bug.id).sort((a, b) => a - b);
+  }
+
+  it('!keyword (anywords) matches only bugs carrying that keyword, not summary text', async () => {
+    const user = await createUser();
+    const taxonomy = await createTaxonomy('words');
+    const keyworded = await insertBug(taxonomy, { summary: 'flaky build', status: 'NEW' });
+    await insertBug(taxonomy, { summary: 'regression visible in the summary', status: 'NEW' });
+    await withKeywords(keyworded.id, ['regression']);
+
+    const res = await bugList(user, '!regression');
+
+    expect(res.statusCode).toBe(200);
+    expect(bugIds(res)).toEqual([keyworded.id]);
+    expect(res.json().total).toBe(1);
+  });
+
+  it('preserves negation: NOT !keyword excludes bugs carrying the keyword', async () => {
+    const user = await createUser();
+    const taxonomy = await createTaxonomy('not-words');
+    const keyworded = await insertBug(taxonomy, { summary: 'with keyword', status: 'NEW' });
+    const plain = await insertBug(taxonomy, { summary: 'plain bug', status: 'NEW' });
+    await withKeywords(keyworded.id, ['regression']);
+
+    const res = await bugList(user, 'NOT !regression');
+
+    expect(res.statusCode).toBe(200);
+    expect(bugIds(res)).toEqual([plain.id]);
+  });
+
+  it('ORs !keyword clauses: a bug with either keyword matches', async () => {
+    const user = await createUser();
+    const taxonomy = await createTaxonomy('or-words');
+    const regressionBug = await insertBug(taxonomy, { summary: 'one', status: 'NEW' });
+    const crashBug = await insertBug(taxonomy, { summary: 'two', status: 'NEW' });
+    const otherBug = await insertBug(taxonomy, { summary: 'three', status: 'NEW' });
+    await withKeywords(regressionBug.id, ['regression']);
+    await withKeywords(crashBug.id, ['crash']);
+
+    const res = await bugList(user, '!regression OR !crash');
+
+    expect(res.statusCode).toBe(200);
+    expect(bugIds(res)).toEqual([regressionBug.id, crashBug.id]);
+  });
+
+  it('ANDs a !keyword clause with other quicksearch clauses', async () => {
+    const user = await createUser();
+    const taxonomy = await createTaxonomy('and-words');
+    const open = await insertBug(taxonomy, { summary: 'open with keyword', status: 'NEW' });
+    const closed = await insertBug(taxonomy, { summary: 'closed with keyword', status: 'CLOSED' });
+    await withKeywords(open.id, ['regression']);
+    await withKeywords(closed.id, ['regression']);
+
+    const res = await bugList(user, '!regression status:NEW');
+
+    expect(res.statusCode).toBe(200);
+    expect(bugIds(res)).toEqual([open.id]);
+  });
+});
+
 describe('advanced search regressions', () => {
   async function bugList(user: TestUser, query: string) {
     return app.inject({ method: 'GET', url: `/rest/bug?quicksearch=${encodeURIComponent(query)}`, headers: await auth(user) });
@@ -320,6 +394,21 @@ describe('advanced search regressions', () => {
     expect(res.statusCode).toBe(200);
     expect(bugIds(res)).not.toContain(resolved.id);
     expect(bugIds(res)).toContain(open.id);
+  });
+
+  it('excludes every priority in a negated range', async () => {
+    const user = await createUser();
+    const taxonomy = await createTaxonomy('negated-priorities');
+    const p1 = await insertBug(taxonomy, { summary: 'priority one', priority: 'P1' });
+    const p2 = await insertBug(taxonomy, { summary: 'priority two', priority: 'P2' });
+    const p3 = await insertBug(taxonomy, { summary: 'priority three', priority: 'P3' });
+
+    const res = await bugList(user, 'NOT P1-2');
+
+    expect(res.statusCode).toBe(200);
+    expect(bugIds(res)).toContain(p3.id);
+    expect(bugIds(res)).not.toContain(p1.id);
+    expect(bugIds(res)).not.toContain(p2.id);
   });
 
   it('filters changedfrom by the selected field old value', async () => {

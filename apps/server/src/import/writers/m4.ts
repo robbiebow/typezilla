@@ -1,4 +1,5 @@
 import { loadMap, recordMap, type WriterContext } from './context';
+import { convertSavedSearch } from '../transform/savedSearch';
 import {
   asUtcDate,
   seriesDate,
@@ -26,14 +27,62 @@ export interface M4Input {
   namedqueryGroupMap: NamedqueryGroupMapRow[];
   namedqueriesLinkInFooter: NamedqueryFooterLinkRow[];
   bugUserLastVisit: BugUserLastVisitRow[];
+  lookups: { userEmail(id: number): string | null };
+}
+
+/** Quoting preserves whitespace, commas, quotes, backslashes and boolean keywords. */
+function quoteMaybe(value: string): string {
+  if (!/[\s"\\,]/.test(value) && !/^(AND|OR|NOT)$/i.test(value)) return value;
+  return `"${value.replace(/([\\"])/g, '\\$1')}"`;
+}
+
+/** One converted-chart condition as produced by convertSavedSearch. */
+type ChartCondition = { field: string; operator: string; value: string; negated?: boolean };
+
+/** Re-expresses a converted chart as an executable quicksearch string, or null
+ * when the chart has no quicksearch spelling (quicksearch cannot express the
+ * condition, e.g. contains on a non-summary field).
+ *
+ * A chart group is an OR of its conditions. Non-negated equals conditions on
+ * the same field fold into one comma-joined term (field:v1,v2 — the comma is
+ * the OR spelling for one field); the remaining terms of the group are joined
+ * with ' OR '. A space-joined pair would parse as an AND, which a bug can
+ * never satisfy for two values of one field.
+ */
+function chartToQuicksearch(chart: ChartCondition[][]): string | null {
+  const groups: string[] = [];
+  for (const group of chart) {
+    const terms: string[] = [];
+    const equalsByField = new Map<string, string[]>();
+    for (const cond of group) {
+      if (cond.negated || typeof cond.value !== 'string' || cond.value === '') return null;
+      if (cond.operator === 'equals') {
+        const values = equalsByField.get(cond.field) ?? [];
+        values.push(cond.value);
+        equalsByField.set(cond.field, values);
+      } else if (cond.operator === 'contains' && cond.field === 'summary') {
+        terms.push(`summary:${quoteMaybe(cond.value)}`);
+      } else {
+        return null;
+      }
+    }
+    for (const [field, values] of equalsByField) {
+      terms.push(`${field}:${values.map(quoteMaybe).join(',')}`);
+    }
+    if (terms.length === 0) return null;
+    groups.push(terms.join(' OR '));
+  }
+  return groups.join(' AND ');
 }
 
 /**
- * M4 importer (charts/settings/sharing/last-visit). Copies 5.2 rows verbatim
- * through the ImportMap; unmapped references are skipped with ORPHAN_ROW.
- * Idempotent: every target row is inserted only when absent. The legacy
- * file-mined charts (target model OldChartData) are out of scope: the importer
- * never creates or migrates old-chart data, only the 5.2 series tables.
+ * M4 importer (charts/settings/sharing/last-visit). Copies 5.2 rows through the
+ * ImportMap; series CGI URL queries are converted to executable quicksearch
+ * (unconvertible ones are warned and skipped, never imported verbatim); unmapped
+ * references are skipped with ORPHAN_ROW. Idempotent: every target row is
+ * inserted only when absent. The legacy file-mined charts (target model
+ * OldChartData) are out of scope: the importer never creates or migrates
+ * old-chart data, only the 5.2 series tables.
  */
 export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void> {
   const { prisma, report } = ctx;
@@ -90,12 +139,29 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
       report.skipped('series');
       continue;
     }
+    // The source `query` is a Bugzilla CGI URL query, not a quicksearch: convert
+    // it to the target's executable quicksearch form. A query that cannot be
+    // converted is warned and skipped, never imported verbatim (a verbatim CGI
+    // query would parse as a summary search and collect zeros).
+    const converted = convertSavedSearch(
+      { id: sourceId, userid: Number(row.creator), name: row.name, query: row.query },
+      input.lookups,
+    );
+    const quicksearch = converted.unconverted ? null : chartToQuicksearch(converted.chart);
+    if (quicksearch === null) {
+      report.warn({
+        code: 'SERIES_QUERY_UNCONVERTED', entity: 'series', sourceId,
+        message: `series '${row.name}' query '${row.query}' cannot be converted to an executable quicksearch; not imported`,
+      });
+      report.skipped('series');
+      continue;
+    }
     const { id } = await prisma.series.create({
       data: {
         name: row.name,
         categoryId,
         subcategory: subcategoryName,
-        quicksearch: row.query,
+        quicksearch,
         frequency: Number(row.frequency),
         ownerId,
         isPublic: Boolean(row.is_public),
@@ -287,6 +353,8 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
   }
 
   // --- Saved-search shares (namedquery_group_map) ---
+  // A share row is the only grant: the search itself stays isShared=false,
+  // because global sharing is a separate concept from group sharing.
   const savedSearchMap = await loadMap(prisma, 'savedSearch');
   for (const row of input.namedqueryGroupMap) {
     const searchId = savedSearchMap.get(Number(row.namedquery_id));
@@ -299,7 +367,6 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
       report.skipped('savedSearchShare');
       continue;
     }
-    await prisma.savedSearch.update({ where: { id: searchId }, data: { isShared: true } });
     const { count } = await prisma.savedSearchShare.createMany({
       data: [{ savedSearchId: searchId, groupId }],
       skipDuplicates: true,

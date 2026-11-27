@@ -79,6 +79,15 @@ describe('De Morgan negation over OR/multi-value groups', () => {
   });
 });
 
+describe('negated priority ranges', () => {
+  it.each(['-P1-2', 'NOT P1-2'])('ANDs exclusions for %s', (query) => {
+    expect(quickSearchToChart(parseQuickSearch(query))).toEqual([
+      [{ field: 'priority', operator: 'equals', value: 'P1', negated: true }],
+      [{ field: 'priority', operator: 'equals', value: 'P2', negated: true }],
+    ]);
+  });
+});
+
 describe('apostrophes in ordinary words do not throw', () => {
   it('parses an ordinary word with an apostrophe as a summary term', () => {
     expect(parseQuickSearch("it's a problem")).toEqual([
