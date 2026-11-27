@@ -220,3 +220,8 @@ Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed
 - Added M4 series/settings/shared-query/last-visit imports with real 5.2 columns, optional-source no-ops, ImportMap resolution, orphan warnings and idempotent second runs. `20260101000046_setting_value` adds legal values.
 - Review hardening ensures source defaults overwrite differing seed values, all M4 tables appear in dry-run reports, null creators/footer drops/conflicts are loud, and file-mined old charts are explicitly out of scope. An aborted delegation was resumed by verifying its partial tests and implementation.
 - Gate: unit **162 files / 1,990 passed**, integration **160 files / 2,389 passed**, e2e **75 passed**, typecheck clean. Final reviewer APPROVE. M4 is feature-complete; milestone gate remains.
+
+### pv3 M4 gate — PASS (2026-11-27)
+
+- Strict review over `8b309db..d7cb913` passed after red-first fixes for group-share escalation, series CGI conversion/repeated values, all-group category visibility, negated ranges, output caps, weekly windows, lock isolation and word operators. README and parity rows are current.
+- Final gate: unit **163 files / 2,012 passed**, integration **160 files / 2,409 passed**, e2e **75 passed**, typecheck clean. No tests skipped or deleted. Non-blocking deferrals recorded in the M4 brief. **M5 is unblocked.**

@@ -1,7 +1,7 @@
 # Graph Report - typezilla  (2026-11-27)
 
 ## Corpus Check
-- 775 files · ~512,254 words
+- 775 files · ~512,661 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 12 file(s) not represented in the graph (top: (none) 6, .example 2, .toml 1)
 
@@ -225,11 +225,11 @@
 - 2-file cycle: `apps/server/src/repositories/bugRepository.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/bugRepository.ts`
 - 2-file cycle: `packages/shared/src/permissions/bugVisibility.ts -> packages/shared/src/permissions/index.ts -> packages/shared/src/permissions/bugVisibility.ts`
 - 3-file cycle: `apps/server/src/notifications/bugmail.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/bugRepository.ts -> apps/server/src/notifications/bugmail.ts`
-- 3-file cycle: `apps/server/src/repositories/bugRepository.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/reportRepository.ts -> apps/server/src/repositories/bugRepository.ts`
 - 3-file cycle: `apps/server/src/repositories/bugRepository.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/savedSearchRepository.ts -> apps/server/src/repositories/bugRepository.ts`
+- 3-file cycle: `apps/server/src/repositories/bugRepository.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/reportRepository.ts -> apps/server/src/repositories/bugRepository.ts`
+- 4-file cycle: `apps/server/src/notifications/bugmail.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/savedSearchRepository.ts -> apps/server/src/repositories/bugRepository.ts -> apps/server/src/notifications/bugmail.ts`
 - 4-file cycle: `apps/server/src/notifications/bugmail.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/reportRepository.ts -> apps/server/src/repositories/bugRepository.ts -> apps/server/src/notifications/bugmail.ts`
 - 4-file cycle: `apps/server/src/repositories/bugRepository.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/reportRepository.ts -> apps/server/src/repositories/savedSearchRepository.ts -> apps/server/src/repositories/bugRepository.ts`
-- 4-file cycle: `apps/server/src/notifications/bugmail.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/savedSearchRepository.ts -> apps/server/src/repositories/bugRepository.ts -> apps/server/src/notifications/bugmail.ts`
 - 5-file cycle: `apps/server/src/notifications/bugmail.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/reportRepository.ts -> apps/server/src/repositories/savedSearchRepository.ts -> apps/server/src/repositories/bugRepository.ts -> apps/server/src/notifications/bugmail.ts`
 
 ## Hyperedges (group relationships)
@@ -876,16 +876,16 @@ Nodes (6): ADMIN, adminSession, db, impersonationSession, inject(), TARGET
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `prisma` connect `ref_vitest` to `cli.ts`, `dependencyRepository.ts`, `permissionRepository.ts`, `rest.ts`, `ref_vitest`, `createGroupRow`, `services.test-int.ts`, `NotFoundError`, `shadowDb.ts`, `bugUserLastVisitRepository.ts`, `requireAuth`, `bugRepository.ts`, `run.ts`, `flagTypeAdmin.test-int.ts`, `paramAuth.ts`, `repairs.ts`, `restRoutes`, `createUser`, `importWriters.ts`, `flagRepository.ts`, `seeAlsoUpdate.test-int.ts`, `scheduler.ts`, `ldap.ts`, `buglistPreferencesRepository.ts`, `transport.ts`, `importRun.ts`, `mfaRepository.ts`, `ldapClient.ts`, `seriesRepository.ts`, `bugExportRepository.ts`, `createCustomField`, `customFieldRepository.ts`, `extensions/registry.ts`, `bugParityUpdate.test-int.ts`, `siteParams.ts`, `mfaLockEnforcement.test-int.ts`, `requestQueueRepository.ts`, `mfaPolicy.test-int.ts`, `mfaPersistence.test-int.ts`, `seeAlsoRepository.ts`, `mailQueueRetention.ts`, `depTree.test-int.ts`, `recoveryAfterFailures.test-int.ts`, `systemParameterRepository.ts`, `timeTrackingRepository.ts`, `workflowRepository.ts`, `voteSearch.test-int.ts`, `charts.test-int.ts`, `fidelity.test-int.ts`, `errors.ts`, `authRepository.ts`, `createTaxonomy`, `userPreferenceRepository.ts`, `UnauthorizedError`, `helpers/db.ts`, `envAuth.ts`, `migration20-parity-fields.test-int.ts`?**
-  _High betweenness centrality (0.085) - this node is a cross-community bridge._
+  _High betweenness centrality (0.090) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `insertBug()` (e.g. with `makeBug()` and `makeBug()`) actually correct?**
   _`insertBug()` has 11 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-2865`, `../../tsconfig.base.json`, `RFC-4180` to the rest of the system?**
   _55 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `src/index.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.0896551724137931 - nodes in this community are weakly interconnected._
-- **Why does `buildApp()` connect `ref_vitest` to `services.test-int.ts`, `rest.ts`, `createGroupRow`, `ref_vitest`, `NotFoundError`, `shadowDb.ts`, `requireAuth`, `flagTypeAdmin.test-int.ts`, `paramAuth.ts`, `restRoutes`, `createUser`, `seeAlsoUpdate.test-int.ts`, `importRun.ts`, `createCustomField`, `ref_node_fs`, `bugParityUpdate.test-int.ts`, `adminUsers.test.ts`, `siteParams.ts`, `mfaLockEnforcement.test-int.ts`, `impersonation.test.ts`, `mfaPolicy.test-int.ts`, `mfaPersistence.test-int.ts`, `depTree.test-int.ts`, `recoveryAfterFailures.test-int.ts`, `voteSearch.test-int.ts`, `resolveRecipients`, `charts.test-int.ts`, `errors.ts`, `authRepository.ts`, `createTaxonomy`, `openapi.test-int.ts`?**
-  _High betweenness centrality (0.025) - this node is a cross-community bridge._
+- **Why does `ValidationError` connect `customFieldRepository.ts` to `dependencyRepository.ts`, `permissionRepository.ts`, `rest.ts`, `createGroupRow`, `ref_vitest`, `NotFoundError`, `bugUserLastVisitRepository.ts`, `requireAuth`, `bugRepository.ts`, `flagTypeAdmin.test-int.ts`, `paramAuth.ts`, `repairs.ts`, `restRoutes`, `createUser`, `flagRepository.ts`, `ldap.ts`, `buglistPreferencesRepository.ts`, `mfaRepository.ts`, `seriesRepository.ts`, `createCustomField`, `bugParityUpdate.test-int.ts`, `seeAlsoRepository.ts`, `depTree.test-int.ts`, `systemParameterRepository.ts`, `timeTrackingRepository.ts`, `workflowRepository.ts`, `errors.ts`, `authRepository.ts`, `createTaxonomy`, `userPreferenceRepository.ts`?**
+  _High betweenness centrality (0.043) - this node is a cross-community bridge._
 - **Should `dependencyRepository.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.13852813852813853 - nodes in this community are weakly interconnected._
 - **Why does `canSeeBug()` connect `permissions/index.ts` to `permissionRepository.ts`, `run.ts`, `Typezilla Parallel Plan — Full Bugzilla 5.2 Parity (pv3)`, `M1–M8 task index (from `docs/plans/pv3-019-parallel-plan.md`)`, `bugVisibility.test.ts`?**
-  _High betweenness centrality (0.023) - this node is a cross-community bridge._
+  _High betweenness centrality (0.041) - this node is a cross-community bridge._
