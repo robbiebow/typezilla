@@ -1,17 +1,17 @@
 # Graph Report - typezilla  (2026-11-27)
 
 ## Corpus Check
-- 775 files · ~512,661 words
+- 775 files · ~512,920 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 12 file(s) not represented in the graph (top: (none) 6, .example 2, .toml 1)
 
 ## Summary
-- 4377 nodes · 13066 edges · 181 communities (157 shown, 24 thin omitted)
+- 4379 nodes · 13068 edges · 191 communities (175 shown, 16 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 309 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `bcaa7ae7`
+- Built from commit: `d7cb913f`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -19,7 +19,7 @@
 - src/index.ts
 - dependencyRepository.ts
 - rest.ts
-- specific/page.tsx
+- requireAdmin
 - ref_vitest
 - createGroupRow
 - errorEnvelope.ts
@@ -37,46 +37,46 @@
 - run.ts
 - ReportBuilder
 - flagTypeAdmin.test-int.ts
-- paramAuth.ts
+- ldap.ts
 - repairs.ts
 - bugs.ts
 - restRoutes
-- createUser
+- createApiKeyFor
 - importWriters.ts
 - writers/customFields.ts
-- foldEmail
+- context.ts
 - workflow.ts
 - flagRepository.ts
 - bugs/[id]/page.tsx
-- ldap.ts
+- mysqlReader.ts
 - mysql
 - buglistPreferencesRepository.ts
-- transport.ts
+- resolveUser
 - importRun.ts
 - attachmentTools.ts
-- dependencies
+- server/package.json
 - mfaRepository.ts
 - 2026-11-20 — M0 Wave 1
-- exports
+- shared/package.json
 - ldapClient.ts
 - massChange.ts
 - seriesRepository.ts
 - bugExportRepository.ts
-- createCustomField
+- customFieldSearch.test-int.ts
 - writers/m4.ts
 - customFieldRepository.ts
 - extensions/registry.ts
 - MysqlSourceReader
 - escape.ts
 - ref_node_fs
-- bugParityUpdate.test-int.ts
+- buglistLongFormat.ts
 - bz52.web
 - Typezilla Rebuild Plan
 - siteParams.ts
-- mfaLockEnforcement.test-int.ts
+- BugStatus
 - transform/groups.ts
 - schemas/bug.ts
-- requestQueueRepository.ts
+- usersAdmin.ts
 - mfaPolicy.test-int.ts
 - schemas/customFields.ts
 - releaseCheck.ts
@@ -96,29 +96,29 @@
 - product.ts
 - sessionHeaders
 - buildCustomFieldsSchema.test.ts
-- permissions/index.ts
+- properties.test.ts
 - Typezilla Status
-- systemParameterRepository.ts
-- params/registry.ts
-- mail.test.ts
+- features/params.ts
+- errors.ts
+- mail.ts
 - booleanChartSchema
 - timeTrackingRepository.ts
-- cli.test.ts
+- seeAlso/index.ts
 - workflowRepository.ts
 - bugVisibility.test.ts
 - M6 Search and Bug Lists Brief
-- voteSearch.test-int.ts
+- importPrivateActivity.test-int.ts
 - resolveRecipients
-- charts.test-int.ts
+- permissions/index.ts
 - fidelity.test-int.ts
 - Bugzilla 5.2 WebService Method Inventory (M0 task 1c)
 - pv3 M4 — search, lists, reports, charts, requests, user pages
 - schemas/flag.ts
 - scheduler.ts
 - M2 Importer Implementation Brief
-- errors.ts
+- permissionRepository.ts
 - authRepository.ts
-- booleanChartCustomFields.test.ts
+- exports
 - createTaxonomy
 - bugs/page.tsx
 - userPreferenceRepository.ts
@@ -142,13 +142,13 @@
 - bugzilla-5.2-matrix.md
 - migration20-parity-fields.test-int.ts
 - Typezilla
-- compose.test.ts
-- web/package.json
+- authSecurityHardening.test-int.ts
+- recoveryCounter.test-int.ts
 - cli.ts
 - services.test-int.ts
-- permissionRepository.ts
+- attachmentRepository.ts
 - FlagType
-- migration29-user-locale.test-int.ts
+- bugsToCSV
 - server.ts
 - chartData.ts
 - bugTemplates.ts
@@ -157,28 +157,29 @@
 - Custom Field EAV Storage
 - shadowDb.ts
 - bugUserLastVisitRepository.ts
-- runtimeContracts.test.ts
+- userListRepository.ts
 - M0-M1 Implementation Plan
 - install.sh
 - tabularReport.test.ts
 - allowBuilds
-- @fastify/cookie
+- importPrerequisites.test-int.ts
 - API contract harness (Bugzilla 5.2 parity)
-- @fastify/multipart
+- catalogReferences.test.ts
 - Typezilla Parallel Plan — Full Bugzilla 5.2 Parity (pv3)
 - markdown.ts
-- @fastify/swagger-ui
-- nodemailer
-- @prisma/adapter-mariadb
+- The plan
+- bugGroupVisibilityHardening.test-int.ts
+- customFieldsParity.test-int.ts
 - scripts
 - Importer fidelity harness (M0 task 3)
-- @prisma/client@^7.10.1
+- coreAuth.test-int.ts
 - Bugzilla 5.2 Parity Matrix — Index
-- seeAlsoUpdate.test-int.ts
+- importGuard.test.ts
 - chartData.test.ts
 - scheduler.ts
 - server/tsconfig.json
 - BugVote Model
+- M2 — Admin configuration
 - M7 Notifications Brief
 - quicksearch.ts
 - shared/tsconfig.json
@@ -190,12 +191,21 @@
 - Agent Model Pins
 - Test Gate Commands
 - current.md
-- @fastify/rate-limit
+- M3 — Bug features
+- M6 — API contracts
 - ref_mysql2
 - whines.ts
 - adminUsers.test.ts
-- migration31-auth-provider.test-int.ts
+- fieldValues.ts
+- infra/params.ts
+- migration30-whine-claim.test-int.ts
+- clauseToConditions
+- tree/page.tsx
+- M4 — Search, lists and reports
+- NOTIFICATION_EVENTS
 - impersonation.test.ts
+- enabled.test.ts
+- locale.test.ts
 
 ## God Nodes (most connected - your core abstractions)
 1. `prisma` - 220 edges
@@ -210,16 +220,16 @@
 10. `createApiKeyFor()` - 103 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Recon already done (paste into task prompts where noted)` --references--> `Session`  [INFERRED]
-  docs/plans/pv2-018-parallel-plan.md → apps/server/src/auth/paramAuth.ts
-- `Wave 4 (depends on 3)` --references--> `LdapAuthProvider`  [INFERRED]
-  docs/plans/pv2-018-parallel-plan.md → apps/server/src/auth/providers/ldap.ts
-- `Remaining review follow-ups` --references--> `BugChildTable`  [INFERRED]
-  docs/plans/pv3-019-execution.md → apps/server/src/sanity/queries.ts
-- `Remaining review follow-ups` --references--> `BugIdColumn`  [INFERRED]
-  docs/plans/pv3-019-execution.md → apps/server/src/sanity/queries.ts
-- `Corrections made during orchestrator verification` --references--> `BugStatus`  [INFERRED]
-  docs/plans/pv3-019-execution.md → packages/shared/src/workflow/index.ts
+- `M3 task 53 + 52 — schema slice and importer M3 (2026-11-22)` --references--> `toApiBug()`  [INFERRED]
+  docs/plans/pv3-019-execution.md → apps/server/src/repositories/bugRepository.ts
+- `M3 hardening wave and milestone gate (2026-11-25)` --references--> `activityEntry()`  [INFERRED]
+  docs/plans/pv3-019-execution.md → apps/server/src/repositories/activity.ts
+- `pv3 M4 — wave 1 (2026-11-25)` --references--> `canViewBugRow()`  [INFERRED]
+  docs/plans/pv3-019-execution.md → apps/server/src/repositories/permissionRepository.ts
+- `Wave 1 — request queue (2026-11-25)` --references--> `canViewBugRow()`  [INFERRED]
+  docs/plans/pv3-020-m4.md → apps/server/src/repositories/permissionRepository.ts
+- `Wave 3 — bug list feeds (2026-11-25)` --references--> `listBugs()`  [INFERRED]
+  docs/plans/pv3-020-m4.md → apps/server/src/repositories/bugRepository.ts
 
 ## Import Cycles
 - 2-file cycle: `apps/server/src/repositories/bugRepository.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/bugRepository.ts`
@@ -237,35 +247,35 @@
 - **v1 rebuild milestone briefs implementing the rebuild plan** — docs_plans_v1_001_typezilla_rebuild_rebuild_plan, docs_plans_v1_002_m0_m1_brief_m0_m1_brief, docs_plans_v1_003_m2_brief_identity_sessions, docs_plans_v1_004_m3_brief_permission_engine_brief, docs_plans_v1_005_m4_brief_bug_lifecycle_brief, docs_plans_v1_006_m5_brief_attachments_flags_brief, docs_plans_v1_007_m6_brief_search_brief, docs_plans_v1_008_m7_brief_notifications_brief, docs_plans_v1_009_m8_brief_rest_hardening_brief [EXTRACTED 1.00]
 - **Whining feature stack: scheduler, at-most-once sends, user-facing docs** — readme_whining, docs_plans_pv1_014_m4_brief_whine_scheduler, docs_plans_pv1_014_m4_brief_at_most_once_sends [INFERRED 0.85]
 
-## Communities (181 total, 24 thin omitted)
+## Communities (191 total, 16 thin omitted)
 
 ### Community 0 - "src/index.ts"
-Cohesion: 0.09
-Nodes (14): VERSION, createAttachmentSchema, listCommentsQuerySchema, EDITABLE_FIELD_NAMES, EditableFieldName, editableFieldNameSchema, FieldValueInput, fieldValueInputSchema (+6 more)
+Cohesion: 0.07
+Nodes (18): VERSION, createAttachmentSchema, EditCommentInput, ListCommentsQuery, listCommentsQuerySchema, MAX_PAGE_SIZE, Pagination, paginationSchema (+10 more)
 
 ### Community 1 - "dependencyRepository.ts"
-Cohesion: 0.14
-Nodes (18): addDependency(), buildDirectionTree(), deepestLevel(), DependencyTree, DependencyTreeNode, DependencyTreeOptions, expandNode(), getDependencies() (+10 more)
+Cohesion: 0.16
+Nodes (17): addDependency(), applyCreateDependencies(), buildDirectionTree(), DependencyTreeOptions, expandNode(), getDependencies(), isOpen(), removeDependency() (+9 more)
 
 ### Community 2 - "rest.ts"
-Cohesion: 0.05
-Nodes (81): ForbiddenError, getAttachment(), listCc(), assertGroupChangeAllowed(), assertMoveAllowed(), listBugs(), getPreferences(), listFieldValues() (+73 more)
+Cohesion: 0.06
+Nodes (54): bugVersionIn(), getBugVersion(), withSeeAlso(), removeCustomFieldOption(), getPreferences(), assertVisibilityValue(), BUG_COLUMN, createFieldValue() (+46 more)
 
-### Community 3 - "specific/page.tsx"
-Cohesion: 0.29
-Nodes (7): BugRow, CLOSED_STATUSES, Comment, commentWordsMatch(), MetaProduct, OPEN_STATUSES, SpecificBugSearchPage()
+### Community 3 - "requireAdmin"
+Cohesion: 0.13
+Nodes (23): deleteBug(), addMember(), assertNoInheritanceCycle(), createGroup(), grantMembership(), removeMember(), requireBless(), setGroupMfaRequirement() (+15 more)
 
 ### Community 4 - "ref_vitest"
 Cohesion: 0.06
-Nodes (37): buildApp(), firstHeader(), loggerConfig(), normalize(), resolveClientIp(), createSessionFor(), loginAs(), post() (+29 more)
+Nodes (33): buildApp(), firstHeader(), loggerConfig(), normalize(), resolveClientIp(), createSessionFor(), loginAs(), post() (+25 more)
 
 ### Community 5 - "createGroupRow"
 Cohesion: 0.04
-Nodes (67): createAttachment(), updateAttachment(), setSystemParameter(), addToGroup(), createGroupRow(), setControl(), Taxonomy, decoyFixture() (+59 more)
+Nodes (76): cachedValues, setSystemParameter(), addToGroup(), createGroupRow(), createUser(), setControl(), Taxonomy, TestUser (+68 more)
 
 ### Community 6 - "errorEnvelope.ts"
-Cohesion: 0.12
-Nodes (15): toStatus(), 1.2 `/rest/*` in `apps/server/src/routes/products.ts`, 1.3 Non-`/rest` in `apps/server/src/routes/auth.ts`, 1. Current HTTP surface (authoritative line numbers), 2.1 Error envelope — incompatible code space, 2.2 List envelope — `{data,total,limit,offset}` vs `{bugs:[...]}`, 2.3 Field naming — camelCase vs Bugzilla snake_case, 2.5 Login — `/rest/login` does not exist (+7 more)
+Cohesion: 0.13
+Nodes (14): 1.2 `/rest/*` in `apps/server/src/routes/products.ts`, 1.3 Non-`/rest` in `apps/server/src/routes/auth.ts`, 1. Current HTTP surface (authoritative line numbers), 2.1 Error envelope — incompatible code space, 2.2 List envelope — `{data,total,limit,offset}` vs `{bugs:[...]}`, 2.3 Field naming — camelCase vs Bugzilla snake_case, 2.5 Login — `/rest/login` does not exist, 2. Cross-cutting shape deltas (the expensive ones) (+6 more)
 
 ### Community 7 - "firstParam"
 Cohesion: 0.07
@@ -277,35 +287,35 @@ Nodes (64): addCcAction(), addCommentAction(), addDependencyAction(), addSeeAlso
 
 ### Community 9 - "ref_vitest"
 Cohesion: 0.05
-Nodes (45): adapter, CORE_GROUPS, ensureCoreGroups(), primary, prisma, runSeed(), clearSentMails(), getSentMails() (+37 more)
+Nodes (62): adapter, primary, prisma, claimable(), clearSentMails(), createEnvTransport(), deliver(), flushMailQueue() (+54 more)
 
 ### Community 10 - "NotFoundError"
-Cohesion: 0.06
-Nodes (83): ConflictError, NotFoundError, mapAliasConflict(), createClassification(), deleteClassification(), listClassifications(), updateClassification(), assertComponent() (+75 more)
+Cohesion: 0.07
+Nodes (55): ConflictError, NotFoundError, mapAliasConflict(), createClassification(), deleteClassification(), listClassifications(), updateClassification(), assertComponent() (+47 more)
 
 ### Community 11 - "seedUsers.ts"
 Cohesion: 0.22
 Nodes (8): Conventions, Environment variables for apps/web, M9 Implementation Brief — Web UI, New packages in apps/web, Next.js app setup in `apps/web/`, Playwright e2e tests (`apps/web/e2e/`), Playwright setup notes, Scope
 
 ### Community 12 - "e2e/helpers.ts"
-Cohesion: 0.09
-Nodes (12): getActivationToken(), ADMIN, API, loginAs(), PASSWORD, USER, bugIds, createdBugs (+4 more)
+Cohesion: 0.06
+Nodes (32): getActivationToken(), ADMIN, API, loginAs(), PASSWORD, USER, bugIds, createdBugs (+24 more)
 
 ### Community 13 - "requireAuth"
-Cohesion: 0.05
-Nodes (70): fastify, FastifyRequest, requireAuth(), resolveUser(), listAttachments(), resolveApiKeyUser(), deleteBug(), listAllBugs() (+62 more)
+Cohesion: 0.10
+Nodes (24): fastify, FastifyRequest, requireAuth(), HIDDEN, idParams, patchBody, targetBody, myBugsRoutes() (+16 more)
 
 ### Community 14 - "xml.ts"
 Cohesion: 0.09
-Nodes (35): ATTACHMENT_CONTAINERS, ATTACHMENT_SCALARS, AttachmentRow, BUG_CONTAINERS, BUG_SCALARS, BugRow, buildTree(), CcRow (+27 more)
+Nodes (37): ATTACHMENT_CONTAINERS, ATTACHMENT_SCALARS, AttachmentRow, BUG_CONTAINERS, BUG_SCALARS, BugRow, buildTree(), CcRow (+29 more)
 
 ### Community 15 - "bugRepository.ts"
 Cohesion: 0.04
-Nodes (53): InvalidReferenceError, WorkflowError, runBugAfterUpdateHooks(), applyBugUpdate(), assertChangeParams(), assertMilestoneInProduct(), assertOk(), assertReferencesExist() (+45 more)
+Nodes (49): InvalidReferenceError, WorkflowError, runBugAfterUpdateHooks(), applyBugUpdate(), assertChangeParams(), assertMilestoneInProduct(), assertMoveAllowed(), assertOk() (+41 more)
 
 ### Community 16 - "tabularReport.ts"
-Cohesion: 0.14
-Nodes (24): RFC-4180, aggregateRows(), chartHeight(), crc32(), CRC_TABLE, csvEscape(), encodePng(), escapeXml() (+16 more)
+Cohesion: 0.13
+Nodes (27): parseChart(), tabularQuery, tabularReportRoutes(), RFC-4180, aggregateRows(), chartHeight(), crc32(), CRC_TABLE (+19 more)
 
 ### Community 17 - "replay.contract.test-int.ts"
 Cohesion: 0.17
@@ -313,63 +323,63 @@ Nodes (14): ContractCase, ContractFixture, loadFixtures(), normalizeVolatile(), 
 
 ### Community 18 - "run.ts"
 Cohesion: 0.08
-Nodes (43): PreflightError, DRY_RUN_TABLES, ImportStageError, runImport(), AttachmentRow, mapCommentTags(), mapFlagTarget(), mapGroupInheritance() (+35 more)
+Nodes (38): PreflightError, DRY_RUN_TABLES, ImportStageError, runImport(), RunReport, mapCommentTags(), mapFlagTarget(), mapGroupInheritance() (+30 more)
 
 ### Community 19 - "ReportBuilder"
-Cohesion: 0.05
-Nodes (26): EntityCounts, ImportReport, ImportWarning, ReportBuilder, harness(), lookups, loadParamsTransform(), loadParamsWriter() (+18 more)
+Cohesion: 0.07
+Nodes (20): EntityCounts, ImportReport, ImportWarning, ReportBuilder, harness(), loadValuesTransform(), loadValuesWriter(), statusRows (+12 more)
 
 ### Community 20 - "flagTypeAdmin.test-int.ts"
-Cohesion: 0.13
-Nodes (8): createVersion(), duplicateFixture(), MoveFixture, moveFixture(), anyVersion(), authed(), makeGroupedType(), makeType()
+Cohesion: 0.14
+Nodes (10): createProduct(), createVersion(), authed(), mk(), mkSelect(), useValue(), anyVersion(), authed() (+2 more)
 
-### Community 21 - "paramAuth.ts"
-Cohesion: 0.10
-Nodes (19): AuthProvider, fastify, FastifyInstance, getAuthProvider(), ldapEnvConfig(), parseRoleMap(), LDAP_PARAMS, RADIUS_PARAMS (+11 more)
+### Community 21 - "ldap.ts"
+Cohesion: 0.07
+Nodes (37): AuthProvider, fastify, FastifyInstance, getAuthProvider(), ldapEnvConfig(), parseRoleMap(), filterAttributes(), LdapFilter (+29 more)
 
 ### Community 22 - "repairs.ts"
 Cohesion: 0.14
-Nodes (21): ascending(), bugIdsWhere(), runSanityChecks(), SanityProblem, BUG_CHILD_TABLES, BugChildTable, BugIdColumn, deleteOrphanedRows() (+13 more)
+Nodes (22): repairBody, sanityCheckRoutes(), ascending(), bugIdsWhere(), runSanityChecks(), SanityProblem, BUG_CHILD_TABLES, deleteOrphanedRows() (+14 more)
 
 ### Community 23 - "bugs.ts"
-Cohesion: 0.08
-Nodes (27): ActivityRow, BugRow, attachIdFromExtraData(), CommentRow, CommentTagRow, mapComment(), mapCommentWorkTime(), BugGroupMapRow (+19 more)
+Cohesion: 0.07
+Nodes (32): ACTIVITY_FIELD_NAMES, ActivityLookups, ActivityRow, EMAIL_FIELDS, mapActivity(), BugRow, attachIdFromExtraData(), CommentRow (+24 more)
 
 ### Community 24 - "restRoutes"
 Cohesion: 0.09
-Nodes (48): logout(), body(), bugNames(), COMPAT_COLUMNS, compatRoutes(), parseIdOrAlias(), Query, queryInt() (+40 more)
+Nodes (58): getAttachment(), listAttachments(), logout(), addCc(), listCc(), removeCc(), listActivity(), updateBug() (+50 more)
 
-### Community 25 - "createUser"
+### Community 25 - "createApiKeyFor"
 Cohesion: 0.04
-Nodes (44): FIXTURES_DIR, SeedContext, SEEDS, seedUser(), createApiKeyFor(), createUser(), authed(), authed() (+36 more)
+Nodes (24): FIXTURES_DIR, SeedContext, SEEDS, seedUser(), createApiKeyFor(), auth(), bugList(), meta() (+16 more)
 
 ### Community 26 - "importWriters.ts"
-Cohesion: 0.12
-Nodes (27): bugBatch(), Ctx, fetchFixtureBlob(), FIXTURE_BLOBS, importAttachments(), importBugs(), importTaxonomy(), importThroughBugs() (+19 more)
+Cohesion: 0.13
+Nodes (28): bugBatch(), Ctx, fetchFixtureBlob(), FIXTURE_BLOBS, importAttachments(), importBugs(), importTaxonomy(), importThroughBugs() (+20 more)
 
 ### Community 27 - "writers/customFields.ts"
-Cohesion: 0.10
-Nodes (26): CustomFieldType, inferType(), isBoolean(), isDate(), mapFieldType(), MappedFieldType, MergedOption, mergeOptions() (+18 more)
+Cohesion: 0.08
+Nodes (31): CustomFieldType, inferType(), isBoolean(), isDate(), mapFieldType(), MappedFieldType, MergedOption, mergeOptions() (+23 more)
 
-### Community 28 - "foldEmail"
-Cohesion: 0.11
-Nodes (17): ACTIVITY_FIELD_NAMES, ActivityLookups, EMAIL_FIELDS, mapActivity(), mapAttachment(), foldEmail(), Condition, convertSavedSearch() (+9 more)
+### Community 28 - "context.ts"
+Cohesion: 0.14
+Nodes (17): AttachmentRow, mapAttachment(), NamedQueryRow, AttachmentInput, writeAttachment(), lookupMap(), MapDb, recordMap() (+9 more)
 
 ### Community 29 - "workflow.ts"
-Cohesion: 0.06
-Nodes (21): BugLookups, mapBug(), mapBugTime(), mapResolution(), mapStatus(), lookups, LooseRow, sendMail (+13 more)
+Cohesion: 0.08
+Nodes (16): BugLookups, mapBug(), mapBugTime(), mapResolution(), mapStatus(), lookups, LooseRow, sendMail (+8 more)
 
 ### Community 30 - "flagRepository.ts"
-Cohesion: 0.13
-Nodes (25): ActorContext, currentActor(), currentRequestId(), runWithActor(), storage, ActivityChange, activityEntry(), activityValue() (+17 more)
+Cohesion: 0.10
+Nodes (26): ActorContext, currentActor(), currentRequestId(), runWithActor(), storage, ActivityChange, activityEntry(), activityValue() (+18 more)
 
 ### Community 31 - "bugs/[id]/page.tsx"
 Cohesion: 0.06
 Nodes (48): dependencies, next@^16.4.6, react@^19.3.1, react-dom@^19.3.1, CustomFieldInputs(), Comment(), CommentBody(), CommentData (+40 more)
 
-### Community 32 - "ldap.ts"
-Cohesion: 0.12
-Nodes (19): filterAttributes(), LdapFilter, matchesFilter(), parseLdapFilter(), parseOne(), unescapeValue(), values(), attribute() (+11 more)
+### Community 32 - "mysqlReader.ts"
+Cohesion: 0.11
+Nodes (17): existing(), EXPECTED_CHARSET, ids(), PreflightIssue, PreflightResult, runPreflight(), COLUMN_ALTERNATES, OPTIONAL_FIELDDEFS_COLUMNS (+9 more)
 
 ### Community 33 - "mysql"
 Cohesion: 0.05
@@ -379,21 +389,21 @@ Nodes (37): context, dockerfile, mailpit, mysql, DATABASE_URL, HOST, MYSQL_DATAB
 Cohesion: 0.18
 Nodes (12): BuglistPreferences, BuglistPreferencesPatch, BuglistSortKey, decodeColumns(), decodeSort(), getBuglistPreferences(), updateBuglistPreferences(), buglistPreferencesRoutes() (+4 more)
 
-### Community 35 - "transport.ts"
-Cohesion: 0.21
-Nodes (16): claimable(), createEnvTransport(), deliver(), flushMailQueue(), getTransport(), isOn(), MailTransport, readParam() (+8 more)
+### Community 35 - "resolveUser"
+Cohesion: 0.11
+Nodes (24): resolveUser(), deepestLevel(), DependencyTree, DependencyTreeNode, getDependencyTree(), MAX_TREE_BUGS, parseTreeControls(), buildDependencyGraphDot() (+16 more)
 
 ### Community 36 - "importRun.ts"
 Cohesion: 0.08
-Nodes (27): failingSource(), fakeSource(), FakeSourceOptions, fullColumns(), Row, SchemaColumn, fixtureSql(), FROZEN (+19 more)
+Nodes (30): failingSource(), fakeSource(), FakeSourceOptions, fullColumns(), Row, SchemaColumn, FROZEN, importOptions() (+22 more)
 
 ### Community 37 - "attachmentTools.ts"
 Cohesion: 0.06
 Nodes (49): CodedHttpError, getSystemParameterValuesFresh(), AttachmentBaseConfig, AttachmentBaseRequest, buildAppBaseRedirect(), buildAttachmentBaseRedirect(), DEFAULT_PORTS, isAttachmentBaseHost() (+41 more)
 
-### Community 38 - "dependencies"
-Cohesion: 0.12
-Nodes (16): dependencies, bcrypt@^6.0.0, fastify@^5.12.7, @fastify/swagger@^9.9.2, fastify-type-provider-zod@^7.0.0, openapi-types@^12.1.3, prisma@^7.10.1, tsx@^4.23.15 (+8 more)
+### Community 38 - "server/package.json"
+Cohesion: 0.08
+Nodes (35): dependencies, bcrypt@^6.0.0, fastify@^5.12.7, @fastify/cookie@^11.1.3, @fastify/multipart@^10.1.5, @fastify/rate-limit@^11.2.1, @fastify/swagger@^9.9.2, @fastify/swagger-ui@^6.1.2 (+27 more)
 
 ### Community 39 - "mfaRepository.ts"
 Cohesion: 0.12
@@ -401,59 +411,59 @@ Nodes (35): base32Decode(), base32Encode(), generateTotpSecret(), otpauthUrl(), 
 
 ### Community 40 - "2026-11-20 — M0 Wave 1"
 Cohesion: 0.11
-Nodes (18): 2026-11-20 — M0 Wave 1, Corrections made during orchestrator verification, M1 execution and first gate, M2 implementation and working gate, M3 hardening wave and milestone gate (2026-11-25), M3 task 53 + 52 — schema slice and importer M3 (2026-11-22), Next work, Next work (+10 more)
+Nodes (18): 2026-11-20 — M0 Wave 1, M1 execution and first gate, M2 implementation and working gate, M3 hardening wave and milestone gate (2026-11-25), M3 task 53 + 52 — schema slice and importer M3 (2026-11-22), Next work, Next work, pv3 execution log (+10 more)
 
-### Community 41 - "exports"
-Cohesion: 0.06
-Nodes (31): dependencies, zod@^4.6.7, devDependencies, fast-check@^4.10.2, @types/node@^26.6.6, typescript@^5.9.3, exports, ./charts/tabularReport (+23 more)
+### Community 41 - "shared/package.json"
+Cohesion: 0.13
+Nodes (16): dependencies, zod@^4.6.7, devDependencies, fast-check@^4.10.2, @types/node@^26.6.6, typescript@^5.9.3, name, private (+8 more)
 
 ### Community 42 - "ldapClient.ts"
 Cohesion: 0.15
 Nodes (19): bind(), boundConnections, cacheKey(), Connection, encodeLength(), enumerated(), integer(), ldapMessage() (+11 more)
 
 ### Community 43 - "massChange.ts"
-Cohesion: 0.18
-Nodes (20): assertTokenSecretConfigured(), canonicalIds(), decode(), encode(), expiresAt(), issueMassToken(), issueUpdateToken(), resolveTokenSecret() (+12 more)
+Cohesion: 0.16
+Nodes (22): assertTokenSecretConfigured(), canonicalIds(), decode(), encode(), expiresAt(), issueMassToken(), issueUpdateToken(), resolveTokenSecret() (+14 more)
 
 ### Community 44 - "seriesRepository.ts"
-Cohesion: 0.07
-Nodes (53): CollectResult, collectStats(), isRealCalendarDate(), lockName(), OLD_DATASETS, OPEN_DATASETS, RESOLVED_DATASETS, runCollection() (+45 more)
+Cohesion: 0.05
+Nodes (66): CollectResult, collectStats(), isRealCalendarDate(), lockName(), OLD_DATASETS, OPEN_DATASETS, RESOLVED_DATASETS, runCollection() (+58 more)
 
 ### Community 45 - "bugExportRepository.ts"
 Cohesion: 0.19
 Nodes (15): ActivityRow, AttachmentRow, CommentRow, findBug(), isInsider(), loadBugExport(), isTimeActivityField(), redactTimeActivity() (+7 more)
 
-### Community 46 - "createCustomField"
-Cohesion: 0.06
-Nodes (18): createCustomField(), invalidate(), authedHeaders(), seed(), mkFields(), authHeaders(), mkFields(), authHeaders() (+10 more)
+### Community 46 - "customFieldSearch.test-int.ts"
+Cohesion: 0.07
+Nodes (14): authed(), cleanupProductIds, authHeaders(), seedShapes(), authed(), marker(), setup(), setVotes() (+6 more)
 
 ### Community 47 - "writers/m4.ts"
-Cohesion: 0.24
-Nodes (17): asUtcDate(), BugUserLastVisitRow, CategoryGroupMapRow, NamedqueryFooterLinkRow, NamedqueryGroupMapRow, ProfileSettingRow, SeriesDataRow, seriesDate() (+9 more)
+Cohesion: 0.21
+Nodes (19): asUtcDate(), BugUserLastVisitRow, CategoryGroupMapRow, NamedqueryFooterLinkRow, NamedqueryGroupMapRow, ProfileSettingRow, SeriesDataRow, seriesDate() (+11 more)
 
 ### Community 48 - "customFieldRepository.ts"
-Cohesion: 0.09
-Nodes (34): ValidationError, addCustomFieldOption(), afterValue(), assertField(), assertProductsExist(), assertVisibilityControl(), beforeValue(), CustomFieldOptionPatch (+26 more)
+Cohesion: 0.08
+Nodes (40): addCustomFieldOption(), afterValue(), assertField(), assertProductsExist(), assertVisibilityControl(), beforeValue(), createCustomField(), CustomFieldOptionPatch (+32 more)
 
 ### Community 49 - "extensions/registry.ts"
-Cohesion: 0.10
-Nodes (17): bugAfterUpdate, BugAfterUpdateContext, bugBeforeUpdate, BugBeforeUpdateContext, HookHandler, hooks, HookUnregister, HookVetoError (+9 more)
+Cohesion: 0.09
+Nodes (18): bugAfterUpdate, BugAfterUpdateContext, bugBeforeUpdate, BugBeforeUpdateContext, HookHandler, hooks, HookUnregister, HookVetoError (+10 more)
 
 ### Community 50 - "MysqlSourceReader"
-Cohesion: 0.22
-Nodes (5): isCfName(), MysqlSourceReader, q(), SchemaInfo, readSource()
+Cohesion: 0.25
+Nodes (4): isCfName(), MysqlSourceReader, q(), SchemaInfo
 
 ### Community 51 - "escape.ts"
-Cohesion: 0.11
-Nodes (27): atomFeed(), AtomFeedInput, buglistLongHtml(), fieldRow(), LongBug, LongBugAttachment, LongBugComment, truncationNote() (+19 more)
+Cohesion: 0.10
+Nodes (30): baseUrlFor(), buglistFormatRoutes(), contentType(), Format, formatQuery, FORMATS, parseChart(), REQUIRED_COLUMNS (+22 more)
 
 ### Community 52 - "ref_node_fs"
-Cohesion: 0.06
-Nodes (27): FeatureRouteModule, featureRoutes(), loadFeatureRouteModules(), fixtureDir, readme, FIXTURE_README, README, findForbiddenImports() (+19 more)
+Cohesion: 0.05
+Nodes (29): FeatureRouteModule, featureRoutes(), loadFeatureRouteModules(), dirs(), migrateAll(), MIGRATIONS_DIR, SCRATCH_DB, dirs() (+21 more)
 
-### Community 53 - "bugParityUpdate.test-int.ts"
-Cohesion: 0.15
-Nodes (7): listActivity(), setup(), setupOutsider(), cfActivity(), authed(), keywordActivity(), makeBug()
+### Community 53 - "buglistLongFormat.ts"
+Cohesion: 0.16
+Nodes (18): listAllBugs(), buglistLongFormatRoutes(), longFormatQuery, parseLongFormatChart(), buglistTimeSummaryRoutes(), parseTimeSummaryChart(), timeSummaryQuery, buglistLongHtml() (+10 more)
 
 ### Community 54 - "bz52.web"
 Cohesion: 0.09
@@ -467,21 +477,21 @@ Nodes (18): Permission Engine Design, Typezilla Rebuild Plan, Monorepo Layout, T
 Cohesion: 0.21
 Nodes (12): DISPLAY_PARAMS, escapeHtml(), fastify, FastifyRequest, isAdmin(), maskEmails(), pathOf(), PUBLIC_PREFIXES (+4 more)
 
-### Community 57 - "mfaLockEnforcement.test-int.ts"
-Cohesion: 0.26
-Nodes (10): base32Decode(), codeFor(), enrollAndActivate(), lockOutViaWrongTotp(), passwordLoginForMfa(), post(), STEP, T0 (+2 more)
+### Community 57 - "BugStatus"
+Cohesion: 0.11
+Nodes (17): Corrections made during orchestrator verification, Delegation outcomes, BugStatus, isReopen(), REOPEN_TARGETS, Resolution, RESOLVED_STATUSES, TRANSITIONS (+9 more)
 
 ### Community 58 - "transform/groups.ts"
 Cohesion: 0.19
 Nodes (13): CONTROL_VALUES, flattenGroups(), GroupGroupRow, GroupRow, mapGroup(), mapGroupName(), UserGroupRow, mapUser() (+5 more)
 
 ### Community 59 - "schemas/bug.ts"
-Cohesion: 0.12
-Nodes (8): alias, CreateBugInput, createBugSchema, isoDate, timeInputSchema, validPayload, base, validBug
+Cohesion: 0.33
+Nodes (4): alias, CreateBugInput, isoDate, timeInputSchema
 
-### Community 60 - "requestQueueRepository.ts"
-Cohesion: 0.21
-Nodes (12): GROUP_KEYS, groupKey(), isRequestGroup(), isRequestStatus(), listRequests(), RequestGroup, RequestQueue, RequestQueueQuery (+4 more)
+### Community 60 - "usersAdmin.ts"
+Cohesion: 0.22
+Nodes (15): getSetting(), getSettingValue(), listSettings(), SELECT, setSettingDefault(), searchUsers(), assertCatalogValue(), adminDeleteWhine() (+7 more)
 
 ### Community 61 - "mfaPolicy.test-int.ts"
 Cohesion: 0.23
@@ -489,7 +499,7 @@ Nodes (11): base32Decode(), codeFor(), createAdmin(), enrollAndActivate(), post(
 
 ### Community 62 - "schemas/customFields.ts"
 Cohesion: 0.13
-Nodes (14): CUSTOM_FIELD_TYPES, CustomFieldInput, customFieldNameSchema, CustomFieldOptionInput, customFieldOptionInputSchema, CustomFieldType, customFieldTypeSchema, fieldValueSchema() (+6 more)
+Nodes (15): CUSTOM_FIELD_TYPES, CustomFieldInput, customFieldInputSchema, customFieldNameSchema, CustomFieldOptionInput, customFieldOptionInputSchema, CustomFieldType, customFieldTypeSchema (+7 more)
 
 ### Community 63 - "releaseCheck.ts"
 Cohesion: 0.29
@@ -497,11 +507,11 @@ Nodes (9): CacheConfig, cacheGet(), cacheKey(), cacheSet(), exchange(), pickServ
 
 ### Community 64 - "mfaPersistence.test-int.ts"
 Cohesion: 0.08
-Nodes (28): base32Decode(), codeFor(), enrollAndActivate(), passwordLoginForMfa(), post(), STEP, T0, totpAt() (+20 more)
+Nodes (29): base32Decode(), codeFor(), enrollAndActivate(), passwordLoginForMfa(), post(), STEP, T0, totpAt() (+21 more)
 
 ### Community 65 - "seeAlsoRepository.ts"
-Cohesion: 0.11
-Nodes (43): recordActivity(), addCc(), removeCc(), applyCreateParams(), createBug(), applyCreateDependencies(), paramFlag(), paramText() (+35 more)
+Cohesion: 0.30
+Nodes (20): recordActivity(), addSeeAlsoUrl(), applyCreateSeeAlso(), assertCanEditAll(), BugLock, canEditLocalBug(), isAppError(), listInTx() (+12 more)
 
 ### Community 66 - "Bugzilla 5.2 Parameter Inventory (Reference Only)"
 Cohesion: 0.11
@@ -548,8 +558,8 @@ Cohesion: 0.26
 Nodes (10): base32Decode(), codeFor(), enrollAndActivate(), fourWrongTotp(), passwordLoginForMfa(), post(), STEP, T0 (+2 more)
 
 ### Community 77 - "product.ts"
-Cohesion: 0.18
-Nodes (11): createProductSchema, GROUP_CONTROLS, groupControlSchema, productGroupControlSchema, votePolicySchema, BugVoteCount, castVoteSchema, canCast() (+3 more)
+Cohesion: 0.43
+Nodes (5): createProductSchema, GROUP_CONTROLS, groupControlSchema, productGroupControlSchema, votePolicySchema
 
 ### Community 78 - "sessionHeaders"
 Cohesion: 0.12
@@ -559,57 +569,61 @@ Nodes (13): GET(), GET(), FORMATS, GET(), FORMATS, GET(), POST(), POST() (+5 mor
 Cohesion: 0.20
 Nodes (10): buildCustomFieldsSchema(), isClear(), all, create(), due, flag, tags, team (+2 more)
 
-### Community 80 - "permissions/index.ts"
-Cohesion: 0.09
-Nodes (28): M1 — Security and data model, Wave 2 (depends on 3, 5, 7), Wave 3 (depends on 8–13), Wave 4 (depends on 14, 15), Wave 5 (depends on 17), Wave 6 (depends on 16–20), BugVisibilityContext, canSeeBug() (+20 more)
+### Community 80 - "properties.test.ts"
+Cohesion: 0.13
+Nodes (11): canConfirmBug(), ProductGroupControlRecord, BugVisibilityContext, Ctx, ctx(), reporterAndCc(), Flag, control (+3 more)
 
 ### Community 81 - "Typezilla Status"
 Cohesion: 0.17
 Nodes (11): M1 Parity Fields and Audit Completeness, M2 Bugzilla 5 Importer, M4 Reports and Whining, M5 Voting, Post-v1 Implementation Plan, M4 Outcome Notes, M4 Reports and Whining Brief, M5 Review Follow-ups (+3 more)
 
-### Community 82 - "systemParameterRepository.ts"
+### Community 82 - "features/params.ts"
 Cohesion: 0.11
-Nodes (28): applySearchDefaults(), DEFAULT_QUERY_FIELDS, parseDefaultQuery(), cachedValues, canonicalDefault(), getSystemParameterValue(), listSystemParameters(), baseUrlFor() (+20 more)
+Nodes (22): canonicalDefault(), listSystemParameters(), esc(), isSecret(), MASKED_SECRET, nameParams, paramsFeatureRoutes(), putBody (+14 more)
 
-### Community 83 - "params/registry.ts"
-Cohesion: 0.18
-Nodes (9): PARAM_PANELS, PARAMS, ParamSpec, ParamType, SELECT_CHOICES, ValidatedParam, EXPECTED, EXPECTED_PANELS (+1 more)
+### Community 83 - "errors.ts"
+Cohesion: 0.22
+Nodes (9): MidairCollisionError, WatchError, addWatch(), getWatchers(), getWatching(), removeWatch(), logsFor(), respond() (+1 more)
+
+### Community 84 - "mail.ts"
+Cohesion: 0.25
+Nodes (5): BuildWhineMailInput, MAIL_ROW_CAP, WhineRow, base, load()
 
 ### Community 85 - "booleanChartSchema"
-Cohesion: 0.15
-Nodes (11): CHART_FIELDS, compileChart(), one(), single(), chart, condition, field, operator (+3 more)
+Cohesion: 0.14
+Nodes (12): booleanChartSchema, CHART_FIELDS, compileChart(), OPERATORS, one(), single(), one(), single() (+4 more)
 
 ### Community 86 - "timeTrackingRepository.ts"
-Cohesion: 0.08
-Nodes (38): compileBugWhere(), loadDefinitions(), passesGroupParam(), AxisDef, buildReportSelect(), combinedReportSelect(), customAxisExtractor(), customGroupValue() (+30 more)
+Cohesion: 0.07
+Nodes (59): ForbiddenError, ValidationError, compileBugWhere(), listBugs(), CustomFieldView, loadDefinitions(), passesGroupParam(), AxisDef (+51 more)
 
-### Community 87 - "cli.test.ts"
-Cohesion: 0.27
-Nodes (7): loadCli(), ARGV, BLOCKER, exec(), execXml(), harness(), REPORT
+### Community 87 - "seeAlso/index.ts"
+Cohesion: 0.26
+Nodes (12): classifyTracker(), invalid(), isSeeAlsoUrl(), NormalizedSeeAlsoUrl, normalizeSeeAlsoUrl(), positiveInt(), seeAlsoMutationBodySchema, seeAlsoReplacementSchema (+4 more)
 
 ### Community 88 - "workflowRepository.ts"
-Cohesion: 0.09
-Nodes (27): invalidateParameterCache(), assertNoStrandedBugs(), getWorkflowDefinition(), pairKey(), saveWorkflowDefinition(), WorkflowDb, Delegation outcomes, DEFAULT_WORKFLOW (+19 more)
+Cohesion: 0.16
+Nodes (16): assertNoStrandedBugs(), getWorkflowDefinition(), pairKey(), saveWorkflowDefinition(), WorkflowDb, DEFAULT_WORKFLOW, ParsedWorkflowDefinition, statusDefSchema (+8 more)
 
 ### Community 89 - "bugVisibility.test.ts"
-Cohesion: 0.22
-Nodes (6): VisibilityControl, BugVisibilityContext, CONTROL_VALUES, distinctIds(), groupsAndOutsideUser(), userIdOutsideGroups()
+Cohesion: 0.24
+Nodes (5): VisibilityControl, CONTROL_VALUES, distinctIds(), groupsAndOutsideUser(), userIdOutsideGroups()
 
 ### Community 90 - "M6 Search and Bug Lists Brief"
 Cohesion: 0.15
 Nodes (9): Whine Scheduler, Boolean Chart Query Builder, CSV Export Function, Quicksearch Parser, Saved Searches, M6 Search and Bug Lists Brief, CSV Export, Grouped-Count Reports (+1 more)
 
-### Community 91 - "voteSearch.test-int.ts"
-Cohesion: 0.36
-Nodes (5): authed(), marker(), setup(), setVotes(), votesSum()
+### Community 91 - "importPrivateActivity.test-int.ts"
+Cohesion: 0.15
+Nodes (5): fixtureSql(), Fixture, Fixture, Fixture, importedFixture()
 
 ### Community 92 - "resolveRecipients"
-Cohesion: 0.09
-Nodes (17): BugForRecipients, resolveRecipients(), sendMail, state, bug, base, base, Context for the executing session (+9 more)
+Cohesion: 0.16
+Nodes (8): BugChange, BugForRecipients, resolveRecipients(), sendMail, state, bug, base, base
 
-### Community 93 - "charts.test-int.ts"
-Cohesion: 0.08
-Nodes (23): TestUser, changeEmail(), failLogins(), login(), loginAsAdmin(), mailTo(), post(), T0 (+15 more)
+### Community 93 - "permissions/index.ts"
+Cohesion: 0.19
+Nodes (12): M1 — Security and data model, Wave 2 (depends on 3, 5, 7), Wave 3 (depends on 8–13), Wave 4 (depends on 14, 15), Wave 5 (depends on 17), Wave 6 (depends on 16–20), BugVisibilityContext, canSeeBug() (+4 more)
 
 ### Community 94 - "fidelity.test-int.ts"
 Cohesion: 0.29
@@ -620,8 +634,8 @@ Cohesion: 0.15
 Nodes (13): Bugzilla 5.2 WebService Method Inventory (M0 task 1c), Bugzilla::WebService::Bug, Bugzilla::WebService::BugUserLastVisit, Bugzilla::WebService::Bugzilla, Bugzilla::WebService::Classification, Bugzilla::WebService::Component, Bugzilla::WebService::FlagType, Bugzilla::WebService::Group (+5 more)
 
 ### Community 96 - "pv3 M4 — search, lists, reports, charts, requests, user pages"
-Cohesion: 0.13
-Nodes (14): Checklist, Progress log, pv3 M4 — search, lists, reports, charts, requests, user pages, Scope and reference, Slice order, Wave 1 — request queue (2026-11-25), Wave 2 — most-frequently-reported (2026-11-25), Wave 3 — bug list feeds (2026-11-25) (+6 more)
+Cohesion: 0.12
+Nodes (15): Checklist, M4 gate — PASS (2026-11-27), Progress log, pv3 M4 — search, lists, reports, charts, requests, user pages, Scope and reference, Slice order, Wave 1 — request queue (2026-11-25), Wave 2 — most-frequently-reported (2026-11-25) (+7 more)
 
 ### Community 97 - "schemas/flag.ts"
 Cohesion: 0.43
@@ -631,33 +645,33 @@ Nodes (5): CreateFlagTypeInput, createFlagTypeSchema, FlagStatus, flagStatusSche
 Cohesion: 0.18
 Nodes (9): Bugzilla 5 Test Fixture, Golden Import Snapshot, ImportMap Id Mapping, Import Report, M2 Importer Implementation Brief, M2 Outcome Notes, Import Preflight Checks, Source Charset Modes (+1 more)
 
-### Community 100 - "errors.ts"
-Cohesion: 0.08
-Nodes (35): MidairCollisionError, WatchError, runMailBeforeSendHooks(), errorEnvelope(), HttpError, registerErrorEnvelope(), showsDebug(), BugChange (+27 more)
+### Community 100 - "permissionRepository.ts"
+Cohesion: 0.06
+Nodes (63): errorEnvelope(), HttpError, registerErrorEnvelope(), showsDebug(), toStatus(), sendBugMail(), applyCreateParams(), assertGroupChangeAllowed() (+55 more)
 
 ### Community 101 - "authRepository.ts"
 Cohesion: 0.09
-Nodes (41): applyRegistrationPolicy(), Complexity, COMPLEXITY_RULES, configuredComplexity(), loginPasswordNeedsChange(), parseRegexpParam(), sessionCookieSettings(), ldapOverrides() (+33 more)
+Nodes (45): applyRegistrationPolicy(), Complexity, COMPLEXITY_RULES, configuredComplexity(), loginPasswordNeedsChange(), parseRegexpParam(), sessionCookieSettings(), activateUser() (+37 more)
 
-### Community 102 - "booleanChartCustomFields.test.ts"
-Cohesion: 0.33
-Nodes (4): OPERATORS, cf(), customFields, one()
+### Community 102 - "exports"
+Cohesion: 0.15
+Nodes (13): exports, ./charts/tabularReport, ./i18n, ./import/xml, ./params, ./patch, ./permissions, ./permissions/bugVisibility (+5 more)
 
 ### Community 103 - "createTaxonomy"
 Cohesion: 0.04
-Nodes (61): createComponent(), createProduct(), createTaxonomy(), insertBug(), makeBugs(), setup(), file(), makeBug() (+53 more)
+Nodes (57): createComponent(), createTaxonomy(), insertBug(), decoyFixture(), file(), authorOwnsAttachment(), editorAuthoredAttachmentOnOthersBug(), insertAttachment() (+49 more)
 
 ### Community 104 - "bugs/page.tsx"
-Cohesion: 0.13
-Nodes (18): BugRow, MassChangeTable(), BugListPage(), BuglistPreferences, columnsParam(), resolveColumns(), resolveSort(), SortKey (+10 more)
+Cohesion: 0.17
+Nodes (13): BugRow, MassChangeTable(), PRIORITIES, BugListPage(), BuglistPreferences, columnsParam(), resolveColumns(), resolveSort() (+5 more)
 
 ### Community 105 - "userPreferenceRepository.ts"
-Cohesion: 0.12
-Nodes (30): BUG_SELECT, listPersonalBugs(), listPersonalRequests(), listPersonalVotes(), Paged, PersonalBugRole, PersonalBugRow, PersonalRequestRole (+22 more)
+Cohesion: 0.21
+Nodes (21): listPersonalRequests(), listPersonalVotes(), assertKnownSetting(), buildRow(), catalogEntry(), definitionOrThrow(), getUserPreference(), listUserPreferences() (+13 more)
 
 ### Community 107 - "UnauthorizedError"
-Cohesion: 0.15
-Nodes (19): INVALID_CREDENTIALS, isLocalAccount(), signInDirectoryAccount(), authenticateRadius(), loginInput, RadiusConfig, attribute(), hidePassword() (+11 more)
+Cohesion: 0.16
+Nodes (17): INVALID_CREDENTIALS, isLocalAccount(), signInDirectoryAccount(), authenticateRadius(), loginInput, RadiusConfig, attribute(), hidePassword() (+9 more)
 
 ### Community 109 - "reports/page.tsx"
 Cohesion: 0.13
@@ -676,12 +690,12 @@ Cohesion: 0.12
 Nodes (22): BooleanChartGroup, BugWhere, ChartField, compileCondition(), compileConditionLeaf(), compileCustomCondition(), Condition, conditionSchema (+14 more)
 
 ### Community 114 - "search/page.tsx"
-Cohesion: 0.07
-Nodes (27): config, AttachmentPage(), SiblingPatch, ToolAttachment, ToolsResponse, BugTreePage(), DependencyTree, TreeBranch() (+19 more)
+Cohesion: 0.06
+Nodes (29): config, AttachmentPage(), SiblingPatch, ToolAttachment, ToolsResponse, GET(), BugRow, RunSavedSearchPage() (+21 more)
 
 ### Community 115 - "helpers/db.ts"
-Cohesion: 0.11
-Nodes (23): mysql-memory-server@^1.17.0, SEED_PASSWORD, bootStandalone(), bootWorkerDb(), defaultDeps, MySQLDB, schemaNameForWorker(), schemaNameFromUrl() (+15 more)
+Cohesion: 0.13
+Nodes (19): mysql-memory-server@^1.17.0, bootStandalone(), bootWorkerDb(), defaultDeps, MySQLDB, schemaNameForWorker(), schemaNameFromUrl(), SqlConnection (+11 more)
 
 ### Community 116 - "openapi.test-int.ts"
 Cohesion: 0.33
@@ -696,8 +710,8 @@ Cohesion: 0.20
 Nodes (10): M0 — Specification and harnesses (tasks 1–7), M1–M8 task index (from `docs/plans/pv3-019-parallel-plan.md`), M1 — Security and data model (tasks 8–21), M2 — Admin configuration (tasks 22–44), M3 — Bug features (tasks 45–63), M4 — Search, lists and reports (tasks 64–82), M5 — Mail (tasks 83–94), M6 — API contracts (tasks 95–107) (+2 more)
 
 ### Community 119 - "server/package.json"
-Cohesion: 0.21
-Nodes (12): devDependencies, @types/bcrypt@^6.0.0, @types/nodemailer@^8.0.2, typescript@^5.9.3, vitest@^5.0.5, typescript, vitest, name (+4 more)
+Cohesion: 0.22
+Nodes (9): devDependencies, @types/bcrypt@^6.0.0, @types/nodemailer@^8.0.2, typescript@^5.9.3, vitest@^5.0.5, typescript, vitest, @types/bcrypt (+1 more)
 
 ### Community 120 - "envAuth.ts"
 Cohesion: 0.47
@@ -708,7 +722,7 @@ Cohesion: 0.20
 Nodes (9): compilerOptions, esModuleInterop, forceConsistentCasingInFileNames, module, moduleResolution, noEmit, skipLibCheck, strict (+1 more)
 
 ### Community 122 - "t.ts"
-Cohesion: 0.14
+Cohesion: 0.17
 Nodes (12): Catalog, catalog, en, localeSchema, SUPPORTED_LOCALES, UserLocale, mailCatalog, mailEn (+4 more)
 
 ### Community 123 - "bugzilla-5.2-matrix.md"
@@ -723,37 +737,37 @@ Nodes (4): migrationDirs(), MIGRATIONS_DIR, SCRATCH_DB, seedAtMigration19()
 Cohesion: 0.22
 Nodes (3): Bugzilla 5 Importer, Custom Fields, Typezilla
 
-### Community 126 - "compose.test.ts"
-Cohesion: 0.53
-Nodes (4): compose(), install(), read(), readme()
+### Community 126 - "authSecurityHardening.test-int.ts"
+Cohesion: 0.24
+Nodes (9): base32Decode(), codeFor(), enrollAndActivate(), passwordLoginForMfa(), post(), STEP, T0, totpAt() (+1 more)
 
-### Community 127 - "web/package.json"
-Cohesion: 0.12
-Nodes (20): @typezilla/shared@workspace:*, devDependencies, mysql2@^3.24.6, @playwright/test@^1.64.1, @types/node@^26.6.5, @types/react@^19.3.0, @types/react-dom@^19.3.0, typescript@^5.9.3 (+12 more)
+### Community 127 - "recoveryCounter.test-int.ts"
+Cohesion: 0.24
+Nodes (9): base32Decode(), codeFor(), enrollAndActivate(), passwordLoginForMfa(), post(), STEP, T0, totpAt() (+1 more)
 
 ### Community 128 - "cli.ts"
-Cohesion: 0.05
-Nodes (40): CliDeps, defaultSource(), errorText(), issueLines(), Out, printReport(), runCli(), Source (+32 more)
+Cohesion: 0.07
+Nodes (21): CliDeps, defaultSource(), errorText(), issueLines(), Out, printReport(), runCli(), Source (+13 more)
 
 ### Community 129 - "services.test-int.ts"
-Cohesion: 0.12
-Nodes (5): resolveWorkerId(), ENV_VARS, PARAMS, radiusAccept(), startRadiusServer()
+Cohesion: 0.08
+Nodes (9): resolveWorkerId(), Auth, authed(), ENV_VARS, makeBug(), makeMailedBug(), PARAMS, radiusAccept() (+1 more)
 
-### Community 130 - "permissionRepository.ts"
+### Community 130 - "attachmentRepository.ts"
 Cohesion: 0.11
-Nodes (29): assertAttachmentSize(), assertAttachmentVisible(), authorizeAttachmentEdit(), deleteAttachment(), FIELD_NAMES, isAdminMember(), markObsolete(), setObsolete() (+21 more)
+Nodes (32): assertAttachmentSize(), assertAttachmentVisible(), authorizeAttachmentEdit(), createAttachment(), deleteAttachment(), FIELD_NAMES, isAdminMember(), markObsolete() (+24 more)
 
 ### Community 131 - "FlagType"
 Cohesion: 0.32
 Nodes (8): FlagType, Component, Named, Bug, Fragment summary, Owning-task mapping (plan `docs/plans/pv3-019-parallel-plan.md`), Summary, Transport surface notes
 
-### Community 132 - "migration29-user-locale.test-int.ts"
-Cohesion: 0.40
-Nodes (5): dirs(), migrateAll(), MIGRATIONS_DIR, SCHEMA_FILE, SCRATCH_DB
+### Community 132 - "bugsToCSV"
+Cohesion: 0.23
+Nodes (6): bugsToCSV(), cell(), RFC-4180, cell, RFC-4180, RFC-4180
 
 ### Community 133 - "server.ts"
-Cohesion: 0.21
-Nodes (6): StartOptions, startServer(), Running, flushMailQueue, Running, startRetentionScheduler
+Cohesion: 0.14
+Nodes (9): SEED_PASSWORD, StartOptions, startMysqlOnce(), Running, flushMailQueue, Running, startRetentionScheduler, API_PORT (+1 more)
 
 ### Community 134 - "chartData.ts"
 Cohesion: 0.33
@@ -764,8 +778,8 @@ Cohesion: 0.38
 Nodes (5): BugDescriptionInput, formatBugDescription(), GUIDED_PLACEHOLDER_KEYS, GUIDED_SECTIONS, meaningful()
 
 ### Community 136 - "writers/taxonomy.ts"
-Cohesion: 0.22
-Nodes (9): mapControlValue(), diffVisibility(), GroupControlRow, mapGroupControl(), ClassificationRow, mapClassification(), Named, TaxonomyInput (+1 more)
+Cohesion: 0.20
+Nodes (11): mapControlValue(), diffVisibility(), GroupControlRow, mapGroupControl(), ClassificationRow, mapClassification(), Named, TaxonomyInput (+3 more)
 
 ### Community 137 - "Typezilla Status"
 Cohesion: 0.29
@@ -776,12 +790,16 @@ Cohesion: 0.29
 Nodes (5): M3 Custom Fields, Runtime Zod Schema Builder, Custom Field EAV Storage, M3 Custom Fields Implementation Brief, M3 Outcome Notes
 
 ### Community 139 - "shadowDb.ts"
-Cohesion: 0.12
-Nodes (17): getDatabaseUrl(), registerInfraEffects(), INFRA_PARAMS, InfraParams, loadInfraParams(), perRequest, readInfraParams(), clients (+9 more)
+Cohesion: 0.18
+Nodes (11): getDatabaseUrl(), registerInfraEffects(), clients, closeShadowClients(), runWithShadow(), SHADOW_MODELS, shadowClientFor(), ShadowConfig (+3 more)
 
 ### Community 140 - "bugUserLastVisitRepository.ts"
-Cohesion: 0.25
-Nodes (16): assertInvolved(), BUG_SELECT, BugUserLastVisitRow, getLastVisit(), getLastVisits(), insiderEmails(), listLastVisits(), pruneLastVisits() (+8 more)
+Cohesion: 0.27
+Nodes (15): assertInvolved(), BUG_SELECT, BugUserLastVisitRow, getLastVisit(), getLastVisits(), insiderEmails(), listLastVisits(), recordLastVisit() (+7 more)
+
+### Community 141 - "userListRepository.ts"
+Cohesion: 0.20
+Nodes (9): BUG_SELECT, listPersonalBugs(), Paged, PersonalBugRole, PersonalBugRow, PersonalRequestRole, PersonalRequestRow, PersonalVoteRow (+1 more)
 
 ### Community 142 - "M0-M1 Implementation Plan"
 Cohesion: 0.29
@@ -795,17 +813,37 @@ Nodes (6): die(), info(), prompt(), install.sh script, success(), warn()
 Cohesion: 0.29
 Nodes (6): allowBuilds, bcrypt, esbuild, prisma, @prisma/engines, packages
 
+### Community 146 - "importPrerequisites.test-int.ts"
+Cohesion: 0.33
+Nodes (5): CORE_GROUPS, ensureCoreGroups(), runSeed(), USER_PREFERENCE_CATALOG, CORE
+
 ### Community 147 - "API contract harness (Bugzilla 5.2 parity)"
 Cohesion: 0.33
 Nodes (5): API contract harness (Bugzilla 5.2 parity), Fixtures, Layout, Recording fixtures from the live 5.2 reference, Running the replay (offline, deterministic)
 
+### Community 148 - "catalogReferences.test.ts"
+Cohesion: 0.31
+Nodes (7): FeatureCatalog, loadFeatureCatalogs(), mergeFeatureCatalogs(), here, referencedKeys(), SRC_ROOTS, tsFiles()
+
 ### Community 149 - "Typezilla Parallel Plan — Full Bugzilla 5.2 Parity (pv3)"
-Cohesion: 0.04
-Nodes (45): M0 — Specification and harnesses, M2 — Admin configuration, M3 — Bug features, M4 — Search, lists and reports, M5 — Mail, M6 — API contracts, M7 — Importer and XML completeness, M8 — Final checks (+37 more)
+Cohesion: 0.10
+Nodes (19): M0 — Specification and harnesses, M5 — Mail, M7 — Importer and XML completeness, M8 — Final checks, Risks and mitigations, Rules for every subagent prompt, Scope and acceptance criteria, Typezilla Parallel Plan — Full Bugzilla 5.2 Parity (pv3) (+11 more)
 
 ### Community 150 - "markdown.ts"
 Cohesion: 0.31
 Nodes (10): codeToken(), escapeHtml(), isBlockStart(), renderBlocks(), renderCommentMarkdown(), renderInline(), renderLinks(), stripDangerousMarkup() (+2 more)
+
+### Community 151 - "The plan"
+Cohesion: 0.20
+Nodes (9): Context for the executing session, Execution notes for the orchestrating session, The plan, Typezilla Parallel Plan — Full Bugzilla Parity (pv2), Wave 1 (parallel — all red tests + recon; no two tasks touch the same file), Wave 2 (depends on 1 — green for wave-1 behaviors; builders need their red tests to exist), Wave 4 (depends on 3), Wave 5 (depends on 4 and on the task-8 recon report) (+1 more)
+
+### Community 152 - "bugGroupVisibilityHardening.test-int.ts"
+Cohesion: 0.33
+Nodes (3): login(), restrictedFixture(), setBugAccessFlags()
+
+### Community 153 - "customFieldsParity.test-int.ts"
+Cohesion: 0.38
+Nodes (4): adminPost(), authed(), LARGE, mkController()
 
 ### Community 154 - "scripts"
 Cohesion: 0.40
@@ -815,77 +853,121 @@ Nodes (5): scripts, dev, import, seed, test:integration
 Cohesion: 0.40
 Nodes (4): Current state: MINIMAL DEV FIXTURE (intentionally red), Importer fidelity harness (M0 task 3), Regenerating the reference dump, Running
 
+### Community 156 - "coreAuth.test-int.ts"
+Cohesion: 0.33
+Nodes (5): makeAdmin(), makeBug(), multipart(), PARAMS, upload()
+
 ### Community 157 - "Bugzilla 5.2 Parity Matrix — Index"
 Cohesion: 0.40
 Nodes (5): Assessment progress, Bugzilla 5.2 Parity Matrix — Index, Owning milestone/task explanation, Scope definitions, Status of this index
 
-### Community 158 - "seeAlsoUpdate.test-int.ts"
-Cohesion: 0.24
-Nodes (4): authHeaders(), editorFixture(), getBug(), putBug()
+### Community 158 - "importGuard.test.ts"
+Cohesion: 0.33
+Nodes (5): findForbiddenImports(), IMPORT_DIR, specifiers(), tsFiles(), WORKFLOW_VALIDATORS
 
 ### Community 159 - "chartData.test.ts"
 Cohesion: 0.40
 Nodes (3): ChartInput, ChartLogic, Point
 
 ### Community 160 - "scheduler.ts"
-Cohesion: 0.11
-Nodes (26): getPreferencesForUsers(), buildWhineMail(), BuildWhineMailInput, MAIL_ROW_CAP, WhineRow, claimTick(), MAIL_COLUMNS, nagStaleAssignees() (+18 more)
+Cohesion: 0.21
+Nodes (18): Session, getPreferencesForUsers(), buildWhineMail(), claimTick(), MAIL_COLUMNS, nagStaleAssignees(), periodSlot(), releaseTick() (+10 more)
 
 ### Community 161 - "server/tsconfig.json"
 Cohesion: 0.50
 Nodes (3): extends, include, ../../tsconfig.base.json
+
+### Community 163 - "M2 — Admin configuration"
+Cohesion: 0.29
+Nodes (7): M2 — Admin configuration, Wave 10 (depends on 33–39), Wave 11 (depends on 40, 41), Wave 12 (depends on 42, 43), Wave 7 (depends on 21; uses task 6), Wave 8 (depends on 22–29), Wave 9 (depends on 30–32)
 
 ### Community 164 - "M7 Notifications Brief"
 Cohesion: 0.50
 Nodes (3): Bugmail Composer, Email Preferences, M7 Notifications Brief
 
 ### Community 165 - "quicksearch.ts"
-Cohesion: 0.09
-Nodes (32): clausesToConditions(), clauseToConditions(), clauseToGroups(), DATE_FIELDS, defaultWords(), EXEC_FIELD_MAP, EXECUTABLE_FIELDS, expandOrTerms() (+24 more)
+Cohesion: 0.10
+Nodes (27): DATE_FIELDS, defaultWords(), EXEC_FIELD_MAP, EXECUTABLE_FIELDS, expandOrTerms(), FIELD_MAP, fieldSyntax(), OPERATOR_SYMBOLS (+19 more)
 
 ### Community 166 - "shared/tsconfig.json"
 Cohesion: 0.50
 Nodes (3): extends, include, ../../tsconfig.base.json
 
-### Community 176 - "@fastify/rate-limit"
-Cohesion: 0.33
-Nodes (4): @fastify/rate-limit@^11.2.1, mysql2@^3.24.6, mysql2, @fastify/rate-limit
+### Community 176 - "M3 — Bug features"
+Cohesion: 0.29
+Nodes (7): M3 — Bug features, Wave 13 (depends on 44), Wave 14 (depends on 45–52), Wave 15 (depends on 53), Wave 16 (depends on 56–59), Wave 17 (depends on 60), Wave 18 (depends on 54–62)
+
+### Community 177 - "M6 — API contracts"
+Cohesion: 0.29
+Nodes (7): M6 — API contracts, Wave 28 (depends on 94; extends task 2), Wave 29 (depends on 95–99), Wave 30 (depends on 100), Wave 31 (depends on 102, 103), Wave 32 (depends on 104, 105), Wave 33 (depends on 101, 106)
 
 ### Community 178 - "ref_mysql2"
 Cohesion: 0.06
-Nodes (43): FIXTURE_DIR, fixtureDbName(), loadBugzillaFixture(), scratchDbName(), startMysqlOnceForWorker(), BRIEF_TABLES, Fixture, load() (+35 more)
+Nodes (38): FIXTURE_DIR, fixtureDbName(), loadBugzillaFixture(), scratchDbName(), startMysqlOnceForWorker(), BRIEF_TABLES, Fixture, load() (+30 more)
 
 ### Community 180 - "adminUsers.test.ts"
 Cohesion: 0.25
 Nodes (6): ADMIN, adminSession, db, inject(), plebSession, USER
 
-### Community 187 - "migration31-auth-provider.test-int.ts"
+### Community 181 - "fieldValues.ts"
+Cohesion: 0.38
+Nodes (5): EDITABLE_FIELD_NAMES, EditableFieldName, editableFieldNameSchema, FieldValueInput, fieldValueInputSchema
+
+### Community 182 - "infra/params.ts"
+Cohesion: 0.40
+Nodes (5): INFRA_PARAMS, InfraParams, loadInfraParams(), perRequest, readInfraParams()
+
+### Community 183 - "migration30-whine-claim.test-int.ts"
 Cohesion: 0.40
 Nodes (5): dirs(), migrateAll(), MIGRATIONS_DIR, SCHEMA_FILE, SCRATCH_DB
+
+### Community 184 - "clauseToConditions"
+Cohesion: 0.47
+Nodes (5): clausesToConditions(), clauseToConditions(), clauseToGroups(), quickSearchToChart(), resolveOperator()
+
+### Community 185 - "tree/page.tsx"
+Cohesion: 0.50
+Nodes (4): BugTreePage(), DependencyTree, TreeBranch(), TreeNode
+
+### Community 186 - "M4 — Search, lists and reports"
+Cohesion: 0.40
+Nodes (5): M4 — Search, lists and reports, Wave 19 (depends on 63), Wave 20 (depends on 64–71), Wave 21 (depends on 72–75), Wave 22 (depends on 76–81)
+
+### Community 187 - "NOTIFICATION_EVENTS"
+Cohesion: 0.50
+Nodes (3): NOTIFICATION_EVENTS, NotificationEvent, notificationEventSchema
 
 ### Community 188 - "impersonation.test.ts"
 Cohesion: 0.25
 Nodes (6): ADMIN, adminSession, db, impersonationSession, inject(), TARGET
 
+### Community 189 - "enabled.test.ts"
+Cohesion: 0.50
+Nodes (3): ENV_KEYS, load(), saved
+
+### Community 190 - "locale.test.ts"
+Cohesion: 0.50
+Nodes (3): NOW, sent, state
+
 ## Knowledge Gaps
 - **55 isolated node(s):** `RFC-2865`, `../../tsconfig.base.json`, `RFC-4180`, `../../tsconfig.base.json`, `../../tsconfig.base.json` (+50 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1599 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **24 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1601 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **16 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `prisma` connect `ref_vitest` to `cli.ts`, `dependencyRepository.ts`, `permissionRepository.ts`, `rest.ts`, `ref_vitest`, `createGroupRow`, `services.test-int.ts`, `NotFoundError`, `shadowDb.ts`, `bugUserLastVisitRepository.ts`, `requireAuth`, `bugRepository.ts`, `run.ts`, `flagTypeAdmin.test-int.ts`, `paramAuth.ts`, `repairs.ts`, `restRoutes`, `createUser`, `importWriters.ts`, `flagRepository.ts`, `seeAlsoUpdate.test-int.ts`, `scheduler.ts`, `ldap.ts`, `buglistPreferencesRepository.ts`, `transport.ts`, `importRun.ts`, `mfaRepository.ts`, `ldapClient.ts`, `seriesRepository.ts`, `bugExportRepository.ts`, `createCustomField`, `customFieldRepository.ts`, `extensions/registry.ts`, `bugParityUpdate.test-int.ts`, `siteParams.ts`, `mfaLockEnforcement.test-int.ts`, `requestQueueRepository.ts`, `mfaPolicy.test-int.ts`, `mfaPersistence.test-int.ts`, `seeAlsoRepository.ts`, `mailQueueRetention.ts`, `depTree.test-int.ts`, `recoveryAfterFailures.test-int.ts`, `systemParameterRepository.ts`, `timeTrackingRepository.ts`, `workflowRepository.ts`, `voteSearch.test-int.ts`, `charts.test-int.ts`, `fidelity.test-int.ts`, `errors.ts`, `authRepository.ts`, `createTaxonomy`, `userPreferenceRepository.ts`, `UnauthorizedError`, `helpers/db.ts`, `envAuth.ts`, `migration20-parity-fields.test-int.ts`?**
-  _High betweenness centrality (0.090) - this node is a cross-community bridge._
+- **Why does `prisma` connect `ref_vitest` to `cli.ts`, `dependencyRepository.ts`, `attachmentRepository.ts`, `requireAdmin`, `rest.ts`, `server.ts`, `createGroupRow`, `ref_vitest`, `services.test-int.ts`, `NotFoundError`, `bugUserLastVisitRepository.ts`, `userListRepository.ts`, `requireAuth`, `bugRepository.ts`, `importPrerequisites.test-int.ts`, `run.ts`, `flagTypeAdmin.test-int.ts`, `ldap.ts`, `repairs.ts`, `restRoutes`, `createApiKeyFor`, `importWriters.ts`, `bugGroupVisibilityHardening.test-int.ts`, `context.ts`, `customFieldsParity.test-int.ts`, `flagRepository.ts`, `coreAuth.test-int.ts`, `mysqlReader.ts`, `scheduler.ts`, `buglistPreferencesRepository.ts`, `importRun.ts`, `mfaRepository.ts`, `ldapClient.ts`, `seriesRepository.ts`, `bugExportRepository.ts`, `customFieldSearch.test-int.ts`, `customFieldRepository.ts`, `extensions/registry.ts`, `ref_mysql2`, `escape.ts`, `buglistLongFormat.ts`, `infra/params.ts`, `siteParams.ts`, `usersAdmin.ts`, `mfaPolicy.test-int.ts`, `mfaPersistence.test-int.ts`, `seeAlsoRepository.ts`, `mailQueueRetention.ts`, `depTree.test-int.ts`, `recoveryAfterFailures.test-int.ts`, `features/params.ts`, `errors.ts`, `timeTrackingRepository.ts`, `workflowRepository.ts`, `importPrivateActivity.test-int.ts`, `resolveRecipients`, `fidelity.test-int.ts`, `permissionRepository.ts`, `authRepository.ts`, `createTaxonomy`, `userPreferenceRepository.ts`, `UnauthorizedError`, `envAuth.ts`, `migration20-parity-fields.test-int.ts`, `authSecurityHardening.test-int.ts`, `recoveryCounter.test-int.ts`?**
+  _High betweenness centrality (0.089) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `insertBug()` (e.g. with `makeBug()` and `makeBug()`) actually correct?**
   _`insertBug()` has 11 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-2865`, `../../tsconfig.base.json`, `RFC-4180` to the rest of the system?**
   _55 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `src/index.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.0896551724137931 - nodes in this community are weakly interconnected._
-- **Why does `ValidationError` connect `customFieldRepository.ts` to `dependencyRepository.ts`, `permissionRepository.ts`, `rest.ts`, `createGroupRow`, `ref_vitest`, `NotFoundError`, `bugUserLastVisitRepository.ts`, `requireAuth`, `bugRepository.ts`, `flagTypeAdmin.test-int.ts`, `paramAuth.ts`, `repairs.ts`, `restRoutes`, `createUser`, `flagRepository.ts`, `ldap.ts`, `buglistPreferencesRepository.ts`, `mfaRepository.ts`, `seriesRepository.ts`, `createCustomField`, `bugParityUpdate.test-int.ts`, `seeAlsoRepository.ts`, `depTree.test-int.ts`, `systemParameterRepository.ts`, `timeTrackingRepository.ts`, `workflowRepository.ts`, `errors.ts`, `authRepository.ts`, `createTaxonomy`, `userPreferenceRepository.ts`?**
-  _High betweenness centrality (0.043) - this node is a cross-community bridge._
-- **Should `dependencyRepository.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.13852813852813853 - nodes in this community are weakly interconnected._
-- **Why does `canSeeBug()` connect `permissions/index.ts` to `permissionRepository.ts`, `run.ts`, `Typezilla Parallel Plan — Full Bugzilla 5.2 Parity (pv3)`, `M1–M8 task index (from `docs/plans/pv3-019-parallel-plan.md`)`, `bugVisibility.test.ts`?**
-  _High betweenness centrality (0.041) - this node is a cross-community bridge._
+  _Cohesion score 0.06747638326585695 - nodes in this community are weakly interconnected._
+- **Why does `canSeeBug()` connect `permissions/index.ts` to `permissionRepository.ts`, `properties.test.ts`, `run.ts`, `Typezilla Parallel Plan — Full Bugzilla 5.2 Parity (pv3)`, `M1–M8 task index (from `docs/plans/pv3-019-parallel-plan.md`)`, `bugVisibility.test.ts`?**
+  _High betweenness centrality (0.035) - this node is a cross-community bridge._
+- **Should `rest.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.05889724310776942 - nodes in this community are weakly interconnected._
+- **Why does `Typezilla Parallel Plan — Full Bugzilla 5.2 Parity (pv3)` connect `Typezilla Parallel Plan — Full Bugzilla 5.2 Parity (pv3)` to `M2 — Admin configuration`, `M3 — Bug features`, `M6 — API contracts`, `M4 — Search, lists and reports`, `permissions/index.ts`?**
+  _High betweenness centrality (0.027) - this node is a cross-community bridge._

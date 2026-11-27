@@ -145,7 +145,7 @@ Flags:
 | `--batch-size <n>` | Bugs per transaction. Default 500. |
 | `--max-attachment-mb <n>` | Largest expected attachment, checked against `max_allowed_packet`. Default 64. |
 
-The import is idempotent: ids are preserved and a second run skips what's already imported. A run that fails part way can be run again.
+The import is idempotent: ids are preserved and a second run skips what's already imported. A run that fails part way can be run again. M4 sources also import series/categories/samples and legacy subscriptions, setting definitions/legal values/profile settings, group-shared named queries and `bug_user_last_visit`. Series CGI queries are converted to executable quicksearch; unsupported forms are skipped with `SERIES_QUERY_UNCONVERTED`. Legacy file-mined old charts are not migrated.
 
 ### Caveats
 

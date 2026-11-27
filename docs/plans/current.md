@@ -11,7 +11,7 @@ Plan:
 - [x] Add retention cleanup for delivered/abandoned mail queue rows and whine nag state
 - [x] Confirm suite stability and complete the pv3 M3 gate run (unit 1800, integration 2175, e2e 59, typecheck clean)
 - [x] Sign off pv3 M3 at the milestone gate
-- [ ] Complete pv3 M4 — search, lists, reports, charts, request queues, user pages, and importer M4 (in progress: request queue, duplicates report and list feeds done; per-slice checklist in `docs/plans/pv3-020-m4.md`)
+- [x] Complete pv3 M4 — search, lists, reports, charts, request queues, user pages, and importer M4 (approved 2026-11-27: unit 2012, integration 2409, e2e 75, typecheck clean)
 - [ ] Complete pv3 M5 — mail parity, watching, digests, email-in, whines, and importer M5
 - [ ] Complete pv3 M6 — REST, XML-RPC, JSON-RPC, authentication, and real-client contracts
 - [ ] Complete pv3 M7 — importer and XML completeness

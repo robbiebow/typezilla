@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is in progress** (`docs/plans/pv3-020-m4.md`): the flag request queue (with requestee/requester mail), the most-frequently-reported duplicates report, and the Atom/iCal/RDF bug-list feeds have landed and are committed; all M4 UI/API and importer feature slices have landed; only the milestone gate remains.
+Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is done, approved, and committed** (`docs/plans/pv3-020-m4.md`): search/lists/reports/charts, request queues, user pages/preferences and importer M4 all passed the final gate. **pv3 M5 is next.**
 
 ## Milestones
 
@@ -20,20 +20,24 @@ Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **do
 | pv3 M1 | Per-bug groups, account security/recovery, MFA, private attachments, M1 importer | Done (approved) | 1369 / 1551 / 41 |
 | pv3 M2 | Admin configuration, sanity checks, M2 importer, parameter effects | Done (approved) | 1572 / 1875 / 46 |
 | pv3 M3 | Bug features: time tracking, See Also, comments, moves/closes, mass change, dep tree, patch viewer, M3 importer | Done (approved) | 1800 / 2175 / 59 |
-| pv3 M4 | Search, lists, reports, charts, request queue, user pages, importer M4 | Feature complete — milestone gate pending | 1990 / 2389 / 75 |
+| pv3 M4 | Search, lists, reports, charts, request queue, user pages, importer M4 | Done (approved) | 2012 / 2409 / 75 |
 
-## Next up (pv3 M4)
+## Next up (pv3 M5)
 
-1. Run the `docs/plans/pv3-020-m4.md` milestone gate and reviewer pass.
+1. Complete pv3 M5 — mail parity, watching, digests, email-in, whines and importer M5.
 
-## Current suite state (pv3 M4, wave 9)
+## Current suite state (pv3 M4 final gate)
 
-- `corepack pnpm test` — 162 files, 1990 passed, 0 failed
-- `corepack pnpm test:integration` — 160 files, 2389 passed, 0 failed
+- `corepack pnpm test` — 163 files, 2012 passed, 0 failed
+- `corepack pnpm test:integration` — 160 files, 2409 passed, 0 failed
 - `corepack pnpm e2e` — 75 passed, 0 failed
 - `corepack pnpm typecheck` — clean
 - Future parity suites: `corepack pnpm test:contract` and `corepack pnpm test:fidelity` remain explicitly separate and red for M6/M7.
 - Known flake: the integration suite occasionally fails one random file under full-suite load and passes on the immediate rerun (seen in pv3 M3 and once in this wave, on a file unrelated to the change); a genuine wave-3 regression (the `reporterEmail` column) was caught the same way and fixed.
+
+## pv3 M4 final gate review
+
+`8b309db..d7cb913` passed on 2026-11-27 with no critical findings and all suites green. Final fixes covered group-only sharing, CGI series conversion, all-group category visibility, negated ranges, output truncation, weekly windows, deterministic collection locks and word semantics. Deliberate deferrals: `remaction`, API-key/permissions web tabs, file-mined old-chart migration, negated `anyexact`/word clauses inside OR groups, large-ID subqueries and long-format batching.
 
 ## pv3 M3 final gate review
 
