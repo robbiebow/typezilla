@@ -11,10 +11,11 @@ vi.mock('../../src/notifications/transport', async (importOriginal) => ({
 
 import { updateBug } from '../../src/repositories/bugRepository';
 import { addComment } from '../../src/repositories/commentRepository';
-import { createTaxonomy } from '../helpers/fixtures';
+import { createTaxonomy, createUser } from '../helpers/fixtures';
 
 async function makeBug() {
   const tax = await createTaxonomy('1');
+  await createUser({ email: 'reporter@x.io' });
   return prisma.bug.create({
     data: {
       productId: tax.product.id,

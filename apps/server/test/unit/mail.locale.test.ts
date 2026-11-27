@@ -35,7 +35,7 @@ vi.mock('../../src/notifications/transport', () => ({
 const sent: { to: string; subject: string; text: string }[] = [];
 const state = vi.hoisted(() => ({
   bug: null as any,
-  users: [] as { id: number; email: string; locale: string }[],
+  users: [] as { id: number; email: string; locale?: string }[],
   prefs: {} as Record<number, Partial<Record<string, boolean>>>,
   watchers: [] as string[],
 }));
@@ -153,8 +153,11 @@ describe('sendBugMail localization', () => {
     expect(mailTo('assignee@x.io')?.text).toContain(stamp('mail.bugmail.comment', { comment: 'please retest' }, 'en'));
   });
 
-  it('defaults to en for a recipient with no User row', async () => {
-    state.users = [{ id: 1, email: 'reporter@x.io', locale: 'no' }];
+  it('defaults to en for a recipient with no locale', async () => {
+    state.users = [
+      { id: 1, email: 'reporter@x.io', locale: 'no' },
+      { id: 3, email: 'cc@x.io' },
+    ];
     state.bug = { ...baseBug(), ccs: [{ email: 'cc@x.io' }] };
 
     await sendBugMail(5, 'actor@x.io', [change('status', 'NEW', 'CONFIRMED')], 'FIELD_CHANGE');

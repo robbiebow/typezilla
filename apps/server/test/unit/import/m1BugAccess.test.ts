@@ -16,8 +16,10 @@
  *    candidate recipient whose address has no User record (unknown/unregistered)
  *    is DROPPED rather than treated as authorized; a registered recipient is
  *    kept exactly when they can see the bug per the per-bug semantics
- *    (reporter/CC overrides OR together). For an unrestricted bug, mail to
- *    addresses without a User row continues as before.
+ *    (reporter/CC overrides OR together). Unknown-recipient suppression now
+ *    applies to every bug (M5 parity): a candidate whose address has no User
+ *    record is dropped regardless of restriction, and for an unrestricted bug
+ *    every remaining registered recipient is mailed.
  *
  * NOTE: the source-row fields below are typed loosely because `BugRow` gaining
  * `reporter_accessible` / `cclist_accessible` is the builder's deliverable; the
@@ -326,18 +328,21 @@ describe('sendBugMail: group-restricted bugs drop unknown/unregistered addresses
   });
 });
 
-describe('sendBugMail: unrestricted bugs keep mailing unknown addresses', () => {
-  it('still mails an address with no User record for a bug without groups', async () => {
+describe('sendBugMail: unrestricted bugs mail every registered recipient', () => {
+  it('suppresses unregistered addresses even for a bug without groups', async () => {
     state.bug = restrictedBug({ groups: [] });
 
     await sendBugMail(5, 'actor@x.io', [{ field: 'status', oldValue: 'A', newValue: 'B' }], 'FIELD_CHANGE');
 
-    expect(sentTo()).toEqual(['assignee@x.io', 'reporter@x.io']);
+    expect(sendMail).not.toHaveBeenCalled();
   });
 
-  it('still mails registered users for a bug without groups', async () => {
+  it('mails every registered recipient for a bug without groups', async () => {
     state.bug = restrictedBug({ groups: [] });
-    state.users = [{ id: 1, email: 'reporter@x.io' }];
+    state.users = [
+      { id: 1, email: 'reporter@x.io' },
+      { id: 2, email: 'assignee@x.io' },
+    ];
 
     await sendBugMail(5, 'actor@x.io', [{ field: 'status', oldValue: 'A', newValue: 'B' }], 'FIELD_CHANGE');
 

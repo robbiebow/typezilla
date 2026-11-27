@@ -22,6 +22,7 @@ export function resolveRecipients(
   watchers: string[],
   oldBug?: BugForRecipients,
   optedOutEmails?: string[],
+  excludeActor: boolean = true,
 ): string[] {
   const seen = new Map<string, string>();
   const actorKey = actorEmail.toLowerCase();
@@ -46,7 +47,10 @@ export function resolveRecipients(
   ]) {
     if (!email) continue;
     const key = email.toLowerCase();
-    if (key !== actorKey && !optedOut.has(key) && !seen.has(key)) seen.set(key, email);
+    // With excludeActor off (a "changed by me" notification) the actor still
+    // joins when they hold a role; otherwise the actor is always excluded.
+    const notActor = excludeActor ? key !== actorKey : true;
+    if (notActor && !optedOut.has(key) && !seen.has(key)) seen.set(key, email);
   }
   return [...seen.values()];
 }
