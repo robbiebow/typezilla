@@ -214,3 +214,9 @@ Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed
 - Added search metadata/UI and broad 5.2 quicksearch execution: status shorthands, inclusive operators, relation fields, regexp, relative/absolute dates and De Morgan negation.
 - Recovered an aborted builder by inspecting its partial diff. Added direct execution specifications for operator mappings, all advertised fields, history old/new/actor/date semantics and private-activity filtering; corrected an invalid regexp test assumption to supported lookahead behavior.
 - Final gate: unit **161 files / 1,982 passed**, integration **158 files / 2,371 passed** after updating the intentional OpenAPI vocabulary snapshot, e2e **75 passed**, typecheck clean. Final reviewer APPROVE. Word-operator breadth and large-ID-subquery scaling are follow-ups. Only importer M4 remains before the milestone gate.
+
+### pv3 M4 — wave 9 importer (2026-11-26)
+
+- Added M4 series/settings/shared-query/last-visit imports with real 5.2 columns, optional-source no-ops, ImportMap resolution, orphan warnings and idempotent second runs. `20260101000046_setting_value` adds legal values.
+- Review hardening ensures source defaults overwrite differing seed values, all M4 tables appear in dry-run reports, null creators/footer drops/conflicts are loud, and file-mined old charts are explicitly out of scope. An aborted delegation was resumed by verifying its partial tests and implementation.
+- Gate: unit **162 files / 1,990 passed**, integration **160 files / 2,389 passed**, e2e **75 passed**, typecheck clean. Final reviewer APPROVE. M4 is feature-complete; milestone gate remains.

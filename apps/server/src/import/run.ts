@@ -11,6 +11,7 @@ import { writeFlags } from './writers/flags';
 import { writeCommentTags } from './writers/commentTags';
 import { writeRelations, writeSeeAlso } from './writers/relations';
 import { writeSavedSearches } from './writers/savedSearches';
+import { writeM4 } from './writers/m4';
 import { writeGroupInheritance } from './writers/groups';
 import { writeParameters } from './writers/params';
 import { writeGroupControls, writeTaxonomy } from './writers/taxonomy';
@@ -37,6 +38,12 @@ const DRY_RUN_TABLES: Record<string, string> = {
   profiles: 'user', groups: 'group', products: 'product', components: 'component', bugs: 'bug',
   longdescs: 'comment', attachments: 'attachment', flagtypes: 'flagtype', flags: 'flag', namedqueries: 'savedSearch',
   bug_group_map: 'bugGroup', bug_see_also: 'seeAlso', longdescs_tags: 'commentTag',
+  // M4: charts/series, settings, saved-search metadata and last visits.
+  series_categories: 'seriesCategory', series: 'series', series_data: 'seriesData',
+  series_subscriptions: 'seriesSubscription', category_group_map: 'categoryGroupMap',
+  setting: 'setting', setting_value: 'settingValue', profile_setting: 'userSetting',
+  namedquery_group_map: 'savedSearchShare', namedqueries_link_in_footer: 'footerLink',
+  bug_user_last_visit: 'bugUserLastVisit',
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -271,6 +278,21 @@ export async function runImport(args: {
 
   await stage('savedSearches', async () =>
     writeSavedSearches(ctx, { queries: await rows('namedqueries'), lookups: userLookups }));
+
+  await stage('m4', async () =>
+    writeM4(ctx, {
+      seriesCategories: await rows('series_categories'),
+      series: await rows('series'),
+      seriesData: await rows('series_data'),
+      seriesSubscriptions: await rows('series_subscriptions'),
+      categoryGroupMap: await rows('category_group_map'),
+      settings: await rows('setting'),
+      settingValues: await rows('setting_value'),
+      profileSettings: await rows('profile_setting'),
+      namedqueryGroupMap: await rows('namedquery_group_map'),
+      namedqueriesLinkInFooter: await rows('namedqueries_link_in_footer'),
+      bugUserLastVisit: await rows('bug_user_last_visit'),
+    }));
 
   await stage('autoIncrement', () => bumpAutoIncrement({ prisma }));
 

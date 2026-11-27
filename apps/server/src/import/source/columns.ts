@@ -50,6 +50,18 @@ export const SOURCE_COLUMNS: Record<string, readonly string[]> = {
   // tables: the M0-M2 fixtures lack them and import as empty.
   bug_see_also: ['bug_id', 'value'],
   longdescs_tags: ['comment_id', 'tag'],
+  // Bugzilla 5.2 charts/series and settings (M4 importer). All optional tables.
+  series: ['series_id', 'creator', 'category', 'subcategory', 'name', 'frequency', 'query', 'is_public'],
+  series_categories: ['id', 'name'],
+  series_data: ['series_id', 'series_date', 'series_value'],
+  series_subscriptions: ['series_id', 'user_id'],
+  category_group_map: ['category_id', 'group_id'],
+  setting: ['name', 'default_value', 'is_enabled', 'subclass'],
+  setting_value: ['name', 'value', 'sortindex'],
+  profile_setting: ['user_id', 'setting_name', 'setting_value'],
+  namedquery_group_map: ['namedquery_id', 'group_id'],
+  namedqueries_link_in_footer: ['namedquery_id', 'user_id'],
+  bug_user_last_visit: ['id', 'user_id', 'bug_id', 'last_visit_ts'],
   // Fork-only fallback definition table (some forks); used only when fielddefs has no `custom` column.
   customfields: ['id', 'name', 'type', 'description', 'sortkey', 'mandatory'],
   // Bugzilla 5.2 additions (M2): per-field value tables, the status workflow and flag scoping.
@@ -98,6 +110,9 @@ export const OPTIONAL_FIELDDEFS_COLUMNS: ReadonlySet<string> = new Set([
 export const OPTIONAL_SOURCE_TABLES = new Set([
   'customfields', 'bugs_aliases', 'bug_status', 'resolution', 'bug_severity', 'priority', 'rep_platform',
   'op_sys', 'status_workflow', 'flaginclusions', 'flagexclusions', 'bug_see_also', 'longdescs_tags',
+  'series', 'series_categories', 'series_data', 'series_subscriptions', 'category_group_map',
+  'setting', 'setting_value', 'profile_setting',
+  'namedquery_group_map', 'namedqueries_link_in_footer', 'bug_user_last_visit',
 ]);
 
 /**
@@ -167,4 +182,16 @@ export const SOURCE_KEYS: Record<string, readonly string[]> = {
   flagexclusions: ['type_id', 'product_id', 'component_id'],
   bug_see_also: ['bug_id', 'value'],
   longdescs_tags: ['comment_id', 'tag'],
+  // Bugzilla 5.2 charts/series and settings (M4 importer). All optional tables.
+  series: ['series_id'],
+  series_categories: ['id'],
+  series_data: ['series_id', 'series_date'],
+  series_subscriptions: ['series_id', 'user_id'],
+  category_group_map: ['category_id', 'group_id'],
+  setting: ['name'],
+  setting_value: ['name', 'value'],
+  profile_setting: ['user_id', 'setting_name'],
+  namedquery_group_map: ['namedquery_id', 'group_id'],
+  namedqueries_link_in_footer: ['namedquery_id', 'user_id'],
+  bug_user_last_visit: ['id'],
 };
