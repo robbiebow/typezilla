@@ -25,19 +25,29 @@ export interface BuglistPreferencesPatch {
 const COLUMNS_KEY = 'buglist_columns';
 const SORT_KEY = 'buglist_sort';
 
-const decodeColumns = (value: string | null | undefined): string[] =>
-  value == null ? DEFAULT_BUGLIST_COLUMNS : [...new Set(value.split(',').filter((c) => COLUMNS.includes(c)))];
+const decodeColumns = (value: string | null | undefined): string[] => {
+  if (value == null) return DEFAULT_BUGLIST_COLUMNS;
+  const columns = [...new Set(value.split(',').filter((c) => COLUMNS.includes(c)))];
+  // An empty or fully-stale stored selection must never render as a blank list.
+  return columns.length === 0 ? DEFAULT_BUGLIST_COLUMNS : columns;
+};
 
-const decodeSort = (value: string | null | undefined): BuglistSortKey[] =>
-  value == null
-    ? []
-    : value
-        .split(',')
-        .filter((part) => part !== '')
-        .map((part) => {
-          const [column, direction] = part.split(':');
-          return { column: column!, direction: direction === 'desc' ? ('desc' as const) : ('asc' as const) };
-        });
+const decodeSort = (value: string | null | undefined): BuglistSortKey[] => {
+  if (value == null) return [];
+  const sorts: BuglistSortKey[] = [];
+  const seen = new Set<string>();
+  for (const part of value.split(',')) {
+    const pieces = part.split(':');
+    if (pieces.length !== 2) continue;
+    const [column, direction] = pieces as [string, string];
+    if (!SORTABLE_COLUMNS.includes(column)) continue;
+    if (direction !== 'asc' && direction !== 'desc') continue;
+    if (seen.has(column)) continue;
+    seen.add(column);
+    sorts.push({ column, direction });
+  }
+  return sorts;
+};
 
 /** The user's bug-list preferences; unset aspects fall back to the shared defaults. */
 export async function getBuglistPreferences(userId: number): Promise<BuglistPreferences> {
@@ -62,6 +72,7 @@ export async function updateBuglistPreferences(
   patch: BuglistPreferencesPatch,
 ): Promise<BuglistPreferences> {
   if (patch.selectedColumns !== undefined) {
+    if (patch.selectedColumns.length === 0) throw new ValidationError('at least one column is required');
     const unknown = patch.selectedColumns.find((column) => !COLUMNS.includes(column));
     if (unknown) throw new ValidationError(`unknown column: ${unknown}`);
     if (patch.selectedColumns.length > COLUMNS.length) throw new ValidationError('too many selected columns');

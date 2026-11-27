@@ -329,6 +329,30 @@ export async function removeSeeAlsoAction(bugId: number, url: string) {
   redirect(`/bugs/${bugId}`);
 }
 
+/** Saves the caller's Bugzilla 5.2 user preferences atomically (M4 user pages). */
+export async function saveUserPreferencesAction(form: FormData) {
+  const locale = await getLocale();
+  const res = await apiAuthed<{ data: { name: string }[] }>('/rest/setting/preferences');
+  if (!res.ok || !res.body?.data) {
+    fail('/profile', errorMessage(res, locale));
+  }
+  const values: Record<string, string> = {};
+  for (const row of res.body.data) {
+    const value = field(form, row.name);
+    if (!value) continue;
+    values[row.name] = value;
+  }
+  const save = await apiAuthed('/rest/setting/preferences', {
+    method: 'POST',
+    json: { values },
+  });
+  if (!save.ok) {
+    const locale = await getLocale();
+    fail('/profile', errorMessage(save, locale));
+  }
+  redirect('/profile?saved=1');
+}
+
 export async function savePreferenceAction(event: string, enabled: boolean) {
   await apiAuthed('/rest/user/preferences', { method: 'PUT', json: { event, enabled } });
   redirect('/profile');

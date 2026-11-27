@@ -31,6 +31,8 @@ const db = vi.hoisted(() => ({
     // Site-parameter hook (findMany) and account-policy params (findMany)
     // fall back to registry defaults.
     systemParameter: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => null) },
+    // Retention prune on login removes stale per-user/per-bug rows.
+    bugUserLastVisit: { deleteMany: vi.fn(async () => ({ count: 0 })) },
   },
 }));
 

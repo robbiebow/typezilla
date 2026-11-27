@@ -1,5 +1,6 @@
 import { prisma } from '../db';
 import { NotFoundError } from '../errors';
+import { assertCatalogValue } from './userPreferenceRepository';
 
 const SELECT = { name: true, defaultValue: true, isActive: true } as const;
 
@@ -15,6 +16,8 @@ export async function getSetting(name: string) {
 
 export async function setSettingDefault(name: string, defaultValue: string) {
   await getSetting(name);
+  // Catalog-known settings reject illegal defaults instead of silently storing them.
+  assertCatalogValue(name, defaultValue);
   return prisma.settingDefinition.update({ where: { name }, data: { defaultValue }, select: SELECT });
 }
 

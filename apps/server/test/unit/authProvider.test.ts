@@ -21,6 +21,8 @@ vi.mock('../../src/db', () => ({
     // Group MFA policy is checked on every successful password login.
     group: { findFirst: vi.fn(async () => null) },
     systemParameter: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => null) },
+    // Retention prune on login removes stale per-user/per-bug rows.
+    bugUserLastVisit: { deleteMany: vi.fn(async () => ({ count: 0 })) },
     // Retired-email reservations are checked on self-registration.
     previousUserEmail: { findUnique: vi.fn(async () => null) },
   },
