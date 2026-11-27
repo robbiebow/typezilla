@@ -508,6 +508,32 @@ export const en: Catalog = {
   'search.colId': 'ID',
   'search.colSummary': 'Summary',
 
+  // apps/web — advanced search page
+  'search.advanced.heading': 'Advanced search',
+  'search.advanced.quickSearch': 'Quick search',
+  'search.advanced.addOrCondition': 'Add OR condition',
+  'search.advanced.addAndGroup': 'Add AND group',
+  'search.advanced.history': 'History',
+  'search.advanced.savedSearch': 'Saved search',
+  'search.advanced.specificBugSearch': 'Specific bug search',
+  'search.advanced.field': 'Field {n}',
+  'search.advanced.operator': 'Operator {n}',
+  'search.advanced.value': 'Value {n}',
+  'search.advanced.search': 'Search',
+  'search.advanced.historyNote': 'History shows time-tracked fields for timetrackinggroup members.',
+
+  // apps/web — specific bug search page
+  'search.specific.heading': 'Specific bug search',
+  'search.specific.status': 'Status',
+  'search.specific.statusOpen': 'Open',
+  'search.specific.statusClosed': 'Closed',
+  'search.specific.statusAll': 'Any status',
+  'search.specific.product': 'Product',
+  'search.specific.allProducts': 'All products',
+  'search.specific.words': 'Words',
+  'search.specific.search': 'Search',
+  'search.specific.noMatches': 'No bugs found.',
+
   // apps/web — attachment view page
   'attachment.bug': 'Bug',
   'attachment.author': 'Author',
@@ -539,6 +565,7 @@ export const en: Catalog = {
   'error.forbidden': 'Forbidden',
   'error.requestFailed': 'Request failed ({status})',
   'error.nameRequired': 'Name is required',
+  'error.invalidSavedSearch': 'The saved search query is not valid.',
   'error.nameAndLabelRequired': 'Name and label are required',
   'error.loginFailed': 'Login failed',
   'error.invalidCredentials': 'Enter a valid email and password',
@@ -1057,6 +1084,32 @@ export const catalog: Record<Locale, Catalog> = {
     'search.colId': 'ID',
     'search.colSummary': 'Sammendrag',
 
+    // apps/web — advanced search page
+    'search.advanced.heading': 'Avansert søk',
+    'search.advanced.quickSearch': 'Hurtigsøk',
+    'search.advanced.addOrCondition': 'Legg til ELLER-tilstand',
+    'search.advanced.addAndGroup': 'Legg til OG-gruppe',
+    'search.advanced.history': 'Historikk',
+    'search.advanced.savedSearch': 'Lagret søk',
+    'search.advanced.specificBugSearch': 'Søk etter spesifikk feil',
+    'search.advanced.field': 'Felt {n}',
+    'search.advanced.operator': 'Operator {n}',
+    'search.advanced.value': 'Verdi {n}',
+    'search.advanced.search': 'Søk',
+    'search.advanced.historyNote': 'Historikk viser tidsbaserte felt for medlemmer i timetrackinggroup.',
+
+    // apps/web — specific bug search page
+    'search.specific.heading': 'Spesifikk feilsøk',
+    'search.specific.status': 'Status',
+    'search.specific.statusOpen': 'Åpen',
+    'search.specific.statusClosed': 'Lukket',
+    'search.specific.statusAll': 'Alle statuser',
+    'search.specific.product': 'Produkt',
+    'search.specific.allProducts': 'Alle produkter',
+    'search.specific.words': 'Ord',
+    'search.specific.search': 'Søk',
+    'search.specific.noMatches': 'Ingen feil funnet.',
+
     // apps/web — attachment view page
     'attachment.bug': 'Feil',
     'attachment.author': 'Forfatter',
@@ -1088,6 +1141,7 @@ export const catalog: Record<Locale, Catalog> = {
     'error.forbidden': 'Ingen tilgang',
     'error.requestFailed': 'Forespørsel mislyktes ({status})',
     'error.nameRequired': 'Navn er påkrevd',
+    'error.invalidSavedSearch': 'Lagret søk er ikke gyldig.',
     'error.nameAndLabelRequired': 'Navn og etikett er påkrevd',
     'error.loginFailed': 'Innlogging mislyktes',
     'error.invalidCredentials': 'Skriv inn en gyldig e-post og passord',

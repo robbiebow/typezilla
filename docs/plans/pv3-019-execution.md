@@ -208,3 +208,9 @@ Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed
 - Added personal bug/vote/request lists, `/my` UI, per-user last-visit tracking and the remaining 5.2 settings/profile controls. `20260101000045_m4_bug_user_last_visit` adds visit storage and per-login retention.
 - Hardened red-first: 100-id/200-row bounds, shipped `en`/`no` language values, consistent read defaults, empty/stale bug-list preferences and atomic bulk profile saves through `POST /rest/setting/preferences`.
 - Gate: unit **156 files / 1,841 passed**, integration **157 files / 2,348 passed**, e2e **69 passed**, typecheck clean. Final reviewer APPROVE; only advanced search and importer M4 remain before the milestone gate.
+
+### pv3 M4 — wave 8 advanced search (2026-11-26)
+
+- Added search metadata/UI and broad 5.2 quicksearch execution: status shorthands, inclusive operators, relation fields, regexp, relative/absolute dates and De Morgan negation.
+- Recovered an aborted builder by inspecting its partial diff. Added direct execution specifications for operator mappings, all advertised fields, history old/new/actor/date semantics and private-activity filtering; corrected an invalid regexp test assumption to supported lookahead behavior.
+- Final gate: unit **161 files / 1,982 passed**, integration **158 files / 2,371 passed** after updating the intentional OpenAPI vocabulary snapshot, e2e **75 passed**, typecheck clean. Final reviewer APPROVE. Word-operator breadth and large-ID-subquery scaling are follow-ups. Only importer M4 remains before the milestone gate.
