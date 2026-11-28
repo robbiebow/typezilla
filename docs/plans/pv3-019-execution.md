@@ -234,3 +234,9 @@ Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed
 - Task 86: timezone/multi-search/group whines with group authorization, transactional creation and durable per-recipient `WhineDelivery` so retries never re-mail successes.
 - Task 87: email_setting/component_watch/whine imports with direct-only group access, owner-first query resolution and transactional ImportMap pairs.
 - Gates after all slices: unit **172 files / 2,241 passed**, integration **166 files / 2,485 passed**, e2e **75 passed**, typecheck clean. Each slice reviewer APPROVE; milestone gate pending.
+
+### pv3 M5 gate — PASS (2026-11-28)
+
+- Gate findings fixed red-first: canonical enabled-cell preference import (including negative events and legacy compatibility), live component watchers and `/profile/watch`, executable imported whine events/cadences, production header relations, email-in bugmail and `/profile/email`.
+- Digest retention and flush-time timetracking re-checks are covered. Imported whines filter disabled recipients on every path. `8837126` final reviewer PASS, no critical findings; strict gate model unavailable due OpenRouter limit.
+- Final gate: unit **173 files / 2,359 passed**, integration **172 files / 2,618 passed**, e2e **77 passed**, typecheck clean. Non-blocking component-watch product-name check, post-commit mail crash documentation and combined email-in mail remain. **M6 is unblocked.**

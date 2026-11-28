@@ -207,7 +207,8 @@ pnpm --filter @typezilla/server import --source mysql://user@localhost/bz_scratc
 | Attachments | Stored as bytes in MySQL; metadata-only list endpoint; obsolete marking |
 | Patches & interdiff | `/attachments/[id]` shows the raw patch text, the bug's other revisions, and marks the immediately-older one; `GET /rest/attachment/:id/diff` and `GET /rest/attachment/interdiff` |
 | Flags | Requestable and non-requestable flag types with multiplicable option |
-| Notifications | nodemailer-based bugmail with per-event preferences, own-change suppression, and user watches |
+| Notifications | Bugzilla role×event bugmail with legacy opt-outs, X-Bugzilla/thread headers, HTML/text, recipient locale/timezone, user and component watches, and durable opt-in digests (`bugmail_delivery`) |
+| Email-in | Authorized bug creation/update through `/rest/email/in` and CLI, byte-exact attachments, actor-scoped Message-ID dedup and post-commit bugmail |
 | REST API | Bugzilla-style error envelope `{ error, code, message }`, pagination, rate limiting, OpenAPI spec via `@fastify/swagger` |
 
 ## Security and visibility
@@ -330,6 +331,21 @@ run over at most 10,000 rows, and `capped: true` marks a partial count.
 
 The `/reports` page renders the grouped counts as a table with CSS horizontal
 bars.
+
+### Mail, watches and digests
+
+Profile → Email controls the role/event matrix, `email_format`, `timezone` and
+`bugmail_delivery`. Profile → Watch manages component watches (including
+flag-requests-only). Unregistered recipient addresses are not mailed. Digests
+are stored in `PendingDigestEntry`, claimed atomically across instances and
+checked again for visibility at flush; delivered rows share the MTA retention
+window. The digest scheduler is off under `NODE_ENV=test`; production can tune
+`DIGEST_ENABLED` and `DIGEST_INTERVAL_MS`.
+
+Email-in accepts RFC 5322 messages at `/rest/email/in` (API key) and through the
+CLI. It preserves binary attachments, nested multipart and quoted-printable
+bodies, enforces product/bug permissions and attachment limits, and sends
+bugmail only after a successful commit. Message IDs deduplicate per actor.
 
 ### Whining
 

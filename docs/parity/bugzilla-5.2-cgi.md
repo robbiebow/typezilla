@@ -37,9 +37,9 @@ assessed a row below (CGI-007, CGI-035, CGI-048, CGI-049).
 | CGI-021 | User admin | /tmp/bugzilla-5.2/editusers.cgi | search, list, add, new, edit, update | pending matrix assessment | 27, 36 |
 | CGI-022 | Field value admin (editvalues) | /tmp/bugzilla-5.2/editvalues.cgi | add, new, del, delete, edit, update | pending matrix assessment | 24, 34 |
 | CGI-023 | Version admin | /tmp/bugzilla-5.2/editversions.cgi | add, new, del, delete, edit, update | pending matrix assessment | 26, 35 |
-| CGI-024 | Whine admin | /tmp/bugzilla-5.2/editwhines.cgi | — (no single action param; CRUD via form fields) | pending matrix assessment | 27, 86, 91 |
+| CGI-024 | Whine admin | /tmp/bugzilla-5.2/editwhines.cgi | — (no single action param; CRUD via form fields) | done (M5) — transactional create/delete, multiple searches, recipient-local cadence, only-if-results and authorized groups (`whineParity.test-int.ts`, `whineGroupAccess.test-int.ts`) | 27, 86, 91 |
 | CGI-025 | Workflow admin | /tmp/bugzilla-5.2/editworkflow.cgi | edit, update, edit_comment, update_comment | pending matrix assessment | 25, 34 |
-| CGI-026 | Email-in processor (create/update via @field headers) | /tmp/bugzilla-5.2/email_in.pl | CLI flags: --help, --verbose, --default, --override; create vs. update by subject `[Bug <id>]` / `@bug_id` | pending matrix assessment | 85, 90 |
+| CGI-026 | Email-in processor (create/update via @field headers) | /tmp/bugzilla-5.2/email_in.pl | CLI flags: --help, --verbose, --default, --override; create vs. update by subject `[Bug <id>]` / `@bug_id` | done (M5) — authorized endpoint/CLI, byte-safe MIME/attachments, actor dedup and post-commit bugmail (`emailIn.test-int.ts`, `emailInBugmail.test-int.ts`) | 85, 90 |
 | CGI-027 | Bug entry form | /tmp/bugzilla-5.2/enter_bug.cgi | — | pending matrix assessment | 49, 62 |
 | CGI-028 | Front page | /tmp/bugzilla-5.2/index.cgi | — | pending matrix assessment | 4 |
 | CGI-029 | JSON-RPC endpoint | /tmp/bugzilla-5.2/jsonrpc.cgi | dispatch table `WS_DISPATCH` in Bugzilla/WebService/Server/JSONRPC | pending matrix assessment | 98, 105 |
