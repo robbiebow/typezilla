@@ -184,7 +184,9 @@ export const preferencesSchema = z.record(
 
 export const whineSchema = z.object({
   id: z.number().int(),
-  savedSearchId: z.number().int(),
+  // null on imported (event-based) whine schedules: they carry the whine event's
+  // queries, not a single saved search.
+  savedSearchId: z.number().int().nullable(),
   createdByUserId: z.number().int(),
   cadence: z.enum(['daily', 'weekly']),
   dayOfWeek: z.number().int().nullable(),

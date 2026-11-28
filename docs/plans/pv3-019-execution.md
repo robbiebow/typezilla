@@ -225,3 +225,12 @@ Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed
 
 - Strict review over `8b309db..d7cb913` passed after red-first fixes for group-share escalation, series CGI conversion/repeated values, all-group category visibility, negated ranges, output caps, weekly windows, lock isolation and word operators. README and parity rows are current.
 - Final gate: unit **163 files / 2,012 passed**, integration **160 files / 2,409 passed**, e2e **75 passed**, typecheck clean. No tests skipped or deleted. Non-blocking deferrals recorded in the M4 brief. **M5 is unblocked.**
+
+### pv3 M5 feature slices (2026-11-27/28)
+
+- Task 83: full role×event bugmail matrix with legacy opt-out compatibility, X-Bugzilla/thread headers, HTML/text and per-recipient locale/timezone. Unknown recipients are suppressed; all affected fixtures now register intended recipients.
+- Task 84: component watching plus localized durable digests. `PendingDigestEntry` uses atomic claims, retry and flush-time visibility; scheduler is hard-off under test.
+- Task 85: byte-safe MIME email-in with product/bug permissions, actor-scoped Message-ID dedup, attachment limits and resolution rules.
+- Task 86: timezone/multi-search/group whines with group authorization, transactional creation and durable per-recipient `WhineDelivery` so retries never re-mail successes.
+- Task 87: email_setting/component_watch/whine imports with direct-only group access, owner-first query resolution and transactional ImportMap pairs.
+- Gates after all slices: unit **172 files / 2,241 passed**, integration **166 files / 2,485 passed**, e2e **75 passed**, typecheck clean. Each slice reviewer APPROVE; milestone gate pending.

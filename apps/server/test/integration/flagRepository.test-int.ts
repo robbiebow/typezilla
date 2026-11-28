@@ -438,6 +438,7 @@ describe('flag notifications (M10b)', () => {
   it('setFlag mails CCs mentioning the flag type', async () => {
     const bug = await makeBug();
     await addCc(bug.id, 'cc@x.io');
+    await createUser({ email: 'cc@x.io' }); // unknown-recipient suppression: registered only
     const t = await makeType({ name: 'review' });
     clearSentMails();
 
@@ -450,6 +451,7 @@ describe('flag notifications (M10b)', () => {
   it('clearFlag mails CCs mentioning the flag type', async () => {
     const bug = await makeBug();
     await addCc(bug.id, 'cc@x.io');
+    await createUser({ email: 'cc@x.io' }); // unknown-recipient suppression: registered only
     const t = await makeType({ name: 'review' });
     const flag = await setFlag(bug.id, null, t.id, '+', 's@x.io');
     clearSentMails();

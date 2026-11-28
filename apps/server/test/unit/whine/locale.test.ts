@@ -23,17 +23,26 @@ vi.mock('../../../src/db', () => ({
       findMany: vi.fn(async () => state.schedules),
       updateMany: vi.fn(async () => ({ count: 1 })),
     },
+    whineDelivery: {
+      findMany: vi.fn(async () => []),
+      upsert: vi.fn(async () => ({})),
+    },
     savedSearch: { findUnique: vi.fn(async () => ({ id: 7, name: 'My Search' })) },
     user: {
-      findMany: vi.fn(async ({ where }: { where: { email: { in: string[] } } }) =>
-        state.users.filter((u) => where.email.in.includes(u.email)),
+      findMany: vi.fn(
+        async ({ where }: { where: { OR?: ({ email?: { in: string[] }; id?: { in: number[] } })[] } }) =>
+          state.users.filter((u) =>
+            (where.OR ?? []).some(
+              (o) => (o.email?.in ?? []).includes(u.email) || (o.id?.in ?? []).includes(u.id),
+            ),
+          ),
       ),
     },
   },
 }));
 
-vi.mock('../../../src/repositories/savedSearchRepository', () => ({
-  runSavedSearch: vi.fn(async () => ({
+vi.mock('../../../src/repositories/bugRepository', () => ({
+  listBugs: vi.fn(async () => ({
     total: 2,
     bugs: [
       { id: 1, status: 'NEW', priority: 'high', summary: 'First' },
@@ -73,6 +82,11 @@ beforeEach(() => {
       cadence: 'daily',
       dayOfWeek: null,
       hourUtc: 0,
+      lastRunAt: null,
+      completedAt: null,
+      mailtoGroupId: null,
+      mailtoUser: null,
+      event: null,
       recipients: [{ email: 'no@x.io' }, { email: 'en@x.io' }, { email: 'plain@x.io' }],
     },
   ];

@@ -1841,7 +1841,7 @@ export async function listBugs(
       where: { ...where, id: { in: pageIds } },
       select,
       orderBy: { id: "asc" },
-    });
+    } as never);
     const rowById = new Map(pageRows.map((row: any) => [row.id, row]));
     rows = pageIds.map((id) => rowById.get(id)).filter((row) => row !== undefined);
   } else {
@@ -1851,7 +1851,7 @@ export async function listBugs(
       orderBy,
       take: limit,
       skip: query.offset,
-    });
+    } as never);
   }
   const actualSums =
     canSeeTime && columns.includes("actualTime")

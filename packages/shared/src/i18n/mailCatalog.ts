@@ -8,6 +8,9 @@ import type { Locale } from './locales';
  */
 export const mailEn: Catalog = {
   'mail.bugmail.subject': '[Bug {bugId}] {summary} ({event})',
+  'mail.bugmail.digestSubject': 'Bug digest ({updates})',
+  'mail.bugmail.digestUpdate': 'update',
+  'mail.bugmail.digestUpdates': 'updates',
   'mail.bugmail.changeLine': '{field}: {oldValue} → {newValue}',
   'mail.bugmail.comment': '{comment}',
   'mail.bugmail.event.COMMENT': 'comment',
@@ -26,6 +29,9 @@ export const mailEn: Catalog = {
 
 export const mailNo: Catalog = {
   'mail.bugmail.subject': '[Feil {bugId}] {summary} ({event})',
+  'mail.bugmail.digestSubject': 'Feil-digest ({updates})',
+  'mail.bugmail.digestUpdate': 'endring',
+  'mail.bugmail.digestUpdates': 'endringer',
   'mail.bugmail.changeLine': '{field}: {oldValue} → {newValue}',
   'mail.bugmail.comment': '{comment}',
   'mail.bugmail.event.COMMENT': 'kommentar',

@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is done, approved, and committed** (`docs/plans/pv3-020-m4.md`): search/lists/reports/charts, request queues, user pages/preferences and importer M4 all passed the final gate. **pv3 M5 is next.**
+Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is done, approved, and committed** (`docs/plans/pv3-020-m4.md`): search/lists/reports/charts, request queues, user pages/preferences and importer M4 all passed the final gate. **pv3 M5 is feature-complete and awaiting its milestone gate**: bugmail matrix/headers/localization, durable component-watch digests, authorized email-in, whine parity and importer M5 are implemented.
 
 ## Milestones
 
@@ -21,15 +21,16 @@ Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **do
 | pv3 M2 | Admin configuration, sanity checks, M2 importer, parameter effects | Done (approved) | 1572 / 1875 / 46 |
 | pv3 M3 | Bug features: time tracking, See Also, comments, moves/closes, mass change, dep tree, patch viewer, M3 importer | Done (approved) | 1800 / 2175 / 59 |
 | pv3 M4 | Search, lists, reports, charts, request queue, user pages, importer M4 | Done (approved) | 2012 / 2409 / 75 |
+| pv3 M5 | Mail parity, watching, digests, email-in, whines, importer M5 | Feature complete — milestone gate pending | 2241 / 2485 / 75 |
 
-## Next up (pv3 M5)
+## Next up (pv3 M5 gate)
 
-1. Complete pv3 M5 — mail parity, watching, digests, email-in, whines and importer M5.
+1. Run the pv3 M5 milestone gate, then start M6 API contracts.
 
-## Current suite state (pv3 M4 final gate)
+## Current suite state (pv3 M5 feature slices)
 
-- `corepack pnpm test` — 163 files, 2012 passed, 0 failed
-- `corepack pnpm test:integration` — 160 files, 2409 passed, 0 failed
+- `corepack pnpm test` — 172 files, 2241 passed, 0 failed
+- `corepack pnpm test:integration` — 166 files, 2485 passed, 0 failed
 - `corepack pnpm e2e` — 75 passed, 0 failed
 - `corepack pnpm typecheck` — clean
 - Future parity suites: `corepack pnpm test:contract` and `corepack pnpm test:fidelity` remain explicitly separate and red for M6/M7.

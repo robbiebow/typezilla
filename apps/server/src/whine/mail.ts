@@ -1,11 +1,13 @@
 /**
- * Whine mail builder (M4 Wave C, task 12). Pure: returns subject/body strings only,
- * no transport. `webUrl` defaults to the `WEB_URL` env var, then http://localhost:3000.
- * Subjects/bodies go through `t()` in the recipient's `locale` (default 'en').
+ * Whine mail builder (M4 Wave C, task 12; M5: named sections per search). Pure:
+ * returns subject/body strings only, no transport. `webUrl` defaults to the `WEB_URL`
+ * env var, then http://localhost:3000. Subjects/bodies go through `t()` in the
+ * recipient's `locale` (default 'en'). Each extra search (Bugzilla 5.2 whine query)
+ * renders as its own named section after the primary search's.
  */
 import { t } from '@typezilla/shared';
 
-/** Maximum number of bug rows shown in a whine mail body; the scheduler fetches exactly this many. */
+/** Maximum number of bug rows shown per search section; the scheduler fetches exactly this many. */
 export const MAIL_ROW_CAP = 20;
 
 export interface WhineRow {
@@ -15,11 +17,20 @@ export interface WhineRow {
   summary: string;
 }
 
+export interface WhineSection {
+  searchId: number;
+  searchName: string;
+  total: number;
+  rows: WhineRow[];
+}
+
 export interface BuildWhineMailInput {
   searchId: number;
   searchName: string;
   total: number;
   rows: WhineRow[];
+  /** Additional searches, each rendered as its own named section of the same mail. */
+  extraSections?: WhineSection[];
   webUrl?: string;
   optOutUrl?: string;
   /** The recipient's locale (User.locale); defaults to 'en'. */
@@ -27,20 +38,33 @@ export interface BuildWhineMailInput {
 }
 
 export function buildWhineMail(input: BuildWhineMailInput): { subject: string; text: string } {
-  const { searchId, searchName, total, rows, optOutUrl, locale = 'en' } = input;
+  const { extraSections = [], optOutUrl, locale = 'en' } = input;
   const webUrl = (input.webUrl ?? process.env.WEB_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
-  const shown = rows.slice(0, MAIL_ROW_CAP);
-  const subject = t('mail.whine.subject', { searchName, total }, locale);
-  const lines = [
-    t('mail.whine.intro', { total, searchName }, locale),
-    `Full list: ${webUrl}/saved-searches/${searchId}/run`,
-    '',
-    'id | status | priority | summary',
-    ...shown.map((row) => t('mail.whine.row', { ...row }, locale)),
+  const sections: WhineSection[] = [
+    { searchId: input.searchId, searchName: input.searchName, total: input.total, rows: input.rows },
+    ...extraSections,
   ];
-  if (shown.length < total) {
-    lines.push(`showing ${shown.length} of ${total}`);
-  }
+  const total = sections.reduce((sum, s) => sum + s.total, 0);
+  const subject = t(
+    'mail.whine.subject',
+    { searchName: sections.map((s) => s.searchName).join(', '), total },
+    locale,
+  );
+  const lines: string[] = [];
+  sections.forEach((section, i) => {
+    if (i > 0) lines.push('');
+    const shown = section.rows.slice(0, MAIL_ROW_CAP);
+    lines.push(
+      t('mail.whine.intro', { total: section.total, searchName: section.searchName }, locale),
+      `Full list: ${webUrl}/saved-searches/${section.searchId}/run`,
+      '',
+      'id | status | priority | summary',
+      ...shown.map((row) => t('mail.whine.row', { ...row }, locale)),
+    );
+    if (shown.length < section.total) {
+      lines.push(`showing ${shown.length} of ${section.total}`);
+    }
+  });
   lines.push(
     '',
     optOutUrl

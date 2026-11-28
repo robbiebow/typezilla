@@ -5188,6 +5188,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                           "savedSearchId": {
                             "maximum": 9007199254740991,
                             "minimum": -9007199254740991,
+                            "nullable": true,
                             "type": "integer",
                           },
                         },
@@ -5246,6 +5247,17 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "minimum": -9007199254740991,
                     "type": "integer",
                   },
+                  "onlyIfResults": {
+                    "type": "boolean",
+                  },
+                  "recipientGroupIds": {
+                    "items": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "type": "array",
+                  },
                   "recipients": {
                     "items": {
                       "type": "string",
@@ -5257,6 +5269,14 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "maximum": 9007199254740991,
                     "minimum": -9007199254740991,
                     "type": "integer",
+                  },
+                  "savedSearchIds": {
+                    "items": {
+                      "maximum": 9007199254740991,
+                      "minimum": -9007199254740991,
+                      "type": "integer",
+                    },
+                    "type": "array",
                   },
                 },
                 "required": [
@@ -5326,6 +5346,7 @@ exports[`OpenAPI document > matches the committed snapshot (volatile fields stri
                     "savedSearchId": {
                       "maximum": 9007199254740991,
                       "minimum": -9007199254740991,
+                      "nullable": true,
                       "type": "integer",
                     },
                   },

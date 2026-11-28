@@ -1,0 +1,403 @@
+/**
+ * pv3 M5 task 87 RED: writer fidelity for mail preferences, component watches
+ * and the complete whine event -> query -> schedule graph.
+ *
+ * The happy-path rows are the real rows in test/fidelity/bz52-full.sql. The
+ * writer boundary is writers/m5.ts `writeM5`; no schema or writer exists yet.
+ */
+import { describe, expect, it } from 'vitest';
+import { ReportBuilder } from '../../../src/import/report';
+
+const loadM5Writer = () =>
+  import(/* @vite-ignore */ '../../../src/import/writers/m5') as Promise<
+    typeof import('../../../src/import/writers/m5')
+  >;
+
+type Row = Record<string, any>;
+
+function fakeDb(opts: { rejectMapEntity?: string } = {}) {
+  const maps: Row[] = [
+    { entity: 'user', sourceId: 2, targetId: 102 },
+    { entity: 'user', sourceId: 4, targetId: 104 },
+    { entity: 'user', sourceId: 5, targetId: 105 },
+    { entity: 'component', sourceId: 2, targetId: 202 },
+    { entity: 'group', sourceId: 8, targetId: 108 },
+    { entity: 'savedSearch', sourceId: 1, targetId: 1001 },
+    { entity: 'savedSearch', sourceId: 2, targetId: 1002 },
+  ];
+  const created = {
+    emailPreferences: [] as Row[],
+    componentWatches: [] as Row[],
+    whineEvents: [] as Row[],
+    whineQueries: [] as Row[],
+    whineSchedules: [] as Row[],
+  };
+  // Transaction bookkeeping: ops recorded while a $transaction callback runs,
+  // plus a snapshot/rollback of every append-only list so a failed transaction
+  // leaves no partial effects (the Prisma contract the writer relies on).
+  let active: { ops: string[]; mapRows: Row[] } | null = null;
+  const transactions: { ops: string[]; mapRows: Row[] }[] = [];
+  const importMap = {
+    findMany: async ({ where }: { where: { entity: string } }) =>
+      maps.filter((row) => row.entity === where.entity).map((row) => ({ ...row })),
+    findUnique: async ({ where }: { where: { entity_sourceId: { entity: string; sourceId: number } } }) => {
+      const { entity, sourceId } = where.entity_sourceId;
+      return maps.find((row) => row.entity === entity && row.sourceId === sourceId) ?? null;
+    },
+    create: async ({ data }: { data: Row }) => {
+      if (opts.rejectMapEntity && data.entity === opts.rejectMapEntity) {
+        throw new Error(`simulated ImportMap failure for ${data.entity}`);
+      }
+      if (maps.some((row) => row.entity === data.entity && row.sourceId === data.sourceId)) {
+        throw new Error(`duplicate ImportMap ${data.entity}/${data.sourceId}`);
+      }
+      if (active) active.ops.push('importMap.create');
+      active?.mapRows.push({ ...data });
+      maps.push({ ...data });
+      return data;
+    },
+  };
+  const createMapped = (model: string, list: Row[], nextId: number) => ({
+    create: async ({ data }: { data: Row }) => {
+      active?.ops.push(`${model}.create`);
+      const row = { id: nextId + list.length, ...data };
+      list.push(row);
+      return row;
+    },
+  });
+  const createManyUnique = (list: Row[], key: (row: Row) => string) => ({
+    createMany: async ({ data, skipDuplicates }: { data: Row[]; skipDuplicates: boolean }) => {
+      expect(skipDuplicates).toBe(true);
+      const fresh = data.filter((row) => !list.some((old) => key(old) === key(row)));
+      list.push(...fresh.map((row) => ({ ...row })));
+      return { count: fresh.length };
+    },
+  });
+  const prisma: Row & { $transaction: (fn: (tx: unknown) => Promise<unknown>) => Promise<unknown> } = {
+    importMap,
+    emailPreference: createManyUnique(created.emailPreferences, (row) => `${row.userId}/${row.event}`),
+    componentWatch: createManyUnique(created.componentWatches, (row) => `${row.userId}/${row.componentId}`),
+    whineEvent: createMapped('whineEvent', created.whineEvents, 3000),
+    whineQuery: createMapped('whineQuery', created.whineQueries, 4000),
+    whineSchedule: createMapped('whineSchedule', created.whineSchedules, 5000),
+    $transaction: async (fn) => {
+      const snapshot = {
+        maps: maps.length,
+        events: created.whineEvents.length,
+        queries: created.whineQueries.length,
+        schedules: created.whineSchedules.length,
+      };
+      active = { ops: [], mapRows: [] };
+      try {
+        const result = await fn(prisma);
+        transactions.push({ ops: [...active.ops], mapRows: [...active.mapRows] });
+        return result;
+      } catch (error) {
+        maps.length = snapshot.maps;
+        created.whineEvents.length = snapshot.events;
+        created.whineQueries.length = snapshot.queries;
+        created.whineSchedules.length = snapshot.schedules;
+        throw error;
+      } finally {
+        active = null;
+      }
+    },
+  };
+  return { prisma, maps, created, transactions };
+}
+
+const NEXT_RUN = new Date('2020-06-21T02:00:00.000Z');
+const realInput = (): Row => ({
+  emailSettings: [
+    { user_id: 2, relationship: 100, event: 100 },
+    { user_id: 2, relationship: 100, event: 101 },
+  ],
+  componentWatches: [{ user_id: 5, component_id: 2 }],
+  whineEvents: [
+    { id: 3, owner_userid: 4, subject: 'Seed weekly whine', body: 'Seed whine body', mailifnobugs: 0 },
+  ],
+  namedQueries: [{ id: 1, userid: 4, name: 'Seed open bugs', query: 'bug_status=CONFIRMED' }],
+  whineQueries: [
+    { id: 3, eventid: 3, query_name: 'Seed open bugs', sortkey: 0, onemailperbug: 0, title: 'Open seed bugs' },
+  ],
+  whineSchedules: [
+    { id: 5, eventid: 3, run_day: 'Sun', run_time: '02:00', run_next: NEXT_RUN, mailto: 5, mailto_type: 0 },
+    { id: 6, eventid: 3, run_day: 'Sun', run_time: '02:00', run_next: NEXT_RUN, mailto: 8, mailto_type: 1 },
+  ],
+});
+const emptyInput = (): Row => ({
+  emailSettings: [], componentWatches: [], namedQueries: [], whineEvents: [], whineQueries: [], whineSchedules: [],
+});
+
+async function write(db: ReturnType<typeof fakeDb>, input: Row) {
+  const report = new ReportBuilder({ dryRun: false });
+  const { writeM5 } = await loadM5Writer();
+  await writeM5({ prisma: db.prisma, report } as never, input);
+  return report.build();
+}
+
+describe('writeM5 email_setting fidelity', () => {
+  it('imports each enabled relationship/event cell under the exact composite event key through the user ImportMap', async () => {
+    const db = fakeDb();
+
+    const report = await write(db, { ...emptyInput(), emailSettings: realInput().emailSettings });
+
+    expect(db.created.emailPreferences).toEqual([
+      { userId: 102, event: '100:100', enabled: true },
+      { userId: 102, event: '100:101', enabled: true },
+    ]);
+    expect(report.entities.emailPreference).toMatchObject({ written: 2, skipped: 0 });
+  });
+
+  it('does not invent disabled preferences for matrix cells absent from email_setting', async () => {
+    const db = fakeDb();
+
+    await write(db, {
+      ...emptyInput(),
+      emailSettings: [{ user_id: 2, relationship: 2, event: 51 }],
+    });
+
+    expect(db.created.emailPreferences).toEqual([{ userId: 102, event: '2:51', enabled: true }]);
+  });
+});
+
+describe('writeM5 component_watch fidelity', () => {
+  it('resolves both ids and creates a full bugmail watch, not a flag-requests-only watch', async () => {
+    const db = fakeDb();
+
+    const report = await write(db, { ...emptyInput(), componentWatches: realInput().componentWatches });
+
+    expect(db.created.componentWatches).toEqual([
+      { userId: 105, componentId: 202, flagRequestsOnly: false },
+    ]);
+    expect(report.entities.componentWatch).toMatchObject({ written: 1, skipped: 0 });
+  });
+});
+
+describe('writeM5 complete whine fidelity', () => {
+  it('copies every event field and records its source-to-target ImportMap', async () => {
+    const db = fakeDb();
+
+    await write(db, realInput());
+
+    expect(db.created.whineEvents).toEqual([
+      expect.objectContaining({
+        ownerUserId: 104,
+        subject: 'Seed weekly whine',
+        body: 'Seed whine body',
+        mailIfNoBugs: false,
+      }),
+    ]);
+    expect(db.maps).toContainEqual({ entity: 'whineEvent', sourceId: 3, targetId: 3000 });
+  });
+
+  it("resolves query_name in the event owner's saved searches and preserves order, per-bug mail and title", async () => {
+    const db = fakeDb();
+
+    await write(db, realInput());
+
+    expect(db.created.whineQueries).toEqual([
+      expect.objectContaining({
+        eventId: 3000,
+        savedSearchId: 1001,
+        sortKey: 0,
+        oneEmailPerBug: false,
+        title: 'Open seed bugs',
+      }),
+    ]);
+    expect(db.maps).toContainEqual({ entity: 'whineQuery', sourceId: 3, targetId: 4000 });
+  });
+
+  it('preserves schedule day, time and next-run verbatim and resolves a user recipient', async () => {
+    const db = fakeDb();
+
+    await write(db, realInput());
+
+    expect(db.created.whineSchedules[0]).toMatchObject({
+      eventId: 3000,
+      runDay: 'Sun',
+      runTime: '02:00',
+      runNext: NEXT_RUN,
+      mailtoUserId: 105,
+      mailtoGroupId: null,
+    });
+    expect(db.maps).toContainEqual({ entity: 'whineSchedule', sourceId: 5, targetId: 5000 });
+  });
+
+  it('resolves a group recipient through the group ImportMap without flattening current membership', async () => {
+    const db = fakeDb();
+
+    await write(db, realInput());
+
+    expect(db.created.whineSchedules[1]).toMatchObject({
+      eventId: 3000,
+      runDay: 'Sun',
+      runTime: '02:00',
+      runNext: NEXT_RUN,
+      mailtoUserId: null,
+      mailtoGroupId: 108,
+    });
+    expect(db.maps).toContainEqual({ entity: 'whineSchedule', sourceId: 6, targetId: 5001 });
+  });
+});
+
+describe('writeM5 group-shared search visibility', () => {
+  const sharedSearchInput = (): Row => {
+    const input = realInput();
+    input.namedQueries[0].userid = 5; // the search belongs to another user
+    input.namedqueryGroupMap = [{ namedquery_id: 1, group_id: 8 }];
+    return input;
+  };
+
+  it('resolves a group-shared search for the event owner through a direct user_group_map row', async () => {
+    const db = fakeDb();
+    const input = sharedSearchInput();
+    input.userGroups = [{ user_id: 4, group_id: 8, isbless: 0, grant_type: 0 }];
+
+    const report = await write(db, input);
+
+    expect(db.created.whineQueries).toHaveLength(1);
+    expect(report.warnings).toEqual([]);
+  });
+
+  it.each([
+    ['a bless-only row (isbless=1)', { user_id: 4, group_id: 8, isbless: 1, grant_type: 0 }],
+    ['a derived row (grant_type=1)', { user_id: 4, group_id: 8, isbless: 0, grant_type: 1 }],
+  ])('denies %s access to a group-shared search', async (_label, membership) => {
+    const db = fakeDb();
+    const input = sharedSearchInput();
+    input.userGroups = [membership];
+
+    const report = await write(db, input);
+
+    expect(db.created.whineQueries).toEqual([]);
+    expect(report.warnings).toContainEqual(
+      expect.objectContaining({ code: 'ORPHAN_ROW', entity: 'whineQuery', sourceId: 3 }),
+    );
+    expect(report.entities.whineQuery).toMatchObject({ written: 0, skipped: 1 });
+  });
+});
+
+describe('writeM5 query-name collision', () => {
+  it('prefers the owner\'s own search over a group-shared search with the same name', async () => {
+    const db = fakeDb();
+    const input = realInput();
+    input.namedQueries = [
+      { id: 2, userid: 5, name: 'Seed open bugs', query: 'bug_status=CONFIRMED' }, // shared, listed first
+      { id: 1, userid: 4, name: 'Seed open bugs', query: 'bug_status=NEW' }, // the owner's own
+    ];
+    input.namedqueryGroupMap = [{ namedquery_id: 2, group_id: 8 }];
+    input.userGroups = [{ user_id: 4, group_id: 8, isbless: 0, grant_type: 0 }];
+
+    await write(db, input);
+
+    expect(db.created.whineQueries).toEqual([expect.objectContaining({ savedSearchId: 1001 })]);
+  });
+});
+
+describe('writeM5 partial duplicate counts', () => {
+  it('counts written and skipped separately when only some createMany rows are new', async () => {
+    const db = fakeDb();
+    await write(db, { ...emptyInput(), emailSettings: realInput().emailSettings.slice(0, 1) });
+
+    const report = await write(db, { ...emptyInput(), emailSettings: realInput().emailSettings });
+
+    expect(report.entities.emailPreference).toMatchObject({ read: 2, written: 1, skipped: 1 });
+  });
+});
+
+describe('writeM5 transactional row + ImportMap pairs', () => {
+  it('records each whine row and its ImportMap inside one transaction', async () => {
+    const db = fakeDb();
+
+    await write(db, realInput());
+
+    const paired = (entity: string, sourceId: number) =>
+      db.transactions.some(
+        (t) =>
+          t.ops.join(',') === `${entity}.create,importMap.create` &&
+          t.mapRows[0]?.entity === entity &&
+          t.mapRows[0]?.sourceId === sourceId,
+      );
+    expect(paired('whineEvent', 3)).toBe(true);
+    expect(paired('whineQuery', 3)).toBe(true);
+    expect(paired('whineSchedule', 5)).toBe(true);
+    expect(paired('whineSchedule', 6)).toBe(true);
+  });
+
+  it('leaves no whine row behind when its ImportMap write fails', async () => {
+    const db = fakeDb({ rejectMapEntity: 'whineEvent' });
+
+    await expect(write(db, realInput())).rejects.toThrow('simulated ImportMap failure');
+
+    expect(db.created.whineEvents).toEqual([]);
+    expect(db.maps.filter((row) => row.entity === 'whineEvent')).toEqual([]);
+  });
+});
+
+describe('writeM5 orphan recovery', () => {
+  it.each([
+    ['email preference user', 'emailSettings', { user_id: 999, relationship: 2, event: 2 }, 'emailPreference', 999],
+    ['component watch user', 'componentWatches', { user_id: 999, component_id: 2 }, 'componentWatch', 999],
+    ['component watch component', 'componentWatches', { user_id: 5, component_id: 999 }, 'componentWatch', 999],
+    ['whine event owner', 'whineEvents', { id: 90, owner_userid: 999, subject: null, body: null, mailifnobugs: 1 }, 'whineEvent', 90],
+    ['whine query event', 'whineQueries', { id: 91, eventid: 999, query_name: 'Seed open bugs', sortkey: 0, onemailperbug: 0, title: '' }, 'whineQuery', 91],
+    ['whine schedule event', 'whineSchedules', { id: 92, eventid: 999, run_day: 'All', run_time: '02:00', run_next: null, mailto: 5, mailto_type: 0 }, 'whineSchedule', 92],
+    ['whine schedule user', 'whineSchedules', { id: 93, eventid: 3, run_day: 'All', run_time: '02:00', run_next: null, mailto: 999, mailto_type: 0 }, 'whineSchedule', 93],
+    ['whine schedule group', 'whineSchedules', { id: 94, eventid: 3, run_day: 'All', run_time: '02:00', run_next: null, mailto: 999, mailto_type: 1 }, 'whineSchedule', 94],
+  ])('skips an orphan %s with ORPHAN_ROW and continues other rows', async (_name, key, row, entity, sourceId) => {
+    const db = fakeDb();
+    const input = realInput();
+    input[key].push(row);
+
+    const report = await write(db, input);
+
+    expect(report.warnings).toContainEqual(expect.objectContaining({ code: 'ORPHAN_ROW', entity, sourceId }));
+    expect(report.entities[entity]).toMatchObject({ skipped: 1 });
+    expect(db.created.whineEvents).toHaveLength(1);
+    expect(db.created.whineQueries).toHaveLength(1);
+    expect(db.created.whineSchedules).toHaveLength(2);
+  });
+
+  it('skips a query_name not owned by the event owner instead of attaching another user\'s search', async () => {
+    const db = fakeDb();
+    const input = realInput();
+    input.namedQueries[0].userid = 5;
+
+    const report = await write(db, input);
+
+    expect(db.created.whineQueries).toEqual([]);
+    expect(report.warnings).toContainEqual(expect.objectContaining({ code: 'ORPHAN_ROW', entity: 'whineQuery', sourceId: 3 }));
+    expect(report.entities.whineQuery).toMatchObject({ written: 0, skipped: 1 });
+  });
+});
+
+describe('writeM5 optional-empty input and idempotence', () => {
+  it('accepts all M5 tables as absent/empty without creating rows or warnings', async () => {
+    const db = fakeDb();
+
+    const report = await write(db, emptyInput());
+
+    expect(Object.values(db.created).every((rows) => rows.length === 0)).toBe(true);
+    expect(report.warnings).toEqual([]);
+    expect(report.entities).toEqual({});
+  });
+
+  it('is idempotent on a complete second run without duplicate target rows or ImportMaps', async () => {
+    const db = fakeDb();
+    await write(db, realInput());
+    const before = JSON.parse(JSON.stringify({ maps: db.maps, created: db.created }));
+
+    const second = await write(db, realInput());
+
+    expect(JSON.parse(JSON.stringify({ maps: db.maps, created: db.created }))).toEqual(before);
+    expect(second.entities).toMatchObject({
+      emailPreference: { written: 0, skipped: 2 },
+      componentWatch: { written: 0, skipped: 1 },
+      whineEvent: { written: 0, skipped: 1 },
+      whineQuery: { written: 0, skipped: 1 },
+      whineSchedule: { written: 0, skipped: 2 },
+    });
+    expect(second.warnings).toEqual([]);
+  });
+});

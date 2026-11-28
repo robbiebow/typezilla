@@ -122,12 +122,12 @@ describe('migration 24 (whining, scratch DB)', () => {
     ]);
   });
 
-  it('gives WhineSchedule the brief columns plus the migration 30 claim/completion columns', async () => {
+  it('gives WhineSchedule the brief columns, the migration 30 claim/completion columns and the M5 whine-graph columns', async () => {
     await migrateAll();
 
     expect((await columns('WhineSchedule')).map((c) => c.name)).toEqual([
       'id', 'savedSearchId', 'createdByUserId', 'cadence', 'dayOfWeek', 'hourUtc', 'isActive', 'lastRunAt', 'createdAt',
-      'claimToken', 'completedAt',
+      'claimToken', 'completedAt', 'eventId', 'runDay', 'runTime', 'runNext', 'mailtoUserId', 'mailtoGroupId',
     ]);
   });
 
@@ -196,6 +196,37 @@ describe('migration 24 (whining, scratch DB)', () => {
     await migrateAll(true);
 
     await expect(conn.query("INSERT INTO WhineRecipient (scheduleId, email) VALUES (99, 'a@x.io')")).rejects.toThrow();
+  });
+
+  it('gives WhineDelivery the per-recipient completion record columns with a composite primary key', async () => {
+    await migrateAll(true);
+
+    expect((await columns('WhineDelivery')).map((c) => c.name)).toEqual(['scheduleId', 'email', 'completedAt']);
+    const email = (await columns('WhineDelivery')).find((c) => c.name === 'email')!;
+    expect([email.type, Number(email.len)]).toEqual(['varchar', 255]);
+    expect((await columns('WhineDelivery')).find((c) => c.name === 'completedAt')!.nullable).toBe('NO');
+    expect(hasIndex(await indexes('WhineDelivery'), ['scheduleId', 'email'], true)).toBe(true);
+  });
+
+  it('rejects a WhineDelivery for a nonexistent schedule (FK)', async () => {
+    await migrateAll(true);
+
+    await expect(
+      conn.query(
+        "INSERT INTO WhineDelivery (scheduleId, email, completedAt) VALUES (99, 'a@x.io', NOW(3))",
+      ),
+    ).rejects.toThrow();
+  });
+
+  it('cascades delivery records when the saved search is deleted', async () => {
+    await migrateAll(true);
+    await seedSchedule();
+    await conn.query("INSERT INTO WhineDelivery (scheduleId, email, completedAt) VALUES (1, 'a@x.io', NOW(3))");
+
+    await conn.query('DELETE FROM SavedSearch WHERE id = 7');
+
+    const [d] = await conn.query('SELECT COUNT(*) AS n FROM WhineDelivery');
+    expect(Number((d as { n: number }[])[0]!.n)).toBe(0);
   });
 
   it('gives WhineSchedulerState the brief columns with id TINYINT', async () => {

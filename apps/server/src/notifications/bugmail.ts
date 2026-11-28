@@ -4,13 +4,19 @@ import {
   t,
   type NotificationEvent,
 } from "@typezilla/shared";
+import type { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
 import { runMailBeforeSendHooks, HookVetoError } from "../extensions/registry";
 import { getPreferencesForUsers } from "../repositories/emailPreferenceRepository";
 import { getWatchers } from "../repositories/watchUserRepository";
 import { getSystemParameter } from "../repositories/systemParameterRepository";
 import { loadDefinitions } from "../repositories/customFieldRepository";
-import { resolveRecipients, type BugForRecipients } from "./recipients";
+import {
+  resolveRecipients,
+  type BugForRecipients,
+  type ComponentWatcher,
+  type RecipientOptions,
+} from "./recipients";
 import {
   canViewBugRow,
   isInsider,
@@ -33,7 +39,248 @@ export interface BugChange {
 
 export { resolveRecipients };
 
+/**
+ * Stale-claim TTL for the per-user digest claim (the multi-instance token).
+ * A claimed set younger than this belongs to a flush that may still be
+ * sending; an older one is a crashed flush's leftover and is reclaimed, so a
+ * crash never wedges a user's digest. Same horizon as the MTA mail queue.
+ */
+const DIGEST_CLAIM_STALE_MS = 10 * 60_000;
+
+/** Entries a flush may pick up for a user: undelivered and unclaimed or
+ * claimed by a dead flush. */
+function claimableDigest(userId: number, staleBefore: Date) {
+  return {
+    userId,
+    deliveredAt: null,
+    OR: [{ claimedAt: null }, { claimedAt: { lt: staleBefore } }],
+  };
+}
+
+/**
+ * Sends every queued per-user bug digest as a single mail, with entries ordered
+ * by activity time. Entries are durable (`PendingDigestEntry` rows): a restart
+ * loses nothing, and the per-user claim is a single atomic `updateMany`, so two
+ * instances (or two overlapping flushes) hand one user's entries to exactly
+ * one sender. A send failure on one user releases that user's claim — the
+ * entries are pending again for the next flush (reported via console.error) —
+ * and does not hold the others back. Visibility is re-checked per entry at
+ * flush time (see `flushOneDigest`).
+ */
+export async function flushBugDigests(): Promise<void> {
+  const { getTransport } = await import("./transport");
+  const transport = getTransport();
+  const staleBefore = new Date(Date.now() - DIGEST_CLAIM_STALE_MS);
+  const groups = await prisma.pendingDigestEntry.groupBy({
+    by: ["userId"],
+    where: {
+      deliveredAt: null,
+      OR: [{ claimedAt: null }, { claimedAt: { lt: staleBefore } }],
+    },
+  });
+  for (const { userId } of groups) {
+    // Atomic per-user claim: exactly one flush wins the user's claimable
+    // entries; a competing flush sees count 0 and skips the user.
+    const claimToken = randomUUID();
+    const now = new Date();
+    const claimed = await prisma.pendingDigestEntry.updateMany({
+      where: claimableDigest(userId, new Date(now.getTime() - DIGEST_CLAIM_STALE_MS)),
+      data: { claimToken, claimedAt: now },
+    });
+    if (claimed.count === 0) continue;
+    const rows = await prisma.pendingDigestEntry.findMany({
+      where: { userId, claimToken },
+      orderBy: { id: "asc" },
+    });
+    // The JSON column round-trips Dates as ISO strings; restore the instant.
+    const entries: DigestEntry[] = rows.map((row) => {
+      const entry = row.entry as unknown as DigestEntry;
+      return { ...entry, createdAt: new Date(entry.createdAt) };
+    });
+    try {
+      await flushOneDigest(userId, entries, transport);
+      // Delivered — or deliberately sent nothing (deleted user, entries no
+      // longer visible): the entries are terminal either way.
+      await prisma.pendingDigestEntry.updateMany({
+        where: { userId, claimToken },
+        data: { deliveredAt: new Date() },
+      });
+    } catch (err) {
+      // Isolate per-user failures: release the claim so the next flush retries
+      // this user, and keep flushing the remaining users.
+      await prisma.pendingDigestEntry
+        .updateMany({
+          where: { userId, claimToken },
+          data: { claimedAt: null, claimToken: null },
+        })
+        .catch(() => undefined);
+      console.error(`bugmail digest flush failed for user ${userId}:`, err);
+    }
+  }
+}
+
+/**
+ * `DIGEST_ENABLED` '1'/'0' is explicit; unset turns the scheduler on only in
+ * production. `NODE_ENV=test` is a hard off switch, even with `DIGEST_ENABLED=1`.
+ */
+export function digestSchedulerEnabled(): boolean {
+  if (process.env.NODE_ENV === "test") return false;
+  const explicit = process.env.DIGEST_ENABLED;
+  if (explicit === "1") return true;
+  if (explicit === "0") return false;
+  return process.env.NODE_ENV === "production";
+}
+
+const DEFAULT_DIGEST_INTERVAL_MS = 5 * 60_000;
+
+/** Call from `server.ts` after `listen`, never from `buildApp()`. No import
+ * side effects: the timer starts only when this is explicitly called and the
+ * scheduler is enabled (unref'd, so it never holds the process open). */
+export function startBugDigestScheduler(): void {
+  if (!digestSchedulerEnabled()) return;
+  const intervalMs = Number(process.env.DIGEST_INTERVAL_MS) || DEFAULT_DIGEST_INTERVAL_MS;
+  const timer = setInterval(() => {
+    void flushBugDigests().catch((err) => console.error("bug digest flush failed:", err));
+  }, intervalMs);
+  timer.unref();
+}
+
+/** Composes and sends one user's digest, re-checking entry visibility at flush time. */
+async function flushOneDigest(
+  userId: number,
+  entries: DigestEntry[],
+  transport: { sendMail: (message: { to: string; subject: string; text: string; html?: string; headers: Record<string, string> }) => Promise<unknown> },
+): Promise<void> {
+  // A user deleted (or disabled) while entries were queued gets no digest.
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || user.disabledText) return;
+  const viewer: Viewer = { id: user.id, email: user.email };
+  const locale = user.locale ?? "en";
+  const changedWord = t("mail.bugmail.event.FIELD_CHANGE", undefined, locale);
+
+  // Visibility was checked at queue time, but the world may have moved: a bug
+  // can become group-restricted or be deleted, and an insider can lose access
+  // before the digest is sent. Re-check every entry now so a recipient no
+  // longer entitled to an update gets no summary or change lines for it.
+  const hasPrivateContent = entries.some(
+    (e) => e.privateComment === true || e.changes.some((c) => c.isPrivate === true),
+  );
+  // A failed insider lookup fails closed (private lines stay redacted).
+  const stillInsider = hasPrivateContent ? await isInsider(userId).catch(() => false) : true;
+
+  const ordered = [...entries].sort(
+    (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
+  );
+  const sections: string[] = [];
+  const kept: { bugId: number; actorEmail: string; changes: BugChange[] }[] = [];
+  let latestInstant: Date | undefined;
+  for (const entry of ordered) {
+    const bug = await prisma.bug.findUnique({
+      where: { id: entry.bugId },
+      include: { groups: { include: { group: { select: { id: true } } } }, ccs: true },
+    });
+    if (!bug || !(await canViewBugRow(bug, viewer))) continue;
+    let changes = entry.changes;
+    let commentText = entry.commentText;
+    if (!stillInsider) {
+      if (changes.some((c) => c.isPrivate === true)) {
+        changes = changes.filter((c) => c.isPrivate !== true);
+      }
+      if (entry.privateComment) commentText = undefined;
+    }
+    if (changes.length === 0 && commentText === undefined) continue;
+    const lines = [
+      t(
+        "mail.bugmail.subject",
+        { bugId: String(entry.bugId), summary: bug.summary, event: changedWord },
+        locale,
+      ),
+      ...changes.map(
+        (c) =>
+          t(
+            "mail.bugmail.changeLine",
+            { field: c.field, oldValue: c.oldValue ?? "", newValue: c.newValue ?? "" },
+            locale,
+          ),
+      ),
+    ];
+    if (commentText !== undefined) {
+      lines.push("", t("mail.bugmail.comment", { comment: commentText }, locale));
+    }
+    sections.push(lines.join("\n"));
+    kept.push({ bugId: entry.bugId, actorEmail: entry.actorEmail, changes });
+    if (!latestInstant || entry.createdAt > latestInstant) latestInstant = entry.createdAt;
+  }
+  if (sections.length === 0) return;
+
+  const updatesWord =
+    sections.length === 1
+      ? t("mail.bugmail.digestUpdate", undefined, locale)
+      : t("mail.bugmail.digestUpdates", undefined, locale);
+  const subject = t(
+    "mail.bugmail.digestSubject",
+    { updates: `${sections.length} ${updatesWord}` },
+    locale,
+  );
+
+  const emailFormat = await getPrefValue(user.id, "email_format", "html");
+  // A digest may cover several bugs; per-bug headers only make sense for a
+  // single-bug digest (shared actor for X-Bugzilla-Who).
+  const singleBug =
+    kept.length > 0 && kept.every((k) => k.bugId === kept[0].bugId) ? kept[0].bugId : null;
+  const headers: Record<string, string> = {
+    "Auto-Submitted": "auto-generated",
+    Date: rfcDate(latestInstant ?? ordered[ordered.length - 1].createdAt),
+  };
+  if (singleBug !== null) {
+    headers["X-Bugzilla-ID"] = String(singleBug);
+    if (kept.every((k) => k.actorEmail === kept[0].actorEmail)) {
+      headers["X-Bugzilla-Who"] = kept[0].actorEmail;
+    }
+    const changedFields = [...new Set(kept.flatMap((k) => k.changes.map((c) => c.field)))];
+    if (changedFields.length > 0) {
+      headers["X-Bugzilla-Changed-Fields"] = changedFields.join(" ");
+    }
+  }
+
+  const message: { to: string; subject: string; text: string; html?: string; headers: Record<string, string> } = {
+    to: user.email,
+    subject,
+    text: sections.join("\n\n"),
+    headers,
+  };
+  if (emailFormat !== "text_only") {
+    message.html = `<html><body><h1>${escapeHtml(subject)}</h1>${sections
+      .map((section) => `<p>${escapeHtml(section).replace(/\n/g, "<br>")}</p>`)
+      .join("")}</body></html>`;
+  }
+  try {
+    await runMailBeforeSendHooks(message);
+  } catch (err) {
+    if (err instanceof HookVetoError) return;
+    throw err;
+  }
+  await transport.sendMail(message);
+}
+
 type EventType = NotificationEvent | "changed" | number;
+
+/** A buffered digest entry: one visible bug update queued for a digest user. */
+interface DigestEntry {
+  bugId: number;
+  /** Changes already filtered for this recipient (time lines removed; private
+   * lines kept only while the recipient is an insider — re-checked at flush). */
+  changes: BugChange[];
+  commentText?: string;
+  /** True when commentText is a private comment shown because the recipient was
+   * an insider at queue time; re-checked (and withheld) at flush. */
+  privateComment?: boolean;
+  /** The actor of the update, for the digest's X-Bugzilla-Who header. */
+  actorEmail: string;
+  /** The activity instant, used to order entries in the flushed digest.
+   * Stored as an ISO string in the JSON column; restored on flush. */
+  createdAt: Date;
+}
 
 /** Bugzilla 5.2 email_setting event codes (positive 0..11, negative 50/51, flag 100/101). */
 const EVT = {
@@ -251,6 +498,7 @@ export async function sendBugMail(
   commentText?: string,
   oldBug?: BugForRecipients,
   extraRecipients: string[] = [],
+  componentWatchers: ComponentWatcher[] = [],
 ): Promise<void> {
   const bug = await prisma.bug.findUnique({
     where: { id: bugId },
@@ -276,6 +524,12 @@ export async function sendBugMail(
   const actor = await prisma.user.findUnique({ where: { email: actorEmail } });
   const watchers = actor ? await getWatchers(actor.id) : [];
   const actorKey = actorEmail.toLowerCase();
+  // Component watchers only branch on flag events (100/101); every other
+  // notification type is a plain bug change for them.
+  const watcherEventType: RecipientOptions["eventType"] =
+    event === EVT.FLAG_REQUESTED || event === EVT.REQUESTED_FLAG
+      ? (event as 100 | 101)
+      : "FIELD_CHANGE";
   const candidates = resolveRecipients(
     bug,
     actorEmail,
@@ -283,6 +537,7 @@ export async function sendBugMail(
     oldBug,
     undefined,
     excludeActor,
+    { eventType: watcherEventType, componentWatchers },
   );
   const known = new Set(candidates.map((e) => e.toLowerCase()));
   for (const extra of extraRecipients) {
@@ -442,6 +697,37 @@ export async function sendBugMail(
     )
       continue;
 
+    const commentVisible =
+      commentText !== undefined &&
+      !(privateComment && !insiderRecipients.has(to.toLowerCase()));
+
+    // Per-user delivery: 'digest' recipients buffer (visibility already
+    // filtered above); flag events (100/101) are always immediate.
+    const delivery = await getPrefValue(user.id, "bugmail_delivery", "immediate");
+    const isFlagEvent =
+      event === EVT.FLAG_REQUESTED || event === EVT.REQUESTED_FLAG;
+    if (!isFlagEvent && delivery === "digest") {
+      if (visibleChanges.length > 0 || commentVisible) {
+        const entry: DigestEntry = {
+          bugId,
+          changes: visibleChanges,
+          commentText: commentVisible ? commentText : undefined,
+          privateComment: commentVisible && privateComment ? true : undefined,
+          actorEmail,
+          createdAt: instant,
+        };
+        // Durable queue (M5): a restart must not lose a queued digest. The JSON
+        // round-trip normalizes Dates to ISO strings for the Json column.
+        await prisma.pendingDigestEntry.create({
+          data: {
+            userId: user.id,
+            entry: JSON.parse(JSON.stringify(entry)) as Prisma.InputJsonValue,
+          },
+        });
+      }
+      continue;
+    }
+
     const sortedChanges = [...visibleChanges].sort(
       (a, b) =>
         Number(mailheadFields.has(b.field)) - Number(mailheadFields.has(a.field)),
@@ -461,9 +747,6 @@ export async function sendBugMail(
             ),
     );
     const timestampLine = formatInstant(instant, timezone);
-    const commentVisible =
-      commentText !== undefined &&
-      !(privateComment && !insiderRecipients.has(to.toLowerCase()));
     const commentLine = commentVisible
       ? t("mail.bugmail.comment", { comment: commentText }, locale)
       : undefined;

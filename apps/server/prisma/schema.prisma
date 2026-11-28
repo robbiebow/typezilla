@@ -44,6 +44,7 @@ model Component {
   product          Product       @relation(fields: [productId], references: [id])
   ccs              ComponentCc[]
   bugs             Bug[]
+  componentWatches ComponentWatch[]
 
   @@unique([productId, name])
 }
@@ -240,7 +241,10 @@ model User {
   apiKeys          ApiKey[]
   groupMembers     GroupMember[]
   savedSearches    SavedSearch[]
-  whineSchedules   WhineSchedule[]
+  whineSchedules   WhineSchedule[]    @relation("WhineScheduleCreated")
+  whineMailtos     WhineSchedule[]    @relation("WhineScheduleMailto")
+  ownedWhineEvents WhineEvent[]
+  componentWatches ComponentWatch[]
   emailPreferences EmailPreference[]
   watching         WatchUser[]       @relation("Watcher")
   watchedBy        WatchUser[]       @relation("Watched")
@@ -253,6 +257,7 @@ model User {
   lastVisits       BugUserLastVisit[]
   ownedSeries      Series[]
   seriesSubscriptions SeriesSubscription[]
+  pendingDigestEntries PendingDigestEntry[]
 }
 
 // A retired email address reserved against re-registration after an email change.
@@ -362,6 +367,7 @@ model Group {
   requestFlagTypes  FlagType[]            @relation("FlagRequestGroup")
   savedSearchShares SavedSearchShare[]
   categoryGroupMaps CategoryGroupMap[]
+  whineSchedules    WhineSchedule[]
 }
 
 // Membership in `memberGroupId` also grants membership in `groupId` (Bugzilla
@@ -500,6 +506,7 @@ model SavedSearch {
   createdAt     DateTime       @default(now())
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   whineSchedules WhineSchedule[]
+  whineQueries   WhineQuery[]
   shares         SavedSearchShare[]
 }
 
@@ -520,9 +527,37 @@ enum WhineCadence {
   weekly
 }
 
+// Bugzilla's whine graph (M5): an event owns queries (one per saved search) and
+// schedules (one per recipient). Runtime-created schedules keep the legacy
+// single-search shape (savedSearchId set, eventId null); imported schedules keep
+// the Bugzilla run spec verbatim (eventId, runDay/runTime/runNext) with the
+// legacy cadence fields derived from it.
+model WhineEvent {
+  id           Int      @id @default(autoincrement())
+  ownerUserId  Int
+  subject      String?  @db.VarChar(128)
+  body         String?  @db.MediumText
+  mailIfNoBugs Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  owner        User         @relation(fields: [ownerUserId], references: [id], onDelete: Cascade)
+  queries      WhineQuery[]
+  schedules    WhineSchedule[]
+}
+
+model WhineQuery {
+  id             Int         @id @default(autoincrement())
+  eventId        Int
+  savedSearchId  Int
+  sortKey        Int         @default(0)
+  oneEmailPerBug Boolean     @default(false)
+  title          String      @default("") @db.VarChar(128)
+  event          WhineEvent  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  savedSearch    SavedSearch @relation(fields: [savedSearchId], references: [id], onDelete: Cascade)
+}
+
 model WhineSchedule {
   id              Int             @id @default(autoincrement())
-  savedSearchId   Int
+  savedSearchId   Int?
   createdByUserId Int
   cadence         WhineCadence
   dayOfWeek       Int?            @db.TinyInt
@@ -532,15 +567,51 @@ model WhineSchedule {
   claimToken      String?         @db.VarChar(64)
   completedAt     DateTime?
   createdAt       DateTime        @default(now())
-  savedSearch     SavedSearch     @relation(fields: [savedSearchId], references: [id], onDelete: Cascade)
-  createdBy       User            @relation(fields: [createdByUserId], references: [id], onDelete: Cascade)
+  eventId         Int?
+  runDay          String?         @db.VarChar(32)
+  runTime         String?         @db.VarChar(32)
+  runNext         DateTime?
+  mailtoUserId    Int?
+  mailtoGroupId   Int?
+  savedSearch     SavedSearch?    @relation(fields: [savedSearchId], references: [id], onDelete: Cascade)
+  createdBy       User            @relation("WhineScheduleCreated", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  event           WhineEvent?     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  mailtoUser      User?           @relation("WhineScheduleMailto", fields: [mailtoUserId], references: [id], onDelete: SetNull)
+  mailtoGroup     Group?          @relation(fields: [mailtoGroupId], references: [id], onDelete: SetNull)
   recipients      WhineRecipient[]
+  deliveries      WhineDelivery[]
+
+  @@index([runNext])
+}
+
+model ComponentWatch {
+  userId           Int
+  componentId      Int
+  flagRequestsOnly Boolean @default(false)
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  component        Component @relation(fields: [componentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, componentId])
+  @@index([componentId])
 }
 
 model WhineRecipient {
   scheduleId Int
   email      String       @db.VarChar(255)
   schedule   WhineSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@id([scheduleId, email])
+}
+
+// Durable per-recipient completion record (M5 whine review): a successful send stamps the
+// (scheduleId, email) pair with the tick time. Retried periods skip recipients whose record
+// covers their slot, so a partial failure re-mails only the failed recipients. Covers group
+// recipients too, who are expanded at delivery time and have no WhineRecipient row.
+model WhineDelivery {
+  scheduleId  Int
+  email       String   @db.VarChar(255)
+  completedAt DateTime
+  schedule    WhineSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
 
   @@id([scheduleId, email])
 }
@@ -575,6 +646,21 @@ model BugCc {
   bug   Bug    @relation(fields: [bugId], references: [id], onDelete: Cascade)
 
   @@id([bugId, email])
+}
+
+// Durable Message-ID deduplication for inbound email (Bugzilla email_message_ids):
+// each processed message records the bug it created or updated so an HTTP or
+// CLI retry of the same Message-ID returns the original bug without repeating
+// field changes, comments, or attachments. `bugId` is a plain foreign key (no
+// Prisma relation field) so Bug's select types stay unchanged; the FK cascades
+// at the database level.
+model EmailMessageId {
+  messageId String @db.VarChar(191)
+  userId    Int
+  bugId     Int
+
+  @@id([messageId, userId])
+  @@index([bugId])
 }
 
 model BugVote {
@@ -778,6 +864,25 @@ model MailQueueEntry {
   deliveredAt DateTime?
 
   @@index([deliveredAt, abandonedAt, claimedAt])
+}
+
+// M5 digest production: per-user buffered bugmail digest entries (the 'digest'
+// bugmail_delivery preference). Durable across restarts; a per-user atomic
+// claim (claimToken/claimedAt) hands one user's claimable entries to exactly one
+// flush across instances, a failed send releases the claim for immediate retry,
+// and a crashed flush's stale claim is reclaimed.
+model PendingDigestEntry {
+  id          Int       @id @default(autoincrement())
+  userId      Int
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entry       Json
+  claimToken  String?   @db.VarChar(64)
+  claimedAt   DateTime?
+  deliveredAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+  @@index([deliveredAt, claimedAt])
 }
 
 // MTA `whinedays` guard (id = 1): the last UTC day ('YYYY-MM-DD') a stale-assignee nag

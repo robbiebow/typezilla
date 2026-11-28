@@ -263,6 +263,9 @@ describe('cc list (task 28)', () => {
     const type = await makeType({ name: 'review' });
     await updateFlagType(type.id, { ccList: 'watch1@x.io,watch2@x.io' });
     const bug = await insertBug(await createTaxonomy());
+    // Unknown-recipient suppression: ccList addresses must be registered users.
+    await createUser({ email: 'watch1@x.io' });
+    await createUser({ email: 'watch2@x.io' });
     clearSentMails();
 
     await setFlag(bug.id, null, type.id, '+', 's@x.io');
@@ -277,6 +280,8 @@ describe('cc list (task 28)', () => {
     const type = await makeType({ name: 'review' });
     await updateFlagType(type.id, { ccList: 'watch1@x.io' });
     const bug = await insertBug(await createTaxonomy());
+    // Unknown-recipient suppression: ccList addresses must be registered users.
+    await createUser({ email: 'watch1@x.io' });
     const flag = await setFlag(bug.id, null, type.id, '+', 's@x.io');
     clearSentMails();
 

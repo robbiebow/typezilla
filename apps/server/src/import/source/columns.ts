@@ -75,6 +75,14 @@ export const SOURCE_COLUMNS: Record<string, readonly string[]> = {
   status_workflow: ['old_status', 'new_status', 'require_comment'],
   flaginclusions: ['type_id', 'product_id', 'component_id'],
   flagexclusions: ['type_id', 'product_id', 'component_id'],
+  // Bugzilla 5.2 mail parity (M5): enabled bugmail cells, the complete whine graph.
+  // All optional tables: legacy and M5-era sources lack them and import as empty.
+  email_setting: ['user_id', 'relationship', 'event'],
+  whine_events: ['id', 'owner_userid', 'subject', 'body', 'mailifnobugs'],
+  whine_queries: ['id', 'eventid', 'query_name', 'sortkey', 'onemailperbug', 'title'],
+  whine_schedules: ['id', 'eventid', 'run_day', 'run_time', 'run_next', 'mailto', 'mailto_type'],
+  // Legacy extension table (not a stock 5.2 table): component watches.
+  component_watch: ['user_id', 'component_id'],
 };
 
 /** Optional source columns: selected only when present, never required by preflight. */
@@ -113,6 +121,7 @@ export const OPTIONAL_SOURCE_TABLES = new Set([
   'series', 'series_categories', 'series_data', 'series_subscriptions', 'category_group_map',
   'setting', 'setting_value', 'profile_setting',
   'namedquery_group_map', 'namedqueries_link_in_footer', 'bug_user_last_visit',
+  'email_setting', 'component_watch', 'whine_events', 'whine_queries', 'whine_schedules',
 ]);
 
 /**
@@ -194,4 +203,11 @@ export const SOURCE_KEYS: Record<string, readonly string[]> = {
   namedquery_group_map: ['namedquery_id', 'group_id'],
   namedqueries_link_in_footer: ['namedquery_id', 'user_id'],
   bug_user_last_visit: ['id'],
+  // Bugzilla 5.2 mail parity (M5). email_setting is keyed by the enabled cell;
+  // the whine tables by their own ids.
+  email_setting: ['user_id', 'relationship', 'event'],
+  component_watch: ['user_id', 'component_id'],
+  whine_events: ['id'],
+  whine_queries: ['id'],
+  whine_schedules: ['id'],
 };

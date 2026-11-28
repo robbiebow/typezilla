@@ -55,6 +55,10 @@ async function mass(headers: { authorization: string }, ids: number[], patch: Re
 describe('authenticated atomic mass updates', () => {
   it('changes two selected bugs through shared comment, activity, and bugmail logic and returns the exact envelope', async () => {
     const f = await editorFixture('mass-success');
+    // Unknown-recipient suppression: the reporter and the shared default
+    // assignee of both bugs must be registered users to be mailed.
+    await createUser({ email: 'r@x.io' });
+    await createUser({ email: 'a@x.io' });
 
     const res = await mass(f.headers, [f.second.id, f.first.id, f.first.id], { priority: 'P1', comment: 'bulk triage' });
 
@@ -195,6 +199,10 @@ describe('mass change bugmail', () => {
     const f = await editorFixture('mass-mail');
     const noUser = await createUser({ email: 'mass-no@x.io' });
     const enUser = await createUser({ email: 'mass-en@x.io' });
+    // Unknown-recipient suppression: reporter and default assignee are
+    // registered users as well.
+    await createUser({ email: 'r@x.io' });
+    await createUser({ email: 'a@x.io' });
     await prisma.user.update({ where: { id: noUser.id }, data: { locale: 'no' } });
     await prisma.bugCc.createMany({
       data: [
