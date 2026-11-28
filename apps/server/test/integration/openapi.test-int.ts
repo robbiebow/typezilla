@@ -41,6 +41,8 @@ const EXPECTED: Record<string, string[]> = {
   '/rest/saved-search/{id}/groups/{groupId}': ['put', 'delete'],
   '/rest/user/watch': ['get', 'post'],
   '/rest/user/watch/{userId}': ['delete'],
+  '/rest/user/component-watch': ['get', 'post'],
+  '/rest/user/component-watch/{componentId}': ['delete'],
   '/rest/user/preferences': ['get', 'put'],
   '/rest/report': ['get'],
   '/rest/report/time': ['get'],

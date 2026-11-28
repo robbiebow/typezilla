@@ -101,6 +101,11 @@ import {
 import { HIDDEN, requireAdmin } from './adminGuard';
 import { addWatch, getWatching, removeWatch } from '../repositories/watchUserRepository';
 import {
+  addComponentWatch,
+  listComponentWatches,
+  removeComponentWatch,
+} from '../repositories/componentWatchRepository';
+import {
   attachmentCreatedSchema,
   activitySchema,
   attachmentMetaSchema,
@@ -717,6 +722,13 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   const ccList = z.object({ data: z.array(z.string()) });
   const idList = z.object({ data: z.array(z.number().int()) });
+  const componentWatchRow = z.object({
+    componentId: z.number().int(),
+    flagRequestsOnly: z.boolean(),
+    component: z.object({ id: z.number().int(), name: z.string() }),
+    product: z.object({ id: z.number().int(), name: z.string() }),
+  });
+  const componentWatchList = z.object({ data: z.array(componentWatchRow) });
   const voteState = z.object({ data: z.object({ total: z.number().int(), mine: z.number().int() }) });
 
   app.get(
@@ -1150,6 +1162,39 @@ export async function restRoutes(fastify: FastifyInstance) {
     { schema: { tags: ['watch'], params: z.object({ userId: id }), response: { 204: z.null() } } },
     async (request, reply) => {
       await removeWatch(user(request).id, request.params.userId);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.get(
+    '/rest/user/component-watch',
+    { schema: { tags: ['watch'], response: { 200: componentWatchList } } },
+    async (request) => ({ data: await listComponentWatches(user(request).id) }),
+  );
+
+  app.post(
+    '/rest/user/component-watch',
+    {
+      schema: {
+        tags: ['watch'],
+        body: z.object({ componentId: z.number().int().positive(), flagRequestsOnly: z.boolean().optional() }),
+        response: { 201: componentWatchList },
+      },
+    },
+    async (request, reply) => {
+      const u = user(request);
+      const { componentId, flagRequestsOnly = false } = request.body;
+      if (!(await prisma.component.findUnique({ where: { id: componentId } }))) throw new NotFoundError('component not found');
+      await addComponentWatch(u.id, componentId, flagRequestsOnly);
+      return reply.code(201).send({ data: await listComponentWatches(u.id) });
+    },
+  );
+
+  app.delete(
+    '/rest/user/component-watch/:componentId',
+    { schema: { tags: ['watch'], params: z.object({ componentId: id }), response: { 204: z.null() } } },
+    async (request, reply) => {
+      await removeComponentWatch(user(request).id, request.params.componentId);
       return reply.code(204).send(null);
     },
   );

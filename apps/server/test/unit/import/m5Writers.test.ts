@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { ReportBuilder } from '../../../src/import/report';
+import { defaultEnabledCells } from '@typezilla/shared';
 
 const loadM5Writer = () =>
   import(/* @vite-ignore */ '../../../src/import/writers/m5') as Promise<
@@ -126,8 +127,26 @@ const realInput = (): Row => ({
   ],
 });
 const emptyInput = (): Row => ({
-  emailSettings: [], componentWatches: [], namedQueries: [], whineEvents: [], whineQueries: [], whineSchedules: [],
+  componentWatches: [], namedQueries: [], whineEvents: [], whineQueries: [], whineSchedules: [],
 });
+
+/**
+ * The `enabled: false` rows the M5 importer materializes for a target user:
+ * every canonical 5.2 default-enabled cell the source user LACKS (their opt-out
+ * of an otherwise-on default). Cells present in the source are mirrored as
+ * `enabled: true` and never appear here; default-disabled cells (51, CC for
+ * non-reporters) need no row at all.
+ */
+const materializedOptOuts = (targetId: number, sourceCells: Row[]) =>
+  defaultEnabledCells()
+    .filter(({ relationship, event }) =>
+      !sourceCells.some((row) => Number(row.relationship) === relationship && Number(row.event) === event),
+    )
+    .map(({ relationship, event }) => ({
+      userId: targetId,
+      event: `${relationship}:${event}`,
+      enabled: false,
+    }));
 
 async function write(db: ReturnType<typeof fakeDb>, input: Row) {
   const report = new ReportBuilder({ dryRun: false });
@@ -139,25 +158,71 @@ async function write(db: ReturnType<typeof fakeDb>, input: Row) {
 describe('writeM5 email_setting fidelity', () => {
   it('imports each enabled relationship/event cell under the exact composite event key through the user ImportMap', async () => {
     const db = fakeDb();
+    const sourceCells = realInput().emailSettings;
 
-    const report = await write(db, { ...emptyInput(), emailSettings: realInput().emailSettings });
+    const report = await write(db, { ...emptyInput(), emailSettings: sourceCells });
 
-    expect(db.created.emailPreferences).toEqual([
+    // Source cells are mirrored as enabled rows...
+    expect(db.created.emailPreferences.filter((row) => row.enabled === true)).toEqual([
       { userId: 102, event: '100:100', enabled: true },
       { userId: 102, event: '100:101', enabled: true },
     ]);
-    expect(report.entities.emailPreference).toMatchObject({ written: 2, skipped: 0 });
+    // ...and the absent default-enabled cells of EVERY imported user are
+    // materialized as opt-out rows (user 2 has source cells; 4 and 5 none).
+    expect(db.created.emailPreferences.filter((row) => row.enabled === false)).toEqual([
+      ...materializedOptOuts(102, sourceCells),
+      ...materializedOptOuts(104, []),
+      ...materializedOptOuts(105, []),
+    ]);
+    expect(report.entities.emailPreference).toMatchObject({
+      read: 2,
+      written:
+        2 +
+        materializedOptOuts(102, sourceCells).length +
+        materializedOptOuts(104, []).length +
+        materializedOptOuts(105, []).length,
+      skipped: 0,
+    });
   });
 
-  it('does not invent disabled preferences for matrix cells absent from email_setting', async () => {
+  it('materializes an opt-out row for every default-enabled cell absent from email_setting', async () => {
+    const db = fakeDb();
+    const sourceCells = [{ user_id: 2, relationship: 2, event: 51 }];
+
+    await write(db, { ...emptyInput(), emailSettings: sourceCells });
+
+    // The source cell (a changed-by-me opt-in beyond the default) is enabled;
+    // every other default-enabled cell of user 2 (and all of 4 and 5) is off.
+    expect(db.created.emailPreferences).toEqual([
+      { userId: 102, event: '2:51', enabled: true },
+      ...materializedOptOuts(102, sourceCells),
+      ...materializedOptOuts(104, []),
+      ...materializedOptOuts(105, []),
+    ]);
+  });
+
+  it('does not invent enabled (opt-in) rows for cells absent from email_setting', async () => {
+    const db = fakeDb();
+    const sourceCells = [{ user_id: 2, relationship: 2, event: 51 }];
+
+    await write(db, { ...emptyInput(), emailSettings: sourceCells });
+
+    expect(db.created.emailPreferences.filter((row) => row.enabled === true)).toEqual([
+      { userId: 102, event: '2:51', enabled: true },
+    ]);
+  });
+
+  it('materializes a fully opted-out user (no email_setting rows) as all default cells disabled', async () => {
     const db = fakeDb();
 
-    await write(db, {
-      ...emptyInput(),
-      emailSettings: [{ user_id: 2, relationship: 2, event: 51 }],
-    });
+    await write(db, { ...emptyInput(), emailSettings: [] });
 
-    expect(db.created.emailPreferences).toEqual([{ userId: 102, event: '2:51', enabled: true }]);
+    expect(db.created.emailPreferences.filter((row) => row.enabled === true)).toEqual([]);
+    expect(db.created.emailPreferences).toEqual([
+      ...materializedOptOuts(102, []),
+      ...materializedOptOuts(104, []),
+      ...materializedOptOuts(105, []),
+    ]);
   });
 });
 
@@ -298,11 +363,22 @@ describe('writeM5 query-name collision', () => {
 describe('writeM5 partial duplicate counts', () => {
   it('counts written and skipped separately when only some createMany rows are new', async () => {
     const db = fakeDb();
-    await write(db, { ...emptyInput(), emailSettings: realInput().emailSettings.slice(0, 1) });
+    const sourceCells = realInput().emailSettings;
+    await write(db, { ...emptyInput(), emailSettings: sourceCells });
 
-    const report = await write(db, { ...emptyInput(), emailSettings: realInput().emailSettings });
+    // A later import gains one more user: only that user's materialization is new.
+    db.maps.push({ entity: 'user', sourceId: 6, targetId: 106 });
+    const report = await write(db, { ...emptyInput(), emailSettings: sourceCells });
 
-    expect(report.entities.emailPreference).toMatchObject({ read: 2, written: 1, skipped: 1 });
+    expect(report.entities.emailPreference).toMatchObject({
+      read: 2,
+      written: materializedOptOuts(106, []).length,
+      skipped:
+        2 +
+        materializedOptOuts(102, sourceCells).length +
+        materializedOptOuts(104, []).length +
+        materializedOptOuts(105, []).length,
+    });
   });
 });
 
@@ -372,6 +448,64 @@ describe('writeM5 orphan recovery', () => {
   });
 });
 
+describe('writeM5 Bugzilla 5.2 run spec (hour integer, day forms)', () => {
+  const scheduleInput = (runDay: string | null, runTime: string | null): Row => ({
+    ...emptyInput(),
+    namedQueries: realInput().namedQueries,
+    whineEvents: realInput().whineEvents,
+    whineQueries: realInput().whineQueries,
+    whineSchedules: [
+      { id: 7, eventid: 3, run_day: runDay, run_time: runTime, run_next: null, mailto: 5, mailto_type: 0 },
+    ],
+  });
+
+  it('maps a bare 5.2 hour integer to hourUtc instead of falling back to 9', async () => {
+    const db = fakeDb();
+
+    await write(db, scheduleInput('All', '5'));
+
+    expect(db.created.whineSchedules[0]).toMatchObject({ hourUtc: 5, cadence: 'daily', dayOfWeek: null });
+  });
+
+  it.each([
+    ['1', 1],
+    ['4', 4],
+    ['7', 7],
+  ])('maps a 5.2 numeric weekday %s to weekly ISO day %i', async (runDay, isoDay) => {
+    const db = fakeDb();
+
+    const report = await write(db, scheduleInput(runDay, '2'));
+
+    expect(db.created.whineSchedules[0]).toMatchObject({ hourUtc: 2, cadence: 'weekly', dayOfWeek: isoDay });
+    expect(report.warnings).toEqual([]);
+  });
+
+  it.each([
+    ['an interval (MON-FRI)', '1-5'],
+    ['a day-of-month', '15'],
+    ['a single-digit day-of-month', '8'],
+    ['the last day of the month', 'Last'],
+  ])('warns %s run_day %s as UNSUPPORTED_CADENCE and falls back to daily', async (_label, runDay) => {
+    const db = fakeDb();
+
+    const report = await write(db, scheduleInput(runDay, '2'));
+
+    expect(db.created.whineSchedules[0]).toMatchObject({ hourUtc: 2, cadence: 'daily', dayOfWeek: null });
+    expect(report.warnings).toContainEqual(
+      expect.objectContaining({ code: 'UNSUPPORTED_CADENCE', entity: 'whineSchedule', sourceId: 7 }),
+    );
+  });
+
+  it('keeps named weekday and All supported without warnings', async () => {
+    const db = fakeDb();
+
+    const report = await write(db, scheduleInput('Sun', '02:00'));
+
+    expect(db.created.whineSchedules[0]).toMatchObject({ hourUtc: 2, cadence: 'weekly', dayOfWeek: 7 });
+    expect(report.warnings).toEqual([]);
+  });
+});
+
 describe('writeM5 optional-empty input and idempotence', () => {
   it('accepts all M5 tables as absent/empty without creating rows or warnings', async () => {
     const db = fakeDb();
@@ -392,7 +526,14 @@ describe('writeM5 optional-empty input and idempotence', () => {
 
     expect(JSON.parse(JSON.stringify({ maps: db.maps, created: db.created }))).toEqual(before);
     expect(second.entities).toMatchObject({
-      emailPreference: { written: 0, skipped: 2 },
+      emailPreference: {
+        written: 0,
+        skipped:
+          2 +
+          materializedOptOuts(102, realInput().emailSettings).length +
+          materializedOptOuts(104, []).length +
+          materializedOptOuts(105, []).length,
+      },
       componentWatch: { written: 0, skipped: 1 },
       whineEvent: { written: 0, skipped: 1 },
       whineQuery: { written: 0, skipped: 1 },

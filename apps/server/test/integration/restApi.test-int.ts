@@ -942,6 +942,47 @@ describe('/rest/user/watch', () => {
   });
 });
 
+describe('/rest/user/component-watch', () => {
+  it('lists, adds and removes component watches', async () => {
+    const { headers } = await authed();
+    const { product, component } = await createTaxonomy('1');
+    expect((await req('GET', '/rest/user/component-watch', headers)).json()).toEqual({ data: [] });
+
+    const add = await req(
+      'POST',
+      '/rest/user/component-watch',
+      headers,
+      { componentId: component.id, flagRequestsOnly: true },
+    );
+    expect(add.statusCode).toBe(201);
+    expect(add.json()).toEqual({
+      data: [
+        {
+          componentId: component.id,
+          flagRequestsOnly: true,
+          component: { id: component.id, name: 'Comp1' },
+          product: { id: product.id, name: 'P1' },
+        },
+      ],
+    });
+
+    // Re-adding is idempotent and updates the preference.
+    const readd = await req('POST', '/rest/user/component-watch', headers, { componentId: component.id });
+    expect(readd.statusCode).toBe(201);
+    expect(readd.json().data).toHaveLength(1);
+    expect(readd.json().data[0].flagRequestsOnly).toBe(false);
+
+    expect((await req('DELETE', `/rest/user/component-watch/${component.id}`, headers)).statusCode).toBe(204);
+    expect((await req('GET', '/rest/user/component-watch', headers)).json()).toEqual({ data: [] });
+  });
+
+  it('returns 404 for a nonexistent component', async () => {
+    const { headers } = await authed();
+    const res = await req('POST', '/rest/user/component-watch', headers, { componentId: 999_999 });
+    expect(res.statusCode).toBe(404);
+  });
+});
+
 describe('/rest/user/preferences', () => {
   const defaults = { COMMENT: true, FIELD_CHANGE: true, ATTACHMENT: true, FLAG: true, WHINE: true };
 

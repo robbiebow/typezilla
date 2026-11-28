@@ -32,6 +32,7 @@ const SETTING_LABEL_KEYS: Record<string, string> = {
   timezone: 'profile.settings.timezone',
   quicksearch_fulltext: 'profile.settings.quicksearchFulltext',
   email_format: 'profile.settings.emailFormat',
+  bugmail_delivery: 'profile.settings.bugmailDelivery',
   requestee_cc: 'profile.settings.requesteeCc',
   bugmail_new_prefix: 'profile.settings.bugmailNewPrefix',
   possible_duplicates: 'profile.settings.possibleDuplicates',
@@ -134,6 +135,12 @@ export default async function ProfilePage({
           ))}
         </ul>
       )}
+      <p>
+        <a href="/profile/watch">{t('profile.componentWatchLink')}</a>
+      </p>
+      <p>
+        <a href="/profile/email">{t('profile.email.heading')}</a>
+      </p>
     </>
   );
 }

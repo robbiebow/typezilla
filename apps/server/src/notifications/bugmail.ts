@@ -8,6 +8,7 @@ import type { Prisma } from "../generated/prisma/client";
 import { prisma } from "../db";
 import { runMailBeforeSendHooks, HookVetoError } from "../extensions/registry";
 import { getPreferencesForUsers } from "../repositories/emailPreferenceRepository";
+import { getComponentWatchers } from "../repositories/componentWatchRepository";
 import { getWatchers } from "../repositories/watchUserRepository";
 import { getSystemParameter } from "../repositories/systemParameterRepository";
 import { loadDefinitions } from "../repositories/customFieldRepository";
@@ -167,6 +168,14 @@ async function flushOneDigest(
   );
   // A failed insider lookup fails closed (private lines stay redacted).
   const stillInsider = hasPrivateContent ? await isInsider(userId).catch(() => false) : true;
+  // Time lines are re-checked the same way: a recipient who leaves the
+  // timetracking group before the flush must not get their queued times.
+  const hasTimeContent = entries.some((e) =>
+    e.changes.some((c) => isTimeActivityField(c.field)),
+  );
+  const stillTimeMember = hasTimeContent
+    ? await isTimeTrackingMember(userId).catch(() => false)
+    : true;
 
   const ordered = [...entries].sort(
     (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
@@ -187,6 +196,9 @@ async function flushOneDigest(
         changes = changes.filter((c) => c.isPrivate !== true);
       }
       if (entry.privateComment) commentText = undefined;
+    }
+    if (!stillTimeMember) {
+      changes = changes.filter((c) => !isTimeActivityField(c.field));
     }
     if (changes.length === 0 && commentText === undefined) continue;
     const lines = [
@@ -351,22 +363,27 @@ function fieldToEvent(field: string): number {
   return FIELD_TO_EVENT[field] ?? EVT.OTHER;
 }
 
-/** The numeric email event for a notification: a code passed directly, a mapped
- * NotificationEvent, or the event of the first changed field for FIELD_CHANGE. */
-function determineEvent(eventType: EventType, changes: BugChange[]): number {
-  if (typeof eventType === "number") return eventType;
+/** The numeric email events for a notification: a code passed directly, a
+ * mapped NotificationEvent, or the events of the changed fields for
+ * FIELD_CHANGE. Bugzilla 5.2 (`wants_bug_mail`) mails when ANY of the
+ * triggered events is enabled, so every changed field contributes its event
+ * — not just the first one. */
+function determineEvents(eventType: EventType, changes: BugChange[]): number[] {
+  if (typeof eventType === "number") return [eventType];
   switch (eventType) {
     case "COMMENT":
-      return EVT.COMMENT;
+      return [EVT.COMMENT];
     case "ATTACHMENT":
-      return EVT.ATTACHMENT;
+      return [EVT.ATTACHMENT];
     case "FLAG":
-      return EVT.FLAG_REQUESTED;
+      return [EVT.FLAG_REQUESTED];
     case "FIELD_CHANGE":
     case "changed":
-      return changes.length > 0 ? fieldToEvent(changes[0].field) : EVT.OTHER;
+      return changes.length > 0
+        ? [...new Set(changes.map((c) => fieldToEvent(c.field)))]
+        : [EVT.OTHER];
     default:
-      return EVT.OTHER;
+      return [EVT.OTHER];
   }
 }
 
@@ -505,24 +522,38 @@ export async function sendBugMail(
     include: {
       // Component CCs ride along for old/new-component recipient resolution on moves.
       component: { include: { ccs: true } },
-      product: true,
+      // The headers read the classification through the product relation.
+      product: { include: { classification: { select: { name: true } } } },
       ccs: true,
       groups: { include: { group: true } },
-      flags: true,
+      // Bug-level and attachment flags both hang off the bug; the header lists
+      // bug-level ones only, and needs the flag type's name.
+      flags: { include: { flagType: { select: { name: true } } } },
       version: true,
       targetMilestone: true,
-      keywords: true,
+      keywords: { include: { keyword: { select: { name: true } } } },
     },
   });
   if (!bug) return;
 
-  const event = determineEvent(eventType, changes);
+  const events = determineEvents(eventType, changes);
+  // The first triggered event stands in for single-event uses (subject, flags,
+  // digest routing); suppression consults the whole set.
+  const event = events[0];
+  const isFlagEvent =
+    event === EVT.FLAG_REQUESTED || event === EVT.REQUESTED_FLAG;
   // A "changed by me" notification (EVT.CHANGED_BY_ME) mails the actor their own
   // change when they hold a role, so the actor is not excluded in that case.
   const excludeActor = event !== EVT.CHANGED_BY_ME;
 
   const actor = await prisma.user.findUnique({ where: { email: actorEmail } });
   const watchers = actor ? await getWatchers(actor.id) : [];
+  // Component watchers (ComponentWatch rows) join like any other recipient;
+  // flag-requests-only subscriptions filter to flag events inside resolveRecipients.
+  const allComponentWatchers = [
+    ...(await getComponentWatchers([bug.componentId])),
+    ...componentWatchers,
+  ];
   const actorKey = actorEmail.toLowerCase();
   // Component watchers only branch on flag events (100/101); every other
   // notification type is a plain bug change for them.
@@ -537,7 +568,7 @@ export async function sendBugMail(
     oldBug,
     undefined,
     excludeActor,
-    { eventType: watcherEventType, componentWatchers },
+    { eventType: watcherEventType, componentWatchers: allComponentWatchers },
   );
   const known = new Set(candidates.map((e) => e.toLowerCase()));
   for (const extra of extraRecipients) {
@@ -598,10 +629,23 @@ export async function sendBugMail(
     if (user.disabledText) continue;
     const relationship = relFor(email);
     // Global watchers bypass the email_setting matrix (Bugzilla 5.2): they are
-    // never opted out per cell.
-    if (relationship !== REL.GLOBAL_WATCHER) {
-      const disabled = await getPreferencesForUsers([user.id], event, relationship);
+    // never opted out per cell. So do role-less recipients (actor watchers,
+    // component watchers, cc-list extras) for non-flag events: 5.2 has no
+    // role-less recipients, so only the REL_ANY flag rows (100/101) apply.
+    if (
+      relationship !== REL.GLOBAL_WATCHER &&
+      !(relationship === REL.ANY && !isFlagEvent)
+    ) {
+      // Bugzilla 5.2: any enabled event in the change set mails the user.
+      const disabled = await getPreferencesForUsers([user.id], events, relationship);
       if (disabled.has(user.id)) continue;
+      // Inverse-sense negative event (wants_bug_mail): a change on an
+      // UNCONFIRMED bug is additionally suppressed when the user's
+      // unconfirmed (50) cell is off. Flag events (REL_ANY) are not gated.
+      if (relationship !== REL.ANY && bug.status === "UNCONFIRMED") {
+        const gated = await getPreferencesForUsers([user.id], [EVT.UNCONFIRMED], relationship);
+        if (gated.has(user.id)) continue;
+      }
     }
     // A recipient who cannot see the bug (per-bug group restriction) gets no mail.
     const viewer: Viewer = { id: user.id, email: user.email };
@@ -704,8 +748,6 @@ export async function sendBugMail(
     // Per-user delivery: 'digest' recipients buffer (visibility already
     // filtered above); flag events (100/101) are always immediate.
     const delivery = await getPrefValue(user.id, "bugmail_delivery", "immediate");
-    const isFlagEvent =
-      event === EVT.FLAG_REQUESTED || event === EVT.REQUESTED_FLAG;
     if (!isFlagEvent && delivery === "digest") {
       if (visibleChanges.length > 0 || commentVisible) {
         const entry: DigestEntry = {
@@ -788,18 +830,13 @@ export async function sendBugMail(
       ? rootMessageId
       : `<bug-${bugId}-${user.id}-${randomUUID().slice(0, 8)}@${domain}>`;
     const headers: Record<string, string> = {
-      "X-Bugzilla-Classification": relationString(
-        (bug as { classification?: string }).classification,
-      ),
+      "X-Bugzilla-Classification": relationString(bug.product.classification),
       "X-Bugzilla-Product": relationString(bug.product),
       "X-Bugzilla-Component": relationString(bug.component),
       "X-Bugzilla-Version": relationString(bug.version),
-      "X-Bugzilla-Keywords":
-        typeof bug.keywords === "string"
-          ? bug.keywords
-          : (bug.keywords ?? [])
-              .map((k: any) => relationString(k))
-              .join(", "),
+      "X-Bugzilla-Keywords": (bug.keywords ?? [])
+        .map((k: any) => relationString(k.keyword))
+        .join(", "),
       "X-Bugzilla-Severity": relationString(bug.severity),
       "X-Bugzilla-ID": String(bugId),
       "X-Bugzilla-Who": actorEmail,
@@ -808,8 +845,11 @@ export async function sendBugMail(
       "X-Bugzilla-Priority": relationString(bug.priority),
       "X-Bugzilla-Assigned-To": relationString(bug.assigneeEmail),
       "X-Bugzilla-Target-Milestone": relationString(bug.targetMilestone),
+      // Bug-level flags only (attachmentId null): a flag on an attachment —
+      // e.g. a private one — would leak that attachment's existence.
       "X-Bugzilla-Flags": (bug.flags ?? [])
-        .map((f: any) => ` ${f.name}${f.status}`)
+        .filter((f: any) => f.attachmentId === null)
+        .map((f: any) => ` ${relationString(f.flagType)}${f.status}`)
         .join(""),
       "X-Bugzilla-URL": urlbase,
       "Auto-Submitted": "auto-generated",

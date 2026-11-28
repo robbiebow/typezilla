@@ -7,6 +7,9 @@ const state = vi.hoisted(() => ({
   delivery: {} as Record<number, 'immediate' | 'digest'>,
   emailFormat: {} as Record<number, string>,
   insiders: new Set<number>(),
+  // timetrackinggroup parameter set + direct members of its 'timers' group (id 77).
+  timeGroup: false,
+  timeMembers: [] as number[],
   // In-memory stand-in for the durable PendingDigestEntry table.
   digestRows: [] as {
     id: number;
@@ -25,13 +28,18 @@ vi.mock('../../src/notifications/transport', () => ({
 vi.mock('../../src/repositories/watchUserRepository', () => ({
   getWatchers: vi.fn(async () => []),
 }));
+vi.mock('../../src/repositories/componentWatchRepository', () => ({
+  getComponentWatchers: vi.fn(async () => []),
+}));
 vi.mock('../../src/repositories/emailPreferenceRepository', () => ({
   getPreferencesForUsers: vi.fn(async () => new Set<number>()),
 }));
 vi.mock('../../src/repositories/systemParameterRepository', () => ({
   getSystemParameter: vi.fn(async () => null),
-  // Registry-backed getter: '' mimics an unset text parameter (registry default).
-  getSystemParameterValue: vi.fn(async () => ''),
+  // Registry-backed getter: '' mimics an unset text parameter (registry default);
+  // the timetrackinggroup names its 'timers' group (id 77) while state.timeGroup.
+  getSystemParameterValue: vi.fn(async (name: string) =>
+    name === 'timetrackinggroup' && state.timeGroup ? 'timers' : ''),
 }));
 vi.mock('../../src/repositories/userPreferenceRepository', () => ({
   getUserPreference: vi.fn(async (userId: number, name: string) => ({
@@ -99,11 +107,17 @@ vi.mock('../../src/db', () => {
           state.bugs.get(where.id) ?? null),
       },
       groupMember: {
-        findMany: vi.fn(async () => []),
+        // Timetrackinggroup membership (direct memberships only in this mock).
+        findMany: vi.fn(async ({ where }: any) =>
+          state.timeMembers.includes(where.userId) ? [{ groupId: 77 }] : []),
         findFirst: vi.fn(async ({ where }: any) =>
           state.insiders.has(where.userId) ? { id: 1, userId: where.userId } : null),
       },
-      group: { findMany: vi.fn(async () => []) },
+      group: {
+        findUnique: vi.fn(async ({ where }: any) =>
+          where.name === 'timers' ? { id: 77 } : null),
+        findMany: vi.fn(async () => []),
+      },
       groupInheritance: { findMany: vi.fn(async () => []) },
       productGroupControl: { findMany: vi.fn(async () => []) },
       systemParameter: { findUnique: vi.fn(async () => null) },
@@ -180,6 +194,8 @@ beforeEach(() => {
   state.delivery = { 1: 'digest', 2: 'immediate' };
   state.emailFormat = {};
   state.insiders = new Set();
+  state.timeGroup = false;
+  state.timeMembers = [];
   state.digestRows.length = 0;
   state.digestSeq = 0;
 });
@@ -378,6 +394,40 @@ describe('flush-time visibility re-checks', () => {
       { field: 'longdescs.isprivate', oldValue: '0', newValue: '1', isPrivate: true },
     ], 'COMMENT', 'secret note');
     state.insiders = new Set();
+
+    await flushDigests();
+
+    expect(messagesTo(digestUser)).toHaveLength(0);
+  });
+
+  it('withholds time lines at flush once the recipient is no longer a timetracking member', async () => {
+    state.timeGroup = true;
+    state.timeMembers = [1]; // digestUser is a member at queue time
+    arrangeBug(1);
+
+    await sendBugMail(1, actor, [
+      change('estimatedTime', '9.00', new Date('2026-01-01T10:00:00Z')),
+      change('summary', 'public-change', new Date('2026-01-01T11:00:00Z')),
+    ], 'FIELD_CHANGE');
+    state.timeMembers = []; // membership is lost before the flush
+
+    await flushDigests();
+
+    const messages = messagesTo(digestUser);
+    expect(messages).toHaveLength(1);
+    expect(messages[0].text).toContain('public-change');
+    expect(messages[0].text).not.toContain('9.00');
+    // The redacted field must not leak through the changed-fields header either.
+    expect(messages[0].headers?.['X-Bugzilla-Changed-Fields']).toBe('summary');
+  });
+
+  it('sends nothing when the recipient lost timetracking access and only time lines were queued', async () => {
+    state.timeGroup = true;
+    state.timeMembers = [1];
+    arrangeBug(1);
+
+    await sendBugMail(1, actor, [change('estimatedTime', '9.00', new Date('2026-01-01T10:00:00Z'))], 'FIELD_CHANGE');
+    state.timeMembers = [];
 
     await flushDigests();
 

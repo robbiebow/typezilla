@@ -41,6 +41,23 @@ export async function pruneMailQueue(now: Date, retentionDays: number): Promise<
 }
 
 /**
+ * Deletes delivered bugmail digest entries strictly older than the retention
+ * window in one atomic `deleteMany`. Delivered entries are terminal (the mail
+ * is out — or deliberately dropped) and share the MTA mail queue's horizon;
+ * pending or claimed entries are never touched. Idempotent.
+ */
+export async function prunePendingDigestEntries(
+  now: Date,
+  retentionDays: number,
+): Promise<{ deleted: number }> {
+  const cutoff = cutoffFor(now, retentionDays);
+  const result = await prisma.pendingDigestEntry.deleteMany({
+    where: { deliveredAt: { lt: cutoff } },
+  });
+  return { deleted: result.count };
+}
+
+/**
  * Resets the whine nag singleton's `lastNagDay` to null when it is strictly
  * before the retention cutoff's UTC day. The singleton row is never deleted or
  * created; a missing row, null marker, and today's or future markers stay
@@ -56,17 +73,20 @@ export async function pruneWhineNagState(now: Date, retentionDays: number): Prom
 }
 
 /**
- * One retention tick: reads both retention parameters once, then runs the two
+ * One retention tick: reads both retention parameters once, then runs the
  * prunes independently so a value that disables one prune never blocks the
- * other.
+ * other. Delivered digest entries share the mail queue's horizon.
  */
-export async function runRetention(now: Date): Promise<{ mailDeleted: number; nagReset: number }> {
+export async function runRetention(
+  now: Date,
+): Promise<{ mailDeleted: number; digestDeleted: number; nagReset: number }> {
   const params = await getSystemParameterValues([MAIL_QUEUE_RETENTION_DAYS, WHINE_NAG_RETENTION_DAYS]);
   const mailDays = parseRetentionDays(params[MAIL_QUEUE_RETENTION_DAYS], now);
   const nagDays = parseRetentionDays(params[WHINE_NAG_RETENTION_DAYS], now);
   const mail = mailDays === null ? { deleted: 0 } : await pruneMailQueue(now, mailDays);
+  const digest = mailDays === null ? { deleted: 0 } : await prunePendingDigestEntries(now, mailDays);
   const nag = nagDays === null ? { reset: 0 } : await pruneWhineNagState(now, nagDays);
-  return { mailDeleted: mail.deleted, nagReset: nag.reset };
+  return { mailDeleted: mail.deleted, digestDeleted: digest.deleted, nagReset: nag.reset };
 }
 
 /**
