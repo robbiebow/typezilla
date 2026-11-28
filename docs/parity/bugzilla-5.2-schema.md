@@ -46,7 +46,7 @@ Mechanical reference inventory of every table defined by `Bugzilla::DB::Schema`.
 | 33 | profiles | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 906 | partial (M1) — `User` model carries `realName`/`disabledText` plus lockout and MFA columns; disabled text blocks login, session, API key and bugmail (`accountSecurity.test-int.ts`); remaining profiles columns unassessed. Tasks 10, 14, 17 |
 | 34 | profile_search | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 925 | pending matrix assessment | M1 / task 14 (user fields) |
 | 35 | profiles_activity | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 939 | pending matrix assessment | M1 / task 14 (user fields) |
-| 36 | email_setting | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 968 | pending matrix assessment | M5 / task 88 (M5 schema) |
+| 36 | email_setting | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 968 | done (M5) — enabled source cells and default-off cells materialize with negative-event semantics; runtime/UI preserve opt-outs | M5 / task 88 (M5 schema) |
 | 37 | email_bug_ignore | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 984 | pending matrix assessment | M5 / task 88 (M5 schema) |
 | 38 | watch | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1003 | pending matrix assessment | M5 / task 88 (M5 schema) |
 | 39 | namedqueries | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1022 | pending matrix assessment | M4 / task 72 (M4 schema, shared named queries) |
@@ -71,9 +71,9 @@ Mechanical reference inventory of every table defined by `Bugzilla::DB::Schema`.
 | 58 | series | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1403 | done (M4) — series CRUD and importer convert CGI queries to executable quicksearch, including repeated-value ORs | M4 / task 72 (series) |
 | 59 | series_data | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1434 | done (M4) — immutable samples with idempotent import and conflict warnings | M4 / task 72 (series) |
 | 60 | series_categories | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1450 | done (M4) — categories imported and visibility-filtered | M4 / task 72 (series) |
-| 61 | whine_queries | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1462 | pending matrix assessment | M5 / task 88 (complete whine data) |
-| 62 | whine_schedules | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1478 | pending matrix assessment | M5 / task 88 (complete whine data) |
-| 63 | whine_events | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1498 | pending matrix assessment | M5 / task 88 (complete whine data) |
+| 61 | whine_queries | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1462 | done (M5) — owner-first/shared-safe import; all queries run per recipient with names/links | M5 / task 88 (complete whine data) |
+| 62 | whine_schedules | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1478 | done (M5) — schedules import with cadence warnings and run through durable per-recipient delivery | M5 / task 88 (complete whine data) |
+| 63 | whine_events | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1498 | done (M5) — events and queries import transactionally and execute without requiring savedSearchId | M5 / task 88 (complete whine data) |
 | 64 | quips | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1515 | pending matrix assessment | M3 / task 53 (M3 schema) |
 | 65 | setting | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1540 | done (M4) — source defaults/enabled flags overwrite differing seeds and persist idempotently | M4 / task 72 (settings) |
 | 66 | setting_value | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1549 | done (M4) — `SettingValue` migration and verbatim legal-value import with sortindex conflict warnings | M4 / task 72 (settings) |

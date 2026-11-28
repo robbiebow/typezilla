@@ -4830,9 +4830,9 @@
     "semantic_hash": ""
   },
   "apps/server/test/integration/emailInBugmail.test-int.ts": {
-    "mtime": 1795850468.4076753,
-    "seen": 1795853625.2933457,
-    "ast_hash": "4e8194b6d801db07b50acdd8228ee5d0",
+    "mtime": 1795853697.8545427,
+    "seen": 1795854103.6966684,
+    "ast_hash": "7c6a65f9dc66b351e02a57ff71c4b21f",
     "semantic_hash": ""
   },
   "apps/server/test/integration/emailMatrixPrefs.test-int.ts": {
@@ -4851,6 +4851,36 @@
     "mtime": 1795850625.838874,
     "seen": 1795853625.3067613,
     "ast_hash": "7884e9737d447676d5e61d085d45a403",
+    "semantic_hash": ""
+  },
+  "apps/server/prisma/migrations/20260101000047_pending_digest_entries/migration.sql": {
+    "mtime": 1795800779.423761,
+    "seen": 1795854114.7226775,
+    "ast_hash": "ff0d21e7018a8a17a81669f5de1f74a6",
+    "semantic_hash": ""
+  },
+  "apps/server/prisma/migrations/20260101000048_m5_mail_watches_whines/migration.sql": {
+    "mtime": 1795819199.7454684,
+    "seen": 1795854114.7226799,
+    "ast_hash": "b0663ee2d6690ac9fd5e74b75214ac74",
+    "semantic_hash": ""
+  },
+  "apps/server/prisma/migrations/20260101000049_email_message_ids/migration.sql": {
+    "mtime": 1795811206.2636747,
+    "seen": 1795854114.7226813,
+    "ast_hash": "6b435c10dbb4f4a0a7b425af45712544",
+    "semantic_hash": ""
+  },
+  "apps/server/prisma/migrations/20260101000050_email_message_id_actor_scope/migration.sql": {
+    "mtime": 1795817875.894221,
+    "seen": 1795854114.7226827,
+    "ast_hash": "d290253cd8deaae896b018e0ac0d1788",
+    "semantic_hash": ""
+  },
+  "apps/server/prisma/migrations/20260101000051_whine_delivery/migration.sql": {
+    "mtime": 1795818090.3020492,
+    "seen": 1795854114.722684,
+    "ast_hash": "037ab98f8c411e6c1b713b2dba3a3d4f",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {
