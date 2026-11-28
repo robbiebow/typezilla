@@ -15,6 +15,9 @@ vi.mock('../../src/notifications/transport', () => ({
 vi.mock('../../src/repositories/watchUserRepository', () => ({
   getWatchers: vi.fn(async () => state.watchers),
 }));
+vi.mock('../../src/repositories/componentWatchRepository', () => ({
+  getComponentWatchers: vi.fn(async () => []),
+}));
 vi.mock('../../src/repositories/emailPreferenceRepository', () => ({
   getPreferencesForUsers: vi.fn(async () => new Set<number>()),
 }));
@@ -61,15 +64,17 @@ vi.mock('../../src/db', () => {
 
 import { sendBugMail } from '../../src/notifications/bugmail';
 
+// Production shapes: the classification is the product's Classification row,
+// keywords are BugKeyword join rows with a keyword relation, and flags are Flag
+// rows with a flagType relation (attachmentId null = a bug-level flag).
 const baseBug = () => ({
   id: 5,
   productId: 1,
   summary: 'Summary',
-  classification: 'Class',
-  product: { name: 'Product' },
+  product: { name: 'Product', classification: { name: 'Class' } },
   component: { name: 'Component', defaultAssignee: 'assignee@x.io' },
   version: '2.0',
-  keywords: 'alpha, beta',
+  keywords: [{ keyword: { name: 'alpha' } }, { keyword: { name: 'beta' } }],
   severity: 'critical',
   status: 'CONFIRMED',
   resolution: '',
@@ -79,7 +84,7 @@ const baseBug = () => ({
   assigneeEmail: 'assignee@x.io',
   qaContactEmail: 'qa@x.io',
   ccs: [] as { email: string }[],
-  flags: [{ name: 'review', status: '+' }],
+  flags: [{ flagType: { name: 'review' }, status: '+', attachmentId: null }],
   groups: [],
 });
 
@@ -150,6 +155,27 @@ describe('X-Bugzilla headers', () => {
       'X-Bugzilla-URL': 'https://bugs.example.test/',
       'Auto-Submitted': 'auto-generated',
     });
+  });
+
+  it('lists only bug-level flags, so flags set on attachments never leak', async () => {
+    // The attachment flag would expose the existence (and status) of a
+    // private attachment to recipients who cannot see the attachment.
+    state.bug = {
+      ...baseBug(),
+      flags: [
+        { flagType: { name: 'approved' }, status: '+', attachmentId: null },
+        { flagType: { name: 'review' }, status: '?', attachmentId: 9 },
+      ],
+    };
+
+    await sendBugMail(
+      5,
+      'actor@x.io',
+      [{ field: 'priority', oldValue: 'P2', newValue: 'P1' }],
+      'FIELD_CHANGE',
+    );
+
+    expect(header(messageTo('assignee@x.io'), 'X-Bugzilla-Flags')).toBe(' approved+');
   });
 
   it('reports direct reasons per recipient and no watch reason for direct mail', async () => {

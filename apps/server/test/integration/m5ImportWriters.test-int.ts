@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createConnection, type Connection, type ConnectionOptions } from 'mysql2/promise';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { defaultEnabledCells } from '@typezilla/shared';
 import { prisma } from '../../src/db';
 import { scratchDbName, startMysqlOnceForWorker } from '../helpers/db';
 import { runFixtureImport } from '../helpers/importRun';
@@ -78,7 +79,24 @@ describe('M5 real-dump email_setting import', () => {
         },
       })).toMatchObject({ enabled: true });
     }
-    expect(firstReport.entities.emailPreference).toMatchObject({ read: rows.length, written: rows.length });
+
+    // An absent default-enabled cell is the user's opt-out of a 5.2 default;
+    // the importer materializes it as an `enabled: false` row (never an opt-in).
+    const importedUserSourceIds = (
+      await prisma.importMap.findMany({ where: { entity: 'user' }, select: { sourceId: true } })
+    ).map((r) => r.sourceId);
+    const cellsByUser = new Map<number, Set<string>>();
+    for (const row of rows) {
+      const set = cellsByUser.get(row.user_id) ?? new Set<string>();
+      set.add(`${row.relationship}:${row.event}`);
+      cellsByUser.set(row.user_id, set);
+    }
+    const optOuts = importedUserSourceIds.reduce((sum, sourceId) => {
+      const have = cellsByUser.get(sourceId);
+      return sum + defaultEnabledCells().filter(({ relationship, event }) => !have?.has(`${relationship}:${event}`)).length;
+    }, 0);
+
+    expect(firstReport.entities.emailPreference).toMatchObject({ read: rows.length, written: rows.length + optOuts });
   });
 });
 

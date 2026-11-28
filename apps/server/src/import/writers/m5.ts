@@ -3,8 +3,14 @@
  * component watches (component_watch) and the complete whine graph
  * (whine_events -> whine_queries -> whine_schedules).
  *
- * - An `email_setting` row is an ENABLED relationship/event cell; absent cells
- *   get no target row (the runtime applies its own defaults).
+ * - `email_setting` stores the user's ENABLED relationship/event cells. The
+ *   writer mirrors each present cell as an `enabled: true` row and
+ *   materializes every absent canonical 5.2 default-enabled cell (see
+ *   `defaultEnabledCells`) as an `enabled: false` row — the user's opt-out of
+ *   an otherwise-on default. Default-disabled cells (changed-by-me 51, CC 8
+ *   for non-reporters) need no row: the runtime falls back to the same shared
+ *   matrix. An absent `emailSettings` input means the source table took no
+ *   part in the import; a present-but-empty one fully opts every user out.
  * - A `whine_queries.query_name` resolves among the saved searches the event
  *   owner can see: the owner's own searches first, then searches shared with a
  *   group the owner belongs to. Group access comes only from direct
@@ -14,11 +20,16 @@
  * - Schedules keep the Bugzilla run spec verbatim (runDay/runTime/runNext) and
  *   the recipient as a user or group reference (groups are not flattened into
  *   current membership). The legacy cadence fields are derived so the runtime
- *   schedule stays coherent: 'All'/absent day is daily, a named day is weekly
- *   (ISO 1=Mon..7=Sun), the hour comes from runTime.
+ *   schedule stays coherent: 'All'/absent day is daily, a weekday — the 5.2
+ *   numeric form (ISO 1=Mon..7=Sun) or a name — is weekly, and the hour comes
+ *   from runTime (a bare 5.2 hour integer or 'HH:MM'). The other 5.2 run days —
+ *   intervals ('1-5' = MON-FRI), day-of-month (8-31) and 'Last' (month end) —
+ *   have no runtime cadence: they import as daily with an UNSUPPORTED_CADENCE
+ *   warning rather than being silently treated as daily.
  * - Unmapped references are skipped with ORPHAN_ROW; every row is inserted
  *   only when absent, so a second import of the same source is a no-op.
  */
+import { defaultEnabledCells } from '@typezilla/shared';
 import type { NamedQueryRow } from '../transform/savedSearch';
 import { loadMap, type WriterContext } from './context';
 
@@ -93,27 +104,42 @@ export interface M5Input {
  */
 export type M5Rows = { [K in keyof M5Input]?: M5Input[K] };
 
-/** Bugzilla weekday names -> the runtime ISO day (1=Mon .. 7=Sun). */
+/** Bugzilla weekday names (any case) -> the runtime ISO day (1=Mon .. 7=Sun). */
 const RUN_DAY_TO_ISO: Record<string, number> = {
-  Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7,
+  mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6, sun: 7,
 };
 
-/** The legacy cadence a Bugzilla run day expresses: 'All' (or absent) is daily. */
-function runDayCadence(runDay: string | null): { cadence: 'daily' | 'weekly'; dayOfWeek: number | null } {
-  const dayOfWeek = runDay ? RUN_DAY_TO_ISO[runDay] : undefined;
-  return dayOfWeek ? { cadence: 'weekly', dayOfWeek } : { cadence: 'daily', dayOfWeek: null };
+/**
+ * The legacy cadence a Bugzilla 5.2 run day expresses: 'All' (or absent) is daily,
+ * and a weekday — the numeric form (ISO 1=Mon .. 7=Sun) or a name — is weekly.
+ * The other 5.2 forms — intervals ('1-5' = MON-FRI), day-of-month (8-31, including
+ * single-digit 8/9) and 'Last' (month end) — have no runtime cadence, so they fall
+ * back to daily with `supported: false` and the writer warns UNSUPPORTED_CADENCE.
+ */
+function runDayCadence(
+  runDay: string | null,
+): { cadence: 'daily' | 'weekly'; dayOfWeek: number | null; supported: boolean } {
+  const day = runDay === null ? '' : runDay.trim().toLowerCase();
+  if (day === '' || day === 'all') return { cadence: 'daily', dayOfWeek: null, supported: true };
+  const named = RUN_DAY_TO_ISO[day];
+  if (named) return { cadence: 'weekly', dayOfWeek: named, supported: true };
+  if (/^[1-7]$/.test(day)) return { cadence: 'weekly', dayOfWeek: Number(day), supported: true };
+  return { cadence: 'daily', dayOfWeek: null, supported: false };
 }
 
-/** The legacy hour a Bugzilla run time ('HH:MM') expresses; 9 when absent or malformed. */
+/**
+ * The legacy hour a Bugzilla 5.2 run time expresses: a bare hour integer (the 5.2
+ * form) or 'HH:MM'; 9 when absent or malformed (outside 0-23).
+ */
 function runTimeHour(runTime: string | null): number {
-  const match = runTime ? /^(\d{1,2}):/.exec(runTime) : undefined;
+  const match = runTime ? /^(\d{1,2})(?::|$)/.exec(runTime.trim()) : undefined;
   const hour = match ? Number(match[1]) : NaN;
   return Number.isInteger(hour) && hour >= 0 && hour <= 23 ? hour : 9;
 }
 
 export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> {
   const { prisma, report } = ctx;
-  const emailSettings = input.emailSettings ?? [];
+  const emailSettings = input.emailSettings;
   const componentWatches = input.componentWatches ?? [];
   const namedQueries = input.namedQueries ?? [];
   const namedqueryGroupMap = input.namedqueryGroupMap ?? [];
@@ -125,9 +151,11 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
   const userMap = await loadMap(prisma, 'user');
 
   // --- Enabled bugmail cells (email_setting) ---
-  if (emailSettings.length > 0) {
+  // An absent input means the source table took no part in the import.
+  if (emailSettings !== undefined) {
     report.read('emailPreference', emailSettings.length);
-    const cells: { userId: number; event: string; enabled: true }[] = [];
+    const cells: { userId: number; event: string; enabled: boolean }[] = [];
+    const sourceKeysByUser = new Map<number, Set<string>>();
     for (const row of emailSettings) {
       const userId = userMap.get(Number(row.user_id));
       if (userId === undefined) {
@@ -138,7 +166,23 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
         report.skipped('emailPreference');
         continue;
       }
-      cells.push({ userId, event: `${row.relationship}:${row.event}`, enabled: true });
+      const key = `${row.relationship}:${row.event}`;
+      cells.push({ userId, event: key, enabled: true });
+      const keys = sourceKeysByUser.get(userId) ?? new Set<string>();
+      keys.add(key);
+      sourceKeysByUser.set(userId, keys);
+    }
+    // An absent default-enabled cell is the user's opt-out of an otherwise-on
+    // 5.2 default: materialize it as an explicit `enabled: false` row so the
+    // runtime suppresses it. Default-disabled cells (changed-by-me 51, CC 8
+    // for non-reporters) need no row — the shared matrix default already
+    // suppresses them. No opt-in is ever invented for an absent cell.
+    for (const targetUserId of userMap.values()) {
+      const keys = sourceKeysByUser.get(targetUserId);
+      for (const { relationship, event } of defaultEnabledCells()) {
+        const key = `${relationship}:${event}`;
+        if (!keys?.has(key)) cells.push({ userId: targetUserId, event: key, enabled: false });
+      }
     }
     if (cells.length > 0) {
       const { count } = await prisma.emailPreference.createMany({ data: cells, skipDuplicates: true });
@@ -334,7 +378,13 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
         report.skipped('whineSchedule');
         continue;
       }
-      const { cadence, dayOfWeek } = runDayCadence(row.run_day);
+      const { cadence, dayOfWeek, supported } = runDayCadence(row.run_day);
+      if (!supported) {
+        report.warn({
+          code: 'UNSUPPORTED_CADENCE', entity: 'whineSchedule', sourceId,
+          message: `whine schedule ${sourceId} run_day '${row.run_day}' has no runtime cadence (interval, day-of-month or month end); imported as daily`,
+        });
+      }
       const created = await prisma.$transaction(async (tx) => {
         const saved = await tx.whineSchedule.create({
           data: {

@@ -211,6 +211,9 @@ vi.mock('../../../src/notifications/transport', () => ({ getTransport: () => ({ 
 vi.mock('../../../src/repositories/watchUserRepository', () => ({
   getWatchers: vi.fn(async () => state.watchers),
 }));
+vi.mock('../../../src/repositories/componentWatchRepository', () => ({
+  getComponentWatchers: vi.fn(async () => []),
+}));
 vi.mock('../../../src/repositories/emailPreferenceRepository', () => ({
   getPreferencesForUsers: vi.fn(
     async (userIds: number[], event: string) =>

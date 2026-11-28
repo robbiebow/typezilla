@@ -46,6 +46,13 @@ export class XmlSourceReader implements SourceReader {
     return Promise.resolve();
   }
 
+  /** XML exports carry bug data only; user preference tables (email_setting, …) are absent. */
+  async hasTable(table: string): Promise<boolean> {
+    return [
+      'bugs', 'longdescs', 'attachments', 'flags', 'cc', 'keywords', 'dependencies', 'keyworddefs',
+    ].includes(table);
+  }
+
   async *readTable(table: string): AsyncIterable<SourceRow> {
     for (const b of this.#bugs) {
       switch (table) {

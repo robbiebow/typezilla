@@ -19,12 +19,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const load = () => import(/* @vite-ignore */ '../../src/notifications/mailQueueRetention');
 
 const deleteMany = vi.hoisted(() => vi.fn());
+const digestDeleteMany = vi.hoisted(() => vi.fn());
 const updateMany = vi.hoisted(() => vi.fn());
 const getSystemParameterValues = vi.hoisted(() => vi.fn());
 
 vi.mock('../../src/repositories/systemParameterRepository', () => ({ getSystemParameterValues }));
 vi.mock('../../src/db', () => ({
-  prisma: { mailQueueEntry: { deleteMany }, whineNagState: { updateMany } },
+  prisma: {
+    mailQueueEntry: { deleteMany },
+    pendingDigestEntry: { deleteMany: digestDeleteMany },
+    whineNagState: { updateMany },
+  },
 }));
 
 const ENV_KEYS = ['NODE_ENV', 'RETENTION_ENABLED', 'RETENTION_INTERVAL_MS'] as const;
@@ -37,9 +42,11 @@ beforeEach(() => {
   vi.resetModules();
   for (const k of ENV_KEYS) saved[k] = process.env[k];
   deleteMany.mockReset();
+  digestDeleteMany.mockReset();
   updateMany.mockReset();
   getSystemParameterValues.mockReset();
   deleteMany.mockResolvedValue({ count: 0 });
+  digestDeleteMany.mockResolvedValue({ count: 0 });
   updateMany.mockResolvedValue({ count: 0 });
   // Registry defaults: both retention windows are seven days.
   getSystemParameterValues.mockResolvedValue({
@@ -119,6 +126,8 @@ describe('startRetentionScheduler', () => {
     expect(deleteMany).toHaveBeenCalledWith({
       where: { OR: [{ deliveredAt: { lt: expect.any(Date) } }, { abandonedAt: { lt: expect.any(Date) } }] },
     });
+    expect(digestDeleteMany).toHaveBeenCalledTimes(1);
+    expect(digestDeleteMany).toHaveBeenCalledWith({ where: { deliveredAt: { lt: expect.any(Date) } } });
     expect(updateMany).toHaveBeenCalledTimes(1);
   });
 

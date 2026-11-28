@@ -354,11 +354,13 @@ sub seed_user_data {
            undef, $users->{alice}->id);
   $dbh->do("INSERT INTO profile_setting (user_id, setting_name, setting_value) VALUES (?, 'comment_sort_order', 'newest_to_oldest')",
            undef, $users->{bob}->id);
-  # email_setting: rows are the *disabled* role x event pairs (as emailprefs.cgi writes them).
+  # email_setting: rows are the *enabled* role x event pairs (userprefs.cgi deletes
+  # the row for a cell the user switches off; an absent cell is disabled).
   $dbh->do('DELETE FROM email_setting WHERE user_id = ?', undef, $users->{carol}->id);
-  $dbh->do('INSERT INTO email_setting (user_id, relationship, event) VALUES (?, 0, 1)',  # Assignee, comments
+  # Carol keeps only assignee added/removed and QA comments enabled.
+  $dbh->do('INSERT INTO email_setting (user_id, relationship, event) VALUES (?, 0, 1)',  # Assignee, role added/removed
            undef, $users->{carol}->id);
-  $dbh->do('INSERT INTO email_setting (user_id, relationship, event) VALUES (?, 1, 2)',  # Reporter, attachments
+  $dbh->do('INSERT INTO email_setting (user_id, relationship, event) VALUES (?, 1, 2)',  # QA, comments
            undef, $users->{carol}->id);
   # watch: alice watches bob (as prefs.cgi writes it).
   $dbh->do('DELETE FROM watch WHERE watcher = ?', undef, $users->{alice}->id);

@@ -360,7 +360,195 @@ describe('runDueWhines — per-schedule failure containment (M4 review finding 3
   });
 });
 
-describe('runDueWhines — group recipient filtering (M5 review finding)', () => {
+describe('runDueWhines — imported (event-based) schedules (M5 gate)', () => {
+  /**
+   * Seeds the graph the importer produces: a whine event with one query per search
+   * and a schedule with `savedSearchId: null` (the event is its source of searches).
+   */
+  async function seedImportedSchedule(opts: {
+    onlyIfResults?: boolean;
+    searchNames?: string[];
+    mailtoUserId?: number;
+    mailtoGroupId?: number;
+  } = {}) {
+    const whiner = await createUser();
+    const tax = await createTaxonomy(`wi${++seedSeq}`);
+    await insertBug(tax, { status: 'NEW', summary: 'imported whine bug' });
+    const searches = await Promise.all(
+      (opts.searchNames ?? ['Imported search']).map((name) => createSavedSearch(whiner.id, name, chart)),
+    );
+    const event = await prisma.whineEvent.create({
+      data: {
+        ownerUserId: whiner.id,
+        subject: 'Imported whine',
+        body: 'imported body',
+        mailIfNoBugs: !(opts.onlyIfResults ?? false),
+        queries: {
+          create: searches.map((s, i) => ({ savedSearchId: s.id, sortKey: i, title: s.name })),
+        },
+      },
+    });
+    const schedule = await prisma.whineSchedule.create({
+      data: {
+        savedSearchId: null,
+        createdByUserId: whiner.id,
+        cadence: 'daily',
+        hourUtc: 9,
+        eventId: event.id,
+        mailtoUserId: opts.mailtoUserId ?? null,
+        mailtoGroupId: opts.mailtoGroupId ?? null,
+      },
+    });
+    return { whiner, event, schedule, searches };
+  }
+
+  it('runs the event searches and mails the mailto user, named, with the run link', async () => {
+    const recipient = await createUser();
+    const { searches } = await seedImportedSchedule({ mailtoUserId: recipient.id });
+    const { runDueWhines } = await load();
+
+    await runDueWhines(NOW);
+
+    const mails = getSentMails();
+    expect(mails).toHaveLength(1);
+    expect(String(mails[0].to)).toBe(recipient.email);
+    expect(mails[0].subject).toBe('[Whine] Imported search (1 bugs)');
+    expect(String(mails[0].text)).toContain('imported whine bug');
+    expect(String(mails[0].text)).toContain(`/saved-searches/${searches[0].id}/run`);
+  });
+
+  it('runs each search as its recipient, never the whiner\'s wider visibility', async () => {
+    // The event owner (whiner) sits in a secret group that sees a second NEW bug;
+    // the mailto recipient is outside it. Only the recipient's visibility may shape the mail.
+    const ownerGroup = await prisma.group.findUnique({ where: { name: 'whine-imported-secret2' } });
+    const group = ownerGroup ?? (await createGroupRow('whine-imported-secret2'));
+    const recipient = await createUser();
+    const whiner = await createUser();
+    await addToGroup(whiner.id, group.id);
+    const open = await createTaxonomy('wio');
+    const hidden = await createTaxonomy('wih');
+    await setControl(hidden.product.id, group.id, { memberControl: 'Mandatory' });
+    await insertBug(open, { status: 'NEW', summary: 'imported-visible-to-everyone' });
+    await insertBug(hidden, { status: 'NEW', summary: 'imported-visible-only-to-the-secret-group' });
+    const search = await createSavedSearch(whiner.id, 'All new', chart, true);
+    const event = await prisma.whineEvent.create({
+      data: {
+        ownerUserId: whiner.id,
+        mailIfNoBugs: true,
+        queries: { create: [{ savedSearchId: search.id, sortKey: 0, title: search.name }] },
+      },
+    });
+    await prisma.whineSchedule.create({
+      data: {
+        savedSearchId: null,
+        createdByUserId: whiner.id,
+        cadence: 'daily',
+        hourUtc: 9,
+        eventId: event.id,
+        mailtoUserId: recipient.id,
+      },
+    });
+    const { runDueWhines } = await load();
+
+    await runDueWhines(NOW);
+
+    const mails = getSentMails();
+    expect(mails).toHaveLength(1);
+    expect(mails[0].subject).toBe('[Whine] All new (1 bugs)');
+    expect(String(mails[0].text)).toContain('imported-visible-to-everyone');
+    expect(String(mails[0].text)).not.toContain('imported-visible-only-to-the-secret-group');
+  });
+
+  it('applies the event only-if-results policy: mails when there are bugs, nothing when empty', async () => {
+    const withResults = await createUser();
+    await seedImportedSchedule({ onlyIfResults: true, mailtoUserId: withResults.id });
+    const empty = await createUser();
+    // The event's search matches no bug: a regexp summary filter that nothing in the
+    // test satisfies, so the only-if-results policy must suppress the mail.
+    const whiner2 = await createUser();
+    const emptyChart: BooleanChart = [[{ field: 'summary', operator: 'regexp', value: 'no-such-bug-in-this-test' }]];
+    const search2 = await createSavedSearch(whiner2.id, 'Imported empty', emptyChart);
+    const event2 = await prisma.whineEvent.create({
+      data: {
+        ownerUserId: whiner2.id,
+        mailIfNoBugs: false,
+        queries: { create: [{ savedSearchId: search2.id, sortKey: 0, title: search2.name }] },
+      },
+    });
+    await prisma.whineSchedule.create({
+      data: {
+        savedSearchId: null,
+        createdByUserId: whiner2.id,
+        cadence: 'daily',
+        hourUtc: 9,
+        eventId: event2.id,
+        mailtoUserId: empty.id,
+      },
+    });
+    const { runDueWhines } = await load();
+
+    await runDueWhines(NOW);
+
+    const mails = getSentMails();
+    expect(mails).toHaveLength(1);
+    expect(String(mails[0].to)).toBe(withResults.email);
+  });
+
+  it('names every event search as a section of one mail', async () => {
+    const recipient = await createUser();
+    const { searches } = await seedImportedSchedule({
+      mailtoUserId: recipient.id,
+      searchNames: ['First imported', 'Second imported'],
+    });
+    const { runDueWhines } = await load();
+
+    await runDueWhines(NOW);
+
+    const mails = getSentMails();
+    expect(mails).toHaveLength(1);
+    expect(String(mails[0].to)).toBe(recipient.email);
+    expect(mails[0].subject).toBe('[Whine] First imported, Second imported (2 bugs)');
+    expect(String(mails[0].text)).toContain('First imported');
+    expect(String(mails[0].text)).toContain('Second imported');
+    expect(String(mails[0].text)).toContain(`/saved-searches/${searches[1].id}/run`);
+  });
+
+  it('skips a disabled or inactive imported mailto user', async () => {
+    const disabled = await createUser();
+    await prisma.user.update({ where: { id: disabled.id }, data: { disabledText: 'account disabled' } });
+    const inactive = await createUser({ active: false });
+    await seedImportedSchedule({ mailtoUserId: disabled.id });
+    await seedImportedSchedule({ mailtoUserId: inactive.id });
+    const { runDueWhines } = await load();
+
+    await runDueWhines(NOW);
+
+    expect(getSentMails()).toEqual([]);
+  });
+});
+
+describe('runDueWhines — direct and group recipient filtering (M5 review finding)', () => {
+  it('skips disabled and inactive direct recipients', async () => {
+    const whiner = await createUser();
+    const active = await createUser();
+    const inactive = await createUser({ active: false });
+    const disabled = await createUser();
+    await prisma.user.update({ where: { id: disabled.id }, data: { disabledText: 'account disabled' } });
+
+    const tax = await createTaxonomy(`wd${++seedSeq}`);
+    await insertBug(tax, { status: 'NEW', summary: 'direct mail' });
+    const saved = await createSavedSearch(whiner.id, 'Direct mail', chart);
+    await createWhine(whiner.id, {
+      savedSearchId: saved.id,
+      recipients: [active.email, inactive.email, disabled.email],
+      cadence: 'daily',
+    });
+    const { runDueWhines } = await load();
+
+    await runDueWhines(NOW);
+
+    expect(getSentMails().map((m) => String(m.to))).toEqual([active.email]);
+  });
   it('expands the recipient group but skips disabled and inactive accounts', async () => {
     // The whiner is an admin (blessed authorization), so the group may be mailed without membership.
     const whiner = await createUser();

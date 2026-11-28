@@ -1,6 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../../middleware/auth';
+import { getMatrixPreference, saveMatrixPreference } from '../../repositories/emailPreferenceRepository';
 import {
   assertKnownSetting,
   getUserPreference,
@@ -31,6 +32,7 @@ const requestsQuery = paginationQuery.extend({
 
 const putValueBody = z.object({ value: z.string().min(1).max(255) });
 const bulkValuesBody = z.object({ values: z.record(z.string(), z.string().min(1).max(255)) });
+const matrixCellsBody = z.object({ cells: z.record(z.string(), z.boolean()) });
 
 /** Personal bug/vote/request lists and the 5.2 user-settings surface. */
 const userPrefsRoutes: FastifyPluginAsync = async (app) => {
@@ -76,6 +78,14 @@ const userPrefsRoutes: FastifyPluginAsync = async (app) => {
 
   app.delete<{ Params: { name: string } }>('/rest/setting/:name/value', HIDDEN, async (request) => ({
     data: await resetUserPreference(request.user!.id, request.params.name),
+  }));
+
+  app.get('/rest/user/email-matrix', HIDDEN, async (request) => ({
+    data: await getMatrixPreference(request.user!.id),
+  }));
+
+  app.put('/rest/user/email-matrix', HIDDEN, async (request) => ({
+    data: await saveMatrixPreference(request.user!.id, matrixCellsBody.parse(request.body).cells),
   }));
 };
 

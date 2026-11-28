@@ -8,6 +8,10 @@ export interface SchemaInfo {
 /** What runImport and runPreflight need from a source. The caller opens and closes it. */
 export interface SourceReader {
   readTable(table: string, opts?: { batchSize?: number }): AsyncIterable<SourceRow>;
+  /** Optional: whether the source has the table at all. Optional tables read as an empty
+   * stream when absent; callers that must distinguish "absent" from "empty" (email_setting
+   * matrix materialization) check this first. */
+  hasTable?(table: string): Promise<boolean>;
   fetchBlob(attachId: number): Promise<Buffer | null>;
   inspectSchema(): Promise<SchemaInfo>;
   /** Optional: number of non-null values in a column (used to report ignored cf_* fields). */

@@ -338,18 +338,22 @@ Manage schedules through `GET/POST /rest/whine`, `DELETE /rest/whine/:id`
 (owner only; an admin may delete any), or the `/whines` page (list, create,
 delete).
 
-- **UTC-only cadence.** Each schedule has a cadence of `daily` or `weekly` —
+- **Recipient-local cadence.** Each schedule has a cadence of `daily` or `weekly` —
   `dayOfWeek` (1=Monday … 7=Sunday) is required exactly when weekly — plus
-  `hourUtc` (0–23, default 9), the send hour in UTC. Per-user timezones are out
-  of scope.
+  `hourUtc` (0–23, default 9), the send hour in each recipient's own timezone
+  (their `timezone` user setting; UTC when unset), so recipients in different
+  zones get the mail at their local `hourUtc`.
 - **Recipients** are email addresses, validated at create against existing user
-  accounts (an unknown address is a 400 naming it). The search runs as its
-  creator: **recipients see what the creator can see**, including private
-  products — their own permissions don't apply, and opt-out is their only
-  control. Only create whines for recipients you would trust with the search's
-  full contents. The mail has the subject `[Whine] <search name> (<total> bugs)`, the
-  total, a link to the full list (`WEB_URL`, default `http://localhost:3000`),
-  the top 20 rows, and a "showing 20 of N" line.
+  accounts (an unknown address is a 400 naming it), plus at most one recipient
+  group, whose membership expands at delivery time (direct and group recipients
+  de-duplicate case-insensitively). The event's searches — the primary saved
+  search plus optional extras, each a named section of the mail — run as each
+  recipient: **a recipient sees the bugs they can see**, never the whiner's
+  wider visibility. With `onlyIfResults`, a period whose searches return no
+  bugs sends nothing. The mail has the subject `[Whine] <search name>
+  (<total> bugs)`, the total, a link to the full list per search (`WEB_URL`,
+  default `http://localhost:3000`), the top 20 rows per search, and a
+  "showing 20 of N" line.
 - **Opt-out.** Every mail ends with an opt-out line pointing at Profile →
   preferences. Recipients who disable the `WHINE` notification event are skipped
   at send time, so revoking consent takes effect immediately.

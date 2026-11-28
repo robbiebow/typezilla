@@ -302,9 +302,16 @@ export async function runImport(args: {
   // M5: enabled bugmail cells, component watches and the whine graph. Runs after
   // the savedSearches stage so the savedSearch ImportMap (and the owner's
   // imported searches) is available for whine query resolution.
+  // An ABSENT email_setting table (hasTable false) means the source carries no
+  // preference information: import nothing and materialize nothing. A PRESENT
+  // but empty table means every user deleted all rows: the writer materializes
+  // the full opt-out.
+  const emailSettings = source.hasTable && !(await source.hasTable('email_setting'))
+    ? undefined
+    : await rows('email_setting');
   await stage('m5', async () =>
     writeM5(ctx, {
-      emailSettings: await rows('email_setting'),
+      emailSettings,
       componentWatches: await rows('component_watch'),
       namedQueries: await rows('namedqueries'),
       namedqueryGroupMap: await rows('namedquery_group_map'),

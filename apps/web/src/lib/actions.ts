@@ -359,9 +359,66 @@ export async function savePreferenceAction(event: string, enabled: boolean) {
   redirect('/profile');
 }
 
+/**
+ * Saves the caller's full bugmail matrix atomically (M5 profile email page).
+ * The server's current cell set is the authoritative surface: the form
+ * supplies each cell's desired state (a checkbox is present when checked),
+ * so every cell is persisted, not only the ones changed.
+ */
+export async function saveEmailMatrixAction(form: FormData) {
+  const locale = await getLocale();
+  const current = await apiAuthed<{ data: Record<string, boolean> }>('/rest/user/email-matrix');
+  if (!current.ok) {
+    fail('/profile/email', errorMessage(current, locale));
+  }
+  const cells: Record<string, boolean> = {};
+  for (const cellKey of Object.keys(current.body.data)) {
+    cells[cellKey] = form.get(`email-${cellKey.replace(':', '-')}`) === 'on';
+  }
+  const save = await apiAuthed('/rest/user/email-matrix', { method: 'PUT', json: { cells } });
+  if (!save.ok) {
+    fail('/profile/email', errorMessage(save, locale));
+  }
+  redirect('/profile/email?saved=1');
+}
+
+/** Saves email_format/timezone/bugmail_delivery through the user preferences API. */
+export async function saveEmailSettingsAction(form: FormData) {
+  const locale = await getLocale();
+  const values: Record<string, string> = {};
+  for (const name of ['email_format', 'timezone', 'bugmail_delivery']) {
+    const value = field(form, name);
+    if (value) values[name] = value;
+  }
+  const save = await apiAuthed('/rest/setting/preferences', { method: 'POST', json: { values } });
+  if (!save.ok) {
+    fail('/profile/email', errorMessage(save, locale));
+  }
+  redirect('/profile/email?saved=1');
+}
+
 export async function removeWatchAction(userId: number) {
   await apiAuthed(`/rest/user/watch/${userId}`, { method: 'DELETE' });
   redirect('/profile');
+}
+
+/** Subscribes the session user to all bugmail of a component (M5 component watch). */
+export async function addComponentWatchAction(form: FormData) {
+  const componentId = Number(numberField(form, 'componentId'));
+  const res = await apiAuthed('/rest/user/component-watch', {
+    method: 'POST',
+    json: { componentId, flagRequestsOnly: form.get('flagRequestsOnly') === '1' },
+  });
+  if (!res.ok) {
+    const locale = await getLocale();
+    fail('/profile/watch', errorMessage(res, locale));
+  }
+  redirect('/profile/watch');
+}
+
+export async function removeComponentWatchAction(componentId: number) {
+  await apiAuthed(`/rest/user/component-watch/${componentId}`, { method: 'DELETE' });
+  redirect('/profile/watch');
 }
 
 export async function createSavedSearchAction(form: FormData) {

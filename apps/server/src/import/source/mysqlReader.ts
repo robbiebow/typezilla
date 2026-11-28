@@ -145,6 +145,13 @@ export class MysqlSourceReader {
     return (rows as unknown[]).length > 0;
   }
 
+  /** Whether the source has the table at all. Optional tables read as empty when
+   * absent — callers that must distinguish "absent" from "empty" (e.g. email_setting
+   * matrix materialization) check this first. */
+  async hasTable(table: string): Promise<boolean> {
+    return this.tableExists(table);
+  }
+
   /** bugs rows with the `cf_*` value columns included (readTable only selects SOURCE_COLUMNS). */
   async readBugCustomValues(): Promise<Record<string, unknown>[]> {
     const [cols] = await this.connection.query(

@@ -18,6 +18,9 @@ vi.mock('../../src/notifications/transport', () => ({
 vi.mock('../../src/repositories/watchUserRepository', () => ({
   getWatchers: vi.fn(async () => []),
 }));
+vi.mock('../../src/repositories/componentWatchRepository', () => ({
+  getComponentWatchers: vi.fn(async () => []),
+}));
 vi.mock('../../src/repositories/emailPreferenceRepository', () => ({
   getPreferencesForUsers: vi.fn(async () => new Set<number>()),
 }));

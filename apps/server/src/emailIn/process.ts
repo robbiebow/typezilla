@@ -1,5 +1,6 @@
 import {
   BugStatus,
+  EMAIL_EVENT,
   canConfirmBug,
   canEditBug,
   canEnterBug,
@@ -9,7 +10,9 @@ import {
 } from '@typezilla/shared';
 import { prisma } from '../db';
 import { ForbiddenError, NotFoundError, ValidationError, WorkflowError } from '../errors';
-import { recordActivity } from '../repositories/activity';
+import { sendBugMail } from '../notifications/bugmail';
+import type { BugForRecipients } from '../notifications/recipients';
+import { recordActivity, type ActivityChange } from '../repositories/activity';
 import {
   canViewBug,
   canViewBugRow,
@@ -120,28 +123,42 @@ async function resolveStatus(
   return to;
 }
 
-/** Applies `@cc`/`@removecc` with history rows, like the CC REST routes. */
+/** Applies `@cc`/`@removecc` with history rows, like the CC REST routes.
+ * Returns the recorded changes so the caller can mail them with the update. */
 async function applyCcs(
   tx: TxClient,
   bugId: number,
   actorEmail: string,
   cc: string[] | undefined,
   removeCc: string[] | undefined,
-): Promise<void> {
+): Promise<ActivityChange[]> {
+  const changes: ActivityChange[] = [];
   for (const typed of cc ?? []) {
     const email = await resolveUserEmail(typed);
     if (!email.includes('@')) throw new ValidationError(`invalid @cc: ${typed}`);
     const existing = await tx.bugCc.findUnique({ where: { bugId_email: { bugId, email } } });
     if (!existing) {
       await tx.bugCc.create({ data: { bugId, email } });
-      await recordActivity(tx, bugId, actorEmail, 'cc', null, email);
+      changes.push(await recordActivity(tx, bugId, actorEmail, 'cc', null, email));
     }
   }
   for (const typed of removeCc ?? []) {
     const email = await resolveUserEmail(typed);
     const { count } = await tx.bugCc.deleteMany({ where: { bugId, email } });
-    if (count > 0) await recordActivity(tx, bugId, actorEmail, 'cc', email, null);
+    if (count > 0) changes.push(await recordActivity(tx, bugId, actorEmail, 'cc', email, null));
   }
+  return changes;
+}
+
+/** The committed half of a processed email: everything bugmail needs. */
+interface CommittedEmailIn {
+  id: number;
+  created: boolean;
+  changes: ActivityChange[];
+  comment: string | null;
+  attachments: { filename: string; isPrivate: boolean }[];
+  /** Pre-update snapshot, so a reassignment mails the previous assignee. */
+  oldBug?: BugForRecipients;
 }
 
 /**
@@ -149,7 +166,10 @@ async function applyCcs(
  * creation or `[Bug <id>]` update via the `@field` block, with the body as a
  * comment and MIME parts as attachments. Everything is one transaction, and
  * the Message-ID is recorded per actor, so a retry over HTTP or the CLI
- * returns the original bug without repeating writes. The bug id is never
+ * returns the original bug without repeating writes. After the commit the
+ * change is bugmailed like any other (new-bug / field-change / comment /
+ * attachment through `sendBugMail`); a duplicate or a rollback mails nothing.
+ * The bug id is never
  * returned before the actor's visibility of it is confirmed (a duplicate the
  * actor can no longer see reads as a plain 404, and a Message-ID reused by a
  * different actor is a new message for that actor).
@@ -191,8 +211,9 @@ export async function processEmailMessage(input: {
   const privateAttachments =
     parsePrivateFlag(msg.fields.attachment_is_private?.[0]) && msg.attachments.length > 0;
 
+  let result: CommittedEmailIn;
   try {
-    return await prisma.$transaction(async (tx) => {
+    result = await prisma.$transaction(async (tx): Promise<CommittedEmailIn> => {
       if (privateAttachments && !(await isInsider(actor.id)))
         throw new ForbiddenError('only insiders may attach private attachments');
       const isPrivate = privateAttachments;
@@ -200,6 +221,8 @@ export async function processEmailMessage(input: {
       const bugRef = msg.bugId ?? fieldId;
       let bugId: number;
       let created = false;
+      const changes: ActivityChange[] = [];
+      let oldBug: BugForRecipients | undefined;
 
       if (bugRef === null) {
         const productName = msg.fields.product?.[0];
@@ -250,7 +273,7 @@ export async function processEmailMessage(input: {
         });
         bugId = bug.id;
         created = true;
-        await applyCcs(tx, bugId, actor.email, msg.fields.cc, msg.fields.removecc);
+        changes.push(...(await applyCcs(tx, bugId, actor.email, msg.fields.cc, msg.fields.removecc)));
       } else {
         const bug = await tx.bug.findUnique({
           where: { id: bugRef },
@@ -271,6 +294,23 @@ export async function processEmailMessage(input: {
         if (msg.fields.product !== undefined)
           throw new ValidationError('product cannot be changed by email');
 
+        // Pre-change snapshot (component with its CCs) so a reassignment or
+        // component move mails the previous recipients.
+        const oldComponent = await tx.component.findUnique({
+          where: { id: bug.componentId },
+          include: { ccs: { select: { email: true } } },
+        });
+        oldBug = {
+          reporterEmail: bug.reporterEmail,
+          assigneeEmail: bug.assigneeEmail,
+          qaContactEmail: bug.qaContactEmail,
+          ccs: bug.ccs,
+          component: {
+            defaultAssignee: oldComponent?.defaultAssignee ?? '',
+            ccs: oldComponent?.ccs ?? [],
+          },
+        };
+
         const currentStatus = bug.status as (typeof BugStatus)[keyof typeof BugStatus];
         const data: Record<string, unknown> = {};
         const status = await resolveStatus(
@@ -288,14 +328,15 @@ export async function processEmailMessage(input: {
             data.resolution = null;
             data.duplicateOfId = null;
           }
-          await recordActivity(tx, bugId, actor.email, 'status', bug.status, status);
+          changes.push(await recordActivity(tx, bugId, actor.email, 'status', bug.status, status));
         }
         const assignee = await resolveAssignee(tx, msg.fields.assigned_to?.[0]);
         if (assignee !== undefined && assignee !== bug.assigneeEmail) {
           data.assigneeEmail = assignee;
-          await recordActivity(tx, bugId, actor.email, 'assigned_to', bug.assigneeEmail, assignee);
+          changes.push(
+            await recordActivity(tx, bugId, actor.email, 'assigned_to', bug.assigneeEmail, assignee),
+          );
         }
-        const oldComponent = await tx.component.findUnique({ where: { id: bug.componentId } });
         if (msg.fields.component?.[0] !== undefined) {
           const component = await tx.component.findUnique({
             where: { productId_name: { productId: bug.productId, name: msg.fields.component[0] } },
@@ -304,7 +345,9 @@ export async function processEmailMessage(input: {
             throw new ValidationError(`unknown component: ${msg.fields.component[0]}`);
           if (component.id !== bug.componentId) {
             data.componentId = component.id;
-            await recordActivity(tx, bugId, actor.email, 'component', oldComponent?.name, component.name);
+            changes.push(
+              await recordActivity(tx, bugId, actor.email, 'component', oldComponent?.name, component.name),
+            );
           }
         }
         const oldVersion = await tx.version.findUnique({ where: { id: bug.versionId } });
@@ -315,11 +358,13 @@ export async function processEmailMessage(input: {
           if (!version) throw new ValidationError(`unknown version: ${msg.fields.version[0]}`);
           if (version.id !== bug.versionId) {
             data.versionId = version.id;
-            await recordActivity(tx, bugId, actor.email, 'version', oldVersion?.name, version.name);
+            changes.push(
+              await recordActivity(tx, bugId, actor.email, 'version', oldVersion?.name, version.name),
+            );
           }
         }
         if (Object.keys(data).length > 0) await tx.bug.update({ where: { id: bugId }, data });
-        await applyCcs(tx, bugId, actor.email, msg.fields.cc, msg.fields.removecc);
+        changes.push(...(await applyCcs(tx, bugId, actor.email, msg.fields.cc, msg.fields.removecc)));
       }
 
       if (msg.comment) {
@@ -356,7 +401,14 @@ export async function processEmailMessage(input: {
       }
 
       await tx.emailMessageId.create({ data: { messageId, userId: actor.id, bugId } });
-      return { id: bugId, created, duplicate: false };
+      return {
+        id: bugId,
+        created,
+        changes,
+        comment: msg.comment,
+        attachments: msg.attachments.map((a) => ({ filename: a.filename, isPrivate })),
+        oldBug,
+      };
     });
   } catch (err) {
     // Lost the Message-ID race: this transaction rolled back; report the winner.
@@ -372,4 +424,40 @@ export async function processEmailMessage(input: {
     }
     throw err;
   }
+
+  // Bugmail goes out only after the commit: a rolled-back or duplicate message
+  // never mails. Recipient resolution (preference matrix, visibility, component
+  // watch, actor exclusion) is sendBugMail's, like every other call site.
+  if (result.created) {
+    // The new-bug mail carries the message body as its comment text.
+    await sendBugMail(result.id, actor.email, [], EMAIL_EVENT.BUG_CREATED, result.comment ?? undefined).catch(
+      (err: unknown) =>
+        console.error('[bugmail] failed to send new-bug notification for bug %d: %s', result.id, err),
+    );
+  } else {
+    if (result.changes.length > 0) {
+      await sendBugMail(result.id, actor.email, result.changes, 'FIELD_CHANGE', undefined, result.oldBug).catch(
+        (err: unknown) =>
+          console.error('[bugmail] failed to send field-change notification for bug %d: %s', result.id, err),
+      );
+    }
+    if (result.comment !== null) {
+      await sendBugMail(result.id, actor.email, [], 'COMMENT', result.comment).catch(
+        (err: unknown) =>
+          console.error('[bugmail] failed to send comment notification for bug %d: %s', result.id, err),
+      );
+    }
+  }
+  for (const att of result.attachments) {
+    // The attachment-creation comment rides in this mail, never as its own.
+    await sendBugMail(
+      result.id,
+      actor.email,
+      [{ field: 'attachment', oldValue: null, newValue: att.filename, isPrivate: att.isPrivate }],
+      'ATTACHMENT',
+    ).catch((err: unknown) =>
+      console.error('[bugmail] failed to send attachment notification for bug %d: %s', result.id, err),
+    );
+  }
+  return { id: result.id, created: result.created, duplicate: false };
 }

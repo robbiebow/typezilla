@@ -12,10 +12,21 @@ vi.mock('../../src/notifications/transport', () => ({ getTransport: () => ({ sen
 vi.mock('../../src/repositories/watchUserRepository', () => ({
   getWatchers: vi.fn(async () => state.watchers),
 }));
+vi.mock('../../src/repositories/componentWatchRepository', () => ({
+  getComponentWatchers: vi.fn(async () => []),
+}));
 vi.mock('../../src/repositories/emailPreferenceRepository', () => ({
   getPreferencesForUsers: vi.fn(
-    async (userIds: number[], event: number, relationship: number) =>
-      new Set(userIds.filter((id) => state.prefs[id]?.[`${relationship}:${event}`] === false)),
+    async (userIds: number[], events: number | readonly number[], relationship: number) => {
+      const list = Array.isArray(events) ? events : [events];
+      // The repository suppresses a user only when EVERY listed event is
+      // disabled for them (Bugzilla 5.2 wants_mail: any enabled event mails).
+      return new Set(
+        userIds.filter((id) =>
+          list.every((event) => state.prefs[id]?.[`${relationship}:${event}`] === false),
+        ),
+      );
+    },
   ),
 }));
 vi.mock('../../src/db', () => {
@@ -131,6 +142,42 @@ describe('sendBugMail filtering', () => {
     await sendBugMail(5, 'actor@x.io', [change('status', 'A', 'B')], 'FIELD_CHANGE');
 
     expect(sentTo()).toEqual(['assignee@x.io', 'reporter@x.io']);
+  });
+
+  it('mails a user when ANY changed field maps to an enabled event, not just the first', async () => {
+    // The reporter disabled PROJ_MANAGEMENT (`2:5`, the first change's event)
+    // but kept OPENED_CLOSED (`2:6`, the second change's event).
+    state.users = [
+      { id: 1, email: 'reporter@x.io' },
+      { id: 2, email: 'assignee@x.io' },
+    ];
+    state.prefs = { 1: { '2:5': false } };
+
+    await sendBugMail(
+      5,
+      'actor@x.io',
+      [change('status', 'A', 'B'), change('resolution', null, 'FIXED')],
+      'FIELD_CHANGE',
+    );
+
+    expect(sentTo()).toEqual(['assignee@x.io', 'reporter@x.io']);
+  });
+
+  it('suppresses a user only when EVERY changed field maps to a disabled event', async () => {
+    state.users = [
+      { id: 1, email: 'reporter@x.io' },
+      { id: 2, email: 'assignee@x.io' },
+    ];
+    state.prefs = { 1: { '2:5': false, '2:6': false } };
+
+    await sendBugMail(
+      5,
+      'actor@x.io',
+      [change('status', 'A', 'B'), change('resolution', null, 'FIXED')],
+      'FIELD_CHANGE',
+    );
+
+    expect(sentTo()).toEqual(['assignee@x.io']);
   });
 
   it('keeps a user with no preference row', async () => {

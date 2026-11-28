@@ -65,7 +65,7 @@ interface WhineScheduleFields {
   completedAt: Date | null;
   mailtoGroupId: number | null;
   recipients: { email: string }[];
-  mailtoUser: { id: number; email: string; locale: string | null } | null;
+  mailtoUser: { id: number; email: string; locale: string | null; isActive: boolean; disabledText: string | null } | null;
   event: {
     mailIfNoBugs: boolean;
     queries: {
@@ -173,7 +173,7 @@ export async function runDueWhines(now: Date): Promise<void> {
       where: { isActive: true },
       include: {
         recipients: true,
-        mailtoUser: { select: { id: true, email: true, locale: true } },
+        mailtoUser: { select: { id: true, email: true, locale: true, isActive: true, disabledText: true } },
         event: {
           include: {
             queries: {
@@ -283,7 +283,6 @@ async function releaseTick(identity: string): Promise<void> {
  * deliverable send succeeded, so a superseded tick cannot mark the period delivered.
  */
 async function runIfDue(schedule: WhineScheduleFields, now: Date): Promise<void> {
-  if (schedule.savedSearchId === null) return; // imported (event-based) schedule: the M5 runtime owns it
   if (schedule.cadence === 'weekly' && schedule.dayOfWeek === null) return;
   const staleBefore = new Date(now.getTime() - CLAIM_TTL_MS);
   const candidates = await deliveryRecipients(schedule);
@@ -437,9 +436,10 @@ async function whineSearches(
  * later joiners are mailed too), then an imported user mailto. De-duplicated
  * case-insensitively, so a direct address and a group membership of the same user
  * collapse to one mail. Each entry is the user's row (locale for mail localization);
- * a deleted user, a disabled or inactive account in the recipient group, or a
- * recipient who disabled the WHINE email preference is skipped (decisions 11-12;
- * M5 review: disabled/inactive group recipients are filtered).
+ * a deleted user, a disabled or inactive account — as a direct recipient, a group
+ * member or the imported mailto — or a recipient who disabled the WHINE email
+ * preference is skipped (decisions 11-12; M5 review: disabled/inactive direct
+ * recipients are filtered too).
  */
 async function deliveryRecipients(
   schedule: WhineScheduleFields,
@@ -458,12 +458,12 @@ async function deliveryRecipients(
   if (directEmails.length === 0 && memberIds.length === 0 && mailtoUser === null) return [];
   const users = await prisma.user.findMany({
     where: {
+      // Disabled or inactive accounts are never mailed, as direct recipients or
+      // through group expansion.
+      AND: [{ isActive: true }, { disabledText: null }],
       OR: [
         ...(directEmails.length > 0 ? [{ email: { in: directEmails } }] : []),
-        // Disabled or inactive accounts are never mailed through group expansion.
-        ...(memberIds.length > 0
-          ? [{ AND: [{ id: { in: memberIds } }, { isActive: true }, { disabledText: null }] }]
-          : []),
+        ...(memberIds.length > 0 ? [{ id: { in: memberIds } }] : []),
       ],
     },
   });
@@ -485,7 +485,7 @@ async function deliveryRecipients(
     const user = byId.get(id);
     if (user) add(user.email, user);
   }
-  if (mailtoUser) add(mailtoUser.email, mailtoUser);
+  if (mailtoUser && mailtoUser.isActive && mailtoUser.disabledText === null) add(mailtoUser.email, mailtoUser);
   const optedOut = await getPreferencesForUsers(out.map((r) => r.userId), 'WHINE');
   return out.filter((r) => !optedOut.has(r.userId));
 }

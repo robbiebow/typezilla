@@ -8,10 +8,12 @@ vi.mock('../../src/repositories/systemParameterRepository', async (importOrigina
 import { prisma } from '../../src/db';
 import {
   pruneMailQueue,
+  prunePendingDigestEntries,
   pruneWhineNagState,
   runRetention,
 } from '../../src/notifications/mailQueueRetention';
 import { getSystemParameterValues } from '../../src/repositories/systemParameterRepository';
+import { createUser } from '../helpers/fixtures';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const NOW = new Date('2030-06-15T12:00:00.000Z');
@@ -79,6 +81,14 @@ describe('mail queue and whine nag retention', () => {
     const freshMail = await prisma.mailQueueEntry.create({
       data: { mail: MAIL, deliveredAt: daysAgo(1) },
     });
+    const digestUser = await createUser();
+    // Delivered digest entries share the mail queue's horizon (delivered mail).
+    const expiredDigest = await prisma.pendingDigestEntry.create({
+      data: { userId: digestUser.id, entry: { bugId: 1 }, deliveredAt: daysAgo(8) },
+    });
+    const freshDigest = await prisma.pendingDigestEntry.create({
+      data: { userId: digestUser.id, entry: { bugId: 2 }, deliveredAt: daysAgo(1) },
+    });
     await prisma.whineNagState.create({ data: { id: 1, lastNagDay: utcDay(daysAgo(8)) } });
     await setParameterValues('7', '7');
 
@@ -86,9 +96,11 @@ describe('mail queue and whine nag retention', () => {
     const defaults = await runRetention(NOW);
 
     // Assert
-    expect(defaults).toEqual({ mailDeleted: 1, nagReset: 1 });
+    expect(defaults).toEqual({ mailDeleted: 1, digestDeleted: 1, nagReset: 1 });
     expect(await prisma.mailQueueEntry.findUnique({ where: { id: expiredMail.id } })).toBeNull();
     expect(await prisma.mailQueueEntry.findUnique({ where: { id: freshMail.id } })).not.toBeNull();
+    expect(await prisma.pendingDigestEntry.findUnique({ where: { id: expiredDigest.id } })).toBeNull();
+    expect(await prisma.pendingDigestEntry.findUnique({ where: { id: freshDigest.id } })).not.toBeNull();
     expect(await prisma.whineNagState.findUnique({ where: { id: 1 } })).toEqual({ id: 1, lastNagDay: null });
 
     // Arrange: zero expires only terminal timestamps strictly before now.
@@ -99,12 +111,20 @@ describe('mail queue and whine nag retention', () => {
     });
     const atNow = await prisma.mailQueueEntry.create({ data: { mail: MAIL, deliveredAt: NOW } });
     const future = await prisma.mailQueueEntry.create({ data: { mail: MAIL, deliveredAt: daysAgo(-1) } });
+    // A still-undelivered (pending) digest entry is never terminal: even with
+    // zero retention it stays queued for the next flush.
+    const pendingDigest = await prisma.pendingDigestEntry.create({
+      data: { userId: digestUser.id, entry: { bugId: 3 } },
+    });
 
     // Act
     const zero = await runRetention(NOW);
 
-    // Assert
-    expect(zero).toEqual({ mailDeleted: 1, nagReset: 0 });
+    // Assert: zero expires the phase-one fresh delivered entry (strictly
+    // before now) but leaves the pending one queued.
+    expect(zero).toEqual({ mailDeleted: 1, digestDeleted: 1, nagReset: 0 });
+    expect(await prisma.pendingDigestEntry.findUnique({ where: { id: freshDigest.id } })).toBeNull();
+    expect(await prisma.pendingDigestEntry.findUnique({ where: { id: pendingDigest.id } })).not.toBeNull();
     expect(await prisma.mailQueueEntry.findUnique({ where: { id: past.id } })).toBeNull();
     expect(await prisma.mailQueueEntry.findUnique({ where: { id: atNow.id } })).not.toBeNull();
     expect(await prisma.mailQueueEntry.findUnique({ where: { id: future.id } })).not.toBeNull();
@@ -121,8 +141,9 @@ describe('mail queue and whine nag retention', () => {
       // Act
       const invalidMail = await runRetention(NOW);
 
-      // Assert
-      expect(invalidMail).toEqual({ mailDeleted: 0, nagReset: 1 });
+      // Assert: an invalid mail-queue value disables the digest prune too —
+      // they share one retention horizon.
+      expect(invalidMail).toEqual({ mailDeleted: 0, digestDeleted: 0, nagReset: 1 });
       expect(await prisma.mailQueueEntry.findUnique({ where: { id: retained.id } })).not.toBeNull();
 
       // Arrange
@@ -133,12 +154,52 @@ describe('mail queue and whine nag retention', () => {
       const invalidNag = await runRetention(NOW);
 
       // Assert
-      expect(invalidNag).toEqual({ mailDeleted: 1, nagReset: 0 });
+      expect(invalidNag).toEqual({ mailDeleted: 1, digestDeleted: 0, nagReset: 0 });
       expect(await prisma.whineNagState.findUnique({ where: { id: 1 } })).toEqual({
         id: 1,
         lastNagDay: utcDay(daysAgo(30)),
       });
     }
+  });
+
+  it('prunePendingDigestEntries deletes only strictly expired delivered entries and is idempotent', async () => {
+    // Arrange
+    const user = await createUser();
+    const deliveredExpired = await prisma.pendingDigestEntry.create({
+      data: { userId: user.id, entry: { bugId: 1 }, deliveredAt: daysAgo(8) },
+    });
+    const survivors = await Promise.all([
+      // Never delivered: pending or claimed entries are never touched, no
+      // matter how old the claim is.
+      prisma.pendingDigestEntry.create({ data: { userId: user.id, entry: { bugId: 2 } } }),
+      prisma.pendingDigestEntry.create({
+        data: {
+          userId: user.id,
+          entry: { bugId: 3 },
+          claimToken: 'old-claim',
+          claimedAt: daysAgo(30),
+        },
+      }),
+      prisma.pendingDigestEntry.create({
+        data: { userId: user.id, entry: { bugId: 4 }, deliveredAt: daysAgo(7) },
+      }),
+      prisma.pendingDigestEntry.create({
+        data: { userId: user.id, entry: { bugId: 5 }, deliveredAt: daysAgo(-1) },
+      }),
+    ]);
+
+    // Act
+    const first = await prunePendingDigestEntries(NOW, 7);
+    const second = await prunePendingDigestEntries(NOW, 7);
+
+    // Assert
+    expect(first).toEqual({ deleted: 1 });
+    expect(second).toEqual({ deleted: 0 });
+    expect(await prisma.pendingDigestEntry.findUnique({ where: { id: deliveredExpired.id } })).toBeNull();
+    const remaining = await prisma.pendingDigestEntry.findMany({ select: { id: true } });
+    expect(remaining.map(({ id }) => id).sort((a, b) => a - b)).toEqual(
+      survivors.map(({ id }) => id).sort((a, b) => a - b),
+    );
   });
 
   it('pruneWhineNagState resets only expired markers without deleting or creating the singleton', async () => {

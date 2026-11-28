@@ -25,14 +25,22 @@ vi.mock('../../src/notifications/transport', () => ({
 vi.mock('../../src/repositories/watchUserRepository', () => ({
   getWatchers: vi.fn(async () => []),
 }));
+vi.mock('../../src/repositories/componentWatchRepository', () => ({
+  getComponentWatchers: vi.fn(async () => []),
+}));
 vi.mock('../../src/repositories/emailPreferenceRepository', () => ({
   getPreferencesForUsers: vi.fn(
-    async (userIds: number[], event: number, relationship: number) =>
-      new Set(
+    async (userIds: number[], events: number | readonly number[], relationship: number) => {
+      const list = Array.isArray(events) ? events : [events];
+      // The repository suppresses a user only when EVERY listed event is
+      // disabled (Bugzilla 5.2 wants_mail: any enabled event mails).
+      return new Set(
         userIds.filter(
-          (userId) => state.settings[`${userId}:${relationship}:${event}`] === false,
+          (userId) =>
+            list.every((event) => state.settings[`${userId}:${relationship}:${event}`] === false),
         ),
-      ),
+      );
+    },
   ),
 }));
 vi.mock('../../src/repositories/systemParameterRepository', () => ({
@@ -173,7 +181,7 @@ describe('Bugzilla 5.2 default role x event email_setting matrix', () => {
       if (relationship === REL.GLOBAL_WATCHER) {
         expect(getPreferencesForUsers).not.toHaveBeenCalled();
       } else {
-        expect(getPreferencesForUsers).toHaveBeenCalledWith([1], event, relationship);
+        expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [event], relationship);
       }
     },
   );
@@ -193,7 +201,7 @@ describe('Bugzilla 5.2 per-cell email_setting overrides', () => {
       await sendBugMail(5, addressFor(relationship, event), [], event as any);
 
       expect(sentTo()).toEqual(defaultEnabled ? [] : [recipient]);
-      expect(getPreferencesForUsers).toHaveBeenCalledWith([1], event, relationship);
+      expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [event], relationship);
     },
   );
 });
@@ -209,7 +217,7 @@ describe('global email_setting rows', () => {
     await sendBugMail(5, actor, [], event as any);
 
     expect(sentTo()).toEqual([recipient]);
-    expect(getPreferencesForUsers).toHaveBeenCalledWith([1], event, REL.ANY);
+    expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [event], REL.ANY);
   });
 
   it.each([EVT.FLAG_REQUESTED, EVT.REQUESTED_FLAG])(
@@ -224,7 +232,7 @@ describe('global email_setting rows', () => {
       await sendBugMail(5, actor, [], event as any);
 
       expect(sentTo()).toEqual([]);
-      expect(getPreferencesForUsers).toHaveBeenCalledWith([1], event, REL.ANY);
+      expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [event], REL.ANY);
     },
   );
 
@@ -235,6 +243,40 @@ describe('global email_setting rows', () => {
 
     expect(sentTo()).toEqual([recipient]);
     expect(getPreferencesForUsers).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a field change on an UNCONFIRMED bug with the unconfirmed cell off', false, []],
+    ['a field change on an UNCONFIRMED bug with the unconfirmed cell enabled', true, [recipient]],
+  ])(
+    'mails %s',
+    async (_name, unconfirmedEnabled, expected) => {
+      arrange(REL.REPORTER, EVT.OTHER, true);
+      state.bug.status = 'UNCONFIRMED';
+      state.settings = { [`1:${REL.REPORTER}:${EVT.OTHER}`]: true, [`1:${REL.REPORTER}:${EVT.UNCONFIRMED}`]: unconfirmedEnabled };
+
+      await sendBugMail(5, actor, [{ field: 'summary', oldValue: 'a', newValue: 'b' }], 'FIELD_CHANGE');
+
+      expect(sentTo()).toEqual(expected);
+      // The main event check and the inverse-sense unconfirmed (50) gate.
+      expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [EVT.OTHER], REL.REPORTER);
+      expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [EVT.UNCONFIRMED], REL.REPORTER);
+    },
+  );
+
+  it('does not gate a flag notification on the unconfirmed cell (REL_ANY bypasses)', async () => {
+    arrange(REL.REPORTER, EVT.OTHER, true);
+    state.bug.status = 'UNCONFIRMED';
+    state.settings = {
+      [`1:${REL.ANY}:${EVT.FLAG_REQUESTED}`]: true,
+      [`1:${REL.ANY}:${EVT.UNCONFIRMED}`]: false,
+    };
+
+    await sendBugMail(5, actor, [], EVT.FLAG_REQUESTED as any);
+
+    expect(sentTo()).toEqual([recipient]);
+    expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [EVT.FLAG_REQUESTED], REL.ANY);
+    expect(getPreferencesForUsers).not.toHaveBeenCalledWith([1], [EVT.UNCONFIRMED], REL.ANY);
   });
 });
 
@@ -267,7 +309,7 @@ describe('recipient identity and field-to-event mapping', () => {
       'FIELD_CHANGE',
     );
 
-    expect(getPreferencesForUsers).toHaveBeenCalledWith([1], event, REL.REPORTER);
+    expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [event], REL.REPORTER);
   });
 
   it('classifies an attachment notification as EVT_ATTACHMENT', async () => {
@@ -275,7 +317,7 @@ describe('recipient identity and field-to-event mapping', () => {
 
     await sendBugMail(5, actor, [], 'ATTACHMENT');
 
-    expect(getPreferencesForUsers).toHaveBeenCalledWith([1], EVT.ATTACHMENT, REL.REPORTER);
+    expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [EVT.ATTACHMENT], REL.REPORTER);
   });
 
   it('classifies a comment notification as EVT_COMMENT', async () => {
@@ -283,7 +325,7 @@ describe('recipient identity and field-to-event mapping', () => {
 
     await sendBugMail(5, actor, [], 'COMMENT', 'comment');
 
-    expect(getPreferencesForUsers).toHaveBeenCalledWith([1], EVT.COMMENT, REL.REPORTER);
+    expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [EVT.COMMENT], REL.REPORTER);
   });
 
   it('omits an unknown address while still mailing registered recipients', async () => {
@@ -296,6 +338,6 @@ describe('recipient identity and field-to-event mapping', () => {
     await sendBugMail(5, actor, [], 'FIELD_CHANGE');
 
     expect(sentTo()).toEqual(['known@x.io']);
-    expect(getPreferencesForUsers).toHaveBeenCalledWith([2], EVT.OTHER, REL.ASSIGNEE);
+    expect(getPreferencesForUsers).toHaveBeenCalledWith([2], [EVT.OTHER], REL.ASSIGNEE);
   });
 });

@@ -16,6 +16,7 @@ export * from './search';
 export * from './charts/chartData';
 export * from './seeAlso';
 export * from './schemas/notification';
+export * from './schemas/emailSetting';
 export * from './schemas/pagination';
 export * from './schemas/product';
 export * from './schemas/customFields';
