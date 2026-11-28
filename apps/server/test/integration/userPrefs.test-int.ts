@@ -85,6 +85,7 @@ const SETTINGS = {
   timezone: { defaultValue: 'local', legalValues: ['local'], savedValue: 'UTC' },
   quicksearch_fulltext: { defaultValue: 'on', legalValues: ['on', 'off'], savedValue: 'off' },
   email_format: { defaultValue: 'html', legalValues: ['html', 'text_only'], savedValue: 'text_only' },
+  bugmail_delivery: { defaultValue: 'immediate', legalValues: ['immediate', 'digest'], savedValue: 'digest' },
   requestee_cc: { defaultValue: 'on', legalValues: ['on', 'off'], savedValue: 'off' },
   bugmail_new_prefix: { defaultValue: 'on', legalValues: ['on', 'off'], savedValue: 'off' },
   possible_duplicates: { defaultValue: 'on', legalValues: ['on', 'off'], savedValue: 'off' },

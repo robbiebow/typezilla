@@ -360,6 +360,63 @@ describe('runDueWhines — per-schedule failure containment (M4 review finding 3
   });
 });
 
+describe('runDueWhines — group recipient filtering (M5 review finding)', () => {
+  it('expands the recipient group but skips disabled and inactive accounts', async () => {
+    // The whiner is an admin (blessed authorization), so the group may be mailed without membership.
+    const whiner = await createUser();
+    const adminGroup =
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+    await addToGroup(whiner.id, adminGroup.id);
+
+    const group = await createGroupRow('whine-disabled-members');
+    const active = await createUser();
+    const inactive = await createUser({ active: false });
+    const disabled = await createUser();
+    await prisma.user.update({ where: { id: disabled.id }, data: { disabledText: 'account disabled' } });
+    await addToGroup(active.id, group.id);
+    await addToGroup(inactive.id, group.id);
+    await addToGroup(disabled.id, group.id);
+
+    const tax = await createTaxonomy(`wd${++seedSeq}`);
+    await insertBug(tax, { status: 'NEW', summary: 'group mail' });
+    const saved = await createSavedSearch(whiner.id, 'Group mail', chart);
+    await createWhine(whiner.id, {
+      savedSearchId: saved.id,
+      recipients: [],
+      recipientGroupIds: [group.id],
+      cadence: 'daily',
+    });
+    const { runDueWhines } = await load();
+
+    await runDueWhines(NOW);
+
+    expect(getSentMails().map((m) => String(m.to))).toEqual([active.email]);
+  });
+});
+
+describe('runDueWhines — per-recipient completion (M5 review finding)', () => {
+  it('a partial failure re-mails only the failed recipients when the period is retried', async () => {
+    const { recipients, whine } = await seedDueWhine(2);
+    const [a, b] = recipients;
+    const failure = failSend(b.email);
+    const { runDueWhines } = await load();
+
+    await runDueWhines(NOW); // A is mailed, B fails; the period stays claimed-but-uncompleted
+    expect(failure.attempts).toBe(1);
+    expect(getSentMails().map((m) => String(m.to))).toEqual([a.email]);
+    clearSentMails();
+
+    // The send recovers, and the tick runs past the 90-minute claim TTL: the same period
+    // is retried and B must be re-mailed, but A's successful send is never repeated.
+    transportControl.failures.delete(b.email);
+    await runDueWhines(new Date(NOW.getTime() + 95 * 60 * 1000));
+
+    expect(getSentMails().map((m) => String(m.to))).toEqual([b.email]);
+    const row = await prisma.whineSchedule.findUnique({ where: { id: whine.id } });
+    expect(row!.completedAt).not.toBeNull();
+  });
+});
+
 describe('runDueWhines — stale lock reclaim vs. late release (M4 review finding 2)', () => {
   it("a stale tick's late release does not clear the lock of the tick that reclaimed it", async () => {
     const T = NOW; // tick A claims at 09:05

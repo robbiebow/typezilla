@@ -130,7 +130,9 @@ export async function runReport(userId: number, input: ReportInput): Promise<Rep
   const { select, groupValues } = buildReportSelect(defs, input.groupBy);
 
   const [rows, total] = await prisma.$transaction([
-    prisma.bug.findMany({ where, select, orderBy: { id: 'asc' }, take: REPORT_ROW_CAP }),
+    // `as never` on the args object: the generated BugSelect recursion exceeds
+    // tsc's stack depth once the M5 whine/watch relations are in the graph.
+    prisma.bug.findMany({ where, select, orderBy: { id: 'asc' }, take: REPORT_ROW_CAP } as never),
     prisma.bug.count({ where }),
   ]);
   const { groups, capped } = groupRows(rows.map(groupValues), total, REPORT_ROW_CAP);
@@ -277,7 +279,7 @@ export async function runTabularReport(userId: number, input: TabularInput): Pro
   const pageExtractor = input.page !== undefined ? makeAxisExtractor(input.page, defs) : null;
 
   const [rows, total] = await prisma.$transaction([
-    prisma.bug.findMany({ where, select, orderBy: { id: 'asc' }, take: REPORT_ROW_CAP }),
+    prisma.bug.findMany({ where, select, orderBy: { id: 'asc' }, take: REPORT_ROW_CAP } as never),
     prisma.bug.count({ where }),
   ]);
 

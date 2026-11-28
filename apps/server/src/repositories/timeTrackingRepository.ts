@@ -234,7 +234,7 @@ export async function runTimeReport(userId: number, input: ReportInput): Promise
   const select = { id: true, estimatedTime: true, remainingTime: true, ...groupSelect } as Prisma.BugSelect;
 
   const [rows, total] = await prisma.$transaction([
-    prisma.bug.findMany({ where, select, orderBy: { id: 'asc' }, take: REPORT_ROW_CAP }),
+    prisma.bug.findMany<Prisma.BugFindManyArgs>({ where, select, orderBy: { id: 'asc' }, take: REPORT_ROW_CAP }),
     prisma.bug.count({ where }),
   ]);
 

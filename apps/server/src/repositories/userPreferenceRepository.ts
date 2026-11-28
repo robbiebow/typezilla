@@ -55,6 +55,11 @@ export const USER_PREFERENCE_CATALOG = {
   timezone: { label: 'Timezone', defaultValue: 'local', legalValues: ['local', 'UTC', 'GMT'] },
   quicksearch_fulltext: { label: 'Quicksearch full text', defaultValue: 'on', legalValues: ['on', 'off'] },
   email_format: { label: 'Email format', defaultValue: 'html', legalValues: ['html', 'text_only'] },
+  bugmail_delivery: {
+    label: 'Bugmail delivery',
+    defaultValue: 'immediate',
+    legalValues: ['immediate', 'digest'],
+  },
   requestee_cc: { label: 'Requestee CC', defaultValue: 'on', legalValues: ['on', 'off'] },
   bugmail_new_prefix: { label: 'New bugmail prefix', defaultValue: 'on', legalValues: ['on', 'off'] },
   possible_duplicates: { label: 'Possible duplicates', defaultValue: 'on', legalValues: ['on', 'off'] },

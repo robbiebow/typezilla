@@ -6,6 +6,18 @@ export interface BugForRecipients {
   ccs: { email: string }[];
 }
 
+/** A component watcher: receives all bugmail for the component, or (with
+ * `flagRequestsOnly`) only flag-request events (100/101). */
+export interface ComponentWatcher {
+  email: string;
+  flagRequestsOnly: boolean;
+}
+
+export interface RecipientOptions {
+  eventType: 'FIELD_CHANGE' | 'COMMENT' | 100 | 101;
+  componentWatchers: ComponentWatcher[];
+}
+
 /**
  * Reporter, component default assignees and component CCs (new and, with an old
  * snapshot, old component), bug assignee, QA contact, CCs and watchers, de-duplicated
@@ -15,6 +27,8 @@ export interface BugForRecipients {
  * default assignee and CCs join unconditionally (case-insensitive dedup keeps a
  * component move from doubling the shared recipients). Opted-out emails are dropped
  * case-insensitively.
+ * Component watchers (options.componentWatchers) join like any other recipient; a
+ * flag-requests-only watcher joins only for flag events (100/101).
  */
 export function resolveRecipients(
   bug: BugForRecipients,
@@ -23,6 +37,7 @@ export function resolveRecipients(
   oldBug?: BugForRecipients,
   optedOutEmails?: string[],
   excludeActor: boolean = true,
+  options?: RecipientOptions,
 ): string[] {
   const seen = new Map<string, string>();
   const actorKey = actorEmail.toLowerCase();
@@ -44,6 +59,16 @@ export function resolveRecipients(
     previousIfChanged('qaContactEmail'),
     ...bug.ccs.map((c) => c.email),
     ...watchers,
+    ...(options
+      ? options.componentWatchers
+          .filter(
+            (w) =>
+              !w.flagRequestsOnly ||
+              options.eventType === 100 ||
+              options.eventType === 101,
+          )
+          .map((w) => w.email)
+      : []),
   ]) {
     if (!email) continue;
     const key = email.toLowerCase();

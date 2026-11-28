@@ -12,6 +12,7 @@ import { writeCommentTags } from './writers/commentTags';
 import { writeRelations, writeSeeAlso } from './writers/relations';
 import { writeSavedSearches } from './writers/savedSearches';
 import { writeM4 } from './writers/m4';
+import { writeM5 } from './writers/m5';
 import { writeGroupInheritance } from './writers/groups';
 import { writeParameters } from './writers/params';
 import { writeGroupControls, writeTaxonomy } from './writers/taxonomy';
@@ -44,6 +45,9 @@ const DRY_RUN_TABLES: Record<string, string> = {
   setting: 'setting', setting_value: 'settingValue', profile_setting: 'userSetting',
   namedquery_group_map: 'savedSearchShare', namedqueries_link_in_footer: 'footerLink',
   bug_user_last_visit: 'bugUserLastVisit',
+  // M5: enabled bugmail cells, component watches and the whine graph.
+  email_setting: 'emailPreference', component_watch: 'componentWatch',
+  whine_events: 'whineEvent', whine_queries: 'whineQuery', whine_schedules: 'whineSchedule',
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -293,6 +297,21 @@ export async function runImport(args: {
       namedqueriesLinkInFooter: await rows('namedqueries_link_in_footer'),
       bugUserLastVisit: await rows('bug_user_last_visit'),
       lookups: userLookups,
+    }));
+
+  // M5: enabled bugmail cells, component watches and the whine graph. Runs after
+  // the savedSearches stage so the savedSearch ImportMap (and the owner's
+  // imported searches) is available for whine query resolution.
+  await stage('m5', async () =>
+    writeM5(ctx, {
+      emailSettings: await rows('email_setting'),
+      componentWatches: await rows('component_watch'),
+      namedQueries: await rows('namedqueries'),
+      namedqueryGroupMap: await rows('namedquery_group_map'),
+      userGroups: await rows('user_group_map'),
+      whineEvents: await rows('whine_events'),
+      whineQueries: await rows('whine_queries'),
+      whineSchedules: await rows('whine_schedules'),
     }));
 
   await stage('autoIncrement', () => bumpAutoIncrement({ prisma }));

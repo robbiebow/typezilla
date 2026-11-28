@@ -44,14 +44,20 @@ export async function startServer(
   // Retention scheduler: imported lazily (keeps Prisma out of import time), started once here.
   const { startRetentionScheduler } = await import('./notifications/mailQueueRetention');
   startRetentionScheduler();
+  // Digest flush scheduler (M5): same pattern — lazy import, explicit start,
+  // hard off under NODE_ENV=test.
+  const { startBugDigestScheduler } = await import('./notifications/bugmail');
+  startBugDigestScheduler();
   // Queued mail is durable (MailQueueEntry): drain what earlier instances left behind,
   // fire-and-forget so a startup failure never kills the process.
   void flushMailQueue().catch((err) => console.error('mail queue flush failed:', err));
   return {
     port,
     close: async () => {
-      // Awaiting the final drain, but contained: a failed flush must not
+      // Awaiting the final drains, but contained: a failed flush must not
       // prevent the process from shutting down.
+      const { flushBugDigests } = await import('./notifications/bugmail');
+      await flushBugDigests().catch((err) => console.error('bug digest flush failed:', err));
       await flushMailQueue().catch((err) => console.error('mail queue flush failed:', err));
       await app.close();
     },

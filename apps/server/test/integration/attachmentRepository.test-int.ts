@@ -171,6 +171,7 @@ describe('createAttachment notification (M10b)', () => {
     const tax = await createTaxonomy('1');
     const bug = await insertBug(tax, { summary: 'Attach me' });
     await addCc(bug.id, 'cc@x.io');
+    await createUser({ email: 'cc@x.io' }); // unknown-recipient suppression: registered only
     clearSentMails();
 
     await createAttachment(bug.id, 'a@x.io', file());

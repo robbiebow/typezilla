@@ -31,6 +31,7 @@ describe('flag request mail', () => {
     const t = await createTaxonomy('frq');
     const bug = await insertBug(t, { summary: 'needs review' });
     const type = await makeType();
+    await createUser({ email: 'requestee@x.io' }); // unknown-recipient suppression: registered only
 
     await setFlag(bug.id, null, type.id, '?', 'asker@x.io', 'requestee@x.io');
 
@@ -45,6 +46,7 @@ describe('flag request mail', () => {
     const t = await createTaxonomy('frq2');
     const bug = await insertBug(t);
     const type = await makeType();
+    await createUser({ email: 'asker@x.io' }); // unknown-recipient suppression: registered only
     const pending = await setFlag(bug.id, null, type.id, '?', 'asker@x.io', 'requestee@x.io');
     clearSentMails();
 

@@ -494,9 +494,13 @@ function makeFakeDot(): { dotPath: string; argvFile: string; argv: () => string[
 
 const makeBug = (suffix: string) => createTaxonomy(suffix).then((t) => insertBug(t));
 
-/** A bug whose mail has a reporter and an assignee as recipients. */
+/** A bug whose mail has a reporter and an assignee as recipients. Both are
+ *  registered users: unknown-recipient suppression drops unregistered
+ *  addresses, and every test here expects one of them to be mailed. */
 async function makeMailedBug(suffix: string) {
   const tax = await createTaxonomy(suffix);
+  await createUser({ email: `${suffix}-reporter@x.io` });
+  await createUser({ email: `${suffix}-assignee@x.io` });
   return insertBug(tax, {
     reporterEmail: `${suffix}-reporter@x.io`,
     assigneeEmail: `${suffix}-assignee@x.io`,
@@ -940,6 +944,19 @@ describe('parameter effects: MTA', () => {
         await updateBug(bugOn.id, { status: 'CONFIRMED' }, 'actor@x.io');
         expect(await waitFor(() => server.commands().length > 0)).toBe(true);
         expect(log.mock.calls.some((c) => c.join(' ').match(/smtp/i))).toBe(true);
+        // nodemailer emits the message-body debug lines (and the trailing byte-count
+        // line) from a PassThrough 'readable' handler, which can fire slightly after
+        // sendMail resolves. Wait until the ON phase's log output has quiesced so
+        // those tail lines do not leak into the OFF phase after mockClear.
+        let last = log.mock.calls.length;
+        let stable = 0;
+        const quiesceEnd = Date.now() + 1000;
+        while (stable < 2 && Date.now() < quiesceEnd) {
+          await new Promise((r) => setTimeout(r, 25));
+          const count = log.mock.calls.length;
+          stable = count === last ? stable + 1 : 0;
+          last = count;
+        }
 
         log.mockClear();
         await set('smtp_debug', '0');
@@ -984,6 +1001,8 @@ describe('parameter effects: MTA', () => {
   describe('globalwatchers', () => {
     it('copies every bug mail to the configured global watchers', async () => {
       await set('globalwatchers', 'global-watch@x.io');
+      // Unknown-recipient suppression: the global watcher must be a registered user.
+      await createUser({ email: 'global-watch@x.io' });
       const bug = await makeMailedBug('globalwatchers');
       await updateBug(bug.id, { status: 'CONFIRMED' }, 'actor@x.io');
       expect(getSentMails().some((m) => m.to === 'global-watch@x.io')).toBe(true);

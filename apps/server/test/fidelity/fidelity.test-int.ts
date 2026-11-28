@@ -305,15 +305,20 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
       (await src<{ id: number; owner_userid: number }>('SELECT id, owner_userid FROM whine_events'))
         .map((e) => [e.id, e.owner_userid]),
     );
-    const schedules = await prisma.whineSchedule.findMany({ include: { recipients: true, createdBy: true } });
+    const schedules = await prisma.whineSchedule.findMany({
+      include: { recipients: true, createdBy: true, mailtoUser: true },
+    });
     const dropped: string[] = [];
     for (const r of rows) {
       const ownerEmail = emails.get(owners.get(r.eventid)!);
       const recipient = emails.get(r.mailto);
+      // Imported schedules preserve the recipient as the mailto user reference
+      // (delivered as-is by the scheduler); runtime-created schedules use
+      // WhineRecipient rows. Either form counts as preserved.
       const match = schedules.find(
         (s) =>
           s.createdBy.email === ownerEmail &&
-          s.recipients.some((x) => x.email === recipient),
+          (s.mailtoUser?.email === recipient || s.recipients.some((x) => x.email === recipient)),
       );
       if (!match) dropped.push(`whine schedule ${r.id} (owner ${ownerEmail}, recipient ${recipient})`);
     }
@@ -329,7 +334,7 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
     expect(dropped, 'dropped watch rows').toEqual([]);
   });
 
-  it('imports every email_setting row as a disabled EmailPreference for that user', async () => {
+  it('imports every email_setting row as an enabled EmailPreference for that user', async () => {
     const rows = await src<{ user_id: number; relationship: number; event: number }>(
       'SELECT user_id, relationship, event FROM email_setting',
     );
@@ -337,8 +342,10 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
     const dropped: string[] = [];
     for (const r of rows) {
       const user = await prisma.user.findUnique({ where: { email: emails.get(r.user_id)! }, include: { emailPreferences: true } });
-      // Bugzilla stores only the *disabled* role x event pairs.
-      if (!user || !user.emailPreferences.some((p) => !p.enabled))
+      // Bugzilla stores only the *enabled* role x event pairs (task 83 spec);
+      // absent cells fall back to the runtime defaults.
+      const cell = user?.emailPreferences.find((p) => p.event === `${r.relationship}:${r.event}`);
+      if (!cell || cell.enabled !== true)
         dropped.push(`email_setting (${r.relationship}, ${r.event}) of ${emails.get(r.user_id)}`);
     }
     expect(dropped, 'dropped email settings').toEqual([]);

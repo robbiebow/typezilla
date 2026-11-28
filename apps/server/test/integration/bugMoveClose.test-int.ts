@@ -400,6 +400,17 @@ describe('move authorization and automatic group reconciliation', () => {
         { componentId: fixture.target.component.id, email: 'new-component-cc@x.io' },
       ],
     });
+    // Unknown-recipient suppression: every address expected below must be a
+    // registered user (the shared CC is one user; lookups are case-insensitive).
+    for (const email of [
+      'old-component-owner@x.io',
+      'new-component-owner@x.io',
+      'old-component-cc@x.io',
+      'new-component-cc@x.io',
+      'shared-component-cc@x.io',
+    ]) {
+      await createUser({ email });
+    }
 
     const res = await putBug(fixture, fixture.move);
 

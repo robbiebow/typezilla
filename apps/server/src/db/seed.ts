@@ -6,7 +6,7 @@ import { ensureCoreGroups } from './groups';
 /** Idempotently creates the baseline product taxonomy. */
 export async function runSeed(): Promise<void> {
   await ensureCoreGroups();
-  // The 16 5.2 user-preference settings ship pre-seeded so the settings
+  // The 17 5.2 user-preference settings ship pre-seeded so the settings
   // surface and per-user preferences work on a fresh install.
   for (const [name, entry] of Object.entries(USER_PREFERENCE_CATALOG)) {
     await prisma.settingDefinition.upsert({

@@ -20,7 +20,7 @@
  * - deleteWhine(id, userId): owner or member of the `admin` group may delete;
  *   another user gets ForbiddenError; a missing id gets NotFoundError.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { BooleanChart } from '@typezilla/shared';
 import { prisma } from '../../src/db';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../src/errors';
@@ -190,6 +190,42 @@ describe('createWhine', () => {
     await expect(
       createWhine(user.id, { savedSearchId: saved.id, recipients: [user.email], cadence: 'daily', hourUtc: -1 }),
     ).rejects.toBeInstanceOf(ValidationError);
+  });
+});
+
+describe('createWhine — transactional (M5 review finding: event + queries + schedule commit together)', () => {
+  it('rolls the whine event and queries back when the schedule insert fails', async () => {
+    const user = await createUser();
+    const primary = await ownSearch(user.id);
+    const extra = await ownSearch(user.id); // a second search forces the whine event to be created
+
+    // Let the real transaction machinery run, but make the schedule insert inside it fail.
+    const original = prisma.$transaction.bind(prisma);
+    const spy = vi.spyOn(prisma, '$transaction').mockImplementation(((fn: (tx: unknown) => Promise<unknown>) =>
+      original(async (tx) => {
+        const real = (tx as { whineSchedule: { create: unknown } }).whineSchedule;
+        const failing = {
+          ...real,
+          create: async () => {
+            throw new Error('injected schedule failure');
+          },
+        };
+        return fn(new Proxy(tx, { get: (t, p) => (p === 'whineSchedule' ? failing : (t as never)[p]) }));
+      })) as never);
+    try {
+      await expect(
+        createWhine(user.id, {
+          savedSearchId: primary.id,
+          savedSearchIds: [extra.id],
+          recipients: [user.email],
+          cadence: 'daily',
+        }),
+      ).rejects.toThrow('injected schedule failure');
+      expect(await prisma.whineEvent.count()).toBe(0);
+      expect(await prisma.whineSchedule.count()).toBe(0);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

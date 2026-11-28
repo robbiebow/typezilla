@@ -490,6 +490,7 @@
       "id": 1
     }
   ],
+  "ComponentWatch": [],
   "CustomField": [
     {
       "description": "Free text note",
@@ -622,6 +623,7 @@
   "CustomFieldProduct": [],
   "CustomFieldVisibilityValue": [],
   "EmailChangeToken": [],
+  "EmailMessageId": [],
   "EmailPreference": [],
   "FieldValue": [],
   "Flag": [
@@ -1052,6 +1054,7 @@
   ],
   "OldChartData": [],
   "PasswordResetToken": [],
+  "PendingDigestEntry": [],
   "PreviousUserEmail": [],
   "Product": [
     {
@@ -1242,7 +1245,10 @@
     }
   ],
   "WatchUser": [],
+  "WhineDelivery": [],
+  "WhineEvent": [],
   "WhineNagState": [],
+  "WhineQuery": [],
   "WhineRecipient": [],
   "WhineSchedule": [],
   "WhineSchedulerState": [],

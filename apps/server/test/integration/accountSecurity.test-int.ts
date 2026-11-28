@@ -111,6 +111,10 @@ describe('disabledText (integration)', () => {
     const tax = await createTaxonomy('as');
     const actor = await createUser({ email: 'actor-as@x.io' });
     const disabled = await createUser({ email: 'disabled-as@x.io' });
+    // Unknown-recipient suppression drops unregistered addresses, so the
+    // component's default assignee must be a registered user for the sanity
+    // check below to see a delivered mail.
+    await createUser({ email: tax.component.defaultAssignee });
     const bug = await prisma.bug.create({
       data: {
         productId: tax.product.id,
