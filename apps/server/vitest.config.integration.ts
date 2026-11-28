@@ -10,7 +10,9 @@ const root = dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   root,
   test: {
-    env: { BCRYPT_ROUNDS: '1', NODE_ENV: 'test' },
+    // The Bugzilla 5.2 reference (docker-compose.bz52.yml) runs with TZ=UTC; the
+    // contract fixtures are grounded in it, so the replay is pinned to UTC too.
+    env: { BCRYPT_ROUNDS: '1', NODE_ENV: 'test', TZ: 'UTC' },
     // Future-milestone parity specifications are an explicit suite: they stay
     // red until their owning milestone without blocking earlier green gates.
     // Run them with TYPEZILLA_PARITY_SPECS=1 (pnpm test:contract/test:fidelity).

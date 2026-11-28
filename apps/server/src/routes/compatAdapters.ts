@@ -98,9 +98,14 @@ export function toBugzillaComment(comment: Row, count: number): Row {
   };
 }
 
-/** Maps attachment metadata (never content bytes) to the Bugzilla attachment shape. */
+/**
+ * Maps attachment metadata to the Bugzilla attachment shape. `summary` (the
+ * description) and `is_private` are always present; `data` (base64 content) is
+ * included only when the caller fetched the bytes (the list read model omits
+ * them unless requested).
+ */
 export function toBugzillaAttachment(meta: Row): Row {
-  return {
+  const out: Row = {
     id: meta.id,
     bug_id: meta.bugId,
     creator: meta.authorEmail,
@@ -108,8 +113,12 @@ export function toBugzillaAttachment(meta: Row): Row {
     content_type: meta.mimeType,
     size: meta.size,
     is_obsolete: meta.isObsolete,
+    is_private: meta.isPrivate,
+    summary: meta.description ?? '',
     creation_time: iso(meta.createdAt),
   };
+  if (meta.content !== undefined) out.data = Buffer.from(meta.content as Uint8Array).toString('base64');
+  return out;
 }
 
 /** One activity row as a Bugzilla history `changes` entry. */
@@ -140,11 +149,16 @@ const HISTORY_GROUP_WINDOW_MS = 1000;
 
 export type HistoryEntry = { when: string; who: string; changes: Row[] };
 
-/** Groups activity rows into Bugzilla history entries: `{id, history: [{when, who, changes}]}`. */
+/**
+ * Groups activity rows into Bugzilla history entries:
+ * `{id, alias, history: [{when, who, changes}]}`. `alias` is the bug's alias as
+ * a list (empty for an alias-less bug), mirroring Bugzilla's history shape.
+ */
 export function toBugzillaHistory(
   bugId: number,
   rows: Row[],
-): { id: number; history: HistoryEntry[] } {
+  alias: string[] = [],
+): { id: number; alias: string[]; history: HistoryEntry[] } {
   const history: HistoryEntry[] = [];
   for (const row of rows) {
     const when = iso(row.createdAt) as string;
@@ -158,13 +172,18 @@ export function toBugzillaHistory(
     if (sameGroup) last.changes.push(toChange(row));
     else history.push({ when, who, changes: [toChange(row)] });
   }
-  return { id: bugId, history };
+  return { id: bugId, alias, history };
 }
 
 // ── named-array wrappers ─────────────────────────────────────────────────────
 
 export function wrapBugList<T>(bugs: T[], total: number) {
   return { bugs, total_matches: total };
+}
+
+/** Bugzilla bug-list response: `total_matches` appears only for unprojected lists. */
+export function wrapBugListProjected<T>(bugs: T[]) {
+  return { bugs };
 }
 
 export function wrapBugs<T>(bugs: T[]) {
@@ -175,8 +194,86 @@ export function wrapCreate(id: number) {
   return { id };
 }
 
-export function wrapUpdate(id: number, changes: Row) {
-  return { bugs: [{ id, changes }] };
+export function wrapUpdate(
+  id: number,
+  changes: Row,
+  meta: { last_change_time: string; alias: string[] },
+) {
+  return { bugs: [{ id, last_change_time: meta.last_change_time, changes, alias: meta.alias }] };
+}
+
+/** Projects an object to only the requested Bugzilla field names (`include_fields`). */
+export function projectFields<T extends Row>(obj: T, fields: string[]): Row {
+  return Object.fromEntries(Object.entries(obj).filter(([key]) => fields.includes(key)));
+}
+
+/** True when an include_fields selection names everything (`_all` or `*`). */
+export function isFullSelection(include: string[] | undefined): boolean {
+  return include !== undefined && (include.includes('_all') || include.includes('*'));
+}
+
+/**
+ * Applies Bugzilla field projection: projects to `include` (when given and not
+ * a full selection), then drops `exclude` from the result.
+ */
+export function applyFieldFilters<T extends Row>(
+  obj: T,
+  include: string[] | undefined,
+  exclude: string[] | undefined,
+): Row {
+  let out: Row = isFullSelection(include) || include === undefined ? obj : projectFields(obj, include);
+  if (exclude && exclude.length > 0) {
+    out = projectFields(out, Object.keys(out).filter((key) => !exclude.includes(key)));
+  }
+  return out;
+}
+
+/**
+ * Bugzilla field projection with dotted sub-field selections (`products.id`):
+ * a selection naming sub-fields keeps the nested key and projects each array
+ * entry to those sub-fields. Top-level semantics match `applyFieldFilters`.
+ */
+export function applyFieldFiltersDeep<T extends Row>(
+  obj: T,
+  include: string[] | undefined,
+  exclude: string[] | undefined,
+): Row {
+  let out: Row = obj;
+  if (include !== undefined && !isFullSelection(include)) {
+    const top = new Set<string>();
+    const nested: Record<string, string[]> = {};
+    for (const field of include) {
+      const dot = field.indexOf('.');
+      if (dot === -1) {
+        top.add(field);
+      } else {
+        const parent = field.slice(0, dot) as string;
+        top.add(parent);
+        (nested[parent] ??= []).push(field.slice(dot + 1));
+      }
+    }
+    out = Object.fromEntries(
+      Object.entries(obj).filter(([key]) => top.has(key)).map(([key, value]) => {
+        const sub = nested[key];
+        if (sub !== undefined && Array.isArray(value)) {
+          return [
+            key,
+            value.map((entry) => (entry !== null && typeof entry === 'object' ? projectFields(entry as Row, sub) : entry)),
+          ];
+        }
+        return [key, value];
+      }),
+    );
+  }
+  if (exclude && exclude.length > 0) {
+    out = projectFields(out, Object.keys(out).filter((key) => !exclude.includes(key)));
+  }
+  return out;
+}
+
+/** Bugzilla `last_change_time`: `YYYY-MM-DD HH:MM:SS` (UTC, second precision, no milliseconds). */
+export function formatLastChangeTime(date: Date): string {
+  return date.toISOString().slice(0, 19).replace('T', ' ');
 }
 
 export function wrapChanges(changes: Row) {
@@ -206,14 +303,16 @@ export function wrapFields<T>(fields: T[]) {
 // ── user / product / field mappings ──────────────────────────────────────────
 
 /**
- * Bugzilla user object. `real_name` is an intentional omission: the User model has
- * no such column (see the recon's deviation list).
+ * Bugzilla user object. `real_name` (profiles.realname) is included only when
+ * set: users without a real name omit the key rather than sending an empty
+ * string, keeping the pre-existing compat shape for real-name-less users.
  */
 export function toBugzillaUser(user: Row): Row {
   return {
     id: user.id,
     name: user.email,
     email: user.email,
+    ...(user.real_name !== null && user.real_name !== undefined && user.real_name !== '' && { real_name: user.real_name }),
     can_login: user.isActive,
   };
 }

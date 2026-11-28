@@ -240,3 +240,10 @@ Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed
 - Gate findings fixed red-first: canonical enabled-cell preference import (including negative events and legacy compatibility), live component watchers and `/profile/watch`, executable imported whine events/cadences, production header relations, email-in bugmail and `/profile/email`.
 - Digest retention and flush-time timetracking re-checks are covered. Imported whines filter disabled recipients on every path. `8837126` final reviewer PASS, no critical findings; strict gate model unavailable due OpenRouter limit.
 - Final gate: unit **173 files / 2,359 passed**, integration **172 files / 2,618 passed**, e2e **77 passed**, typecheck clean. Non-blocking component-watch product-name check, post-commit mail crash documentation and combined email-in mail remain. **M6 is unblocked.**
+
+### pv3 M6 checkpoint (2026-11-28)
+
+- REST bug fixtures and implementation landed with authorization hardening for attachment reads/private uploads/comment tags, atomic tags, input validation and transaction-consistent update responses. Full integration **173 files / 2,643 passed**.
+- Shared services extracted for bugs/resources/auth with no behavior change. XML-RPC landed and its replay is **19/19 green**, but review requires inherited-method dispatch/body/error/filter/logout hardening. Auth RADIUS/environment/ordered chaining landed with network-error classification and MFA-stop follow-ups.
+- Other REST builder and JSON-RPC builder were aborted; their partial fixtures/work is retained, not claimed complete. Typecheck was restored with visibility-safe product service methods and a projection type fix. Unit checkpoint **174 files / 2,370 passed**, typecheck clean.
+- Baseline contract replay still has 7 pre-existing gaps (version/timezone/product/user/bug shapes and bodyless comment behavior). M6 is not approved.

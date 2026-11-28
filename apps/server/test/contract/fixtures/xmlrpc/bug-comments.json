@@ -1,0 +1,32 @@
+{
+  "name": "xmlrpc/bug-comments",
+  "seed": "one-bug-comment",
+  "provenance": "authored",
+  "cases": [
+    {
+      "name": "Bug.comments returns comments keyed by stringified bug id",
+      "method": "Bug.comments",
+      "params": {
+        "ids": [1],
+        "include_fields": ["id", "text"]
+      },
+      "auth": "credentials",
+      "expect": {
+        "mode": "exact",
+        "result": {
+          "bugs": {
+            "1": {
+              "comments": [
+                {
+                  "id": 1,
+                  "text": "contract comment"
+                }
+              ]
+            }
+          },
+          "comments": {}
+        }
+      }
+    }
+  ]
+}

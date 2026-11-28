@@ -1,0 +1,92 @@
+{
+  "name": "rest/other/user",
+  "seed": "contract-user-id2-admin",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "valid_login validates the reference account",
+      "method": "GET",
+      "path": "/rest/valid_login",
+      "query": {
+        "login": "contract@x.io"
+      },
+      "auth": "none",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "result": false
+        }
+      }
+    },
+    {
+      "name": "get users by name honors field projection",
+      "method": "GET",
+      "path": "/rest/user",
+      "query": {
+        "names": "contract@x.io",
+        "include_fields": "id,name,email,real_name,can_login"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "users": [
+            {
+              "real_name": "Contract User",
+              "email": "contract@x.io",
+              "can_login": true,
+              "id": 2,
+              "name": "contract@x.io"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "create user returns the new id",
+      "method": "POST",
+      "path": "/rest/user",
+      "body": {
+        "email": "created-contract@x.io",
+        "password": "password123",
+        "full_name": "Created Contract User"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 201,
+        "mode": "exact",
+        "body": {
+          "id": 3
+        }
+      }
+    },
+    {
+      "name": "update user reports changed fields",
+      "method": "PUT",
+      "path": "/rest/user/contract@x.io",
+      "body": {
+        "full_name": "Updated Contract User"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "users": [
+            {
+              "changes": {
+                "full_name": {
+                  "added": "Updated Contract User",
+                  "removed": "Contract User"
+                }
+              },
+              "id": 2
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

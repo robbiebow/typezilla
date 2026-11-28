@@ -1,0 +1,41 @@
+{
+  "name": "jsonrpc/errors",
+  "seed": "contract-user",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "non-positional params return the JSON-RPC invalid-params error",
+      "path": "/jsonrpc.cgi",
+      "body": {
+        "method": "User.login",
+        "params": { "login": "contract@x.io", "password": "password123" },
+        "id": 1
+      },
+      "auth": "none",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "id": 1,
+          "error": { "code": 100400, "message": "Invalid params for JSONRPC 1.0." },
+          "result": null
+        }
+      }
+    },
+    {
+      "name": "an unknown method returns the Bugzilla JSON-RPC method error",
+      "path": "/jsonrpc.cgi",
+      "body": { "method": "NoSuch.method", "params": [], "id": 8 },
+      "auth": "none",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "id": 8,
+          "error": { "code": 100302, "message": "No such a method : 'NoSuch.method'." },
+          "result": null
+        }
+      }
+    }
+  ]
+}

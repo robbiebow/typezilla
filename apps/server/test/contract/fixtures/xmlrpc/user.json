@@ -1,0 +1,96 @@
+{
+  "name": "xmlrpc/user",
+  "seed": "contract-user",
+  "provenance": "authored",
+  "cases": [
+    {
+      "name": "User.login returns the user id and a reusable session token",
+      "method": "User.login",
+      "params": {
+        "login": "contract@x.io",
+        "password": "password123"
+      },
+      "auth": "none",
+      "expect": {
+        "mode": "exact",
+        "result": {
+          "id": 1,
+          "token": "<volatile>"
+        }
+      }
+    },
+    {
+      "name": "User.login rejects an invalid password with fault 300",
+      "method": "User.login",
+      "params": {
+        "login": "contract@x.io",
+        "password": "wrong-password"
+      },
+      "auth": "none",
+      "expect": {
+        "fault": {
+          "code": 300,
+          "string": "The login or password you entered is not valid."
+        }
+      }
+    },
+    {
+      "name": "User.valid_login returns an XML-RPC boolean for the authenticated login",
+      "method": "User.valid_login",
+      "params": {
+        "login": "contract@x.io"
+      },
+      "auth": "credentials",
+      "expect": {
+        "mode": "exact",
+        "result": true
+      }
+    },
+    {
+      "name": "User.get returns the requested typed user fields by login name",
+      "method": "User.get",
+      "params": {
+        "names": ["contract@x.io"],
+        "include_fields": ["id", "name", "email", "real_name", "can_login"]
+      },
+      "auth": "credentials",
+      "expect": {
+        "mode": "exact",
+        "result": {
+          "users": [
+            {
+              "id": 1,
+              "name": "contract@x.io",
+              "email": "contract@x.io",
+              "real_name": "Contract User",
+              "can_login": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "User.get denies logged-out id lookup with fault 505",
+      "method": "User.get",
+      "params": {
+        "ids": [1]
+      },
+      "auth": "none",
+      "expect": {
+        "fault": {
+          "code": 505,
+          "string": "Logged-out users cannot use the \"ids\" argument to this function to access any user information."
+        }
+      }
+    },
+    {
+      "name": "User.logout accepts Bugzilla credentials and returns an empty value",
+      "method": "User.logout",
+      "auth": "credentials",
+      "expect": {
+        "mode": "exact",
+        "result": ""
+      }
+    }
+  ]
+}

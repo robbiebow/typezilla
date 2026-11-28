@@ -1,0 +1,28 @@
+{
+  "name": "rest/bug/attachment-create",
+  "seed": "one-bug",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "create accepts Bugzilla base64 JSON attachment fields",
+      "method": "POST",
+      "path": "/rest/bug/1/attachment",
+      "body": {
+        "data": "Y29udHJhY3QgYXR0YWNobWVudA==",
+        "file_name": "contract.txt",
+        "summary": "contract attachment",
+        "content_type": "text/plain"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 201,
+        "mode": "exact",
+        "body": {
+          "ids": [
+            1
+          ]
+        }
+      }
+    }
+  ]
+}

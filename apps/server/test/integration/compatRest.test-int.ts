@@ -228,6 +228,8 @@ describe('compat bug shapes', () => {
     expect(body.bugs).toEqual([
       {
         id: bug.id,
+        last_change_time: expect.any(String),
+        alias: [],
         changes: {
           summary: { removed: 's', added: 'updated' },
           assigned_to: { removed: '', added: 'dev@x.io' },

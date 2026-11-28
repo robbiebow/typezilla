@@ -1,0 +1,25 @@
+{
+  "name": "rest/bug/comment-tags-update",
+  "seed": "one-bug-comment-tagger",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "comment tag update adds and returns tags",
+      "method": "PUT",
+      "path": "/rest/bug/comment/5/tags",
+      "body": {
+        "add": [
+          "contract-tag"
+        ]
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": [
+          "contract-tag"
+        ]
+      }
+    }
+  ]
+}

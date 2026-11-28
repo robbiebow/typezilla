@@ -1,0 +1,71 @@
+{
+  "name": "rest/other/bugzilla",
+  "seed": "none",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "extensions reports the installed extension versions",
+      "method": "GET",
+      "path": "/rest/extensions",
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "extensions": {}
+        }
+      }
+    },
+    {
+      "name": "time reports database and web clocks with UTC metadata",
+      "method": "GET",
+      "path": "/rest/time",
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "db_time": "<volatile>",
+          "web_time": "<volatile>",
+          "tz_name": "UTC",
+          "tz_offset": "+0000",
+          "tz_short_name": "UTC",
+          "web_time_utc": "<volatile>"
+        }
+      }
+    },
+    {
+      "name": "last_audit_time reports the latest audit timestamp",
+      "method": "GET",
+      "path": "/rest/last_audit_time",
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "last_audit_time": "<volatile>"
+        }
+      }
+    },
+    {
+      "name": "parameters honors field projection for a logged-in user",
+      "method": "GET",
+      "path": "/rest/parameters",
+      "query": {
+        "include_fields": "maintainer,requirelogin,useclassification"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "parameters": {
+            "useclassification": "1",
+            "requirelogin": "0",
+            "maintainer": "admin@bugzilla.test"
+          }
+        }
+      }
+    }
+  ]
+}

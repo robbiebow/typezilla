@@ -1,0 +1,39 @@
+{
+  "name": "rest/other/bug_user_last_visit",
+  "seed": "one-bug",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "update records the current users visit",
+      "method": "POST",
+      "path": "/rest/bug_user_last_visit/1",
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": [
+          {
+            "id": 1,
+            "last_visit_ts": "<volatile>"
+          }
+        ]
+      }
+    },
+    {
+      "name": "get returns the recorded visit",
+      "method": "GET",
+      "path": "/rest/bug_user_last_visit/1",
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "documentation": "https://bugzilla.readthedocs.org/en/5.0/api/",
+          "error": true,
+          "message": "Can't locate object method \"id\" via package \"1\" (perhaps you forgot to load \"1\"?) at /var/www/html/Bugzilla/WebService/BugUserLastVisit.pm line 78.\n",
+          "code": 100500
+        }
+      }
+    }
+  ]
+}

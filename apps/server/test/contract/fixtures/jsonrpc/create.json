@@ -1,0 +1,50 @@
+{
+  "name": "jsonrpc/create",
+  "seed": "one-bug",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "authenticate the create",
+      "path": "/jsonrpc.cgi",
+      "body": {
+        "method": "User.login",
+        "params": [{ "login": "contract@x.io", "password": "password123" }],
+        "id": 1
+      },
+      "auth": "none",
+      "expect": {
+        "status": 200,
+        "mode": "subset",
+        "body": { "id": 1, "error": null, "result": { "token": "<volatile>" } }
+      }
+    },
+    {
+      "name": "Bug.create returns the new bug id",
+      "path": "/jsonrpc.cgi",
+      "body": {
+        "method": "Bug.create",
+        "params": [
+          {
+            "token": "<loginToken>",
+            "product": "Pcontract",
+            "component": "General",
+            "version": "vcontract",
+            "summary": "jsonrpc created bug",
+            "description": "created over jsonrpc",
+            "op_sys": "All",
+            "platform": "All",
+            "priority": "Normal",
+            "severity": "normal"
+          }
+        ],
+        "id": 4
+      },
+      "auth": "loginToken",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": { "id": 4, "error": null, "result": { "id": 2 } }
+      }
+    }
+  ]
+}

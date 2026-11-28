@@ -1,0 +1,32 @@
+{
+  "name": "rest/bug/attachment-get",
+  "seed": "one-bug-attachment",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "get by attachment id returns the same resource",
+      "method": "GET",
+      "path": "/rest/bug/attachment/1",
+      "query": {
+        "include_fields": "id,file_name,summary,content_type,data"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "bugs": {},
+          "attachments": {
+            "1": {
+              "file_name": "contract.txt",
+              "data": "Y29udHJhY3QgYXR0YWNobWVudA==",
+              "summary": "contract attachment",
+              "id": 1,
+              "content_type": "text/plain"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

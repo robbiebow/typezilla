@@ -1,0 +1,45 @@
+{
+  "name": "xmlrpc/bugzilla",
+  "seed": "none",
+  "provenance": "authored",
+  "cases": [
+    {
+      "name": "Bugzilla.version is login-exempt and returns the 5.2 version string",
+      "method": "Bugzilla.version",
+      "auth": "none",
+      "expect": {
+        "mode": "exact",
+        "result": {
+          "version": "5.2"
+        }
+      }
+    },
+    {
+      "name": "Bugzilla.timezone is login-exempt and returns the UTC offset",
+      "method": "Bugzilla.timezone",
+      "auth": "none",
+      "expect": {
+        "mode": "exact",
+        "result": {
+          "timezone": "+0000"
+        }
+      }
+    },
+    {
+      "name": "Bugzilla.time returns XML-RPC timestamps and UTC metadata to an authenticated user",
+      "method": "Bugzilla.time",
+      "auth": "credentials",
+      "expect": {
+        "mode": "exact",
+        "result": {
+          "db_time": "<volatile>",
+          "web_time": "<volatile>",
+          "web_time_utc": "<volatile>",
+          "tz_name": "UTC",
+          "tz_offset": "+0000",
+          "tz_short_name": "UTC"
+        }
+      }
+    }
+  ]
+}

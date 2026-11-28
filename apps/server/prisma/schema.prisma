@@ -28,9 +28,10 @@ model Product {
   customFields     CustomFieldProduct[]
   votesPerUser     Int                   @default(0)
   votesToConfirm   Int                   @default(0)
-  // editproducts settings (Bugzilla products.allows_unconfirmed / defaultmilestone).
+  // editproducts settings (Bugzilla products.allows_unconfirmed / defaultmilestone / isactive).
   allowsUnconfirmed Boolean  @default(true)
   defaultMilestone  String?  @db.VarChar(64)
+  isOpen            Boolean  @default(true)
 }
 
 model Component {

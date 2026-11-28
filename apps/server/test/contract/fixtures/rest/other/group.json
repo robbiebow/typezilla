@@ -1,0 +1,78 @@
+{
+  "name": "rest/other/group",
+  "seed": "reference-groups-admin",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "create group returns the new id",
+      "method": "POST",
+      "path": "/rest/group",
+      "body": {
+        "name": "contract-group",
+        "description": "contract group",
+        "user_regexp": ".*",
+        "is_active": true
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 201,
+        "mode": "exact",
+        "body": {
+          "id": 15
+        }
+      }
+    },
+    {
+      "name": "get group by name honors field projection",
+      "method": "GET",
+      "path": "/rest/group",
+      "query": {
+        "names": "contract-group",
+        "include_fields": "name,description,is_active"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "groups": [
+            {
+              "is_active": true,
+              "description": "contract group",
+              "user_regexp": ".*",
+              "is_bug_group": true,
+              "id": 15,
+              "name": "contract-group"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "update group reports changed fields",
+      "method": "PUT",
+      "path": "/rest/group/contract-group",
+      "body": {
+        "description": "updated contract group"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "groups": [
+            {
+              "changes": {
+                "description": {
+                  "removed": "contract group",
+                  "added": "updated contract group"
+                }
+              },
+              "id": 15
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

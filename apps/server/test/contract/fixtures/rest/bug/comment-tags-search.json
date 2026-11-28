@@ -1,0 +1,23 @@
+{
+  "name": "rest/bug/comment-tags-search",
+  "seed": "one-bug-comment-tagged",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "comment tag search matches substrings and honors limit",
+      "method": "GET",
+      "path": "/rest/bug/comment/tags/contract",
+      "query": {
+        "limit": "1"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": [
+          "contract-tag"
+        ]
+      }
+    }
+  ]
+}

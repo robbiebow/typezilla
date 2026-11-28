@@ -1,0 +1,52 @@
+{
+  "name": "rest/other/component",
+  "seed": "taxonomy-admin",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "create component returns the new id",
+      "method": "POST",
+      "path": "/rest/component",
+      "body": {
+        "name": "Contract Second",
+        "product": "Pcontract",
+        "description": "second contract component",
+        "default_assignee": "contract@x.io",
+        "default_cc": [
+          "contract@x.io"
+        ],
+        "is_open": true
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 201,
+        "mode": "exact",
+        "body": {
+          "id": 3
+        }
+      }
+    },
+    {
+      "name": "create duplicate component returns the reference error",
+      "method": "POST",
+      "path": "/rest/component",
+      "body": {
+        "name": "General",
+        "product": "Pcontract",
+        "description": "duplicate component",
+        "default_assignee": "contract@x.io"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 400,
+        "mode": "exact",
+        "body": {
+          "documentation": "https://bugzilla.readthedocs.org/en/5.0/api/",
+          "error": true,
+          "code": 1200,
+          "message": "The Pcontract product already has a component named General."
+        }
+      }
+    }
+  ]
+}
