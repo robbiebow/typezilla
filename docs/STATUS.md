@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is done, approved, and committed** (`docs/plans/pv3-020-m4.md`): search/lists/reports/charts, request queues, user pages/preferences and importer M4 all passed the final gate. **pv3 M5 is done, approved, and committed**: mail parity, component watching/digests, email-in, whines and importer M5 passed final review. **pv3 M6 is next.**
+Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is done, approved, and committed** (`docs/plans/pv3-020-m4.md`): search/lists/reports/charts, request queues, user pages/preferences and importer M4 all passed the final gate. **pv3 M5 is done, approved, and committed**: mail parity, component watching/digests, email-in, whines and importer M5 passed final review. **pv3 M6 is in progress**: REST bug contract/security and shared service extraction are complete; XML-RPC and auth parity have landed with review follow-ups. Other REST resources and JSON-RPC/real-client work remain unfinished.
 
 ## Milestones
 
@@ -22,15 +22,16 @@ Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **do
 | pv3 M3 | Bug features: time tracking, See Also, comments, moves/closes, mass change, dep tree, patch viewer, M3 importer | Done (approved) | 1800 / 2175 / 59 |
 | pv3 M4 | Search, lists, reports, charts, request queue, user pages, importer M4 | Done (approved) | 2012 / 2409 / 75 |
 | pv3 M5 | Mail parity, watching, digests, email-in, whines, importer M5 | Done (approved) | 2359 / 2618 / 77 |
+| pv3 M6 | REST, XML-RPC, JSON-RPC, auth and real-client contracts | In progress — checkpoint | 2370 / 2643 / 77 |
 
 ## Next up (pv3 M6)
 
-1. Complete pv3 M6 — REST, XML-RPC, JSON-RPC, authentication and real-client contracts.
+1. Finish other REST resources and JSON-RPC/real-client contracts; resolve XML-RPC dispatch/error/filter follow-ups and auth network-error chaining.
 
-## Current suite state (pv3 M5 final gate)
+## Current suite state (pv3 M6 checkpoint)
 
-- `corepack pnpm test` — 173 files, 2359 passed, 0 failed
-- `corepack pnpm test:integration` — 172 files, 2618 passed, 0 failed
+- `corepack pnpm test` — 174 files, 2370 passed, 0 failed
+- `corepack pnpm test:integration` — 173 files, 2643 passed, 0 failed
 - `corepack pnpm e2e` — 75 passed, 0 failed
 - `corepack pnpm typecheck` — clean
 - Future parity suites: `corepack pnpm test:contract` and `corepack pnpm test:fidelity` remain explicitly separate and red for M6/M7.

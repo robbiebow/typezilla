@@ -113,17 +113,19 @@ export async function getAttachment(id: number) {
 /**
  * Lists a bug's attachment metadata. Private attachments are visible only to
  * members of the `insider` group; other viewers never see even their metadata.
+ * `includeContent` keeps the (otherwise-omitted) content bytes so callers can
+ * emit Bugzilla's base64 `data` field.
  */
 export async function listAttachments(
   bugId: number,
-  opts: { viewerId?: number } = {},
+  opts: { viewerId?: number; includeContent?: boolean } = {},
 ) {
   const insider =
     opts.viewerId === undefined ? false : await isInsider(opts.viewerId);
   return prisma.attachment.findMany({
     where: { bugId, ...(insider ? {} : { isPrivate: false }) },
     orderBy: [{ isPrivate: "asc" }, { id: "asc" }],
-    omit: { content: true },
+    ...(opts.includeContent ? {} : { omit: { content: true } }),
   });
 }
 

@@ -1,0 +1,39 @@
+{
+  "name": "rest/bug/see-also",
+  "seed": "one-bug",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "update adds a See Also URL and reports the delta",
+      "method": "PUT",
+      "path": "/rest/bug/1",
+      "body": {
+        "see_also": {
+          "add": [
+            "https://github.com/typezilla/typezilla/issues/1"
+          ]
+        }
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "subset",
+        "body": {
+          "bugs": [
+            {
+              "alias": [],
+              "id": 1,
+              "changes": {
+                "see_also": {
+                  "added": "https://github.com/typezilla/typezilla/issues/1",
+                  "removed": ""
+                }
+              },
+              "last_change_time": "<volatile>"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

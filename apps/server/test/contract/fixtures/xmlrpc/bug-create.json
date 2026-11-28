@@ -1,0 +1,43 @@
+{
+  "name": "xmlrpc/bug-create",
+  "seed": "taxonomy",
+  "provenance": "authored",
+  "cases": [
+    {
+      "name": "Bug.create returns the new integer bug id",
+      "method": "Bug.create",
+      "params": {
+        "product": "Pcontract",
+        "component": "Compcontract",
+        "version": "vcontract",
+        "summary": "created over XML-RPC",
+        "description": "created over XML-RPC"
+      },
+      "auth": "credentials",
+      "expect": {
+        "mode": "exact",
+        "result": {
+          "id": 1
+        }
+      }
+    },
+    {
+      "name": "Bug.create requires authentication with fault 410",
+      "method": "Bug.create",
+      "params": {
+        "product": "Pcontract",
+        "component": "Compcontract",
+        "version": "vcontract",
+        "summary": "unauthenticated",
+        "description": "unauthenticated"
+      },
+      "auth": "none",
+      "expect": {
+        "fault": {
+          "code": 410,
+          "string": "You must log in before using this part of Bugzilla."
+        }
+      }
+    }
+  ]
+}

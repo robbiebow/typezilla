@@ -12,11 +12,22 @@ export interface AttachmentUpload {
 }
 
 /**
+ * `is_private` is reserved for members of the `insider` group (Bugzilla
+ * insidergroup); anyone else creating privately gets 403 and nothing is
+ * created. Shared by the multipart read and the JSON upload path so both
+ * enforce the same gate.
+ */
+export async function assertPrivateAttachmentAllowed(userId: number, isPrivate: boolean): Promise<void> {
+  if (isPrivate && !(await isInsider(userId))) {
+    throw new ForbiddenError('only insiders may create private attachments');
+  }
+}
+
+/**
  * Reads a multipart attachment upload: the `file` part (Bugzilla clients send
  * `data`) plus the optional `is_private`, `description`, and `ispatch` fields.
- * `is_private=1` is reserved for members of the `insider` group (Bugzilla
- * insidergroup); anyone else uploading privately gets 403 and nothing is
- * created.
+ * `is_private=1` is reserved for members of the `insider` group; see
+ * {@link assertPrivateAttachmentAllowed}.
  */
 export async function readAttachmentUpload(
   request: FastifyRequest,
@@ -48,8 +59,6 @@ export async function readAttachmentUpload(
     }
   }
   if (!upload) throw new ValidationError('file part is required');
-  if (isPrivate && !(await isInsider(userId))) {
-    throw new ForbiddenError('only insiders may create private attachments');
-  }
+  await assertPrivateAttachmentAllowed(userId, isPrivate);
   return { ...upload, isPrivate, description, isPatch };
 }

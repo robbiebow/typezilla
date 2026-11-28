@@ -1,0 +1,29 @@
+{
+  "name": "rest/bug/tags",
+  "seed": "one-bug",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "get includes personal tags when explicitly requested",
+      "method": "GET",
+      "path": "/rest/bug/1",
+      "query": {
+        "include_fields": "id,tags"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "subset",
+        "body": {
+          "bugs": [
+            {
+              "id": 1,
+              "tags": []
+            }
+          ],
+          "faults": []
+        }
+      }
+    }
+  ]
+}

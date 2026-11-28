@@ -8,6 +8,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  applyFieldFilters,
+  formatLastChangeTime,
   fromBugzillaBugInput,
   toBugzillaAttachment,
   toBugzillaBug,
@@ -162,6 +164,7 @@ describe('toBugzillaAttachment', () => {
       content_type: 'text/plain',
       size: 12,
       is_obsolete: true,
+      summary: '',
       creation_time: '2024-01-02T03:04:05.000Z',
     });
   });
@@ -194,6 +197,7 @@ describe('toChanges / toBugzillaHistory', () => {
 
     expect(history).toEqual({
       id: 5,
+      alias: [],
       history: [
         {
           when: '2024-01-02T03:04:05.000Z',
@@ -245,9 +249,13 @@ describe('named-array wrappers', () => {
     expect(wrapCreate(4)).toEqual({ id: 4 });
   });
 
-  it('wraps update results as {bugs:[{id,changes}]}', () => {
-    expect(wrapUpdate(4, { summary: { removed: 'a', added: 'b' } })).toEqual({
-      bugs: [{ id: 4, changes: { summary: { removed: 'a', added: 'b' } } }],
+  it('wraps update results as {bugs:[{id,last_change_time,changes,alias}]}', () => {
+    expect(
+      wrapUpdate(4, { summary: { removed: 'a', added: 'b' } }, { last_change_time: 't', alias: [] }),
+    ).toEqual({
+      bugs: [
+        { id: 4, last_change_time: 't', changes: { summary: { removed: 'a', added: 'b' } }, alias: [] },
+      ],
     });
   });
 
@@ -369,5 +377,37 @@ describe('fromBugzillaBugInput', () => {
     const { patch } = fromBugzillaBugInput({ estimated_time: 4, foo: 'bar' });
 
     expect(patch).toEqual({});
+  });
+});
+
+describe('formatLastChangeTime', () => {
+  it('formats a UTC timestamp as YYYY-MM-DD HH:MM:SS (no milliseconds)', () => {
+    expect(formatLastChangeTime(new Date('2024-02-02T03:04:05.678Z'))).toBe('2024-02-02 03:04:05');
+  });
+
+  it('truncates (does not round) sub-second precision', () => {
+    expect(formatLastChangeTime(new Date('2024-02-02T03:04:05.999Z'))).toBe('2024-02-02 03:04:05');
+  });
+});
+
+describe('applyFieldFilters', () => {
+  const bug = { id: 5, summary: 's', status: 'NEW', alias: 'al' };
+
+  it('projects to exactly the include_fields when given', () => {
+    expect(applyFieldFilters(bug, ['id', 'summary'], undefined)).toEqual({ id: 5, summary: 's' });
+  });
+
+  it('treats _all and * as the full object', () => {
+    expect(applyFieldFilters(bug, ['_all'], undefined)).toEqual(bug);
+    expect(applyFieldFilters(bug, ['*'], undefined)).toEqual(bug);
+    expect(applyFieldFilters(bug, undefined, undefined)).toEqual(bug);
+  });
+
+  it('drops exclude_fields from the full object', () => {
+    expect(applyFieldFilters(bug, undefined, ['summary', 'alias'])).toEqual({ id: 5, status: 'NEW' });
+  });
+
+  it('applies exclude_fields after include_fields', () => {
+    expect(applyFieldFilters(bug, ['id', 'summary', 'status'], ['status'])).toEqual({ id: 5, summary: 's' });
   });
 });

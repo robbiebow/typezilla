@@ -1,0 +1,49 @@
+{
+  "name": "jsonrpc/query",
+  "seed": "one-bug",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "authenticate the query",
+      "path": "/jsonrpc.cgi",
+      "body": {
+        "method": "User.login",
+        "params": [{ "login": "contract@x.io", "password": "password123" }],
+        "id": 1
+      },
+      "auth": "none",
+      "expect": {
+        "status": 200,
+        "mode": "subset",
+        "body": { "id": 1, "error": null, "result": { "token": "<volatile>" } }
+      }
+    },
+    {
+      "name": "Bug.search filters by summary and honors include_fields",
+      "path": "/jsonrpc.cgi",
+      "body": {
+        "method": "Bug.search",
+        "params": [
+          {
+            "token": "<loginToken>",
+            "summary": "first contract bug",
+            "include_fields": ["id", "summary"]
+          }
+        ],
+        "id": 2
+      },
+      "auth": "loginToken",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "id": 2,
+          "error": null,
+          "result": {
+            "bugs": [{ "id": 1, "summary": "first contract bug" }]
+          }
+        }
+      }
+    }
+  ]
+}

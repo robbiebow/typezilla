@@ -1,3 +1,28 @@
+/**
+ * The fixed documentation URL Bugzilla 5.2 attaches to every WebService error
+ * response (`Bugzilla::Constants REST_DOC`).
+ */
+export const BUGZILLA_REST_DOC = 'https://bugzilla.readthedocs.org/en/5.0/api/';
+
+/**
+ * Bugzilla 5.2 WebService error: rendered as `{error, code, message,
+ * documentation}` where `code` is the WebService error code (e.g. 51
+ * "object does not exist", 32614 "no such REST resource"), not the HTTP
+ * status. The compat routes in `routes/compat.ts` and
+ * `routes/features/compatResources.ts` throw these to mirror the pinned 5.2
+ * reference envelopes recorded in test/contract/fixtures/rest.
+ */
+export class BugzillaWsError extends Error {
+  readonly statusCode: number;
+  readonly wsCode: number;
+  constructor(wsCode: number, message: string, statusCode = 400) {
+    super(message);
+    this.name = 'BugzillaWsError';
+    this.wsCode = wsCode;
+    this.statusCode = statusCode;
+  }
+}
+
 export class InvalidReferenceError extends Error {
   constructor(message: string) {
     super(message);

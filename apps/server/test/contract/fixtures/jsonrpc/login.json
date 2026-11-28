@@ -1,0 +1,34 @@
+{
+  "name": "jsonrpc/login",
+  "seed": "contract-user",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "User.login accepts JSON-RPC 1.0 positional params and returns a token",
+      "path": "/jsonrpc.cgi",
+      "body": {
+        "method": "User.login",
+        "params": [
+          {
+            "login": "contract@x.io",
+            "password": "password123"
+          }
+        ],
+        "id": 1
+      },
+      "auth": "none",
+      "expect": {
+        "status": 200,
+        "mode": "subset",
+        "body": {
+          "id": 1,
+          "error": null,
+          "result": {
+            "token": "<volatile>",
+            "id": 2
+          }
+        }
+      }
+    }
+  ]
+}

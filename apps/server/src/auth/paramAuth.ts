@@ -1,4 +1,4 @@
-import { MfaRequiredError, UnauthorizedError } from '../errors';
+import { MfaRequiredError, UnauthorizedError, ValidationError } from '../errors';
 import type { AuthUser } from '../repositories/authRepository';
 import { getStoredSystemParameters, isParamOn } from '../repositories/systemParameterRepository';
 import { ldapEnvConfig, type AuthProvider } from './index';
@@ -38,8 +38,10 @@ async function ldapOverrides(): Promise<LdapOverrides> {
 /**
  * Wraps the boot-selected provider with the `user_verify_class` parameter: an
  * ordered, comma-separated list of verify classes (DB, LDAP, RADIUS) tried in
- * turn. A class that does not verify the password hands over to the next; a
- * class absent from the list is never consulted (no implicit DB fallback).
+ * turn. A class that fails with wrong credentials, or that is misconfigured
+ * (skipped, as in 5.2), hands over to the next; infrastructure failures (and
+ * MFA prompts) propagate. A class absent from
+ * the list is never consulted (no implicit DB fallback).
  * With the parameter unset the boot provider handles the login, with the LDAP
  * parameters applied when it is the LDAP provider.
  */
@@ -56,7 +58,9 @@ export function withVerifyClasses(base: AuthProvider): AuthProvider {
         const p = await getStoredSystemParameters(RADIUS_PARAMS);
         return authenticateRadius(input, {
           server: p.RADIUS_server,
-          secret: p.RADIUS_secret,
+          // Unset parameter = the 5.2 default (empty secret, unauthenticated
+          // responses); only a config that names no secret at all is invalid.
+          secret: p.RADIUS_secret ?? '',
           nasIp: p.RADIUS_NAS_IP,
           emailSuffix: p.RADIUS_email_suffix,
         });
@@ -82,8 +86,12 @@ export function withVerifyClasses(base: AuthProvider): AuthProvider {
         try {
           return await runClass(verifyClass, input);
         } catch (err) {
-          if (err instanceof MfaRequiredError) throw err;
-          // Anything else (bad credentials, unreachable or misconfigured class) falls through to the next class.
+          // Only a class that cannot verify the login hands over to the next:
+          // wrong credentials, or a misconfigured verifier (skipped, as in 5.2).
+          // An MFA prompt or an infrastructure failure (unreachable verifier,
+          // database down) propagates instead of being hidden by a retry.
+          const handsOver = err instanceof UnauthorizedError || err instanceof ValidationError;
+          if (err instanceof MfaRequiredError || !handsOver) throw err;
         }
       }
       throw new UnauthorizedError('invalid credentials');

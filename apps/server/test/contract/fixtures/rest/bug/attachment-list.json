@@ -1,0 +1,34 @@
+{
+  "name": "rest/bug/attachment-list",
+  "seed": "one-bug-attachment",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "list returns recorded attachment metadata and data",
+      "method": "GET",
+      "path": "/rest/bug/1/attachment",
+      "query": {
+        "include_fields": "id,file_name,summary,content_type,data"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "attachments": {},
+          "bugs": {
+            "1": [
+              {
+                "file_name": "contract.txt",
+                "data": "Y29udHJhY3QgYXR0YWNobWVudA==",
+                "summary": "contract attachment",
+                "id": 1,
+                "content_type": "text/plain"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

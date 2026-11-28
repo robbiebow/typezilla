@@ -1,0 +1,143 @@
+{
+  "name": "xmlrpc/bug",
+  "seed": "one-bug",
+  "provenance": "authored",
+  "cases": [
+    {
+      "name": "Bug.get returns requested fields and an empty per-bug fault list",
+      "method": "Bug.get",
+      "params": {
+        "ids": [1],
+        "include_fields": ["id", "summary", "status", "resolution", "product", "component"]
+      },
+      "auth": "credentials",
+      "expect": {
+        "mode": "exact",
+        "result": {
+          "bugs": [
+            {
+              "id": 1,
+              "summary": "contract bug summary",
+              "status": "UNCONFIRMED",
+              "resolution": "",
+              "product": "Pcontract",
+              "component": "Compcontract"
+            }
+          ],
+          "faults": []
+        }
+      }
+    },
+    {
+      "name": "Bug.get without ids returns fault 50",
+      "method": "Bug.get",
+      "auth": "none",
+      "expect": {
+        "fault": {
+          "code": 50,
+          "string": "The function requires a ids argument, and that argument was not set."
+        }
+      }
+    },
+    {
+      "name": "Bug.get returns fault 101 for an unknown bug id",
+      "method": "Bug.get",
+      "params": {
+        "ids": [999999]
+      },
+      "auth": "none",
+      "expect": {
+        "fault": {
+          "code": 101,
+          "string": "Bug #999999 does not exist."
+        }
+      }
+    },
+    {
+      "name": "Bug.get permissive mode embeds fault 101 for an unknown id without failing valid results",
+      "method": "Bug.get",
+      "params": {
+        "ids": [999999],
+        "permissive": true,
+        "include_fields": ["id", "summary"]
+      },
+      "auth": "none",
+      "expect": {
+        "mode": "exact",
+        "result": {
+          "bugs": [],
+          "faults": [
+            {
+              "id": 999999,
+              "faultCode": 101,
+              "faultString": "Bug #999999 does not exist."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Bug.search filters by summary and honors include_fields",
+      "method": "Bug.search",
+      "params": {
+        "summary": "contract bug summary",
+        "include_fields": ["id", "summary"]
+      },
+      "auth": "credentials",
+      "expect": {
+        "mode": "exact",
+        "result": {
+          "bugs": [
+            {
+              "id": 1,
+              "summary": "contract bug summary"
+            }
+          ],
+          "faults": []
+        }
+      }
+    },
+    {
+      "name": "Bug.update returns the changed summary and a volatile last-change timestamp",
+      "method": "Bug.update",
+      "params": {
+        "ids": [1],
+        "summary": "updated XML-RPC summary"
+      },
+      "auth": "credentials",
+      "expect": {
+        "mode": "exact",
+        "result": {
+          "bugs": [
+            {
+              "id": 1,
+              "last_change_time": "<volatile>",
+              "changes": {
+                "summary": {
+                  "removed": "contract bug summary",
+                  "added": "updated XML-RPC summary"
+                }
+              },
+              "alias": []
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Bug.add_comment returns the new comment id",
+      "method": "Bug.add_comment",
+      "params": {
+        "id": 1,
+        "comment": "XML-RPC comment"
+      },
+      "auth": "credentials",
+      "expect": {
+        "mode": "exact",
+        "result": {
+          "id": 1
+        }
+      }
+    }
+  ]
+}

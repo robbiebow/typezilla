@@ -1,0 +1,46 @@
+{
+  "name": "jsonrpc/attach",
+  "seed": "one-bug",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "authenticate the attachment create",
+      "path": "/jsonrpc.cgi",
+      "body": {
+        "method": "User.login",
+        "params": [{ "login": "contract@x.io", "password": "password123" }],
+        "id": 1
+      },
+      "auth": "none",
+      "expect": {
+        "status": 200,
+        "mode": "subset",
+        "body": { "id": 1, "error": null, "result": { "token": "<volatile>" } }
+      }
+    },
+    {
+      "name": "Bug.add_attachment accepts base64 data and returns the attachment ids",
+      "path": "/jsonrpc.cgi",
+      "body": {
+        "method": "Bug.add_attachment",
+        "params": [
+          {
+            "token": "<loginToken>",
+            "ids": [1],
+            "data": "Y29udHJhY3QgYXR0YWNobWVudA==",
+            "file_name": "jsonrpc.txt",
+            "summary": "jsonrpc attachment",
+            "content_type": "text/plain"
+          }
+        ],
+        "id": 6
+      },
+      "auth": "loginToken",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": { "id": 6, "error": null, "result": { "ids": [1] } }
+      }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "name": "rest/bug/possible-duplicates",
+  "seed": "two-bugs",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "possible_duplicates keeps the pinned REST dispatch contract",
+      "method": "GET",
+      "path": "/rest/bug/possible_duplicates",
+      "query": {
+        "summary": "contract",
+        "products": "Pcontract"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 400,
+        "mode": "exact",
+        "body": {
+          "error": true,
+          "documentation": "https://bugzilla.readthedocs.org/en/5.0/api/",
+          "message": "'possible_duplicates' is not a valid bug number nor an alias to a bug.",
+          "code": 100
+        }
+      }
+    }
+  ]
+}

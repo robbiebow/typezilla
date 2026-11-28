@@ -1,0 +1,123 @@
+{
+  "name": "rest/other/product",
+  "seed": "taxonomy-admin",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "accessible products returns visible ids",
+      "method": "GET",
+      "path": "/rest/product_accessible",
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "ids": [
+            2,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "name": "enterable products returns enterable ids",
+      "method": "GET",
+      "path": "/rest/product_enterable",
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "ids": [
+            2,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "name": "selectable products returns selectable ids",
+      "method": "GET",
+      "path": "/rest/product_selectable",
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "ids": [
+            2,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "name": "get by name honors field projection",
+      "method": "GET",
+      "path": "/rest/product",
+      "query": {
+        "names": "Pcontract",
+        "include_fields": "id,name,is_active"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "products": [
+            {
+              "name": "Pcontract",
+              "id": 2,
+              "is_active": true
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "create product returns the new id",
+      "method": "POST",
+      "path": "/rest/product",
+      "body": {
+        "name": "Pcontract-second",
+        "description": "second contract product",
+        "version": "v1",
+        "has_unconfirmed": true
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 201,
+        "mode": "exact",
+        "body": {
+          "id": 3
+        }
+      }
+    },
+    {
+      "name": "update product reports changed fields",
+      "method": "PUT",
+      "path": "/rest/product/Pcontract",
+      "body": {
+        "is_active": false
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "products": [
+            {
+              "id": 2,
+              "changes": {
+                "is_open": {
+                  "added": "0",
+                  "removed": "1"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

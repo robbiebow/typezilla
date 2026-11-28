@@ -47,6 +47,15 @@ const SELECT_CHOICES: Record<string, readonly string[]> = {
   strict_transport_security: ['off', 'this_domain_only', 'include_subdomains'],
 };
 
+/**
+ * Allowed entries for multi-value ('m'/'o') parameters whose 5.2 checkers
+ * validate each entry against a fixed list. `user_verify_class` names the
+ * verify classes implemented by `withVerifyClasses` (DB, LDAP, RADIUS).
+ */
+const MULTI_CHOICES: Record<string, readonly string[]> = {
+  user_verify_class: ['DB', 'LDAP', 'RADIUS'],
+};
+
 /** The full 5.2 inventory, grouped by panel in sortkey order. */
 const PARAMS: readonly ParamSpec[] = [
   { name: 'urlbase', panel: 'Core', type: 't', default: '' },
@@ -214,11 +223,20 @@ export function validateParameterValue(name: string, value: unknown): ValidatedP
     }
     case 'm':
     case 'o': {
-      if (typeof value === 'string') return { ok: true, value };
-      if (Array.isArray(value) && value.every((v) => typeof v === 'string')) {
-        return { ok: true, value: value.join(',') };
+      const entries =
+        typeof value === 'string'
+          ? value.split(',')
+          : Array.isArray(value) && value.every((v) => typeof v === 'string')
+            ? value
+            : null;
+      if (entries === null) {
+        return { ok: false, error: `Parameter ${name} expects a comma-separated string or string array` };
       }
-      return { ok: false, error: `Parameter ${name} expects a comma-separated string or string array` };
+      const allowed = MULTI_CHOICES[name];
+      if (allowed && !entries.every((entry) => allowed.includes(entry.trim()))) {
+        return { ok: false, error: `Parameter ${name} expects a comma-separated list of: ${allowed.join(', ')}` };
+      }
+      return { ok: true, value: typeof value === 'string' ? value : entries.join(',') };
     }
     case 's': {
       if (typeof value !== 'string') {

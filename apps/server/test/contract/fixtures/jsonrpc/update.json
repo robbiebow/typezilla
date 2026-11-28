@@ -1,0 +1,61 @@
+{
+  "name": "jsonrpc/update",
+  "seed": "one-bug",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "authenticate the update",
+      "path": "/jsonrpc.cgi",
+      "body": {
+        "method": "User.login",
+        "params": [{ "login": "contract@x.io", "password": "password123" }],
+        "id": 1
+      },
+      "auth": "none",
+      "expect": {
+        "status": 200,
+        "mode": "subset",
+        "body": { "id": 1, "error": null, "result": { "token": "<volatile>" } }
+      }
+    },
+    {
+      "name": "Bug.update returns the changed fields and their delta",
+      "path": "/jsonrpc.cgi",
+      "body": {
+        "method": "Bug.update",
+        "params": [
+          {
+            "token": "<loginToken>",
+            "ids": [1],
+            "summary": "updated over jsonrpc"
+          }
+        ],
+        "id": 5
+      },
+      "auth": "loginToken",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "id": 5,
+          "error": null,
+          "result": {
+            "bugs": [
+              {
+                "id": 1,
+                "alias": [],
+                "last_change_time": "<volatile>",
+                "changes": {
+                  "summary": {
+                    "removed": "first contract bug",
+                    "added": "updated over jsonrpc"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -55,7 +55,7 @@ export async function getSystemParameter(name: string): Promise<string | null> {
 }
 
 /** Canonical string form of a registry default (booleans become '1'/'0'). */
-function canonicalDefault(name: string): string {
+export function canonicalDefault(name: string): string {
   const def = PARAM_REGISTRY[name].default;
   return typeof def === 'boolean' ? (def ? '1' : '0') : def;
 }

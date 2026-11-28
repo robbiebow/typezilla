@@ -1,0 +1,30 @@
+{
+  "name": "rest/bug/search-pagination",
+  "seed": "two-bugs",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "search applies limit and offset before include_fields projection",
+      "method": "GET",
+      "path": "/rest/bug",
+      "query": {
+        "limit": "1",
+        "offset": "1",
+        "include_fields": "id,summary"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "bugs": [
+            {
+              "id": 2,
+              "summary": "second contract bug"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

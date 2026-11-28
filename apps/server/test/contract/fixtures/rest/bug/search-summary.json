@@ -1,0 +1,29 @@
+{
+  "name": "rest/bug/search-summary",
+  "seed": "two-bugs",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "search filters by exact summary and honors include_fields",
+      "method": "GET",
+      "path": "/rest/bug",
+      "query": {
+        "summary": "first contract bug",
+        "include_fields": "id,summary"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "bugs": [
+            {
+              "summary": "first contract bug",
+              "id": 1
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

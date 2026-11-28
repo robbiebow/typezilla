@@ -1,0 +1,64 @@
+{
+  "name": "rest/other/field",
+  "seed": "taxonomy",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "get one bug field honors field projection",
+      "method": "GET",
+      "path": "/rest/field/bug/product",
+      "query": {
+        "include_fields": "id,name,display_name,type,is_custom,is_on_bug_entry"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "fields": [
+            {
+              "is_on_bug_entry": false,
+              "display_name": "Product",
+              "id": 4,
+              "is_custom": false,
+              "type": 2,
+              "name": "product"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "legal values returns the reference field values",
+      "method": "GET",
+      "path": "/rest/field/bug/product/values",
+      "auth": "apiKey",
+      "expect": {
+        "status": 400,
+        "mode": "exact",
+        "body": {
+          "message": "Can't use \"product\" as a field name.",
+          "code": 108,
+          "documentation": "https://bugzilla.readthedocs.org/en/5.0/api/",
+          "error": true
+        }
+      }
+    },
+    {
+      "name": "unknown field returns the reference error",
+      "method": "GET",
+      "path": "/rest/field/bug/not_a_field",
+      "auth": "apiKey",
+      "expect": {
+        "status": 404,
+        "mode": "exact",
+        "body": {
+          "message": "There is no field named 'not_a_field'.",
+          "code": 51,
+          "error": true,
+          "documentation": "https://bugzilla.readthedocs.org/en/5.0/api/"
+        }
+      }
+    }
+  ]
+}

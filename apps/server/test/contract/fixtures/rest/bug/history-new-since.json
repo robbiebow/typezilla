@@ -1,0 +1,29 @@
+{
+  "name": "rest/bug/history-new-since",
+  "seed": "one-bug-history",
+  "provenance": "recorded",
+  "cases": [
+    {
+      "name": "history new_since excludes older changes",
+      "method": "GET",
+      "path": "/rest/bug/1/history",
+      "query": {
+        "new_since": "2999-01-01T00:00:00Z"
+      },
+      "auth": "apiKey",
+      "expect": {
+        "status": 200,
+        "mode": "exact",
+        "body": {
+          "bugs": [
+            {
+              "history": [],
+              "alias": [],
+              "id": 1
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
