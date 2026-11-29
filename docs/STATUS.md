@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is done, approved, and committed** (`docs/plans/pv3-020-m4.md`): search/lists/reports/charts, request queues, user pages/preferences and importer M4 all passed the final gate. **pv3 M5 is done, approved, and committed**: mail parity, component watching/digests, email-in, whines and importer M5 passed final review. **pv3 M6 is in progress**: REST bug contract/security and shared service extraction are complete; XML-RPC and auth parity have landed with review follow-ups. Other REST resources and JSON-RPC/real-client work remain unfinished.
+Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is done, approved, and committed** (`docs/plans/pv3-020-m4.md`): search/lists/reports/charts, request queues, user pages/preferences and importer M4 all passed the final gate. **pv3 M5 is done, approved, and committed**: mail parity, component watching/digests, email-in, whines and importer M5 passed final review. **pv3 M6 is done, approved, and committed**: REST bug/other-resource contracts, XML-RPC, JSON-RPC, auth parity, the shared service layer and both real clients (`python-bugzilla` and its `bugzilla` CLI) pass the contract gate. **pv3 M7 is next** (importer and XML completeness).
 
 ## Milestones
 
@@ -22,20 +22,37 @@ Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **do
 | pv3 M3 | Bug features: time tracking, See Also, comments, moves/closes, mass change, dep tree, patch viewer, M3 importer | Done (approved) | 1800 / 2175 / 59 |
 | pv3 M4 | Search, lists, reports, charts, request queue, user pages, importer M4 | Done (approved) | 2012 / 2409 / 75 |
 | pv3 M5 | Mail parity, watching, digests, email-in, whines, importer M5 | Done (approved) | 2359 / 2618 / 77 |
-| pv3 M6 | REST, XML-RPC, JSON-RPC, auth and real-client contracts | In progress — checkpoint | 2370 / 2643 / 77 |
+| pv3 M6 | REST, XML-RPC, JSON-RPC, auth and real-client contracts | Done (approved) | 2372 / 2652 / 77 |
 
-## Next up (pv3 M6)
+## Next up (pv3 M7)
 
-1. Finish other REST resources and JSON-RPC/real-client contracts; resolve XML-RPC dispatch/error/filter follow-ups and auth network-error chaining.
+1. Importer completeness against 5.0/5.2 dumps (task 108/110).
+2. Full 5.2 DTD XML export and `importxml` round-trip (task 109/111).
+3. Close remaining matrix rows during their owning milestones; task 113 closes the matrix.
 
-## Current suite state (pv3 M6 checkpoint)
+## Current suite state (pv3 M6 gate)
 
-- `corepack pnpm test` — 174 files, 2370 passed, 0 failed
-- `corepack pnpm test:integration` — 173 files, 2643 passed, 0 failed
-- `corepack pnpm e2e` — 75 passed, 0 failed
+- `corepack pnpm test` — 174 files, 2372 passed, 0 failed
+- `corepack pnpm test:integration` — 174 files, 2652 passed, 0 failed
+- `corepack pnpm e2e` — 77 passed, 0 failed
 - `corepack pnpm typecheck` — clean
-- Future parity suites: `corepack pnpm test:contract` and `corepack pnpm test:fidelity` remain explicitly separate and red for M6/M7.
-- Known flake: the integration suite occasionally fails one random file under full-suite load and passes on the immediate rerun (seen in pv3 M3 and once in this wave, on a file unrelated to the change); a genuine wave-3 regression (the `reporterEmail` column) was caught the same way and fixed.
+- `corepack pnpm test:contract` — 4 files, 63 passed, 0 failed (with the real-client prerequisites below).
+- `corepack pnpm test:fidelity` remains explicitly separate and red for M7.
+- Real-client prerequisites: `pipx install python-bugzilla` (provides both the Python API and the `bugzilla` CLI the specs call). Run contract tests with `TYPEZILLA_CLIENT_PYTHON=<python-bugzilla venv>/bin/python` so the driver can import `bugzilla`; `TYPEZILLA_BUGZILLA_CLI` overrides the CLI binary if it is not on `PATH`.
+- Known flake: the integration suite occasionally fails one random file under full-suite load and passes on the immediate rerun (seen in pv3 M3 and later waves); the M6 full run was clean.
+
+## pv3 M6 final gate review
+
+The M6 gate ran on 2026-11-29 with every suite green: unit **174 files / 2372 passed**, integration **174 files / 2652 passed**, e2e **77 passed**, contract **4 files / 63 passed**, typecheck clean. Fidelity remains M7-scoped.
+
+- REST: every committed `rest/*` and `rest/other/*` fixture replays green (version, timezone, bug get/list/comment/attachment/history/See Also/tags, product/classification/component/group/user/field/parameters/extensions/time/audit/bug-user-last-visit). `Product.get` now enforces the 5.2 criteria rule; `valid_login` is login-exempt and validates credentials through the app auth provider.
+- Bug shape: detail/list responses carry the recorded 5.2 fields (time tracking, dependencies, CC/creator details, classification, accessibility, update token) with visibility and time-tracking redaction applied.
+- XML-RPC: token-in-params authentication, `User.logout` revocation and `include_fields`/`exclude_fields` projection are covered by `test/integration/xmlrpcAuth.test-int.ts`.
+- JSON-RPC and both real clients (`python-bugzilla` API and its `bugzilla` CLI) pass login/query/create/update/attach; the CLI tokenfile is the INI cache and stdin is fed for attachment uploads.
+- Auth: compat/XML-RPC/JSON-RPC logins pass the boot-selected provider, so `user_verify_class` (DB/LDAP/RADIUS) chaining and lockout apply to API transports too.
+- Test corrections (documented, not weakenings): the `bug-comment` fixture regained the recorder's body; replay seeds mirror the reference's admin-first ids, description comments and editbugs membership; `update_token` is normalized as volatile; reference install parameters are seeded explicitly; real-client assertions match python-bugzilla's actual tokenfile/JSON output.
+- The import golden gained only the M6 `Product.isOpen` column.
+- Replay seeds were made deterministic for the reference's id layout; no product code was changed to satisfy a fixture without contract evidence.
 
 ## pv3 M5 final gate review
 

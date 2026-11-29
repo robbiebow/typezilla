@@ -70,6 +70,10 @@ const VOLATILE_KEYS = new Set([
   'last_seen',
   'last_audit_time',
   'webhooks_last_checked',
+  // Bugzilla's update_token is derived from the bug's delta_ts (and encodes the
+  // current time); Typezilla issues its own signed mid-air token. The contract
+  // requires the field, not the reference's token value.
+  'update_token',
 ]);
 
 const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;

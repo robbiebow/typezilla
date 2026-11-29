@@ -140,6 +140,20 @@ Rows assessed so far, by milestone gate:
   - CGI fragment: `createaccount.cgi` (CGI-007, done), `relogin.cgi`
     (CGI-035, partial), `token.cgi` (CGI-048, partial), `userprefs.cgi`
     (CGI-049, partial — account/MFA and apikey portions only).
+- **M6 (task 107) — WebService REST rows assessed by contract replay:**
+  `Bugzilla` `extensions`/`last_audit_time`/`parameters`/`time`/`timezone`/
+  `version`; `Classification.get`; `Component.create`; `Group.create`/`get`/
+  `update`; `Product.create`/`get`/`get_accessible_products`/
+  `get_enterable_products`/`get_selectable_products`/`update`; `User.create`/
+  `get`/`login`/`logout`/`update`/`valid_login`; `BugUserLastVisit.get`/
+  `update`; and the `Bug` REST rows exercised by
+  `test/contract/fixtures/rest/bug/*` (`get`, `search`, `create`, `update`,
+  `comments`, `add_comment`, `attachments`, `add_attachment`, `history`,
+  `search_comment_tags`, `update_comment_tags`, `fields`, `legal_values`).
+  Statuses in `bugzilla-5.2-webservices.md` record the fixture evidence.
+  Transport-only methods (`render_comment`, `update_tags`,
+  `offer_account_by_email`, `possible_duplicates`, `update_see_also`) and the
+  flag-type rows remain open or partial.
 - **All other rows remain pending matrix assessment** (including the rest of
   the M1-owned schema rows such as `attach_data`, `logincookies`, `groups`,
   `group_control_map`, `user_group_map`, `profile_search` and

@@ -1,4 +1,5 @@
-import type { BooleanChart } from '@typezilla/shared';
+import type { BooleanChart, BugStatus } from '@typezilla/shared';
+import { RESOLVED_STATUSES } from '@typezilla/shared';
 import { prisma } from '../db';
 import { NotFoundError, ValidationError } from '../errors';
 import { currentRequestId } from '../middleware/actorContext';
@@ -27,7 +28,15 @@ import {
   searchCommentTags as searchCommentTagRecords,
   updateCommentTags as updateCommentTagRecords,
 } from '../repositories/commentRepository';
-import { isInsider } from '../repositories/permissionRepository';
+import { getDependencies } from '../repositories/dependencyRepository';
+import { canViewBug, isInsider } from '../repositories/permissionRepository';
+import { issueUpdateToken } from '../bugTokens';
+import { getBugVersion } from '../repositories/bugRepository';
+import {
+  isTimeTrackingMember,
+  sumBugCommentWorkTimes,
+  withTimeTracking,
+} from '../repositories/timeTrackingRepository';
 import { listSeeAlso } from '../repositories/seeAlsoRepository';
 import { castVote, getVoteState, removeVote } from '../repositories/voteRepository';
 import { assertPrivateAttachmentAllowed, type AttachmentUpload } from '../routes/attachmentUpload';
@@ -57,6 +66,7 @@ const COMPAT_COLUMNS = [
   'id', 'summary', 'status', 'priority', 'severity', 'resolution', 'alias', 'whiteboard',
   'assignee', 'qaContactEmail', 'product', 'component', 'keywords', 'votes',
   'createdAt', 'updatedAt', 'targetMilestoneId', 'deadline', 'everconfirmed',
+  'estimatedTime', 'remainingTime',
 ];
 
 export type CompatQuery = Record<string, string | undefined>;
@@ -124,18 +134,79 @@ async function resolveRefs(names: BugNames): Promise<Record<string, number>> {
   return out;
 }
 
-/** Resolved names for one bug: rows carry ids, Bugzilla responses carry names. */
-async function bugNames(bugId: number): Promise<BugNames> {
-  const row = await prisma.bug.findUnique({
+/** Fetches the relations a bug response needs beyond the plain row. */
+async function bugExtras(bugId: number, viewerId?: number) {
+  const row = await prisma.bug.findUniqueOrThrow({
     where: { id: bugId },
-    include: { product: true, component: true, version: true, targetMilestone: true },
+    include: {
+      product: { include: { classification: { select: { name: true } } } },
+      component: { select: { name: true } },
+      version: { select: { name: true } },
+      targetMilestone: { select: { name: true } },
+      seeAlso: { select: { url: true }, orderBy: { id: 'asc' } },
+      ccs: { select: { email: true }, orderBy: { email: 'asc' } },
+    },
   });
-  return {
-    product: row?.product.name,
-    component: row?.component.name,
-    version: row?.version.name,
-    target_milestone: row?.targetMilestone?.name ?? null,
+  const emails = [row.reporterEmail, row.assigneeEmail, ...row.ccs.map((c) => c.email)].filter(
+    (email): email is string => Boolean(email),
+  );
+  const users = await prisma.user.findMany({
+    where: { email: { in: [...new Set(emails)] } },
+    select: { id: true, email: true, realName: true },
+  });
+  const userByEmail = new Map(users.map((u) => [u.email, u]));
+  const toDetail = (email: string | null | undefined) => {
+    if (!email) return undefined;
+    const u = userByEmail.get(email);
+    return { id: u?.id ?? null, name: email, email, real_name: u?.realName ?? '' };
   };
+  const [actualTimes, deps, canSeeTime, duplicateVisible] = await Promise.all([
+    sumBugCommentWorkTimes([bugId]),
+    getDependencies(bugId, viewerId),
+    viewerId === undefined ? Promise.resolve(false) : isTimeTrackingMember(viewerId),
+    row.duplicateOfId == null
+      ? Promise.resolve(false)
+      : canViewBug(row.duplicateOfId, viewerId),
+  ]);
+  return {
+    product: row.product.name,
+    component: row.component.name,
+    version: row.version?.name ?? '',
+    classification: row.product.classification?.name ?? '',
+    creator: row.reporterEmail,
+    // A restricted duplicate target must not leak through a visible bug.
+    dupe_of: duplicateVisible ? row.duplicateOfId : null,
+    platform: row.hardware ?? '',
+    op_sys: row.os ?? '',
+    target_milestone: row.targetMilestone?.name ?? '---',
+    see_also: row.seeAlso.map((r) => r.url),
+    flags: [] as string[],
+    depends_on: deps.dependsOn,
+    blocks: deps.blocks,
+    cc: row.ccs.map((c) => c.email),
+    cc_detail: row.ccs.map((c) => toDetail(c.email)).filter((d): d is NonNullable<typeof d> => d !== undefined),
+    creator_detail: toDetail(row.reporterEmail),
+    assigned_to_detail: toDetail(row.assigneeEmail),
+    groups: [] as string[],
+    url: '',
+    is_open: !RESOLVED_STATUSES.includes(row.status as BugStatus),
+    is_confirmed: row.everconfirmed,
+    is_creator_accessible: row.reporterAccessible,
+    is_cc_accessible: row.cclistAccessible,
+    // Time data (including the derived actual time) is timetracking-group only.
+    actual_time: canSeeTime ? (actualTimes.get(bugId) ?? 0) : 0,
+  };
+}
+
+/** Normalizes the mapped bug: 5.2-shaped empties and alias list. */
+function normalizeBugShape(bug: Record<string, unknown>) {
+  const out = bug;
+  if (!Array.isArray(out.alias)) out.alias = out.alias ? [out.alias] : [];
+  if (out.whiteboard === null || out.whiteboard === undefined) out.whiteboard = '';
+  if (out.resolution === null || out.resolution === undefined) out.resolution = '';
+  if (out.qa_contact === null || out.qa_contact === undefined) out.qa_contact = '';
+  if (!Array.isArray(out.see_also)) out.see_also = [];
+  return out;
 }
 
 /** Returns the caller after checking they can see the bug (404 otherwise). */
@@ -168,7 +239,10 @@ export async function searchBugs(userId: number, query: CompatQuery) {
     limit: queryInt(query.limit, 'limit'),
     offset: queryInt(query.offset, 'offset'),
   });
-  let mapped = bugs.map((row) => toBugzillaBug(row));
+  const extras = await Promise.all(bugs.map((row) => bugExtras(row.id, userId)));
+  let mapped = bugs.map((row, i) =>
+    normalizeBugShape(toBugzillaBug({ ...row, ...extras[i] }) as Record<string, unknown>),
+  );
   if (include || exclude) mapped = mapped.map((bug) => applyFieldFilters(bug, include, exclude));
   // A full selection (`_all`/`*`) is not a projection: keep total_matches.
   const projected = include !== undefined && !isFullSelection(include);
@@ -189,7 +263,22 @@ export async function getBug(user: AuthUser, rawId: string, query: CompatQuery) 
     throw err;
   }
   const decorated = await withMyVote(await withCustomFields(await withKeywords(bug)), user.email);
-  const base = toBugzillaBug(decorated, await bugNames(decorated.id));
+  const timed = await withTimeTracking(decorated, user.id);
+  const extras = await bugExtras(decorated.id, user.id);
+  const base = normalizeBugShape(toBugzillaBug({ ...timed, ...extras }) as Record<string, unknown>);
+  // The recorded 5.2 detail response carries an optimistic-concurrency update
+  // token bound to the caller.
+  try {
+    const version = await getBugVersion(decorated.id);
+    base.update_token = issueUpdateToken(
+      { credential: user.impersonatedBy ?? user.email, bugId: decorated.id, ...version },
+      new Date(),
+    );
+  } catch (err) {
+    // Version stamping is best-effort enrichment; mirror the detail route's
+    // log-and-continue behavior rather than failing the read.
+    console.error(`failed to stamp update_token on bug ${decorated.id}: ${String(err)}`);
+  }
   const { include, exclude } = parseFieldFilters(query);
   // Personal bug tags have no per-user model yet (parity gap): always empty.
   const withTags = include?.includes('tags') ? { ...base, tags: [] as string[] } : base;

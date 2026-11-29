@@ -15,7 +15,7 @@ const jsonrpcRoutes: FastifyPluginAsync = async (app) => {
       body !== null && typeof body === 'object' && !Array.isArray(body)
         ? (body as JsonRpcRequest)
         : {};
-    return processJsonRpc(rpcRequest);
+    return processJsonRpc(rpcRequest, request.server.authProvider);
   });
 };
 

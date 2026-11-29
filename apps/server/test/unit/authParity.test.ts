@@ -24,6 +24,8 @@ vi.mock('../../src/repositories/systemParameterRepository', () => ({
   isParamOn: vi.fn(() => false),
 }));
 import { withVerifyClasses } from '../../src/auth/paramAuth';
+import { authenticateCompat } from '../../src/services/authService';
+import { processJsonRpc } from '../../src/rpc/jsonrpc';
 import { authenticateRadius } from '../../src/auth/providers/radius';
 
 const baseProvider = {
@@ -57,6 +59,52 @@ describe('RADIUS configuration validation', () => {
       ),
     ).rejects.toBeInstanceOf(ValidationError);
     expect(mocks.radiusAuthenticate).not.toHaveBeenCalled();
+  });
+});
+
+describe('API transport authentication', () => {
+  it('delegates compat login to the app auth provider (verify-class chain)', async () => {
+    const provider = {
+      ...baseProvider,
+      authenticate: vi.fn().mockResolvedValue({
+        user: { id: 7, email: 'api@example.com', realName: null },
+        session: { id: 's', expiresAt: new Date() },
+      }),
+    };
+
+    const result = await authenticateCompat(
+      { login: 'api@example.com', password: 'password123' },
+      provider,
+    );
+
+    expect(provider.authenticate).toHaveBeenCalledWith({
+      email: 'api@example.com',
+      password: 'password123',
+    });
+    expect(result.user.id).toBe(7);
+  });
+});
+
+describe('JSON-RPC transport provider propagation', () => {
+  it('passes the app provider into User.login', async () => {
+    const provider = {
+      ...baseProvider,
+      authenticate: vi.fn().mockResolvedValue({
+        user: { id: 9, email: 'json@example.com', realName: null },
+        session: { id: 's', expiresAt: new Date() },
+      }),
+    };
+
+    const response = await processJsonRpc(
+      { method: 'User.login', params: [{ login: 'json@example.com', password: 'password123' }], id: 1 },
+      provider,
+    );
+
+    void response; // token minting hits the real repository; the seam under test is provider propagation
+    expect(provider.authenticate).toHaveBeenCalledWith({
+      email: 'json@example.com',
+      password: 'password123',
+    });
   });
 });
 

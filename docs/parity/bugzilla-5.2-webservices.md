@@ -59,23 +59,23 @@ REST resource: `Bugzilla/WebService/Server/REST/Resources/Bug.pm`.
 
 | Method | REST route (as declared) | Owning task | Typezilla status |
 |---|---|---|---|
-| `add_attachment` | `POST /bug/([^/]+)/attachment` | 34 | partial |
-| `add_comment` | `POST /bug/([^/]+)/comment` | 34, 47 | partial — task 47 RED specs cover native `isMarkdown` default/persistence/validation; compatibility creation remains unchanged |
-| `attachments` | `GET /bug/([^/]+)/attachment`, `GET /bug/attachment/([^/]+)` | 34 | partial |
-| `comments` | `GET /bug/([^/]+)/comment`, `GET /bug/comment/([^/]+)` | 34, 47 | partial — task 47 RED specs cover native Markdown/tag read state and compatibility `tags` with private filtering |
-| `create` | `POST /bug` | 34 | partial |
-| `fields` | `GET /field/bug`, `GET /field/bug/([^/]+)` | 34 | partial |
-| `get` | `GET /bug/$`, `GET /bug/([^/]+)` | 34 | partial |
-| `history` | `GET /bug/([^/]+)/history` | 34 | partial |
-| `legal_values` | `GET /field/bug/([^/]+)/values`, `GET /field/bug/([^/]+)/([^/]+)/values` | 34 | pending matrix assessment |
-| `possible_duplicates` | — (JSON-RPC/XML-RPC only) | 34 | pending matrix assessment |
+| `add_attachment` | `POST /bug/([^/]+)/attachment` | 34 | done — M6 REST replay covers multipart JSON upload |
+| `add_comment` | `POST /bug/([^/]+)/comment` | 34, 47 | done — M6 REST replay covers creation; task 47 covers native Markdown fields |
+| `attachments` | `GET /bug/([^/]+)/attachment`, `GET /bug/attachment/([^/]+)` | 34 | done — M6 REST replay covers list/get with field projection |
+| `comments` | `GET /bug/([^/]+)/comment`, `GET /bug/comment/([^/]+)` | 34, 47 | done — M6 REST replay covers comments; task 47 covers tags/private filtering |
+| `create` | `POST /bug` | 34 | done — M6 REST replay and both real clients create bugs |
+| `fields` | `GET /field/bug`, `GET /field/bug/([^/]+)` | 34 | done — M6 REST replay covers system field projection |
+| `get` | `GET /bug/$`, `GET /bug/([^/]+)` | 34 | done — M6 REST replay covers the recorded 5.2 bug shape |
+| `history` | `GET /bug/([^/]+)/history` | 34 | done — M6 REST replay covers `new_since` |
+| `legal_values` | `GET /field/bug/([^/]+)/values`, `GET /field/bug/([^/]+)/([^/]+)/values` | 34 | done — M6 REST replay covers the non-select-field 400 contract |
+| `possible_duplicates` | — (JSON-RPC/XML-RPC only) | 34 | partial — REST dispatch contract pinned (400); transport method remains open |
 | `render_comment` | — (JSON-RPC/XML-RPC only) | 34 | pending matrix assessment |
-| `search` | `GET /bug` | 34 | partial |
-| `search_comment_tags` | `GET /bug/comment/tags/([^/]+)` | 34 | pending matrix assessment |
-| `update` | `PUT /bug/([^/]+)` | 34 | partial |
-| `update_attachment` | `PUT /bug/attachment/([^/]+)` | 34 | partial |
-| `update_comment_tags` | `PUT /bug/comment/([^/]+)/tags` | 34 | pending matrix assessment |
-| `update_see_also` | — (JSON-RPC/XML-RPC only) | 34 | pending matrix assessment |
+| `search` | `GET /bug` | 34 | done — M6 REST replay covers summary filter, limit/offset and include_fields |
+| `search_comment_tags` | `GET /bug/comment/tags/([^/]+)` | 34 | done — M6 REST replay covers substring and limit |
+| `update` | `PUT /bug/([^/]+)` | 34 | done — M6 REST replay covers See Also delta and update responses |
+| `update_attachment` | `PUT /bug/attachment/([^/]+)` | 34 | partial — route exists; not exercised by an M6 fixture |
+| `update_comment_tags` | `PUT /bug/comment/([^/]+)/tags` | 34 | done — M6 REST replay covers add and return |
+| `update_see_also` | — (JSON-RPC/XML-RPC only) | 34 | partial — REST `see_also` delta pinned; transport-only method remains open |
 | `update_tags` | — (JSON-RPC/XML-RPC only) | 34 | pending matrix assessment |
 
 Non-public subs in the same file (not wire methods): `_legal_field_values`, `_translate_comment`,
@@ -88,8 +88,8 @@ REST resource: `Bugzilla/WebService/Server/REST/Resources/BugUserLastVisit.pm`.
 
 | Method | REST route (as declared) | Owning task | Typezilla status |
 |---|---|---|---|
-| `get` | `GET /bug_user_last_visit/(\d+)` | 34 | pending matrix assessment |
-| `update` | `POST /bug_user_last_visit/(\d+)` | 34 | pending matrix assessment |
+| `get` | `GET /bug_user_last_visit/(\d+)` | 34 | done — M6 REST replay pins the reference 100500 envelope |
+| `update` | `POST /bug_user_last_visit/(\d+)` | 34 | done — M6 REST replay covers visit recording |
 
 ## Bugzilla::WebService::Bugzilla
 
@@ -98,12 +98,12 @@ REST resource: `Bugzilla/WebService/Server/REST/Resources/Bugzilla.pm`.
 
 | Method | REST route (as declared) | Owning task | Typezilla status |
 |---|---|---|---|
-| `extensions` | `GET /extensions` | 34 | pending matrix assessment |
-| `last_audit_time` | `GET /last_audit_time` | 34 | pending matrix assessment |
-| `parameters` | `GET /parameters` | 34 | pending matrix assessment |
-| `time` | `GET /time` | 34 | pending matrix assessment |
-| `timezone` | `GET /timezone` | 34 | pending matrix assessment |
-| `version` | `GET /version` | 34 | pending matrix assessment |
+| `extensions` | `GET /extensions` | 34 | done — M6 REST replay |
+| `last_audit_time` | `GET /last_audit_time` | 34 | done — M6 REST replay |
+| `parameters` | `GET /parameters` | 34 | done — M6 REST replay (projected, secrets masked) |
+| `time` | `GET /time` | 34 | done — M6 REST replay |
+| `timezone` | `GET /timezone` | 34 | done — M6 REST replay |
+| `version` | `GET /version` | 34 | done — M6 REST replay |
 
 ## Bugzilla::WebService::Classification
 
@@ -112,7 +112,7 @@ REST resource: `Bugzilla/WebService/Server/REST/Resources/Classification.pm`.
 
 | Method | REST route (as declared) | Owning task | Typezilla status |
 |---|---|---|---|
-| `get` | `GET /classification/([^/]+)` | 35 | pending matrix assessment |
+| `get` | `GET /classification/([^/]+)` | 35 | done — M6 REST replay (products + dotted projection) |
 
 ## Bugzilla::WebService::Component
 
@@ -121,7 +121,7 @@ REST resource: `Bugzilla/WebService/Server/REST/Resources/Component.pm`.
 
 | Method | REST route (as declared) | Owning task | Typezilla status |
 |---|---|---|---|
-| `create` | `POST /component` | 35 | pending matrix assessment |
+| `create` | `POST /component` | 35 | done — M6 REST replay (plus duplicate error 1200) |
 
 ## Bugzilla::WebService::FlagType
 
@@ -141,12 +141,12 @@ REST resource: `Bugzilla/WebService/Server/REST/Resources/Product.pm`.
 
 | Method | REST route (as declared) | Owning task | Typezilla status |
 |---|---|---|---|
-| `create` | `POST /product` | 35 | pending matrix assessment |
-| `get` | `GET /product`, `GET /product/([^/]+)` | 35 | partial |
-| `get_accessible_products` | `GET /product_accessible` | 35 | pending matrix assessment |
-| `get_enterable_products` | `GET /product_enterable` | 35 | pending matrix assessment |
-| `get_selectable_products` | `GET /product_selectable` | 35 | pending matrix assessment |
-| `update` | `PUT /product/([^/]+)` | 35 | pending matrix assessment |
+| `create` | `POST /product` | 35 | done — M6 REST replay |
+| `get` | `GET /product`, `GET /product/([^/]+)` | 35 | done — M6 REST replay (criteria-required + projection) |
+| `get_accessible_products` | `GET /product_accessible` | 35 | done — M6 REST replay |
+| `get_enterable_products` | `GET /product_enterable` | 35 | done — M6 REST replay |
+| `get_selectable_products` | `GET /product_selectable` | 35 | done — M6 REST replay |
+| `update` | `PUT /product/([^/]+)` | 35 | done — M6 REST replay (is_open delta) |
 
 ## Bugzilla::WebService::Group
 
@@ -155,9 +155,9 @@ REST resource: `Bugzilla/WebService/Server/REST/Resources/Group.pm`.
 
 | Method | REST route (as declared) | Owning task | Typezilla status |
 |---|---|---|---|
-| `create` | `POST /group` | 36 | pending matrix assessment |
-| `get` | `GET /group` | 36 | pending matrix assessment |
-| `update` | `PUT /group/([^/]+)` | 36 | pending matrix assessment |
+| `create` | `POST /group` | 36 | done — M6 REST replay |
+| `get` | `GET /group` | 36 | done — M6 REST replay |
+| `update` | `PUT /group/([^/]+)` | 36 | done — M6 REST replay (description delta) |
 
 ## Bugzilla::WebService::User
 
@@ -166,13 +166,13 @@ REST resource: `Bugzilla/WebService/Server/REST/Resources/User.pm`.
 
 | Method | REST route (as declared) | Owning task | Typezilla status |
 |---|---|---|---|
-| `create` | `POST /user` | 36 | pending matrix assessment |
-| `get` | `GET /user`, `GET /user/([^/]+)` | 36 | partial |
-| `login` | `GET /login` | 36 | partial |
-| `logout` | `GET /logout` | 36 | partial |
+| `create` | `POST /user` | 36 | done — M6 REST replay |
+| `get` | `GET /user`, `GET /user/([^/]+)` | 36 | done — M6 REST replay covers groups and field projection |
+| `login` | `GET /login` | 36 | done — M6 REST replay and real clients |
+| `logout` | `GET /logout` | 36 | done — M6 REST replay |
 | `offer_account_by_email` | — (JSON-RPC/XML-RPC only) | 36 | pending matrix assessment |
-| `update` | `PUT /user/([^/]+)` | 36 | pending matrix assessment |
-| `valid_login` | `GET /valid_login` | 36 | partial |
+| `update` | `PUT /user/([^/]+)` | 36 | done — M6 REST replay (full_name delta) |
+| `valid_login` | `GET /valid_login` | 36 | done — M6 REST replay (login/password validation) |
 
 ---
 

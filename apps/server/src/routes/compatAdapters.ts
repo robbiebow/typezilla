@@ -92,8 +92,10 @@ export function toBugzillaComment(comment: Row, count: number): Row {
     creator: comment.authorEmail,
     time: iso(comment.createdAt),
     is_private: comment.isPrivate,
-    // Bugzilla 5.2 `tags` only exists while comment tagging is enabled; the
-    // list read model omits the field otherwise, so pass it through when present.
+    attachment_id: comment.attachId ?? null,
+    creation_time: iso(comment.createdAt),
+    // `tags` exists only while comment tagging is enabled; the list read model
+    // omits the field otherwise (M3 parity), and carries [] when enabled.
     ...(comment.tags !== undefined && { tags: comment.tags }),
   };
 }
@@ -281,7 +283,7 @@ export function wrapChanges(changes: Row) {
 }
 
 export function wrapComments(bugId: number, comments: Row[]) {
-  return { bugs: { [String(bugId)]: { comments } } };
+  return { bugs: { [String(bugId)]: { comments } }, comments: {} };
 }
 
 export function wrapAttachments(bugId: number, attachments: Row[]) {
