@@ -332,6 +332,14 @@ export async function listApiKeys(
   });
 }
 
+/** Revokes an API key by its plaintext value (XML-RPC `User.logout` token). */
+export async function revokeApiKeyByValue(key: string): Promise<void> {
+  await prisma.apiKey.updateMany({
+    where: { keyHash: hashKey(key), revoked: false, revokedAt: null },
+    data: { revoked: true, revokedAt: new Date() },
+  });
+}
+
 export async function revokeApiKey(userId: number, id: number): Promise<void> {
   const row = await prisma.apiKey.findFirst({ where: { id, userId } });
   if (!row) throw new NotFoundError('api key not found');

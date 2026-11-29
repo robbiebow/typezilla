@@ -5,11 +5,8 @@
  * Typezilla app: each fixture seeds deterministic data (seed registry below),
  * performs the recorded requests and compares normalized responses.
  *
- * - Fixtures for endpoints Typezilla already implements must PASS (they encode
- *   the 5.2 shapes the compat layer mirrors).
- * - Fixtures for missing 5.2 endpoints must FAIL — e.g. `rest/version`
- *   (Bugzilla::WebService::Bugzilla::version, LOGIN_EXEMPT, returns
- *   `{version: <string>}`) which Typezilla does not serve yet.
+ * - Fixtures encode the 5.2 shapes the compat layer mirrors; every committed
+ *   fixture passes at the M6 gate (REST bug, other resources and global meta).
  *
  * Replay is offline and deterministic: no Docker, no network, no wall clock
  * (volatile values are normalized, ids come from the per-test table truncate).
@@ -33,13 +30,65 @@ const CONTRACT_EMAIL = 'contract@x.io';
 /** Everything a seed hands to the replay loop. */
 interface SeedContext {
   apiKey: string;
+  userId: number;
 }
 
-/** Creates the fixed contract user (id 1) and an API key for replay auth. */
+/**
+ * Mirrors the reference install: the administrator is user 1 and the recorded
+ * contract user is user 2. Several recorded fixtures carry that absolute id in
+ * `creator`/`assigned_to_detail`/`users[].id`, so the replay must seed the
+ * administrator first rather than assume the contract user owns id 1.
+ */
 async function seedUser(): Promise<SeedContext> {
+  await createUser({ email: 'admin@bugzilla.test', password: 'password01!' });
   const user = await createUser({ email: CONTRACT_EMAIL });
+  // The recording creates the contract user with full_name 'Contract User'.
+  await prisma.user.update({ where: { id: user.id }, data: { realName: 'Contract User' } });
   const { key } = await createApiKeyFor(user);
-  return { apiKey: key };
+  return { apiKey: key, userId: user.id };
+}
+
+/**
+ * Mirrors the recorder's bug creation: logged-in bugs start CONFIRMED and
+ * carry the reference's defaults (priority Normal, op_sys/platform All, empty
+ * whiteboard), and land on the recorded component's default assignee.
+ */
+async function styleBug(id: number, email: string): Promise<void> {
+  await prisma.bug.update({
+    where: { id },
+    data: {
+      status: 'CONFIRMED',
+      everconfirmed: true,
+      priority: 'Normal',
+      severity: 'normal',
+      assigneeEmail: email,
+      os: 'All',
+      hardware: 'All',
+      whiteboard: '',
+      estimatedTime: '0.00',
+      remainingTime: '0.00',
+    },
+  });
+}
+
+/** Reference taxonomy (Unclassified classification, TestProduct + Pcontract set), returning the contract tuple. */
+async function grantEditbugs(userId: number): Promise<void> {
+  // Mirrors the recording: the contract user is a member of the editbugs
+  // group (the pinned reference's comment-tagging/timetracking group).
+  const editbugs = await prisma.group.create({ data: { name: 'editbugs' } });
+  await addToGroup(userId, editbugs.id);
+}
+
+async function referenceTaxonomyTuple() {
+  await seedReferenceTaxonomy();
+  const product = await prisma.product.findUnique({ where: { name: 'Pcontract' } });
+  const component = await prisma.component.findFirst({
+    where: { name: 'General', productId: product!.id },
+  });
+  const version = await prisma.version.findFirst({
+    where: { name: 'vcontract', productId: product!.id },
+  });
+  return { product: product!, component: component!, version: version! };
 }
 
 async function grantAdmin(userId: number): Promise<void> {
@@ -82,8 +131,42 @@ async function seedReferenceTaxonomy(): Promise<void> {
  * returns the seeded user's API key so cases can authenticate Bugzilla-style.
  */
 const SEEDS: Record<string, () => Promise<SeedContext>> = {
-  none: seedUser,
-  'contract-user': seedUser,
+  none: async () => {
+    const ctx = await seedUser();
+    // The pinned reference was installed with upgrade_notification disabled;
+    // the contract records that response, not the upstream parameter default.
+    // Mirror the pinned reference install's recorded parameters.
+    await prisma.systemParameter.createMany({
+      data: [
+        { name: 'upgrade_notification', value: 'disabled' },
+        { name: 'maintainer', value: 'admin@bugzilla.test' },
+        { name: 'useclassification', value: '1' },
+        { name: 'requirelogin', value: '0' },
+      ],
+    });
+    return ctx;
+  },
+  'contract-user': async () => {
+    const ctx = await seedUser();
+    // Mirror the recorded reference install: 13 built-in reference groups
+    // (editbugs id 8, bz_canusewhines id 11) with the contract user as a
+    // member (bz_canusewhines first, matching the recorded order).
+    for (let i = 1; i <= 13; i += 1) {
+      const name = i === 8 ? 'editbugs' : i === 11 ? 'bz_canusewhines' : `reference-group-${i}`;
+      const description =
+        i === 8
+          ? 'Can edit all bug fields'
+          : i === 11
+            ? 'User can configure whine reports for self'
+            : null;
+      await prisma.group.create({ data: { name, description } });
+    }
+    const whines = await prisma.group.findUnique({ where: { name: 'bz_canusewhines' } });
+    const editbugs = await prisma.group.findUnique({ where: { name: 'editbugs' } });
+    await addToGroup(ctx.userId, whines!.id);
+    await addToGroup(ctx.userId, editbugs!.id);
+    return ctx;
+  },
   taxonomy: async () => {
     const ctx = await seedUser();
     await createTaxonomy('contract');
@@ -91,7 +174,7 @@ const SEEDS: Record<string, () => Promise<SeedContext>> = {
   },
   'taxonomy-admin': async () => {
     const ctx = await seedUser();
-    await grantAdmin(1);
+    await grantAdmin(ctx.userId);
     await seedReferenceTaxonomy();
     return ctx;
   },
@@ -99,39 +182,49 @@ const SEEDS: Record<string, () => Promise<SeedContext>> = {
     const ctx = await seedUser();
     // The pinned fresh install has fourteen built-in groups; the next id is 15.
     for (let i = 1; i <= 13; i += 1) await createGroupRow(`reference-group-${i}`);
-    await grantAdmin(1);
+    await grantAdmin(ctx.userId);
     return ctx;
   },
   'contract-user-id2-admin': async () => {
-    await createUser({ email: 'admin@bugzilla.test' });
     const ctx = await seedUser();
-    await prisma.user.update({ where: { id: 2 }, data: { realName: 'Contract User' } });
-    await grantAdmin(2);
+    await prisma.user.update({ where: { id: ctx.userId }, data: { realName: 'Contract User' } });
+    await grantAdmin(ctx.userId);
     return ctx;
   },
   'one-bug': async () => {
     const ctx = await seedUser();
-    const t = await createTaxonomy('contract');
-    await insertBug(t, { summary: 'contract bug summary', reporterEmail: CONTRACT_EMAIL });
+    await grantEditbugs(ctx.userId);
+    const t = await referenceTaxonomyTuple();
+    // The recording creates two bugs (and their description comments) before the
+    // recorded cases run, so comment ids are 1 (bug 1 description), 2 (bug 2
+    // description) and 3 (the contract comment added by the case).
+    const bug1 = await insertBug(t, { summary: 'first contract bug', reporterEmail: CONTRACT_EMAIL });
+    const bug2 = await insertBug(t, { summary: 'second contract bug', reporterEmail: CONTRACT_EMAIL });
+    await styleBug(bug1.id, CONTRACT_EMAIL);
+    await styleBug(bug2.id, CONTRACT_EMAIL);
+    await addComment(1, CONTRACT_EMAIL, 'first contract bug', false, undefined, ctx.userId);
+    await addComment(2, CONTRACT_EMAIL, 'second contract bug', false, undefined, ctx.userId);
     return ctx;
   },
   'two-bugs': async () => {
     const ctx = await seedUser();
-    const t = await createTaxonomy('contract');
-    await insertBug(t, { summary: 'first contract bug', reporterEmail: CONTRACT_EMAIL });
-    await insertBug(t, { summary: 'second contract bug', reporterEmail: CONTRACT_EMAIL });
+    await grantEditbugs(ctx.userId);
+    const t = await referenceTaxonomyTuple();
+    const bug1 = await insertBug(t, { summary: 'first contract bug', reporterEmail: CONTRACT_EMAIL });
+    const bug2 = await insertBug(t, { summary: 'second contract bug', reporterEmail: CONTRACT_EMAIL });
+    await styleBug(bug1.id, CONTRACT_EMAIL);
+    await styleBug(bug2.id, CONTRACT_EMAIL);
     return ctx;
   },
   'one-bug-comment-tagger': async () => {
     const ctx = await SEEDS['one-bug']!();
     // The pinned recording creates bug descriptions 1–2, the base contract
     // comment 3, an attachment comment 4, then this target comment 5.
-    for (const text of ['first contract bug', 'second contract bug', 'contract comment', 'contract attachment']) {
-      await addComment(1, CONTRACT_EMAIL, text, false, undefined, 1);
+    for (const text of ['contract comment', 'contract attachment']) {
+      await addComment(1, CONTRACT_EMAIL, text, false, undefined, ctx.userId);
     }
-    await addComment(1, CONTRACT_EMAIL, 'contract comment', false, undefined, 1);
-    const taggers = await createGroupRow('editbugs');
-    await addToGroup(1, taggers.id);
+    await addComment(1, CONTRACT_EMAIL, 'contract comment', false, undefined, ctx.userId);
+    const taggers = await prisma.group.findUnique({ where: { name: 'editbugs' } });
     await prisma.systemParameter.create({ data: { name: 'comment_taggers_group', value: 'editbugs' } });
     return ctx;
   },
@@ -152,7 +245,7 @@ const SEEDS: Record<string, () => Promise<SeedContext>> = {
   },
   'one-bug-history': async () => {
     const ctx = await SEEDS['one-bug']!();
-    await updateBug(1, { whiteboard: 'history marker' }, CONTRACT_EMAIL, 1);
+    await updateBug(1, { whiteboard: 'history marker' }, CONTRACT_EMAIL, ctx.userId);
     return ctx;
   },
 };

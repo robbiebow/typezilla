@@ -13,6 +13,6 @@ Plan:
 - [x] Sign off pv3 M3 at the milestone gate
 - [x] Complete pv3 M4 — search, lists, reports, charts, request queues, user pages, and importer M4 (approved 2026-11-27: unit 2012, integration 2409, e2e 75, typecheck clean)
 - [x] Complete pv3 M5 — mail parity, watching, digests, email-in, whines, and importer M5 (approved 2026-11-28: unit 2359, integration 2618, e2e 77, typecheck clean)
-- [ ] Complete pv3 M6 — REST, XML-RPC, JSON-RPC, authentication, and real-client contracts
+- [x] Complete pv3 M6 — REST, XML-RPC, JSON-RPC, authentication, and real-client contracts (approved 2026-11-29: unit 2372, integration 2652, e2e 77, contract 63, typecheck clean)
 - [ ] Complete pv3 M7 — importer and XML completeness
 - [ ] Complete pv3 M8 — final checks and release gate

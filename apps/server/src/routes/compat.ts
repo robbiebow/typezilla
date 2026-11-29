@@ -15,6 +15,7 @@
  */
 import multipart from '@fastify/multipart';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { MfaRequiredError } from '../errors';
 import { requireAuth } from '../middleware/auth';
 import { authenticateCompat, createLoginToken, logoutCompat } from '../services/authService';
 import * as bugs from '../services/bugService';
@@ -37,7 +38,10 @@ export async function compatRoutes(app: FastifyInstance) {
   const doLogin = async (request: FastifyRequest, reply: Parameters<typeof setSidCookie>[0]) => {
     // Bugzilla sends `login`/`password` as query params (GET) or form/JSON body (POST).
     const source = request.method === 'GET' ? request.query : body(request);
-    const { user: loggedIn, session } = await authenticateCompat(source as Record<string, string | undefined>);
+    const { user: loggedIn, session } = await authenticateCompat(
+      source as Record<string, string | undefined>,
+      request.server.authProvider,
+    );
     await setSidCookie(reply, session);
     return reply.send(await createLoginToken(loggedIn.id));
   };
@@ -51,9 +55,25 @@ export async function compatRoutes(app: FastifyInstance) {
     return reply.send(result);
   });
 
-  app.get('/rest/v1/valid_login', { preHandler: requireAuth, ...HIDDEN }, async (request) => ({
-    id: user(request).id,
-  }));
+  // Bugzilla 5.2: login-exempt `GET /valid_login` validates a `login`/`password`
+  // pair. Without a password the check cannot be performed, so it reports false
+  // (the recorded reference answers false for a login-only query).
+  app.get('/rest/v1/valid_login', HIDDEN, async (request) => {
+    const query = request.query as Record<string, unknown>;
+    const login = query.login;
+    const password = typeof query.password === 'string' ? query.password : undefined;
+    if (typeof login !== 'string' || login === '' || password === undefined) return { result: false };
+    try {
+      // Use the same verifier chain as a real login (lockout, providers, password
+      // policy), then discard the session: valid_login only checks credentials.
+      const { session } = await authenticateCompat({ login, password }, request.server.authProvider);
+      await logoutCompat(session.id);
+      return { result: true };
+    } catch (err) {
+      if (err instanceof MfaRequiredError) return { result: true };
+      return { result: false };
+    }
+  });
 
   // Client version negotiation (python-bugzilla/bugzilla-cli probe this on connect);
   // login-exempt, like Bugzilla's `GET /version`.
@@ -176,11 +196,11 @@ export async function compatRoutes(app: FastifyInstance) {
   // ── product / user / field ───────────────────────────────────────────────
 
   app.get('/rest/v1/product', { preHandler: requireAuth, ...HIDDEN }, async (request) =>
-    resources.listProducts(user(request).id),
+    resources.listProducts(user(request).id, request.query as Record<string, unknown>),
   );
 
   app.get('/rest/v1/product/:id', { preHandler: requireAuth, ...HIDDEN }, async (request) =>
-    resources.getProduct(user(request).id, (request.params as { id: string }).id),
+    resources.getProduct(user(request).id, (request.params as { id: string }).id, request.query as Record<string, unknown>),
   );
 
   app.get('/rest/v1/user', { preHandler: requireAuth, ...HIDDEN }, async (request) =>
@@ -188,7 +208,7 @@ export async function compatRoutes(app: FastifyInstance) {
   );
 
   app.get('/rest/v1/user/:idOrEmail', { preHandler: requireAuth, ...HIDDEN }, async (request) =>
-    resources.getUser((request.params as { idOrEmail: string }).idOrEmail),
+    resources.getUser((request.params as { idOrEmail: string }).idOrEmail, request.query as Record<string, unknown>),
   );
 
   app.get('/rest/v1/field/bug', { preHandler: requireAuth, ...HIDDEN }, async () =>

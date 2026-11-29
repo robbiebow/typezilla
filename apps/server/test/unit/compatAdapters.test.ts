@@ -139,6 +139,8 @@ describe('toBugzillaComment', () => {
       creator: 'r@x.io',
       time: '2024-01-02T03:04:05.000Z',
       is_private: true,
+      attachment_id: null,
+      creation_time: '2024-01-02T03:04:05.000Z',
     });
   });
 });
@@ -260,7 +262,7 @@ describe('named-array wrappers', () => {
   });
 
   it('keys comments by bug id', () => {
-    expect(wrapComments(5, [{ id: 1 }])).toEqual({ bugs: { '5': { comments: [{ id: 1 }] } } });
+    expect(wrapComments(5, [{ id: 1 }])).toEqual({ bugs: { '5': { comments: [{ id: 1 }] } }, comments: {} });
   });
 
   it('keys attachment lists by bug id', () => {

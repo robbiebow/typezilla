@@ -5,7 +5,7 @@
  * - Auth accepts `X-Bugzilla-API-Key` and `Bugzilla_api_key`/`Bugzilla_token` query
  *   params in addition to `Authorization: ApiKey <key>` and the `sid` cookie.
  * - `GET|POST /rest/v1/login` → `{id, token}` (token is a freshly minted API key),
- *   `GET /rest/v1/logout`, `GET /rest/v1/valid_login` → `{id}`.
+ *   `GET /rest/v1/logout`; `GET /rest/v1/valid_login` is login-exempt and answers `{result}` (5.2).
  * - Named-array wrappers: list `{bugs, total_matches}`, get `{bugs:[...]}`,
  *   create `{id}` (201 — intentional deviation), update `{bugs:[{id,changes}]}`
  *   derived from activity, comments `{bugs:{id:{comments:[...]}}}`,
@@ -18,7 +18,8 @@ import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
 import { createCustomField, invalidate } from '../../src/repositories/customFieldRepository';
 import { createKeyword } from '../../src/repositories/keywordRepository';
-import { createApiKeyFor, createTaxonomy, createUser, insertBug, loginAs } from '../helpers/fixtures';
+import { addComment } from '../../src/repositories/commentRepository';
+import { addToGroup, createApiKeyFor, createGroupRow, createProduct, createTaxonomy, createUser, insertBug, loginAs, setControl } from '../helpers/fixtures';
 
 let app: ReturnType<typeof buildApp>;
 beforeEach(() => {
@@ -57,45 +58,77 @@ function multipart(parts: { name: string; value: string | Buffer; filename?: str
 }
 
 describe('compat auth: Bugzilla credential forms', () => {
+  // /rest/v1/valid_login is login-exempt in the 5.2 contract, so the credential
+  // suite probes the auth-required /rest/v1/user instead.
+  const authedProbe = (email: string) => `/rest/v1/user?names=${encodeURIComponent(email)}`;
+
   it('accepts the X-Bugzilla-API-Key header', async () => {
     const user = await createUser();
     const { key } = await createApiKeyFor(user);
 
-    const res = await get('/rest/v1/valid_login', { 'x-bugzilla-api-key': key });
+    const res = await get(authedProbe(user.email), { 'x-bugzilla-api-key': key });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ id: user.id });
+    expect(res.json().users[0].id).toBe(user.id);
   });
 
   it('accepts the Bugzilla_api_key query parameter', async () => {
     const user = await createUser();
     const { key } = await createApiKeyFor(user);
 
-    const res = await get(`/rest/v1/valid_login?Bugzilla_api_key=${key}`);
+    const res = await get(`${authedProbe(user.email)}&Bugzilla_api_key=${key}`);
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ id: user.id });
+    expect(res.json().users[0].id).toBe(user.id);
   });
 
   it('accepts the Bugzilla_token query parameter', async () => {
     const user = await createUser();
     const { key } = await createApiKeyFor(user);
 
-    const res = await get(`/rest/v1/valid_login?Bugzilla_token=${key}`);
+    const res = await get(`${authedProbe(user.email)}&Bugzilla_token=${key}`);
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ id: user.id });
+    expect(res.json().users[0].id).toBe(user.id);
   });
 
   it('still rejects requests without any credential (error envelope preserved)', async () => {
-    const res = await get('/rest/v1/valid_login');
+    const res = await get(authedProbe('nobody@x.io'));
 
     expect(res.statusCode).toBe(401);
     expect(res.json()).toEqual(envelope(401));
   });
 });
 
-describe('compat auth: login / logout / valid_login', () => {
+describe('compat auth: valid_login (5.2 contract)', () => {
+  it('is login-exempt and answers false for a login-only query', async () => {
+    const user = await createUser();
+
+    const res = await get(`/rest/v1/valid_login?login=${encodeURIComponent(user.email)}`);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ result: false });
+  });
+
+  it('validates a login/password pair', async () => {
+    const user = await createUser();
+
+    const ok = await get(
+      `/rest/v1/valid_login?login=${encodeURIComponent(user.email)}&password=${encodeURIComponent(user.password)}`,
+    );
+    const bad = await get(`/rest/v1/valid_login?login=${encodeURIComponent(user.email)}&password=nope`);
+    const unknown = await get(
+      `/rest/v1/valid_login?login=${encodeURIComponent('ghost@x.io')}&password=nope`,
+    );
+
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({ result: true });
+    expect(bad.json()).toEqual({ result: false });
+    expect(unknown.json()).toEqual({ result: false });
+  });
+});
+
+describe('compat auth: login / logout', () => {
   it('GET /rest/v1/login returns {id, token} and the token authenticates', async () => {
     const user = await createUser();
 
@@ -106,9 +139,11 @@ describe('compat auth: login / logout / valid_login', () => {
     expect(body.id).toBe(user.id);
     expect(typeof body.token).toBe('string');
 
-    const check = await get('/rest/v1/valid_login', { 'x-bugzilla-api-key': body.token });
+    const check = await get(`/rest/v1/user?names=${encodeURIComponent(user.email)}`, {
+      'x-bugzilla-api-key': body.token,
+    });
     expect(check.statusCode).toBe(200);
-    expect(check.json()).toEqual({ id: user.id });
+    expect(check.json().users[0].id).toBe(user.id);
   });
 
   it('POST /rest/v1/login accepts a JSON body with login/password', async () => {
@@ -427,11 +462,28 @@ describe('compat cc / votes verb adapters', () => {
 });
 
 describe('compat product / user / field', () => {
-  it('GET /rest/v1/product lists {products}', async () => {
+  it('GET /rest/v1/product requires one of ids/names/type (5.2 Product.get)', async () => {
     const { headers } = await authedHeaders();
     const t = await createTaxonomy('n');
 
     const res = await get('/rest/v1/product', headers);
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({
+      error: true,
+      code: 50,
+      message:
+        'The function Product.get requires that you set one of the following parameters: ids, names, type',
+      documentation: 'https://bugzilla.readthedocs.org/en/5.0/api/',
+    });
+    void t;
+  });
+
+  it('GET /rest/v1/product with names lists matching {products}', async () => {
+    const { headers } = await authedHeaders();
+    const t = await createTaxonomy('n');
+
+    const res = await get(`/rest/v1/product?names=${encodeURIComponent(t.product.name)}`, headers);
 
     expect(res.statusCode).toBe(200);
     const body = res.json();
@@ -461,8 +513,11 @@ describe('compat product / user / field', () => {
 
     const byEmail = await get(`/rest/v1/user/${encodeURIComponent(user.email)}`, headers);
     expect(byEmail.statusCode).toBe(200);
-    expect(byEmail.json()).toEqual({
-      users: [{ id: user.id, name: user.email, email: user.email, can_login: true }],
+    expect(byEmail.json().users[0]).toMatchObject({
+      id: user.id,
+      name: user.email,
+      email: user.email,
+      can_login: true,
     });
 
     const byId = await get(`/rest/v1/user/${user.id}`, headers);
@@ -479,5 +534,71 @@ describe('compat product / user / field', () => {
     const body = res.json();
     const field = body.fields.find((f: { name: string }) => f.name === 'cf_text');
     expect(field).toMatchObject({ display_name: 'Text', is_custom: true, type: 'TEXT' });
+  });
+});
+
+
+describe('compat classification visibility', () => {
+  it('hides products the caller cannot see from classification.get', async () => {
+    const { user, headers } = await authedHeaders();
+    void user;
+    const classification = await prisma.classification.create({ data: { name: 'VisibleClass' } });
+    const open = await prisma.product.create({
+      data: { name: 'OpenProduct', classificationId: classification.id },
+    });
+    const group = await createGroupRow('classification-secret');
+    const hidden = await prisma.product.create({
+      data: { name: 'HiddenProduct', classificationId: classification.id },
+    });
+    await setControl(hidden.id, group.id, { memberControl: 'Mandatory' });
+
+    const res = await get(`/rest/v1/classification/${classification.id}`, headers);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().classifications[0].products.map((p: { id: number }) => p.id)).toEqual([open.id]);
+    expect(res.json().classifications[0].products.map((p: { id: number }) => p.id)).not.toContain(hidden.id);
+  });
+});
+
+
+describe('compat product type selector', () => {
+  it('returns the visible products for a type-only Product.get', async () => {
+    const { headers } = await authedHeaders();
+    const taxonomy = await createTaxonomy('type');
+
+    const res = await get('/rest/v1/product?type=accessible', headers);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().products.map((p: { id: number }) => p.id)).toContain(taxonomy.product.id);
+  });
+
+  it('rejects an unknown Product.get type', async () => {
+    const { headers } = await authedHeaders();
+
+    const res = await get('/rest/v1/product?type=bogus', headers);
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ error: true, code: 50 });
+  });
+});
+
+describe('compat time-tracking redaction', () => {
+  it('reports actual_time for timetracking members and 0 for everyone else', async () => {
+    const group = await createGroupRow('timetracking');
+    await prisma.systemParameter.create({ data: { name: 'timetrackinggroup', value: 'timetracking' } });
+    const member = await createUser({ email: 'time-member@x.io' });
+    await addToGroup(member.id, group.id);
+    const { key: memberKey } = await createApiKeyFor(member);
+    const outsiderHeaders = (await authedHeaders()).headers;
+    const taxonomy = await createTaxonomy('time');
+    const bug = await insertBug(taxonomy, { summary: 'timed bug' });
+    await addComment(bug.id, member.email, 'worked', false, 2.5, member.id);
+
+    const asMember = await get(`/rest/v1/bug/${bug.id}`, { authorization: `ApiKey ${memberKey}` });
+    const asOutsider = await get(`/rest/v1/bug/${bug.id}`, outsiderHeaders);
+
+    expect(asMember.json().bugs[0]).toMatchObject({ actual_time: 2.5, estimated_time: null });
+    // Bugzilla reports the hidden value as 0, not the sum.
+    expect(asOutsider.json().bugs[0]).toMatchObject({ actual_time: 0 });
   });
 });

@@ -12,6 +12,7 @@
  * by `User.login`) and hands the decoded argument to the shared services, which
  * own all behavior. No route logic lives here.
  */
+import type { AuthProvider } from '../auth';
 import { NotFoundError, UnauthorizedError, ValidationError } from '../errors';
 import { resolveApiKeyUser, type AuthUser } from '../repositories/authRepository';
 import { authenticateCompat, createLoginToken } from '../services/authService';
@@ -79,15 +80,18 @@ function idList(param: Param, label = 'ids'): number[] {
   });
 }
 
-type Handler = (params: Params) => Promise<unknown>;
+type Handler = (params: Params, provider?: AuthProvider) => Promise<unknown>;
 
 const handlers: Record<string, Handler> = {
-  'User.login': async (params) => {
+  'User.login': async (params, provider) => {
     const param = asParam(params[0]) ?? {};
-    const { user } = await authenticateCompat({
-      login: typeof param.login === 'string' ? param.login : undefined,
-      password: typeof param.password === 'string' ? param.password : undefined,
-    });
+    const { user } = await authenticateCompat(
+      {
+        login: typeof param.login === 'string' ? param.login : undefined,
+        password: typeof param.password === 'string' ? param.password : undefined,
+      },
+      provider,
+    );
     return createLoginToken(user.id);
   },
 
@@ -141,7 +145,10 @@ function mapError(err: unknown): { code: number; message: string } {
  * the HTTP status; protocol errors and method failures both return 200 over the
  * wire (Bugzilla reports them in-band, not by status).
  */
-export async function processJsonRpc(request: JsonRpcRequest): Promise<JsonRpcResponse> {
+export async function processJsonRpc(
+  request: JsonRpcRequest,
+  provider?: AuthProvider,
+): Promise<JsonRpcResponse> {
   const id = request.id ?? null;
   const fail = (code: number, message: string): JsonRpcResponse => ({
     id,
@@ -157,7 +164,7 @@ export async function processJsonRpc(request: JsonRpcRequest): Promise<JsonRpcRe
   if (!handler) return fail(JsonRpcError.NO_SUCH_METHOD, `No such a method : '${method}'.`);
 
   try {
-    return { id, error: null, result: await handler(request.params) };
+    return { id, error: null, result: await handler(request.params, provider) };
   } catch (err) {
     return { id, error: mapError(err), result: null };
   }

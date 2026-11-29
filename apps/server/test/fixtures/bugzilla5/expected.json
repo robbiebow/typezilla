@@ -1062,6 +1062,7 @@
       "classificationId": 1,
       "defaultMilestone": null,
       "id": 1,
+      "isOpen": 1,
       "name": "Widgets",
       "votesPerUser": 0,
       "votesToConfirm": 0
@@ -1071,6 +1072,7 @@
       "classificationId": 1,
       "defaultMilestone": null,
       "id": 2,
+      "isOpen": 1,
       "name": "Gadgets",
       "votesPerUser": 0,
       "votesToConfirm": 0

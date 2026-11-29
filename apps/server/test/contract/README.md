@@ -45,11 +45,11 @@ corepack pnpm vitest run --config apps/server/vitest.config.integration.ts \
   apps/server/test/contract/replay.contract.test-int.ts
 ```
 
-Fixtures for endpoints Typezilla already implements must pass. Fixtures for
-missing 5.2 endpoints must fail (currently `rest/version` and
-`rest/timezone`: Bugzilla serves `GET /rest/version` → `{"version": ...}` and
-`GET /rest/timezone` → `{"timezone": "+0000"}`, both login-exempt; Typezilla
-answers 404).
+Fixtures for endpoints Typezilla implements must pass. The M6 gate replays all
+committed REST fixtures green (`rest/version`, `rest/timezone`, the bug
+contract under `rest/bug/`, and the other 5.2 resources under `rest/other/`).
+Volatile values (timestamps, login/update tokens) are normalized on both sides;
+`update_token` is volatile because it is derived from the bug version and time.
 
 ## Recording fixtures from the live 5.2 reference
 
@@ -73,10 +73,33 @@ corepack pnpm vitest run --config apps/server/vitest.config.integration.ts \
   apps/server/test/contract/replay.contract.test-int.ts
 ```
 
-The recorder mirrors the replay seeds (user `contract@x.io`, product
-`Pcontract` / component `General` / version `vcontract`, bugs
-`first contract bug` / `second contract bug`, comment `contract comment`) so
-recorded and authored fixtures are interchangeable. If the reference cannot be
+The recorder mirrors the replay seeds (admin user first so the contract user is
+id 2, product `Pcontract` / component `General` / version `vcontract`, bugs
+`first contract bug` / `second contract bug`, comment `contract comment`, the
+reference groups and the editbugs/timetracking membership) so recorded and
+authored fixtures are interchangeable. The replay also seeds the reference
+install parameters the fixtures record (`maintainer`, `useclassification`,
+`requirelogin`, `upgrade_notification=disabled`). If the reference cannot be
 launched, keep the `authored` fixtures — they are grounded in the 5.2 source —
 and leave `provenance` as `authored`; never mark a fixture `recorded` without a
 live reference run.
+
+
+## Real clients (XML-RPC, JSON-RPC and REST)
+
+The real-client contract specs live under `test/contract/clients/` and run
+against the in-process app (no Bugzilla container):
+
+```sh
+pipx install python-bugzilla
+TYPEZILLA_PARITY_SPECS=1 \
+TYPEZILLA_CLIENT_PYTHON="$HOME/.local/share/pipx/venvs/python-bugzilla/bin/python" \
+  corepack pnpm vitest run --config apps/server/vitest.config.integration.ts \
+  apps/server/test/contract/clients
+```
+
+`python-bugzilla` provides both the Python API used by
+`python_bugzilla_driver.py` and the `bugzilla` CLI used by the second suite.
+The CLI stores a login token in an INI tokenfile keyed by host; the specs log in
+once per isolated `HOME` and reuse that token so `--json` output is clean.
+`TYPEZILLA_BUGZILLA_CLI` overrides the CLI binary if it is not on `PATH`.

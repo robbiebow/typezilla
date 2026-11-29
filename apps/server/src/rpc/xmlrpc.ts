@@ -8,6 +8,7 @@
  * Bugzilla field projection, keeping this file limited to the wire protocol,
  * dispatch, and the fault-code mapping.
  */
+import type { AuthProvider } from '../auth';
 import { prisma } from '../db';
 import { NotFoundError } from '../errors';
 import type { AuthUser } from '../repositories/authRepository';
@@ -199,7 +200,11 @@ export function decodeXmlRpcCall(body: string): XmlRpcCall {
 
 // ── method handlers ──────────────────────────────────────────────────────────
 
-type Handler = (params: Record<string, unknown>, user: AuthUser | null) => Promise<unknown> | unknown;
+type Handler = (
+  params: Record<string, unknown>,
+  user: AuthUser | null,
+  provider?: AuthProvider,
+) => Promise<unknown> | unknown;
 
 const stringArray = (value: unknown): string[] | undefined =>
   Array.isArray(value) ? value.map(String) : undefined;
@@ -240,7 +245,10 @@ function bugzillaTime(): Record<string, string> {
   };
 }
 
-async function userLogin(params: Record<string, unknown>): Promise<unknown> {
+async function userLogin(
+  params: Record<string, unknown>,
+  provider?: AuthProvider,
+): Promise<unknown> {
   const login =
     typeof params.login === 'string' ? params.login : typeof params.Bugzilla_login === 'string' ? params.Bugzilla_login : '';
   const password = typeof params.password === 'string' ? params.password : '';
@@ -248,7 +256,7 @@ async function userLogin(params: Record<string, unknown>): Promise<unknown> {
     throw new XmlRpcFaultError(50, 'The function requires a login and password argument.');
   }
   try {
-    const { user } = await authenticateCompat({ login, password });
+    const { user } = await authenticateCompat({ login, password }, provider);
     return createLoginToken(user.id);
   } catch {
     throw new XmlRpcFaultError(FAULT_INVALID_LOGIN.code, FAULT_INVALID_LOGIN.string);
@@ -287,7 +295,11 @@ async function userGet(params: Record<string, unknown>, user: AuthUser | null): 
     users.push({ id: row.id, name: row.email, email: row.email, real_name: row.realName ?? '', can_login: row.isActive });
   }
   const include = stringArray(params.include_fields);
-  return { users: include ? users.map((u) => applyFieldFilters(u, include, undefined)) : users };
+  const exclude = stringArray(params.exclude_fields);
+  const projected = include || exclude
+    ? users.map((u) => applyFieldFilters(u, include, exclude))
+    : users;
+  return { users: projected };
 }
 
 async function bugGet(params: Record<string, unknown>, user: AuthUser | null): Promise<unknown> {
@@ -297,6 +309,7 @@ async function bugGet(params: Record<string, unknown>, user: AuthUser | null): P
   }
   const permissive = params.permissive === true;
   const include = stringArray(params.include_fields);
+  const exclude = stringArray(params.exclude_fields);
   const bugs: Record<string, unknown>[] = [];
   const faults: Record<string, unknown>[] = [];
   for (const id of ids) {
@@ -304,7 +317,7 @@ async function bugGet(params: Record<string, unknown>, user: AuthUser | null): P
       const { bugs: [bug] } = await getBug(user ?? ANONYMOUS, String(id), {});
       // Bugzilla reports an unresolved bug's resolution as '', not null.
       if (bug.resolution === null) bug.resolution = '';
-      bugs.push(include ? (applyFieldFilters(bug, include, undefined) as Record<string, unknown>) : bug);
+      bugs.push(include || exclude ? (applyFieldFilters(bug, include, exclude) as Record<string, unknown>) : bug);
     } catch (err) {
       if (!(err instanceof NotFoundError)) throw err;
       if (permissive) {
@@ -357,12 +370,13 @@ async function bugComments(params: Record<string, unknown>, user: AuthUser | nul
     throw new XmlRpcFaultError(50, 'The function requires a ids argument, and that argument was not set.');
   }
   const include = stringArray(params.include_fields);
+  const exclude = stringArray(params.exclude_fields);
   const bugs: Record<string, unknown> = {};
   for (const id of intArray(params.ids)) {
     const { bugs: wrapped } = await listBugComments(caller, String(id));
     const entry = wrapped[String(id)] as { comments: Record<string, unknown>[] };
-    bugs[String(id)] = include
-      ? { comments: entry.comments.map((comment) => applyFieldFilters(comment, include, undefined)) }
+    bugs[String(id)] = include || exclude
+      ? { comments: entry.comments.map((comment) => applyFieldFilters(comment, include, exclude)) }
       : entry;
   }
   return { bugs, comments: {} };
@@ -380,7 +394,7 @@ const methods: Record<string, Handler> = {
     loginRequired(user);
     return bugzillaTime();
   },
-  'User.login': (params) => userLogin(params),
+  'User.login': (params, _user, provider) => userLogin(params, provider),
   'User.valid_login': (params, user) => {
     loginRequired(user);
     return userValidLogin(params);
@@ -403,8 +417,9 @@ export async function dispatchXmlRpc(
   method: string,
   params: Record<string, unknown>,
   user: AuthUser | null,
+  provider?: AuthProvider,
 ): Promise<unknown> {
   const handler = methods[method];
   if (!handler) throw new XmlRpcFaultError(400, `No such function: ${method}.`);
-  return handler(params, user);
+  return handler(params, user, provider);
 }
