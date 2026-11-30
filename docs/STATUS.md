@@ -30,10 +30,10 @@ Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **do
 2. Full 5.2 DTD XML export and `importxml` round-trip (task 109/111).
 3. Close remaining matrix rows during their owning milestones; task 113 closes the matrix.
 
-## Current suite state (post-M6 test-suite quality pass, 2026-11-29)
+## Current suite state (post-M6 suite speedup, 2026-11-29)
 
-- `corepack pnpm test` — 172 files, 2197 passed, 0 failed
-- `corepack pnpm test:integration` — 173 files, 2620 passed, 0 failed (full run ~33 min)
+- `corepack pnpm test` — 172 files, 2204 passed, 0 failed
+- `corepack pnpm test:integration` — 173 files, 2620 passed, 0 failed in **474 s** (was ~1980 s)
 - `corepack pnpm e2e` — 79 passed, 0 failed
 - `corepack pnpm typecheck` — clean
 - `corepack pnpm test:contract` — last recorded M6 result: 4 files, 63 passed, 0 failed (not rerun in this wave; real-client prerequisites below).
@@ -72,8 +72,31 @@ root afterward and were green.
 
 Removed claims were checked against surviving suites (for example `OPEN`/`ALL`
 shorthand and single-quoted field values are covered in
-`advancedQuicksearch.test.ts`). Final counts: unit **172 files / 2197 passed**,
-integration **173 files / 2620 passed**, e2e **79 passed**, typecheck clean.
+`advancedQuicksearch.test.ts`). Counts at that point: unit **172 files / 2197
+passed**, integration **173 files / 2620 passed**, e2e **79 passed**, typecheck
+clean.
+
+### Integration-suite speedup (2026-11-29)
+
+The integration suite took ~33 min (`1980 s`) because every test's `beforeEach`
+reset truncated **all 70 tables** one statement at a time: a full reset was
+**~1.3 s** (about 19 ms per `TRUNCATE`, each recreating an InnoDB tablespace),
+which dominated the run.
+
+`truncateAll` now:
+
+- reuses **one cached connection per worker schema** (`createCachedConnect`,
+  closed per file by the setup's `afterAll`) instead of connecting per test;
+- counts every table in **one batched multi-statement round trip**;
+- truncates **only dirty tables** — one holding rows, or one whose
+  `AUTO_INCREMENT` was raised by earlier tests, so strict-id specs still see ids
+  restart at 1 — in a single multi-statement round trip with FK checks off;
+- skips the truncate round trip entirely for an already-clean schema.
+
+Measured on this machine: full reset **1319 ms → 3.5 ms** (clean) / ~80 ms
+(4 dirty tables). Full integration suite **1980 s → 474 s** (4.2×), same **173
+files / 2620 tests** passing. Unit counts rose to **2204** with the new helper
+contracts; typecheck clean and e2e **79 passed**.
 
 ## pv3 M6 final gate review
 

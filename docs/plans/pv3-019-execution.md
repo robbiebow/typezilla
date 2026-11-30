@@ -266,3 +266,10 @@ Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed
 - Made flaky or conditional assertions deterministic: concurrent-vote invariant kept and a deterministic `ConflictError` test added; duplicate mailbox-leak tests removed; `truncateAll` row-clearing coverage added. Weak checks strengthened (semver `VERSION`, exact URL-like quicksearch shape, cwd-independent source paths).
 - One source edit only: `UPDATABLE_FIELDS` is exported from `bugRepository` for the importer test; no behavior changed.
 - Gate: unit **172 files / 2197 passed**, integration **173 files / 2620 passed**, e2e **79 passed**, typecheck clean. Fidelity (not a gate) **14 passed / 4 expected M7 red**, provenance green.
+
+### Integration-suite speedup (2026-11-29)
+
+- Profiled the ~33-minute integration run: each test's `beforeEach` truncated all 70 tables one statement at a time, measuring **1319 ms per reset** (~19 ms per `TRUNCATE`, each recreating an InnoDB tablespace) — the dominant cost.
+- `truncateAll` now reuses one cached connection per worker schema (`createCachedConnect`, closed per file in the setup's `afterAll`), counts every table in one batched multi-statement round trip, truncates only tables that hold rows or whose `AUTO_INCREMENT` was raised (so strict-id specs still restart at 1), and skips the truncate round trip for a clean schema.
+- Red-first unit contracts cover connection reuse/close/retry, single batched count round trip, selective truncation, FK-check ordering, and the clean-schema no-op.
+- Measured: reset **1319 ms → 3.5 ms** clean / ~80 ms with 4 dirty tables; full integration suite **1980 s → 474 s** (4.2×), same **173 files / 2620 passed**. Unit **172 files / 2204 passed**, e2e **79 passed**, typecheck clean.
