@@ -2262,15 +2262,15 @@
     "semantic_hash": ""
   },
   "apps/server/src/repositories/bugExportRepository.ts": {
-    "mtime": 1796052875.7385895,
-    "seen": 1796053080.0068386,
-    "ast_hash": "b9879e8880cffce05548d85427d30058",
+    "mtime": 1796055308.596751,
+    "seen": 1796055415.2702389,
+    "ast_hash": "ba1fc57c0d9d5514a0fc8e79ec9b6219",
     "semantic_hash": ""
   },
   "apps/server/src/routes/xmlExport.ts": {
-    "mtime": 1796049210.314864,
-    "seen": 1796049277.7314303,
-    "ast_hash": "df5e30b2d33721b3412809b207ea7b03",
+    "mtime": 1796055312.674212,
+    "seen": 1796055415.270376,
+    "ast_hash": "78c4009821d3954c6adb0b0f3640f682",
     "semantic_hash": ""
   },
   "apps/server/src/serializers/xmlExport.ts": {
@@ -2286,9 +2286,9 @@
     "semantic_hash": "6f4f3d9f281856f92a5e94c92aeb2518"
   },
   "packages/shared/src/import/xml.ts": {
-    "mtime": 1796052931.945456,
-    "seen": 1796053080.0077724,
-    "ast_hash": "b7f3a103771985ea4c725f96abd189a7",
+    "mtime": 1796055312.674483,
+    "seen": 1796055415.2711763,
+    "ast_hash": "5b707e3f9016b893b0f0fab08fb6511e",
     "semantic_hash": ""
   },
   "docs/plans/pv2-018-extension-compat-recon.md": {
