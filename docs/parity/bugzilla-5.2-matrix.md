@@ -104,6 +104,15 @@ clients, auth parity, shared service layer. Milestone gate: task 107.
 Importer completeness against 5.0/5.2 dumps, full 5.2 DTD XML export and
 `importxml`. Milestone gate: task 112.
 
+**Verified at the M7 gate (2026-11-30).** The 5.2 reference-dump fidelity harness
+is 18/18 (all core entities plus See Also, time tracking, comment tags, whines,
+`watch`, email/profile settings, saved-search shares, series and last visits).
+`GET /bug/:idOrAlias/export.xml` emits the full `show.xml.tmpl` DTD document
+(attachment data/flags included), and `--from-xml` imports that document by
+resolving names/emails against the target DB, idempotently. `bz_schema` remains
+unverified and is left to task 113; CGI/WebService row statuses are unchanged by
+this note.
+
 ### M8 — Final checks (tasks 113–118)
 
 Task 113 closes this parity matrix (every row done or explicitly justified).

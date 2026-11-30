@@ -48,6 +48,7 @@ const DRY_RUN_TABLES: Record<string, string> = {
   // M5: enabled bugmail cells, component watches and the whine graph.
   email_setting: 'emailPreference', component_watch: 'componentWatch',
   whine_events: 'whineEvent', whine_queries: 'whineQuery', whine_schedules: 'whineSchedule',
+  watch: 'watchUser',
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -313,6 +314,7 @@ export async function runImport(args: {
     writeM5(ctx, {
       emailSettings,
       componentWatches: await rows('component_watch'),
+      watches: await rows('watch'),
       namedQueries: await rows('namedqueries'),
       namedqueryGroupMap: await rows('namedquery_group_map'),
       userGroups: await rows('user_group_map'),

@@ -32,6 +32,7 @@ function fakeDb(opts: { rejectMapEntity?: string } = {}) {
     whineEvents: [] as Row[],
     whineQueries: [] as Row[],
     whineSchedules: [] as Row[],
+    watchUsers: [] as Row[],
   };
   // Transaction bookkeeping: ops recorded while a $transaction callback runs,
   // plus a snapshot/rollback of every append-only list so a failed transaction
@@ -81,6 +82,7 @@ function fakeDb(opts: { rejectMapEntity?: string } = {}) {
     whineEvent: createMapped('whineEvent', created.whineEvents, 3000),
     whineQuery: createMapped('whineQuery', created.whineQueries, 4000),
     whineSchedule: createMapped('whineSchedule', created.whineSchedules, 5000),
+    watchUser: createManyUnique(created.watchUsers, (row) => `${row.watcherId}/${row.watchedId}`),
     $transaction: async (fn) => {
       const snapshot = {
         maps: maps.length,
@@ -231,6 +233,52 @@ describe('writeM5 email_setting fidelity', () => {
       { userId: 104, event: '3:50', enabled: false }, { userId: 104, event: '100:100', enabled: false }, { userId: 104, event: '100:101', enabled: false },
       ...materializedOptOuts(105, []),
     ]);
+  });
+});
+
+describe('writeM5 watch fidelity', () => {
+  const watchInput = (): Row => ({
+    ...emptyInput(),
+    watches: [{ watcher: 2, watched: 5 }, { watcher: 4, watched: 5 }],
+  });
+
+  it('creates watch rows through the user ImportMap', async () => {
+    const db = fakeDb();
+
+    const report = await write(db, watchInput());
+
+    expect(db.created.watchUsers).toEqual([
+      { watcherId: 102, watchedId: 105 },
+      { watcherId: 104, watchedId: 105 },
+    ]);
+    expect(report.entities.watchUser).toMatchObject({ written: 2, skipped: 0 });
+  });
+
+  it('skips a watch row whose user was not imported with ORPHAN_ROW and continues', async () => {
+    const db = fakeDb();
+    const input = watchInput();
+    input.watches.push({ watcher: 999, watched: 5 });
+
+    const report = await write(db, input);
+
+    expect(db.created.watchUsers).toEqual([
+      { watcherId: 102, watchedId: 105 },
+      { watcherId: 104, watchedId: 105 },
+    ]);
+    expect(report.warnings).toContainEqual(
+      expect.objectContaining({ code: 'ORPHAN_ROW', entity: 'watchUser', sourceId: 999 }),
+    );
+    expect(report.entities.watchUser).toMatchObject({ written: 2, skipped: 1 });
+  });
+
+  it('is a no-op on rerun (duplicate composite rows are skipped)', async () => {
+    const db = fakeDb();
+
+    await write(db, watchInput());
+    const report = await write(db, watchInput());
+
+    expect(db.created.watchUsers).toHaveLength(2);
+    expect(report.entities.watchUser).toMatchObject({ written: 0, skipped: 2 });
   });
 });
 

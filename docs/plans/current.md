@@ -16,5 +16,5 @@ Plan:
 - [x] Complete pv3 M6 — REST, XML-RPC, JSON-RPC, authentication, and real-client contracts (approved 2026-11-29: unit 2372, integration 2652, e2e 77, contract 63, typecheck clean)
 - [x] Complete the post-M6 test-suite quality pass — consolidate duplicate coverage, replace source-text/self-fulfilling assertions, relocate mis-scoped tests, and make flaky assertions deterministic (verified 2026-11-29: unit 172 files / 2197, integration 173 files / 2620, e2e 79, typecheck clean; fidelity provenance now a content fingerprint, 14 pass / 4 expected M7 red)
 - [x] Speed up the integration suite — cached per-worker reset connection, batched table counts, and truncate only dirty tables (verified 2026-11-29: integration full run 1980 s → 474 s, 173 files / 2620 passing; unit 172 files / 2204, e2e 79, typecheck clean)
-- [ ] Complete pv3 M7 — importer and XML completeness
+- [x] Complete pv3 M7 — importer and XML completeness (approved 2026-11-30: unit 2245, integration 2635, e2e 79, fidelity 18/18, typecheck clean)
 - [ ] Complete pv3 M8 — final checks and release gate

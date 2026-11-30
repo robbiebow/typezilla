@@ -564,3 +564,518 @@ export function parseBugzillaXml(xml: string): ParsedBugzillaXml {
   }
   return out;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Bugzilla 5.2 show_bug.cgi XML (DTD) parser.
+// ---------------------------------------------------------------------------------------------
+
+export type BugzillaDtdPerson = { email: string; name: string | null };
+
+export type BugzillaDtdFlag = {
+  id: string;
+  name: string;
+  typeId: string;
+  status: string;
+  setter: BugzillaDtdPerson;
+  requestee: BugzillaDtdPerson | null;
+};
+
+export type BugzillaDtdComment = {
+  id: number;
+  count: number;
+  attachId: number | null;
+  author: BugzillaDtdPerson;
+  when: Date;
+  workTime: string | null;
+  isPrivate: boolean;
+  text: string;
+};
+
+export type BugzillaDtdAttachment = {
+  id: number;
+  date: Date;
+  deltaTs: Date;
+  description: string;
+  filename: string;
+  mimeType: string;
+  size: number;
+  attacher: BugzillaDtdPerson;
+  isPatch: boolean;
+  isObsolete: boolean;
+  isPrivate: boolean;
+  data: Buffer | null;
+  flags: BugzillaDtdFlag[];
+};
+
+export type BugzillaDtdGroup = { id: string; name: string };
+
+export type BugzillaDtdCustomField = { name: string; value: string };
+
+export type BugzillaDtdFullBug = {
+  bugId: number;
+  error: string | null;
+  alias: string[];
+  creationTs: Date;
+  shortDesc: string;
+  deltaTs: Date;
+  product: string;
+  component: string;
+  version: string;
+  platform: string;
+  os: string;
+  status: string;
+  resolution: string | null;
+  duplicateOfId: number | null;
+  seeAlso: string[];
+  bugFileLoc: string | null;
+  statusWhiteboard: string | null;
+  keywords: string[];
+  priority: string;
+  severity: string;
+  targetMilestone: string | null;
+  dependsOn: number[];
+  blocks: number[];
+  everconfirmed: number;
+  reporter: BugzillaDtdPerson;
+  assignedTo: BugzillaDtdPerson;
+  cc: BugzillaDtdPerson[];
+  estimatedTime: string | null;
+  remainingTime: string | null;
+  actualTime: string | null;
+  deadline: Date | null;
+  qaContact: BugzillaDtdPerson | null;
+  reporterAccessible: boolean;
+  cclistAccessible: boolean;
+  classificationId: number | null;
+  classification: string | null;
+  customFields: BugzillaDtdCustomField[];
+  votes: number | null;
+  groups: BugzillaDtdGroup[];
+  flags: BugzillaDtdFlag[];
+  comments: BugzillaDtdComment[];
+  attachments: BugzillaDtdAttachment[];
+};
+
+export type BugzillaDtdErrorBug = { bugId: number; error: string };
+
+export type BugzillaDtdBug = BugzillaDtdFullBug;
+
+export type BugzillaDtdDocument = {
+  version: string;
+  urlbase: string;
+  maintainer: string;
+  exporter: string | null;
+  bugs: BugzillaDtdBug[];
+};
+
+function dtdText(el: El): string {
+  return el.children.filter((c): c is string => typeof c === 'string').join('').trim();
+}
+
+/** Parses a DTD timestamp: zone-less as literal UTC, `+HHMM`/`+HH:MM` offsets honoured. */
+export function parseDtdDate(value: string): Date | null {
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (dateOnly !== null)
+    return new Date(Date.UTC(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3])));
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\s*([+-])(\d{2}):?(\d{2}))?$/.exec(value);
+  if (m === null) return null;
+  const utc = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6]));
+  if (m[7] === undefined) return new Date(utc);
+  const offset = (Number(m[8]) * 60 + Number(m[9])) * 60000 * (m[7] === '+' ? 1 : -1);
+  return new Date(utc - offset);
+}
+
+function dtdChild(parent: El, name: string): El | null {
+  for (const child of parent.children) if (typeof child !== 'string' && child.name === name) return child;
+  return null;
+}
+
+function dtdReqStr(parent: El, name: string, base: Path, issues: Issue[]): string {
+  const el = dtdChild(parent, name);
+  const v = el === null ? '' : dtdText(el);
+  if (v === '') {
+    issues.push(issue(base.concat(name), `missing required field <${name}>`));
+    return '';
+  }
+  return v;
+}
+
+function dtdOptStr(parent: El, name: string): string | null {
+  const el = dtdChild(parent, name);
+  if (el === null) return null;
+  const v = dtdText(el);
+  return v === '' ? null : v;
+}
+
+function dtdInt(value: string, base: Path, name: string, issues: Issue[]): number | null {
+  const parsed = literalInt(value);
+  if (parsed !== null) return parsed;
+  issues.push(issue(base.concat(name), `invalid integer for <${name}>: "${value}"`));
+  return null;
+}
+
+function parseAccessibleAttr(value: string, path: Path, issues: Issue[]): boolean {
+  const trimmed = value.trim();
+  if (trimmed === '1' || trimmed.toLowerCase() === 'true' || trimmed.toLowerCase() === 'yes') return true;
+  if (trimmed === '0' || trimmed.toLowerCase() === 'false' || trimmed.toLowerCase() === 'no') return false;
+  if (trimmed === '') return true;
+  issues.push(issue(path, `invalid boolean for <accessor>: "${value}"`));
+  return true;
+}
+
+function dtdReqInt(parent: El, name: string, base: Path, issues: Issue[]): number {
+  const el = dtdChild(parent, name);
+  if (el === null) {
+    issues.push(issue(base.concat(name), `missing required field <${name}>`));
+    return 0;
+  }
+  const v = dtdText(el);
+  const n = dtdInt(v, base, name, issues);
+  return n ?? 0;
+}
+
+function dtdOptInt(parent: El, name: string, base: Path, issues: Issue[]): number | null {
+  const el = dtdChild(parent, name);
+  if (el === null) return null;
+  const v = dtdText(el);
+  if (v === '') return null;
+  return dtdInt(v, base, name, issues);
+}
+
+function dtdReqDate(parent: El, name: string, base: Path, issues: Issue[]): Date {
+  const el = dtdChild(parent, name);
+  if (el === null) {
+    issues.push(issue(base.concat(name), `missing required field <${name}>`));
+    return new Date(0);
+  }
+  const v = dtdText(el);
+  const d = parseDtdDate(v);
+  if (d === null) {
+    issues.push(issue(base.concat(name), `invalid datetime for <${name}>: "${v}"`));
+    return new Date(0);
+  }
+  return d;
+}
+
+function dtdOptDate(parent: El, name: string, base: Path, issues: Issue[]): Date | null {
+  const el = dtdChild(parent, name);
+  if (el === null) return null;
+  const v = dtdText(el);
+  if (v === '') return null;
+  const d = parseDtdDate(v);
+  if (d === null) {
+    issues.push(issue(base.concat(name), `invalid datetime for <${name}>: "${v}"`));
+    return null;
+  }
+  return d;
+}
+
+function dtdPerson(el: El | null, base: Path, issues: Issue[], name: string): BugzillaDtdPerson | null {
+  if (el === null) return null;
+  const email = dtdText(el);
+  if (email === '') {
+    issues.push(issue(base.concat(name), `missing required field <${name}>`));
+    return null;
+  }
+  const attr = el.attrs.name;
+  const personName = attr === undefined ? null : attr.trim();
+  return { email, name: personName === '' ? null : personName };
+}
+
+function dtdReqPerson(el: El | null, base: Path, issues: Issue[], name: string): BugzillaDtdPerson {
+  const p = dtdPerson(el, base, issues, name);
+  return p ?? { email: '', name: null };
+}
+
+function parseDtdFlag(el: El, base: Path, issues: Issue[]): BugzillaDtdFlag {
+  const missing = (attr: string) => issues.push(issue(base.concat(attr), `missing required attribute ${attr} on <flag>`));
+  const name = el.attrs.name?.trim() ?? '';
+  if (name === '') missing('name');
+  const id = el.attrs.id?.trim() ?? '';
+  if (id === '') missing('id');
+  const typeId = el.attrs.type_id?.trim() ?? '';
+  if (typeId === '') missing('type_id');
+  const status = el.attrs.status?.trim() ?? '';
+  if (status === '') missing('status');
+  const setter = el.attrs.setter?.trim() ?? '';
+  if (setter === '') missing('setter');
+  const requestee = el.attrs.requestee?.trim() ?? null;
+  return {
+    id,
+    name,
+    typeId,
+    status,
+    setter: { email: setter, name: null },
+    requestee: requestee === null || requestee === '' ? null : { email: requestee, name: null },
+  };
+}
+
+function parseDtdAttachment(el: El, base: Path, issues: Issue[]): BugzillaDtdAttachment {
+  const id = dtdReqInt(el, 'attachid', base, issues);
+  const date = dtdReqDate(el, 'date', base, issues);
+  const deltaTs = dtdReqDate(el, 'delta_ts', base, issues);
+  const description = dtdReqStr(el, 'desc', base, issues);
+  const filename = dtdReqStr(el, 'filename', base, issues);
+  const mimeType = dtdReqStr(el, 'type', base, issues);
+  const size = dtdReqInt(el, 'size', base, issues);
+  const attacherEl = dtdChild(el, 'attacher');
+  const attacher = dtdReqPerson(attacherEl, base, issues, 'attacher');
+  const isPatch = (el.attrs.ispatch ?? '0').trim() === '1';
+  const isObsolete = (el.attrs.isobsolete ?? '0').trim() === '1';
+  const isPrivate = (el.attrs.isprivate ?? '0').trim() === '1';
+  const dataEl = dtdChild(el, 'data');
+  let data: Buffer | null = null;
+  if (dataEl !== null) {
+    const raw = dataEl.children.filter((c): c is string => typeof c === 'string').join('');
+    const compact = raw.replace(/\s+/g, '');
+    if (compact !== '') data = Buffer.from(compact, 'base64');
+    else data = Buffer.from('');
+  }
+  const flags: BugzillaDtdFlag[] = [];
+  for (const child of el.children) {
+    if (typeof child === 'string') continue;
+    if (child.name === 'flag') flags.push(parseDtdFlag(child, base.concat('flag'), issues));
+    else if (child.name === 'token') continue;
+    else if (['attachid', 'date', 'delta_ts', 'desc', 'filename', 'type', 'size', 'attacher', 'data'].includes(child.name)) continue;
+    else issues.push(issue(base.concat(child.name), `unknown element <${child.name}>`));
+  }
+  return {
+    id, date, deltaTs, description, filename, mimeType, size, attacher,
+    isPatch, isObsolete, isPrivate, data, flags,
+  };
+}
+
+function parseDtdComment(el: El, base: Path, issues: Issue[]): BugzillaDtdComment {
+  const id = dtdReqInt(el, 'commentid', base, issues);
+  const count = dtdOptInt(el, 'comment_count', base, issues) ?? 0;
+  const attachId = dtdOptInt(el, 'attachid', base, issues);
+  const authorEl = dtdChild(el, 'who');
+  const author = dtdReqPerson(authorEl, base, issues, 'who');
+  const when = dtdReqDate(el, 'bug_when', base, issues);
+  const workTime = dtdOptStr(el, 'work_time');
+  const textEl = dtdChild(el, 'thetext');
+  const text = textEl === null ? '' : textEl.children.filter((c): c is string => typeof c === 'string').join('');
+  if (textEl === null) issues.push(issue(base.concat('thetext'), `missing required field <thetext>`));
+  const isprivate = (el.attrs.isprivate ?? '').trim();
+  const isPrivate = isprivate === '1';
+  // Unknown elements inside a long_desc are rejected.
+  for (const child of el.children) {
+    if (typeof child === 'string') continue;
+    if (
+      child.name !== 'commentid' && child.name !== 'comment_count' && child.name !== 'attachid' &&
+      child.name !== 'who' && child.name !== 'bug_when' && child.name !== 'work_time' && child.name !== 'thetext'
+    )
+      issues.push(issue(base.concat(child.name), `unknown element <${child.name}>`));
+  }
+  return { id, count, attachId, author, when, workTime, isPrivate, text };
+}
+
+function parseDtdBug(el: El, index: number, issues: Issue[]): BugzillaDtdBug {
+  const base: Path = ['bugzilla', index];
+  const error = (el.attrs.error ?? '').trim();
+  if (error !== '') {
+    const idEl = dtdChild(el, 'bug_id');
+    const id = idEl === null ? NaN : dtdInt(dtdText(idEl), base, 'bug_id', issues);
+    return { bugId: Number(id) || 0, error } as BugzillaDtdBug;
+  }
+  const bugId = dtdReqInt(el, 'bug_id', base, issues);
+  const creationTs = dtdReqDate(el, 'creation_ts', base, issues);
+  const shortDesc = dtdReqStr(el, 'short_desc', base, issues);
+  const deltaTs = dtdReqDate(el, 'delta_ts', base, issues);
+  const product = dtdReqStr(el, 'product', base, issues);
+  const component = dtdReqStr(el, 'component', base, issues);
+  const version = dtdReqStr(el, 'version', base, issues);
+  const platform = dtdReqStr(el, 'rep_platform', base, issues);
+  const os = dtdReqStr(el, 'op_sys', base, issues);
+  const status = dtdReqStr(el, 'bug_status', base, issues);
+  const priority = dtdReqStr(el, 'priority', base, issues);
+  const severity = dtdReqStr(el, 'bug_severity', base, issues);
+  const everconfirmed = dtdReqInt(el, 'everconfirmed', base, issues);
+  const reporter = dtdReqPerson(dtdChild(el, 'reporter'), base, issues, 'reporter');
+  const assignedTo = dtdReqPerson(dtdChild(el, 'assigned_to'), base, issues, 'assigned_to');
+
+  let reporterAccessible = true;
+  let cclistAccessible = true;
+  let classificationId: number | null = null;
+  let classification: string | null = null;
+  const alias: string[] = [];
+  const seeAlso: string[] = [];
+  const keywords: string[] = [];
+  const dependsOn: number[] = [];
+  const blocks: number[] = [];
+  const groups: BugzillaDtdGroup[] = [];
+  const flags: BugzillaDtdFlag[] = [];
+  const comments: BugzillaDtdComment[] = [];
+  const attachments: BugzillaDtdAttachment[] = [];
+  const cc: BugzillaDtdPerson[] = [];
+  const customFields: BugzillaDtdCustomField[] = [];
+
+  for (const child of el.children) {
+    if (typeof child === 'string') continue;
+    const childBase = base.concat(child.name);
+    switch (child.name) {
+      case 'alias':
+        alias.push(dtdText(child));
+        break;
+      case 'see_also':
+        seeAlso.push(dtdText(child));
+        break;
+      case 'keywords':
+        keywords.push(dtdText(child));
+        break;
+      case 'dependson': {
+        const v = dtdText(child);
+        const n = dtdInt(v, childBase, 'dependson', issues);
+        if (n !== null) dependsOn.push(n);
+        break;
+      }
+      case 'blocked': {
+        const v = dtdText(child);
+        const n = dtdInt(v, childBase, 'blocked', issues);
+        if (n !== null) blocks.push(n);
+        break;
+      }
+      case 'cc': {
+        const p = dtdPerson(child, childBase, issues, 'cc');
+        if (p !== null) cc.push(p);
+        break;
+      }
+      case 'group': {
+        const gid = (child.attrs.id ?? '').trim();
+        if (gid === '') issues.push(issue(childBase.concat('id'), `missing required attribute id on <group>`));
+        groups.push({ id: gid, name: dtdText(child) });
+        break;
+      }
+      case 'flag':
+        flags.push(parseDtdFlag(child, childBase, issues));
+        break;
+      case 'long_desc':
+        comments.push(parseDtdComment(child, childBase, issues));
+        break;
+      case 'attachment':
+        attachments.push(parseDtdAttachment(child, childBase, issues));
+        break;
+      case 'reporter_accessible':
+        reporterAccessible = parseAccessibleAttr(dtdText(child), childBase.concat('reporter_accessible'), issues);
+        break;
+      case 'cclist_accessible':
+        cclistAccessible = parseAccessibleAttr(dtdText(child), childBase.concat('cclist_accessible'), issues);
+        break;
+      case 'classification_id':
+        classificationId = dtdInt(dtdText(child), childBase.concat('classification_id'), 'classification_id', issues);
+        break;
+      case 'classification':
+        classification = dtdText(child);
+        break;
+      case 'comment_sort_order':
+      case 'token':
+        break;
+      default:
+        if (child.name.startsWith('cf_')) customFields.push({ name: child.name, value: dtdText(child) });
+        else if ([
+          'bug_id', 'creation_ts', 'short_desc', 'delta_ts', 'product', 'component', 'version', 'rep_platform',
+          'op_sys', 'bug_status', 'resolution', 'dup_id', 'bug_file_loc', 'status_whiteboard', 'priority',
+          'bug_severity', 'target_milestone', 'everconfirmed', 'reporter', 'assigned_to', 'qa_contact',
+          'estimated_time', 'remaining_time', 'actual_time', 'deadline', 'votes',
+        ].includes(child.name)) break;
+        else issues.push(issue(childBase, `unknown element <${child.name}>`));
+        break;
+    }
+  }
+
+  const resolution = dtdOptStr(el, 'resolution');
+  const dupId = dtdOptInt(el, 'dup_id', base, issues);
+  const bugFileLoc = dtdOptStr(el, 'bug_file_loc');
+  const statusWhiteboard = dtdOptStr(el, 'status_whiteboard');
+  const targetMilestone = dtdOptStr(el, 'target_milestone');
+  const estimatedTime = dtdOptStr(el, 'estimated_time');
+  const remainingTime = dtdOptStr(el, 'remaining_time');
+  const actualTime = dtdOptStr(el, 'actual_time');
+  const deadline = dtdOptDate(el, 'deadline', base, issues);
+  const qaContact = dtdPerson(dtdChild(el, 'qa_contact'), base, issues, 'qa_contact');
+  const votes = dtdOptInt(el, 'votes', base, issues);
+
+  return {
+    bugId,
+    error: null,
+    alias,
+    creationTs,
+    shortDesc,
+    deltaTs,
+    product,
+    component,
+    version,
+    platform,
+    os,
+    status,
+    resolution,
+    duplicateOfId: dupId,
+    seeAlso,
+    bugFileLoc,
+    statusWhiteboard,
+    keywords,
+    priority,
+    severity,
+    targetMilestone,
+    dependsOn,
+    blocks,
+    everconfirmed,
+    reporter,
+    assignedTo,
+    cc,
+    estimatedTime,
+    remainingTime,
+    actualTime,
+    deadline,
+    qaContact,
+    reporterAccessible,
+    cclistAccessible,
+    classificationId,
+    classification,
+    customFields,
+    votes,
+    groups,
+    flags,
+    comments,
+    attachments,
+  };
+}
+
+/**
+ * Parses a Bugzilla 5.2 show_bug.cgi XML export into structured documents.
+ * Throws a `ZodError` listing every problem (malformed XML, unknown elements, missing fields).
+ */
+export function parseBugzillaDtdXml(xml: string): BugzillaDtdDocument {
+  const issues: Issue[] = [];
+  const { root, issues: treeIssues } = buildTree(xml);
+  issues.push(...treeIssues);
+  if (root === null) {
+    issues.push(issue([], 'no root element'));
+  } else if (root.name !== 'bugzilla') {
+    issues.push(issue([root.name], `expected <bugzilla> as root element, got <${root.name}>`));
+  }
+  const bugs: BugzillaDtdBug[] = [];
+  let version = '';
+  let urlbase = '';
+  let maintainer = '';
+  let exporter: string | null = null;
+  if (root !== null && root.name === 'bugzilla') {
+    version = (root.attrs.version ?? '').trim();
+    urlbase = (root.attrs.urlbase ?? '').trim();
+    maintainer = (root.attrs.maintainer ?? '').trim();
+    exporter = root.attrs.exporter === undefined ? null : root.attrs.exporter.trim();
+    if (version === '') issues.push(issue(['bugzilla', 'version'], `missing required attribute version on <bugzilla>`));
+    if (urlbase === '') issues.push(issue(['bugzilla', 'urlbase'], `missing required attribute urlbase on <bugzilla>`));
+    if (maintainer === '') issues.push(issue(['bugzilla', 'maintainer'], `missing required attribute maintainer on <bugzilla>`));
+    for (const child of root.children) {
+      if (typeof child === 'string') continue;
+      if (child.name !== 'bug') {
+        issues.push(issue(['bugzilla', child.name], `unknown element <${child.name}>`));
+        continue;
+      }
+      bugs.push(parseDtdBug(child, bugs.length, issues));
+    }
+  }
+  if (issues.length > 0) throw new ZodError(issues);
+  return { version, urlbase, maintainer, exporter, bugs };
+}

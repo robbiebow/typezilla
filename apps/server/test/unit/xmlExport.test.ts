@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/app';
 import { escapeXml } from '../../src/serializers/xmlExport';
 
@@ -7,22 +7,21 @@ import { escapeXml } from '../../src/serializers/xmlExport';
  * The mocked rows use the real Prisma field names (`BugComment.text`,
  * `BugActivity.oldValue`/`newValue`).
  *
- * Expected Bugzilla-5-style shape (loosely modelled, element names follow
- * Bugzilla 5's show_bug.cgi XML export):
+ * Expected Bugzilla 5.2 DTD shape:
  *
- *   <bug>
- *     <bug_id>1</bug_id>
- *     <short_desc>...</short_desc>      (summary)
- *     <bug_status>...</bug_status>      + <resolution> when set
- *     <priority>...</priority>
- *     <bug_severity>...</bug_severity>
- *     <reporter>...</reporter>           (email)
- *     <assigned_to>...</assigned_to>
- *     <creation_ts>...</creation_ts>
- *     <long_desc>...</long_desc>         (one per visible comment)
- *     <attachment>...</attachment>       (one per attachment)
- *     <activity>...</activity>          (one per activity-history entry)
- *   </bug>
+ *   <bugzilla version="5.2" ...>
+ *     <bug>
+ *       <bug_id>1</bug_id>
+ *       <creation_ts>YYYY-MM-DD HH:MM:SS +0000</creation_ts>
+ *       <short_desc>...</short_desc>
+ *       <delta_ts>YYYY-MM-DD HH:MM:SS +0000</delta_ts>
+ *       ...all DTD bug fields in order...
+ *       <long_desc>...</long_desc>       (one per visible comment)
+ *       <attachment>...</attachment>     (one per visible attachment)
+ *     </bug>
+ *   </bugzilla>
+ *
+ * Activity is deliberately absent: Bugzilla 5.2 show.xml.tmpl does not export it.
  */
 
 vi.mock('../../src/db', () => {
@@ -79,12 +78,31 @@ vi.mock('../../src/db', () => {
       id: 5,
       bugId: 1,
       filename: 'log.txt',
+      description: 'Public log',
       mimeType: 'text/plain',
       size: 5,
       content: '68656c6c6f',
       isObsolete: false,
+      isPatch: false,
+      isPrivate: false,
       authorEmail: 'bob@example.com',
       createdAt: now,
+      updatedAt: updated,
+    },
+    {
+      id: 6,
+      bugId: 1,
+      filename: 'private-evidence.txt',
+      description: 'Private evidence',
+      mimeType: 'text/plain',
+      size: 6,
+      content: '736563726574',
+      isObsolete: false,
+      isPatch: false,
+      isPrivate: true,
+      authorEmail: 'alice@example.com',
+      createdAt: now,
+      updatedAt: updated,
     },
   ];
 
@@ -118,18 +136,29 @@ vi.mock('../../src/db', () => {
       bugComment: { findMany: vi.fn(async () => comments) },
       attachment: { findMany: vi.fn(async () => attachments) },
       bugActivity: { findMany: vi.fn(async () => activity) },
+      bugCc: { findMany: vi.fn(async () => []) },
+      bugKeyword: { findMany: vi.fn(async () => []) },
+      bugSeeAlso: { findMany: vi.fn(async () => []) },
+      bugDependency: { findMany: vi.fn(async () => []) },
+      bugGroup: { findMany: vi.fn(async () => []) },
+      bugCustomValue: { findMany: vi.fn(async () => []) },
+      flag: { findMany: vi.fn(async () => []) },
       session: { findUnique: vi.fn(async () => null) },
-      user: { findUnique: vi.fn(async () => ({ id: 2, email: 'alice@example.com' })) },
+      user: { findUnique: vi.fn(async () => ({ id: 2, email: 'alice@example.com', realName: 'Alice' })) },
       apiKey: { findUnique: vi.fn(async () => null) },
       groupMember: { findMany: vi.fn(async () => []) },
       group: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },
       groupInheritance: { findMany: vi.fn(async () => []) },
       product: {
+        findUnique: vi.fn(async () => ({ name: 'Product' })),
         findMany: vi.fn(async () => [
           { id: 1, groupControls: [] },
           { id: 2, groupControls: [] },
         ]),
       },
+      component: { findUnique: vi.fn(async () => ({ name: 'Component' })) },
+      version: { findUnique: vi.fn(async () => ({ name: '1.0' })) },
+      milestone: { findUnique: vi.fn(async () => null) },
       productGroupControl: { findMany: vi.fn(async () => []) },
       // Site-parameter hook (findMany) and permission param effects (findUnique)
       // fall back to registry defaults.
@@ -164,6 +193,11 @@ async function get(url: string, opts: { sid?: string; groupIds?: number[] } = {}
   return res;
 }
 
+beforeEach(async () => {
+  const { prisma } = await import('../../src/db');
+  vi.mocked(prisma.group.findUnique).mockResolvedValue(null as never);
+});
+
 describe('escapeXml (serializer)', () => {
   it('strips control characters that are invalid in XML 1.0', () => {
     expect(escapeXml('a\u0000b\u0001c\u0008d\u000Be\u000Cf\u001Fg')).toBe('abcdefg');
@@ -186,20 +220,28 @@ describe('GET /bug/:idOrAlias/export.xml (unit)', () => {
     expect(res.headers['content-type']).toContain('application/xml');
   });
 
-  it('returns a single <bug> root element carrying the bug fields', async () => {
+  it('returns a bugzilla document root containing a bug with DTD fields', async () => {
     const res = await get('/bug/1/export.xml');
 
     expect(res.statusCode).toBe(200);
     const body = res.body;
     expect(body).toMatch(/^<\?xml[^>]*\?>/);
+    expect(body).toContain('<!DOCTYPE bugzilla SYSTEM ');
+    expect(body).toContain('<bugzilla');
+    expect(body).toContain('version="5.2"');
+    expect(body.indexOf('<bugzilla')).toBeLessThan(body.indexOf('<bug>'));
+    expect(body.trim().endsWith('</bugzilla>')).toBe(true);
     expect(body).toContain('<bug_id>1</bug_id>');
     expect(body).toContain('<short_desc>Café crash on start</short_desc>');
     expect(body).toContain('<bug_status>CONFIRMED</bug_status>');
     expect(body).toContain('<priority>P3</priority>');
     expect(body).toContain('<bug_severity>major</bug_severity>');
-    expect(body).toContain('<reporter>bob@example.com</reporter>');
-    expect(body).toContain('<assigned_to>alice@example.com</assigned_to>');
-    expect(body).toContain('<creation_ts>2020-06-15T12:00:00.000Z</creation_ts>');
+    expect(body).toContain('<reporter');
+    expect(body).toContain('>bob@example.com</reporter>');
+    expect(body).toContain('<assigned_to');
+    expect(body).toContain('>alice@example.com</assigned_to>');
+    expect(body).toContain('<creation_ts>2020-06-15 12:00:00 +0000</creation_ts>');
+    expect(body).toContain('<delta_ts>2020-06-15 12:30:00 +0000</delta_ts>');
   });
 
   it('resolves a bug by its alias', async () => {
@@ -218,13 +260,16 @@ describe('GET /bug/:idOrAlias/export.xml (unit)', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('<bug_id>1</bug_id>');
+    expect(res.body).toContain('<alias>cafe-crash</alias>');
   });
 
   it('includes the public comment as a <long_desc> element', async () => {
     const res = await get('/bug/1/export.xml');
 
     expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('<long_desc');
+    expect(res.body).toContain('<long_desc isprivate="0">');
+    expect(res.body).toContain('<commentid>10</commentid>');
+    expect(res.body).toContain('<bug_when>2020-06-15 12:00:00 +0000</bug_when>');
     expect(res.body).toContain('It crashes on the splash screen.');
     expect(res.body).toContain('bob@example.com');
   });
@@ -234,15 +279,38 @@ describe('GET /bug/:idOrAlias/export.xml (unit)', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('<attachment');
-    expect(res.body).toContain('log.txt');
+    expect(res.body).toContain('<attachid>5</attachid>');
+    expect(res.body).toContain('<filename>log.txt</filename>');
+    expect(res.body).toContain('<type>text/plain</type>');
+    expect(res.body).toContain('<data encoding="base64">aGVsbG8=</data>');
   });
 
-  it('includes the activity history as <activity> elements', async () => {
+  it('omits activity history because it is not part of the Bugzilla 5.2 export', async () => {
     const res = await get('/bug/1/export.xml');
 
     expect(res.statusCode).toBe(200);
-    expect(res.body).toContain('<activity');
-    expect(res.body).toContain('CONFIRMED');
+    expect(res.body).not.toContain('<activity');
+    expect(res.body).not.toContain('<field>status</field>');
+  });
+
+  it('omits private attachments and their bytes for a non-insider', async () => {
+    const res = await get('/bug/1/export.xml', { sid: 'sess-non-insider' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('<filename>log.txt</filename>');
+    expect(res.body).not.toContain('private-evidence.txt');
+    expect(res.body).not.toContain('c2VjcmV0');
+  });
+
+  it('includes private attachments and their bytes for an insider', async () => {
+    const { prisma } = await import('../../src/db');
+    vi.mocked(prisma.group.findUnique).mockResolvedValue({ id: INSIDER_GROUP_ID } as never);
+
+    const res = await get('/bug/1/export.xml', { sid: 'sess-insider' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toContain('<filename>private-evidence.txt</filename>');
+    expect(res.body).toContain('<data encoding="base64">c2VjcmV0</data>');
   });
 
   it('hides private comments when the caller has no insider permission', async () => {
@@ -264,6 +332,25 @@ describe('GET /bug/:idOrAlias/export.xml (unit)', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('hunter2');
+  });
+
+  it('returns a 500 error envelope when export metadata cannot be read', async () => {
+    const { prisma } = await import('../../src/db');
+    const findParameters = vi.mocked(prisma.systemParameter.findMany);
+    // The infrastructure and site-parameter hooks read parameters before the route.
+    findParameters.mockResolvedValueOnce([] as never);
+    findParameters.mockResolvedValueOnce([] as never);
+    findParameters.mockRejectedValueOnce(new Error('metadata database unavailable'));
+
+    try {
+      const res = await get('/bug/1/export.xml');
+
+      expect(res.statusCode).toBe(500);
+      expect(res.json()).toEqual({ error: true, code: 500, message: expect.any(String) });
+      expect(res.body).not.toContain('<bugzilla');
+    } finally {
+      findParameters.mockResolvedValue([] as never);
+    }
   });
 
   it('XML-escapes user-controlled text in fields and comments', async () => {

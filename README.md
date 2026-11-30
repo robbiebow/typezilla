@@ -173,6 +173,33 @@ mysql bz_scratch < bugzilla-dump.sql
 pnpm --filter @typezilla/server import --source mysql://user@localhost/bz_scratch
 ```
 
+### Importing from an XML export
+
+The same importer accepts a Bugzilla 5.2 XML export (`show_bug.cgi?ctype=xml` with
+the full `bugzilla.dtd` document):
+
+```bash
+pnpm --filter @typezilla/server import --from-xml --source bugs.xml --dry-run
+pnpm --filter @typezilla/server import --from-xml --source bugs.xml
+```
+
+The XML reader resolves names against the target database exactly like Bugzilla's
+`importxml.pl`: users by email, and products, components, versions, keywords,
+flag types and groups by name. Create those target records first (or import a
+database dump). An unknown product or component fails the run with a clear error;
+unknown users fall back to the document's `exporter`, and unknown keywords, flag
+types or groups are skipped with a warning. `<data encoding="base64">` attachment
+bytes, patch/obsolete/private flags, comments (including work time and privacy),
+CCs, See Also, dependencies, duplicates, aliases, group membership, accessibility
+flags and time tracking are imported. The full DTD export is also available at
+`GET /bug/:idOrAlias/export.xml`.
+
+DTD XML limitations: attachment `delta_ts` is the attachment creation time (there
+is no attachment update column), `actual_time` is not importable, the target schema
+has no `bug_file_loc` column, `cf_*` elements are not imported from XML, bugs
+carrying a DTD `error` attribute are skipped, and unknown keywords/flag types/groups
+are dropped with warnings. Bug activity is not part of the 5.2 XML format.
+
 ### Exit codes
 
 | Exit code | Meaning |

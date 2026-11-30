@@ -20,7 +20,7 @@
  * Target entity names specified here for the M1–M7 importer tasks:
  *   - Bug.estimatedTime / Bug.remainingTime / BugComment.workTime fields,
  *   - BugSeeAlso (bugId, url), BugCommentTag (commentId, tag),
- *     UserSetting, Series, BugUserLastVisit tables,
+ *     UserSettingPreference, Series, BugUserLastVisit tables,
  *   - WhineSchedule + WhineRecipient, WatchUser, EmailPreference models,
  *   - SavedSearchShare rows for namedquery_group_map group sharing
  *     (the search itself stays isShared=false).
@@ -371,16 +371,16 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
     expect(dropped, 'dropped email settings').toEqual([]);
   });
 
-  it('imports every profile_setting row into UserSetting', async () => {
+  it('imports every profile_setting row into UserSettingPreference', async () => {
     const rows = await src<{ user_id: number; setting_name: string; setting_value: string }>(
       'SELECT user_id, setting_name, setting_value FROM profile_setting',
     );
     const target = await targetRows<{ userId: number; name: string; value: string }>(
-      'UserSetting', 'userId, name, value', rows.length,
+      'UserSettingPreference', 'userId, name, value', rows.length,
     );
     const emails = await sourceEmails();
-    const byEmail = new Map((await prisma.user.findMany()).map((u) => [u.email, u.id]));
-    const have = new Set(target.map((t) => `${byEmail.get(emails.get(t.userId) ?? '') ?? t.userId}:${t.name}=${t.value}`));
+    const targetEmailsById = new Map((await prisma.user.findMany()).map((u) => [u.id, u.email]));
+    const have = new Set(target.map((t) => `${targetEmailsById.get(t.userId) ?? t.userId}:${t.name}=${t.value}`));
     const dropped = rows
       .map((r) => `${emails.get(r.user_id)}:${r.setting_name}=${r.setting_value}`)
       .filter((p) => !have.has(p));
@@ -432,8 +432,8 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
       'BugUserLastVisit', 'userId, bugId', rows.length,
     );
     const emails = await sourceEmails();
-    const byEmail = new Map((await prisma.user.findMany()).map((u) => [u.email, u.id]));
-    const have = new Set(target.map((t) => `${byEmail.get(emails.get(t.userId) ?? '') ?? t.userId}:${t.bugId}`));
+    const targetEmailsById = new Map((await prisma.user.findMany()).map((u) => [u.id, u.email]));
+    const have = new Set(target.map((t) => `${targetEmailsById.get(t.userId) ?? t.userId}:${t.bugId}`));
     const dropped = rows.map((r) => `${emails.get(r.user_id)}:${r.bug_id}`).filter((p) => !have.has(p));
     expect(dropped, 'dropped last-visit rows').toEqual([]);
   });
@@ -450,7 +450,7 @@ describe('all-feature fidelity: dropped-data report', () => {
     const areas: [string, () => Promise<number>, string][] = [
       ['see also', () => src('SELECT COUNT(*) AS c FROM bug_see_also').then((r) => Number((r[0] as { c: number }).c)), 'BugSeeAlso'],
       ['comment tags', () => src('SELECT COUNT(*) AS c FROM longdescs_tags').then((r) => Number((r[0] as { c: number }).c)), 'BugCommentTag'],
-      ['user settings', () => src('SELECT COUNT(*) AS c FROM profile_setting').then((r) => Number((r[0] as { c: number }).c)), 'UserSetting'],
+      ['user settings', () => src('SELECT COUNT(*) AS c FROM profile_setting').then((r) => Number((r[0] as { c: number }).c)), 'UserSettingPreference'],
       ['series', () => src('SELECT COUNT(*) AS c FROM series').then((r) => Number((r[0] as { c: number }).c)), 'Series'],
       ['last visit', () => src('SELECT COUNT(*) AS c FROM bug_user_last_visit').then((r) => Number((r[0] as { c: number }).c)), 'BugUserLastVisit'],
     ];
