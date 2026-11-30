@@ -1,5 +1,5 @@
 import { afterAll, beforeEach } from 'vitest';
-import { startMysqlOnceForWorker, truncateAll } from '../helpers/db';
+import { closeTruncateConnection, startMysqlOnceForWorker, truncateAll } from '../helpers/db';
 
 // Runs before each test file's imports, so DATABASE_URL (this worker's schema) is
 // set before Prisma is instantiated.
@@ -34,4 +34,6 @@ afterAll(async () => {
   await resetInProcessState();
   const { prisma } = await import('../../src/db');
   await prisma.$disconnect();
+  // The cached truncate connection outlives resets but not this file.
+  await closeTruncateConnection();
 });
