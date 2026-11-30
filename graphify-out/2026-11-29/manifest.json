@@ -2070,9 +2070,9 @@
     "semantic_hash": ""
   },
   "docs/STATUS.md": {
-    "mtime": 1795932482.687447,
-    "seen": 1795932547.6815224,
-    "ast_hash": "2bde5f4b3844b460a35456af296fdf78",
+    "mtime": 1796012694.5656648,
+    "seen": 1796012888.0719903,
+    "ast_hash": "f968c6d7deb4e160fa4f4be6a3e5f115",
     "semantic_hash": ""
   },
   "docs/plans/ops-015-harness-and-hygiene.md": {
@@ -2862,9 +2862,9 @@
     "semantic_hash": ""
   },
   "docs/plans/pv3-019-execution.md": {
-    "mtime": 1795932482.6877785,
-    "seen": 1795932547.6820657,
-    "ast_hash": "a2c3a898589ee01d7fd444c7990bcfae",
+    "mtime": 1796012818.1610577,
+    "seen": 1796012888.0720148,
+    "ast_hash": "14d300abd4f4bc88d1da11c17ccc5510",
     "semantic_hash": ""
   },
   "apps/server/src/repositories/systemParameterRepository.ts": {
@@ -4092,9 +4092,9 @@
     "semantic_hash": ""
   },
   "docs/plans/current.md": {
-    "mtime": 1795932482.6879377,
-    "seen": 1795932547.6816518,
-    "ast_hash": "01f90162b2510dd177eefe3c8a98e36e",
+    "mtime": 1796012714.835893,
+    "seen": 1796012888.0719995,
+    "ast_hash": "3b3855e1de206b30382b11a376970ab8",
     "semantic_hash": ""
   },
   "apps/server/src/notifications/mailQueueRetention.ts": {
@@ -5157,24 +5157,6 @@
     "mtime": 1795873971.8550248,
     "seen": 1795932695.978288,
     "ast_hash": "4c3cb60fe12f9d20c62f4763b654ddca",
-    "semantic_hash": ""
-  },
-  ".pi/agents/refiner.md": {
-    "mtime": 1795956716.4987874,
-    "seen": 1795957137.6985087,
-    "ast_hash": "67305ced29bf78f71d52af8e2f4e3e09",
-    "semantic_hash": ""
-  },
-  ".pi/agents/reviewer.md": {
-    "mtime": 1795956716.4976478,
-    "seen": 1795957137.6985111,
-    "ast_hash": "b5a9883f48c5299e7afb9682758625e2",
-    "semantic_hash": ""
-  },
-  ".pi/agents/worker.md": {
-    "mtime": 1795956716.4952404,
-    "seen": 1795957137.6985128,
-    "ast_hash": "adb8a102011c672c1b3b6b1eb63753e7",
     "semantic_hash": ""
   },
   "pnpm-lock.yaml": {
