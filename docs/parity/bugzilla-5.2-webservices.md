@@ -21,13 +21,14 @@ The task constrained ownership to tasks 34, 35 and 36. Mapping:
 | 35 | Admin CRUD (classifications, components, flag types, products) | `Classification`, `Component`, `FlagType`, `Product` |
 | 36 | Groups / users admin | `Group`, `User` |
 
-Note: flag-type administration is task **37** in the plan; because this inventory was pinned to
-34/35/36, `FlagType` is carried under 35 (the nearest admin-CRUD task) and should be reassigned to
-37 when the matrix is closed (task 113).
+Flag-type administration is task **37** in the plan; the `FlagType` rows below were
+reassigned from 35 to 37 at the M8 matrix closure (task 113).
 
 ## Status legend
 
-- **pending matrix assessment** — default; not yet compared to Typezilla.
+- **pending matrix assessment** — used only in the M0 inventory; every row was assessed at
+  the M8 closure (task 113, 2026-12-01). `done` rows name their covering tests, and
+  `partial`/`missing` rows state the gap and its explicit non-blocking justification.
 - **partial** — an obvious existing `/rest/v1` compat route for the same method exists in
   `apps/server/src/routes/compat.ts`; parity is unverified.
 
@@ -68,15 +69,15 @@ REST resource: `Bugzilla/WebService/Server/REST/Resources/Bug.pm`.
 | `get` | `GET /bug/$`, `GET /bug/([^/]+)` | 34 | done — M6 REST replay covers the recorded 5.2 bug shape |
 | `history` | `GET /bug/([^/]+)/history` | 34 | done — M6 REST replay covers `new_since` |
 | `legal_values` | `GET /field/bug/([^/]+)/values`, `GET /field/bug/([^/]+)/([^/]+)/values` | 34 | done — M6 REST replay covers the non-select-field 400 contract |
-| `possible_duplicates` | — (JSON-RPC/XML-RPC only) | 34 | partial — REST dispatch contract pinned (400); transport method remains open |
-| `render_comment` | — (JSON-RPC/XML-RPC only) | 34 | pending matrix assessment |
+| `possible_duplicates` | — (JSON-RPC/XML-RPC only) | 34 | partial (M8) — the REST dispatch contract is pinned (400); the XML-RPC/JSON-RPC method is not implemented. Explicitly accepted as a non-blocking transport-only gap (duplicate suggestions are served by the web search surface) |
+| `render_comment` | — (JSON-RPC/XML-RPC only) | 34 | missing (M8) — transport-only comment renderer is not implemented; comment text/markdown is rendered by the clients. Explicitly accepted as a non-blocking transport-only gap |
 | `search` | `GET /bug` | 34 | done — M6 REST replay covers summary filter, limit/offset and include_fields |
 | `search_comment_tags` | `GET /bug/comment/tags/([^/]+)` | 34 | done — M6 REST replay covers substring and limit |
 | `update` | `PUT /bug/([^/]+)` | 34 | done — M6 REST replay covers See Also delta and update responses |
-| `update_attachment` | `PUT /bug/attachment/([^/]+)` | 34 | partial — route exists; not exercised by an M6 fixture |
+| `update_attachment` | `PUT /bug/attachment/([^/]+)` | 34 | done (M8) — `PUT /rest/v1/bug/:id/attachment/:aid` and `PUT /rest/attachment/:id` are covered by `compatRest.test-int.ts` and `restApi.test-int.ts` |
 | `update_comment_tags` | `PUT /bug/comment/([^/]+)/tags` | 34 | done — M6 REST replay covers add and return |
-| `update_see_also` | — (JSON-RPC/XML-RPC only) | 34 | partial — REST `see_also` delta pinned; transport-only method remains open |
-| `update_tags` | — (JSON-RPC/XML-RPC only) | 34 | pending matrix assessment |
+| `update_see_also` | — (JSON-RPC/XML-RPC only) | 34 | partial (M8) — the REST `see_also` delta is fully covered; the transport-only method is not implemented. Explicitly accepted as a non-blocking gap (clients use the bug update path) |
+| `update_tags` | — (JSON-RPC/XML-RPC only) | 34 | missing (M8) — transport-only comment-tag update is not implemented; the REST `update_comment_tags` route covers tag changes. Explicitly accepted as a non-blocking transport-only gap |
 
 Non-public subs in the same file (not wire methods): `_legal_field_values`, `_translate_comment`,
 `_bug_to_hash`, `_user_to_hash`, `_attachment_to_hash`, `_flag_to_hash`, `_add_update_tokens`.
@@ -130,9 +131,9 @@ REST resource: `Bugzilla/WebService/Server/REST/Resources/FlagType.pm`.
 
 | Method | REST route (as declared) | Owning task | Typezilla status |
 |---|---|---|---|
-| `create` | `POST /flag_type` | 35 (plan: 37) | pending matrix assessment |
-| `get` | `GET /flag_type/([^/]+)`, `GET /flag_type/([^/]+)/([^/]+)` | 35 (plan: 37) | pending matrix assessment |
-| `update` | `PUT /flag_type/([^/]+)` | 35 (plan: 37) | pending matrix assessment |
+| `create` | `POST /flag_type` | 37 | done (M8) — `POST /rest/flag-type` with validation and duplicate handling (`restApi.test-int.ts`, `flagTypeAdmin.test-int.ts`) |
+| `get` | `GET /flag_type/([^/]+)`, `GET /flag_type/([^/]+)/([^/]+)` | 37 | done (M8) — `GET /rest/flag-type` with per-type projection (`restApi.test-int.ts`, `openapi.test-int.ts`) |
+| `update` | `PUT /flag_type/([^/]+)` | 37 | partial (M8) — the native `PATCH /rest/flag-type/:id` performs the 5.2 update and is covered by `flagTypeAdmin.test-int.ts`; the `/rest/v1` `PUT /flag_type/:name` compat alias is not exposed |
 
 ## Bugzilla::WebService::Product
 
@@ -170,7 +171,7 @@ REST resource: `Bugzilla/WebService/Server/REST/Resources/User.pm`.
 | `get` | `GET /user`, `GET /user/([^/]+)` | 36 | done — M6 REST replay covers groups and field projection |
 | `login` | `GET /login` | 36 | done — M6 REST replay and real clients |
 | `logout` | `GET /logout` | 36 | done — M6 REST replay |
-| `offer_account_by_email` | — (JSON-RPC/XML-RPC only) | 36 | pending matrix assessment |
+| `offer_account_by_email` | — (JSON-RPC/XML-RPC only) | 36 | missing (M8) — the transport-only method is not implemented; account creation goes through `POST /rest/v1/user` and the confirmation mail path. Explicitly accepted as a non-blocking transport-only gap |
 | `update` | `PUT /user/([^/]+)` | 36 | done — M6 REST replay (full_name delta) |
 | `valid_login` | `GET /valid_login` | 36 | done — M6 REST replay (login/password validation) |
 

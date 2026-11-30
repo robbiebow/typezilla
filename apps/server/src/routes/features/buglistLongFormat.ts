@@ -4,8 +4,7 @@ import { booleanChartSchema, type BooleanChart } from '@typezilla/shared';
 import { ValidationError } from '../../errors';
 import { resolveUser } from '../../middleware/auth';
 import { listAllBugs } from '../../repositories/bugRepository';
-import { listComments } from '../../repositories/commentRepository';
-import { listAttachments } from '../../repositories/attachmentRepository';
+import { isInsider } from '../../repositories/permissionRepository';
 import { prisma } from '../../db';
 import { buglistLongHtml, type LongBug } from '../../serializers/buglistLong';
 
@@ -68,26 +67,81 @@ const buglistLongFormatRoutes: FastifyPluginAsync = async (app) => {
         })
       ).map((bug) => [bug.id, bug]),
     );
+    // Bulk-load comments and attachment metadata for the whole page in two
+    // queries instead of two round trips per bug. Privacy matches the single-bug
+    // repositories: private rows are insider-only. The long format does not use
+    // comment work time or tag state, so no per-comment redaction is needed here.
+    const ids = all.bugs.map((row) => row.id);
+    const insider = viewerId !== 0 && (await isInsider(viewerId));
+    const privateFilter = insider ? {} : { isPrivate: false };
+    // Chunk the id list so very large pages stay well inside MySQL's packet and
+    // placeholder limits while keeping the query count negligible.
+    const CHUNK = 1_000;
+    const [commentRows, attachmentRows] = await Promise.all([
+      (async () => {
+        const rows: { bugId: number; authorEmail: string; text: string }[] = [];
+        for (let i = 0; i < ids.length; i += CHUNK) {
+          rows.push(
+            ...(await prisma.bugComment.findMany({
+              where: { bugId: { in: ids.slice(i, i + CHUNK) }, ...privateFilter },
+              select: { bugId: true, authorEmail: true, text: true },
+              orderBy: { id: 'asc' },
+            })),
+          );
+        }
+        return rows;
+      })(),
+      (async () => {
+        const rows: {
+          bugId: number;
+          filename: string;
+          description: string;
+          authorEmail: string;
+          mimeType: string;
+          size: number;
+          isPatch: boolean;
+          isObsolete: boolean;
+        }[] = [];
+        for (let i = 0; i < ids.length; i += CHUNK) {
+          rows.push(
+            ...(await prisma.attachment.findMany({
+              where: { bugId: { in: ids.slice(i, i + CHUNK) }, ...privateFilter },
+              select: {
+                bugId: true,
+                filename: true,
+                description: true,
+                authorEmail: true,
+                mimeType: true,
+                size: true,
+                isPatch: true,
+                isObsolete: true,
+              },
+              orderBy: { id: 'asc' },
+            })),
+          );
+        }
+        return rows;
+      })(),
+    ]);
+    const commentsByBug = new Map<number, { authorEmail: string; text: string }[]>();
+    for (const row of commentRows) {
+      const list = commentsByBug.get(row.bugId) ?? [];
+      list.push({ authorEmail: row.authorEmail, text: row.text });
+      commentsByBug.set(row.bugId, list);
+    }
+    const attachmentsByBug = new Map<number, typeof attachmentRows>();
+    for (const row of attachmentRows) {
+      const list = attachmentsByBug.get(row.bugId) ?? [];
+      list.push(row);
+      attachmentsByBug.set(row.bugId, list);
+    }
+
     const bugs: LongBug[] = [];
     for (const row of all.bugs) {
       const bug = details.get(row.id);
       if (!bug) continue;
-      const [comments, attachments] = await Promise.all([
-        (async () => {
-          const all = [];
-          let offset = 0;
-          let total = 0;
-          do {
-            const page = await listComments(bug.id, { limit: 100, offset }, viewerId);
-            all.push(...page.comments);
-            total = page.total;
-            offset += page.comments.length;
-            if (page.comments.length === 0) break;
-          } while (offset < total);
-          return all;
-        })(),
-        listAttachments(bug.id, { viewerId }),
-      ]);
+      const comments = commentsByBug.get(bug.id) ?? [];
+      const attachments = attachmentsByBug.get(bug.id) ?? [];
       bugs.push({
         id: bug.id,
         summary: bug.summary,

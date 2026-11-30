@@ -7,17 +7,12 @@ their owning milestone and task in `docs/plans/pv3-019-parallel-plan.md`.
 **Reference source of truth:** `/tmp/bugzilla-5.2` (Bugzilla 5.2), commit
 `276673ab67562bd27676d8c3a3770ec9897637b8` (short `276673a`, tag `release-5.2`).
 
-**Important — the matrix is not closed.** The fragments are mechanical
-inventories only. Every row marked `pending matrix assessment` still requires a
-Typezilla assessment of **done / partial / missing** before the matrix can be
-considered closed (closure is task 113 in the plan). A handful of WebService
-rows are pre-marked `partial` because an obvious existing `/rest/v1` compat
-route exists in `apps/server/src/routes/compat.ts`; that parity is unverified
-and those rows likewise still require proper assessment. Separately, the M1
-gate (task 21) has assessed the M1 security/data-model rows listed under
-[Assessment progress](#assessment-progress) below; those rows are marked
-`done`/`partial` with evidence and do not need reassessment, but the remaining
-~280 rows are still open.
+**Closed at the M8 gate (task 113, 2026-12-01).** Every one of the 294 rows is
+now assessed against Typezilla as **done**, **partial**, **missing** or
+**not applicable**, with the evidence and any gap recorded in the fragment
+cell. Closure here means "assessed and explicitly justified", not "all done":
+the residual gaps are listed under [Assessment progress](#assessment-progress)
+and are accepted as non-blocking release limitations.
 
 ## Fragment summary
 
@@ -163,19 +158,51 @@ Rows assessed so far, by milestone gate:
   Transport-only methods (`render_comment`, `update_tags`,
   `offer_account_by_email`, `possible_duplicates`, `update_see_also`) and the
   flag-type rows remain open or partial.
-- **All other rows remain pending matrix assessment** (including the rest of
-  the M1-owned schema rows such as `attach_data`, `logincookies`, `groups`,
-  `group_control_map`, `user_group_map`, `profile_search` and
-  `profiles_activity`), and the pre-marked `partial` WebService rows still
-  require proper verification.
+- **M8 (task 113) — all remaining rows assessed.** The M8 pass resolved every
+  `pending matrix assessment` cell in the four fragments and refreshed stale
+  in-progress statuses from M2–M7.
 
-This is a progress snapshot, not matrix closure; task 113 still owns closing
-every remaining row.
+### M8 closure counts
+
+| Fragment | Rows | Done | Partial | Missing | Deferred / N/A |
+|---|---|---|---|---|---|
+| CGI + settings | 68 | 30 | 34 | 2 | 1 deferred, 1 N/A |
+| Parameters | 103 | 102 | 1 | 0 | 0 |
+| Schema tables | 76 | 60 | 11 | 5 | 0 |
+| WebService methods | 47 | 41 | 3 | 3 | 0 |
+| **Total** | **294** | **233** | **49** | **10** | **2** |
+
+### Accepted non-blocking gaps
+
+- **Parameters** — all 102 behavioral parameters are registered, validated and
+  effect-tested (`paramEffects/*.test-int.ts`); `utf8_collate` is the only
+  informational read-only parameter.
+- **User settings** — `timezone` and `email_format` are applied; the remaining
+  per-user preferences are stored, validated and displayed but several are not
+  yet consulted by the UI/mailer (`display_quips`, `comment_sort_order`,
+  `csv_colsepchar`, `zoom_textareas`, `state_addselfcc`, `skin`, `lang`,
+  `quote_replies`, `comment_box_position`, `quicksearch_fulltext`,
+  `requestee_cc`, `bugmail_new_prefix`, `possible_duplicates`). This is the
+  largest residual area and is recorded as a preference-effect limitation, not
+  a data-loss or security issue.
+- **Admin UI** — `editvalues`, `editworkflow`, `editsettings` and parts of
+  component/version/milestone edit/delete are REST-complete but lack dedicated
+  web pages; the product page covers create/list for components, versions and
+  milestones.
+- **Transport-only WebService methods** — `render_comment`, `update_tags`,
+  `offer_account_by_email`, `possible_duplicates` and `update_see_also` are
+  absent from XML-RPC/JSON-RPC; all REST equivalents that clients use are
+  covered. Flag-type update is native `PATCH` rather than the `/rest/v1` `PUT`
+  alias.
+- **Schema/audit** — no central admin `audit_log` or `profiles_activity`
+  table, no per-user `profile_search` last-query row, no Bugzilla free-form
+  bug tags (`tag`/`bug_tag`), no `bz_schema` version gate, and no TheSchwartz
+  tables (replaced by typed durable queue rows). Each is justified in place.
+- **Legacy CGI** — `page.cgi` static pages, `search_plugin.cgi` (OpenSearch)
+  and `testagent.cgi` are not implemented; all are explicitly out of scope.
 
 ## Status of this index
 
-This document is an index only. It does not close the matrix: only the M1-gate
-rows listed under [Assessment progress](#assessment-progress) have been
-assessed against Typezilla, and all other `pending matrix assessment` rows in
-the fragments still require a Typezilla done/partial/missing determination
-before task 113 can close them.
+This document is an index. The matrix was closed at the M8 gate (task 113):
+every row in the four fragments carries a done/partial/missing determination,
+and the residual gaps above are the explicit, non-blocking justifications.

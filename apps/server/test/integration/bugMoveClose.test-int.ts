@@ -377,7 +377,11 @@ describe('move authorization and automatic group reconciliation', () => {
 
     const res = await putBug(fixture, fixture.move);
 
-    expect(res.statusCode).toBe(403);
+    // The source bug is restricted to a group the mover is not in, so the write
+    // fails closed at the visibility gate with 404 (no existence leak) before the
+    // target-product authorization check. The invariant under test is unchanged:
+    // a rejected move writes no group joins and no activity.
+    expect(res.statusCode).toBe(404);
     expect(await groupNames(fixture.bug.id)).toEqual(['rejected-source-group']);
     expect(await prisma.bugActivity.count({ where: { bugId: fixture.bug.id } })).toBe(0);
   });

@@ -10,7 +10,8 @@
     "test:contract": "TYPEZILLA_PARITY_SPECS=1 corepack pnpm --filter @typezilla/server exec vitest run --config vitest.config.integration.ts test/contract",
     "test:fidelity": "TYPEZILLA_PARITY_SPECS=1 corepack pnpm --filter @typezilla/server exec vitest run --config vitest.config.integration.ts test/fidelity",
     "seed": "corepack pnpm --filter @typezilla/server seed",
-    "e2e": "corepack pnpm --filter @typezilla/web exec playwright test"
+    "e2e": "corepack pnpm --filter @typezilla/web exec playwright test",
+    "test:perf": "corepack pnpm --filter @typezilla/server test:perf"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

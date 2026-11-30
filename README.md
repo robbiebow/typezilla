@@ -123,6 +123,15 @@ corepack pnpm test:contract
 corepack pnpm test:fidelity
 ```
 
+Performance benchmark (temporary MySQL, seeds 100k bugs; not part of the gate):
+
+```sh
+corepack pnpm test:perf
+```
+
+The measured baseline and the M8 long-format fix are in
+[`docs/perf-baseline.md`](docs/perf-baseline.md).
+
 ## Importing from Bugzilla
 
 Imports a Bugzilla 5.0 or 5.2 database into Typezilla. The importer reads from a MySQL or MariaDB source (read-only) and writes to the configured Typezilla database.
@@ -248,7 +257,10 @@ group controls let them see the product **and** they belong to *every* mandatory
 bug group. Two per-bug overrides can let others through: the reporter when the
 bug's `reporter_accessible` flag is set, and users on the CC list when
 `cclist_accessible` is set. Visibility is enforced consistently across search,
-CSV export, reports, XML export, whine mails, and notifications.
+CSV export, reports, XML export, whine mails, notifications **and writes**: a
+caller who cannot see a restricted bug gets `404` from update/mass-change paths
+and the row is never modified. The M8 audit (`docs/security-audit.md`) reviewed
+every `canSeeBug` call site and fixed this write-side gap red-first.
 
 ### Accounts
 
@@ -420,6 +432,40 @@ hard off switch, `RETENTION_ENABLED=1`/`0` overrides the production default, and
 - An empty, non-numeric, negative or overflowing value disables that one prune;
   the other still runs. `0` keeps only rows strictly before the current instant
   (for the nag marker, before today's UTC day).
+
+### Security review
+
+`docs/security-audit.md` records the M8 permission-path review: the pure
+visibility rule, every `canSeeBug`/`canViewBugRow` call site, authentication,
+session cookie flags, admin/impersonation gates, rate limiting, secret masking,
+mail-recipient checks and output escaping. The only critical finding was the
+write-side group-visibility gap above, now covered by regression tests.
+
+## Parity status
+
+The Bugzilla 5.2 parity matrix (294 rows: CGI pages, parameters, schema tables
+and WebService methods) was closed at the M8 gate; every row is assessed with
+evidence and the residual gaps are listed in
+[`docs/parity/bugzilla-5.2-matrix.md`](docs/parity/bugzilla-5.2-matrix.md).
+Known non-blocking gaps:
+
+- Several per-user preferences are stored/displayed but not yet applied by the
+  UI or mailer (`display_quips`, `comment_sort_order`, `csv_colsepchar`,
+  `zoom_textareas`, `state_addselfcc`, `skin`, `lang`, `quote_replies`,
+  `comment_box_position`, `quicksearch_fulltext`, `requestee_cc`,
+  `bugmail_new_prefix`, `possible_duplicates`); `timezone` and `email_format`
+  are applied.
+- `editvalues`, `editworkflow` and `editsettings` are REST-complete but have no
+  dedicated admin web page; component/version/milestone edit/delete are
+  REST-only.
+- Transport-only XML-RPC/JSON-RPC methods (`render_comment`, `update_tags`,
+  `offer_account_by_email`, `possible_duplicates`, `update_see_also`) are not
+  exposed; all REST equivalents used by clients are covered.
+- No central admin `audit_log`/`profiles_activity`, no `bz_schema` version gate,
+  no free-form bug tags (`tag`/`bug_tag`), and no TheSchwartz tables (typed
+  durable queue rows replace them).
+- Legacy `page.cgi` static pages, `search_plugin.cgi` (OpenSearch) and
+  `testagent.cgi` are out of scope.
 
 ## Architecture decisions
 
