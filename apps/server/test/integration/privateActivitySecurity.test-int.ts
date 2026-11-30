@@ -304,7 +304,11 @@ describe('bug group changes: only users authorized for a group may add or remove
 
     const res = await putGroups(bug.id, [], cookie);
 
-    expect(res.statusCode).toBe(403);
+    // The bug is restricted to a group the editor is not in, so the write path
+    // fails closed as 404 (existence is never leaked) — the same visibility the
+    // read paths enforce. The intent of the test is unchanged: the restriction
+    // stays and no activity is written.
+    expect(res.statusCode).toBe(404);
     expect(await groupRows(bug.id)).toEqual([{ groupId: sec.id }]);
     expect(await groupActivityRows(bug.id)).toEqual([]);
   });

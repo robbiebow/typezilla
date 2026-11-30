@@ -657,9 +657,22 @@ export async function applyBugUpdate(
   // can be notified on reassignment.
   const current = await tx.bug.findUnique({
     where: { id },
-    include: { component: { include: { ccs: true } }, ccs: true },
+    include: {
+      component: { include: { ccs: true } },
+      ccs: { select: { email: true } },
+      // Per-bug group visibility is an authorization gate for writes too.
+      groups: { select: { group: { select: { id: true } } } },
+    },
   });
   if (!current) throw new NotFoundError("bug not found");
+
+  // A caller who cannot see the bug must not learn it exists or modify it, even
+  // when product controls would allow editing. This mirrors the read paths
+  // (404, no existence leak) and closes the write-side group-visibility gap.
+  if (actorUserId !== undefined) {
+    const visible = await canViewBugRow(current, { id: actorUserId, email: actorEmail });
+    if (!visible) throw new NotFoundError("bug not found");
+  }
 
   // Transactional mid-air re-check: a stale version that passed the route
   // pre-check but lost the race is a 409 with no side effects.

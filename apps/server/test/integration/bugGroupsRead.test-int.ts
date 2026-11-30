@@ -229,3 +229,48 @@ describe('GET /bug/:id/export.xml — per-bug group visibility', () => {
     expect(reporterRes.body).not.toContain('CONFIDENTIAL bg private comment');
   });
 });
+
+describe('PUT /rest/bug/:id — per-bug group write visibility', () => {
+  let app: ReturnType<typeof buildApp>;
+  beforeEach(() => {
+    app = buildApp();
+  });
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it('returns 404 to a non-member and leaves the restricted bug unchanged', async () => {
+    const { bug } = await restrictedFixture(false, 'write1');
+    const before = await prisma.bug.findUniqueOrThrow({ where: { id: bug.id } });
+    const outsider = await createUser();
+    const login = await loginAs(app, outsider);
+
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/rest/bug/${bug.id}`,
+      headers: { cookie: login },
+      payload: { summary: 'rewritten by an outsider' },
+    });
+
+    expect(res.statusCode).toBe(404);
+    const after = await prisma.bug.findUniqueOrThrow({ where: { id: bug.id } });
+    expect(after.summary).toBe(before.summary);
+  });
+
+  it('allows a member of the bug group to update the bug', async () => {
+    const { bug, group } = await restrictedFixture(false, 'write2');
+    const member = await createUser();
+    await addToGroup(member.id, group.id);
+    const login = await loginAs(app, member);
+
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/rest/bug/${bug.id}`,
+      headers: { cookie: login },
+      payload: { summary: 'updated by a member' },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().summary).toBe('updated by a member');
+  });
+});

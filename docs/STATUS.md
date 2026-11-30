@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is done, approved, and committed** (`docs/plans/pv3-020-m4.md`): search/lists/reports/charts, request queues, user pages/preferences and importer M4 all passed the final gate. **pv3 M5 is done, approved, and committed**: mail parity, component watching/digests, email-in, whines and importer M5 passed final review. **pv3 M6 is done, approved, and committed**: REST bug/other-resource contracts, XML-RPC, JSON-RPC, auth parity, the shared service layer and both real clients (`python-bugzilla` and its `bugzilla` CLI) pass the contract gate. A post-M6 **test-suite quality pass** then consolidated duplicated coverage, replaced source-text/self-fulfilling assertions with behavior or exported values, relocated mis-scoped tests, and made flaky order/concurrency assertions deterministic; all four required gates are green (see below). **pv3 M7 is done, approved, and committed**: importer fidelity is 18/18 against the 5.2 reference dump (including watch rows, profile settings and last visits), the full 5.2 DTD XML export carries attachment data, flags, accessibility/classification, per-comment ordinals and timetracking redaction, and `--from-xml` imports real 5.2 DTD documents by resolving names/emails against the target. **pv3 M8 is next** (final checks and release gate).
+Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is done, approved, and committed** (`docs/plans/pv3-020-m4.md`): search/lists/reports/charts, request queues, user pages/preferences and importer M4 all passed the final gate. **pv3 M5 is done, approved, and committed**: mail parity, component watching/digests, email-in, whines and importer M5 passed final review. **pv3 M6 is done, approved, and committed**: REST bug/other-resource contracts, XML-RPC, JSON-RPC, auth parity, the shared service layer and both real clients (`python-bugzilla` and its `bugzilla` CLI) pass the contract gate. A post-M6 **test-suite quality pass** then consolidated duplicated coverage, replaced source-text/self-fulfilling assertions with behavior or exported values, relocated mis-scoped tests, and made flaky order/concurrency assertions deterministic; all four required gates are green (see below). **pv3 M7 is done, approved, and committed**: importer fidelity is 18/18 against the 5.2 reference dump (including watch rows, profile settings and last visits), the full 5.2 DTD XML export carries attachment data, flags, accessibility/classification, per-comment ordinals and timetracking redaction, and `--from-xml` imports real 5.2 DTD documents by resolving names/emails against the target. **pv3 M8 is done, approved, and committed**: the 294-row Bugzilla 5.2 parity matrix is closed with every row assessed and residual gaps explicitly justified, a permission-path security audit was completed (one critical write-side visibility gap fixed red-first), a 100k-bug performance benchmark was added and its one measured bottleneck fixed (long bug-list format 66.9 s → 8.8 s), and documentation is current. All release gates are green.
 
 ## Milestones
 
@@ -24,30 +24,57 @@ Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **do
 | pv3 M5 | Mail parity, watching, digests, email-in, whines, importer M5 | Done (approved) | 2359 / 2618 / 77 |
 | pv3 M6 | REST, XML-RPC, JSON-RPC, auth and real-client contracts | Done (approved) | 2372 / 2652 / 77 |
 | pv3 M7 | Importer completeness, full 5.2 DTD XML export, `importxml` | Done (approved) | 2245 / 2635 / 79 |
+| pv3 M8 | Matrix closure, security audit, perf benchmark/fixes, docs, release gate | Done (approved) | 2245 / 2637 / 79 |
 
-## Next up (pv3 M8)
+## Release state (post-M8 gate, 2026-12-01)
 
-1. Close the parity matrix (task 113); `bz_schema` remains an explicit assessment item.
-2. Security audit, performance benchmark and documentation (tasks 114–116).
-3. Performance fixes from measured results (task 117), then the final gate (task 118).
+pv3 M8 closed the program. The 294-row parity matrix is assessed (233 done,
+49 partial, 10 missing, 2 deferred/N/A); every partial/missing row carries an
+explicit non-blocking justification. The security audit found and fixed one
+critical write-side per-bug group visibility gap. The performance benchmark
+found one real bottleneck (long bug-list format), fixed 7.6×.
 
-## Current suite state (post-M7 gate, 2026-11-30)
-
-- `corepack pnpm test` — 174 files, 2245 passed, 0 failed
-- `corepack pnpm test:integration` — 174 files, 2635 passed, 0 failed in 484 s
-- `corepack pnpm e2e` — 79 passed, 0 failed
+- `corepack pnpm test` — **174 files, 2245 passed, 0 failed**
+- `corepack pnpm test:integration` — **174 files, 2637 passed, 0 failed** (484 s)
+- `corepack pnpm e2e` — **79 passed, 0 failed**
+- `corepack pnpm test:contract` — **4 files, 63 passed, 0 failed** (with
+  `TYPEZILLA_CLIENT_PYTHON` pointing at the python-bugzilla venv)
+- `corepack pnpm test:fidelity` — **18 passed, 0 failed**
 - `corepack pnpm typecheck` — clean
-- `corepack pnpm test:contract` — last recorded M6 result: 4 files, 63 passed, 0 failed (not rerun in the M7 wave; M6 fixtures untouched).
-- `corepack pnpm test:fidelity` — **18 passed, 0 failed**: the 5.2 reference dump imports with zero dropped entities/fields (core entities, provenance fingerprint, See Also, time tracking, comment tags, whines, watches, email/profile settings, saved-search shares, series, last visits).
-- Real-client prerequisites unchanged: `pipx install python-bugzilla`; `TYPEZILLA_CLIENT_PYTHON=<python-bugzilla venv>/bin/python`; optional `TYPEZILLA_BUGZILLA_CLI`.
-- Known flake: the integration suite occasionally fails one random file under full-suite load and passes on the immediate rerun (seen in pv3 M3 and later waves); the M7 gate's full run was clean.
-- `corepack pnpm test:integration` — 173 files, 2620 passed, 0 failed in **474 s** (was ~1980 s)
-- `corepack pnpm e2e` — 79 passed, 0 failed
-- `corepack pnpm typecheck` — clean
-- `corepack pnpm test:contract` — last recorded M6 result: 4 files, 63 passed, 0 failed (not rerun in this wave; real-client prerequisites below).
-- `corepack pnpm test:fidelity` remains explicitly separate. Provenance is now a **content fingerprint** rather than a dump-comment regex: 14 passed and the 4 expected M7-scoped feature-area tests stay red (watch rows, `UserSetting`, `BugUserLastVisit`, and the schema-presence summary).
-- Real-client prerequisites: `pipx install python-bugzilla` (provides both the Python API and the `bugzilla` CLI the specs call). Run contract tests with `TYPEZILLA_CLIENT_PYTHON=<python-bugzilla venv>/bin/python` so the driver can import `bugzilla`; `TYPEZILLA_BUGZILLA_CLI` overrides the CLI binary if it is not on `PATH`.
-- Known flake: the integration suite occasionally fails one random file under full-suite load and passes on the immediate rerun (seen in pv3 M3 and later waves); this wave's full run was clean.
+- `corepack pnpm test:perf` (not a release gate) — 100k bugs; long format
+  66.9 s → 8.8 s, every other measured path < 0.5 s. See
+  `docs/perf-baseline.md`.
+- Real-client prerequisites: `pipx install python-bugzilla`;
+  `TYPEZILLA_CLIENT_PYTHON=<python-bugzilla venv>/bin/python` (this workstation:
+  `/home/robbie/.local/share/pipx/venvs/python-bugzilla/bin/python`), optional
+  `TYPEZILLA_BUGZILLA_CLI`.
+
+## pv3 M8 final gate review
+
+The M8 gate ran on 2026-12-01 with every required suite green (counts above).
+
+- **Parity matrix closed (task 113).** All four fragments now assess every row;
+  the index records done/partial/missing counts and the accepted gaps
+  (preference effects, admin UI depth, transport-only RPC methods, admin audit
+  tables, `bz_schema`, free-form bug tags, legacy static/OpenSearch pages).
+  FlagType ownership was reassigned to task 37 as required.
+- **Security audit (task 114).** Reviewed every permission path and
+  `canSeeBug` call site (`docs/security-audit.md`). Critical finding:
+  `applyBugUpdate` enforced product edit rights but not per-bug group
+  visibility, so an editor outside a bug's group could update a restricted bug.
+  Regression tests were added red-first; the guard now returns 404 before any
+  mutation. Two existing tests were corrected from 403 → 404 because the old
+  status depended on the vulnerability (the no-existence-leak envelope is the
+  intended contract); their rejection invariants are unchanged.
+- **Performance (tasks 115/117).** Added `apps/server/test/perf/benchmark.test-int.ts`
+  (100k bugs) plus `pnpm test:perf` and `docs/perf-baseline.md`. Quicksearch,
+  chart search, reports, CSV and feeds are all < 0.5 s. The long bug-list format
+  was 66.9 s for 10k bugs due to per-bug comment/attachment queries; bulk
+  loading cut it to 8.8 s with identical output.
+- **Documentation (task 116).** README gained the perf command, security
+  review pointer and parity-status section; this STATUS, the execution/parallel
+  plans and `current.md` record the release state.
+- **Final gate (task 118).** All suites green; no open critical findings.
 
 ## Test-suite quality pass (2026-11-29)
 
