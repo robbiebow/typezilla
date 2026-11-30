@@ -20,12 +20,10 @@ with their seeded descriptions, the `bug_cf_fidelity_multi` value table, and the
 documentation only; the old test that regex-matched that comment was
 self-fulfilling and has been replaced.
 
-The five core entity fidelity tests and the provenance fingerprint pass. Four
-5.2 feature-area tests stay red until the remaining importer features land (watch
-row mapping, the `UserSetting` table, `bug_user_last_visit` import, and the
-target-table/Bug-column presence summary); they fail with explicit
-`DROPPED ENTITY`/`DROPPED FIELDS` reasons naming the missing target tables and
-columns.
+The five core entity fidelity tests, the provenance fingerprint and every
+feature-area comparison pass (18 tests). Watch rows import into `WatchUser`, and
+profile settings and last visits match users by email because target user ids
+need not match the source `profiles.userid` values.
 
 ## Regenerating the reference dump
 
@@ -45,12 +43,13 @@ and the fidelity comparisons run against the new reference data.
 
 ## Running
 
+Run from the repository root:
+
 ```sh
-corepack pnpm vitest run --config apps/server/vitest.config.integration.ts \
-  apps/server/test/fidelity/fidelity.test-int.ts
+corepack pnpm test:fidelity
 ```
 
-Expected today: the five core entity fidelity tests and the content-fingerprint
-provenance test pass (they validate the harness and the dump provenance); four
-5.2 feature-area tests fail for the explicit missing-importer-feature reasons
-above.
+Expected today: all 18 tests pass — the five core entity tests, the provenance
+fingerprint, and every 5.2 feature-area comparison (see also, time tracking,
+comment tags, whines, watches, email settings, profile settings, saved-search
+shares, series and last visits).

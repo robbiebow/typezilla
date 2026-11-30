@@ -83,6 +83,8 @@ export const SOURCE_COLUMNS: Record<string, readonly string[]> = {
   whine_schedules: ['id', 'eventid', 'run_day', 'run_time', 'run_next', 'mailto', 'mailto_type'],
   // Legacy extension table (not a stock 5.2 table): component watches.
   component_watch: ['user_id', 'component_id'],
+  // Bugzilla watch table: (watcher, watched) user pairs.
+  watch: ['watcher', 'watched'],
 };
 
 /** Optional source columns: selected only when present, never required by preflight. */
@@ -121,7 +123,7 @@ export const OPTIONAL_SOURCE_TABLES = new Set([
   'series', 'series_categories', 'series_data', 'series_subscriptions', 'category_group_map',
   'setting', 'setting_value', 'profile_setting',
   'namedquery_group_map', 'namedqueries_link_in_footer', 'bug_user_last_visit',
-  'email_setting', 'component_watch', 'whine_events', 'whine_queries', 'whine_schedules',
+  'email_setting', 'component_watch', 'whine_events', 'whine_queries', 'whine_schedules', 'watch',
 ]);
 
 /**
@@ -207,6 +209,7 @@ export const SOURCE_KEYS: Record<string, readonly string[]> = {
   // the whine tables by their own ids.
   email_setting: ['user_id', 'relationship', 'event'],
   component_watch: ['user_id', 'component_id'],
+  watch: ['watcher', 'watched'],
   whine_events: ['id'],
   whine_queries: ['id'],
   whine_schedules: ['id'],

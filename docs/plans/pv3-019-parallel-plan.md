@@ -1,6 +1,6 @@
 # Typezilla Parallel Plan — Full Bugzilla 5.2 Parity (pv3)
 
-**Status**: M0 harnesses/inventory assembled; M1–M6 approved (M6 on 2026-11-29); M7 next.
+**Status**: M0 harnesses/inventory assembled; M1–M7 approved (M7 on 2026-11-30); M8 next.
 **Goal**: Bring Typezilla to full Bugzilla 5.2 parity: every feature, the REST, XML-RPC and JSON-RPC contracts, and full importer and XML fidelity.
 **Tasks**: 118 · **Waves**: 38 (milestones M0–M8, each ending with a gate)
 

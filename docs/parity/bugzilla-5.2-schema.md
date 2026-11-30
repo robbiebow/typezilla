@@ -48,7 +48,7 @@ Mechanical reference inventory of every table defined by `Bugzilla::DB::Schema`.
 | 35 | profiles_activity | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 939 | pending matrix assessment | M1 / task 14 (user fields) |
 | 36 | email_setting | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 968 | done (M5) — enabled source cells and default-off cells materialize with negative-event semantics; runtime/UI preserve opt-outs | M5 / task 88 (M5 schema) |
 | 37 | email_bug_ignore | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 984 | pending matrix assessment | M5 / task 88 (M5 schema) |
-| 38 | watch | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1003 | pending matrix assessment | M5 / task 88 (M5 schema) |
+| 38 | watch | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1003 | done (M7) — rows import into `WatchUser` through the user ImportMap with orphan warnings and idempotent reruns; fidelity 18/18 | M7 / task 110 (importer completeness) |
 | 39 | namedqueries | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1022 | pending matrix assessment | M4 / task 72 (M4 schema, shared named queries) |
 | 40 | namedqueries_link_in_footer | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1037 | pending matrix assessment | M4 / task 72 (M4 schema, shared named queries) |
 | 41 | tag | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1057 | pending matrix assessment | M4 / task 72 (M4 schema) |
@@ -77,7 +77,7 @@ Mechanical reference inventory of every table defined by `Bugzilla::DB::Schema`.
 | 64 | quips | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1515 | pending matrix assessment | M3 / task 53 (M3 schema) |
 | 65 | setting | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1540 | done (M4) — source defaults/enabled flags overwrite differing seeds and persist idempotently | M4 / task 72 (settings) |
 | 66 | setting_value | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1549 | done (M4) — `SettingValue` migration and verbatim legal-value import with sortindex conflict warnings | M4 / task 72 (settings) |
-| 67 | profile_setting | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1566 | done (M4) — per-user preferences imported verbatim and editable atomically through `/rest/setting/preferences` | M4 / task 72 (settings) |
+| 67 | profile_setting | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1566 | done (M4/M7) — per-user preferences imported verbatim into `UserSettingPreference` (email-resolved id mapping verified by fidelity), editable atomically through `/rest/setting/preferences` | M4 / task 72 (settings) |
 | 68 | mail_staging | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1589 | pending matrix assessment | M5 / task 88 (M5 schema) |
 | 69 | ts_funcmap | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1602 | pending matrix assessment | M5 / task 88 (M5 schema, jobqueue) |
 | 70 | ts_job | /tmp/bugzilla-5.2/Bugzilla/DB/Schema.pm : 1611 | pending matrix assessment | M5 / task 88 (M5 schema, jobqueue) |

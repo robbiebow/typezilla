@@ -170,7 +170,9 @@ describe('attachment isPrivate visibility', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain('secret.txt');
-    expect(res.body).toContain('<attachment isprivate="1"');
+    // 5.2 DTD attachment carries isobsolete/ispatch/isprivate, so match the
+    // private attribute independent of attribute order.
+    expect(res.body).toMatch(/<attachment\b[^>]*\bisprivate="1"[^>]*>/);
   });
 });
 

@@ -39,6 +39,11 @@ export interface EmailSettingRow {
   event: number;
 }
 
+export interface WatchRow {
+  watcher: number;
+  watched: number;
+}
+
 export interface ComponentWatchRow {
   user_id: number;
   component_id: number;
@@ -88,6 +93,8 @@ export interface UserGroupRow {
 export interface M5Input {
   emailSettings: EmailSettingRow[];
   componentWatches: ComponentWatchRow[];
+  /** Bugzilla `watch` rows (watcher, watched). Absent on minimal callers. */
+  watches?: WatchRow[];
   namedQueries: NamedQueryRow[];
   /** Group-sharing rows for named queries (visible-search resolution); absent on minimal callers. */
   namedqueryGroupMap?: NamedqueryGroupMapRow[];
@@ -141,6 +148,7 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
   const { prisma, report } = ctx;
   const emailSettings = input.emailSettings;
   const componentWatches = input.componentWatches ?? [];
+  const watches = input.watches ?? [];
   const namedQueries = input.namedQueries ?? [];
   const namedqueryGroupMap = input.namedqueryGroupMap ?? [];
   const userGroups = input.userGroups ?? [];
@@ -216,6 +224,30 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
       const { count } = await prisma.componentWatch.createMany({ data: watches, skipDuplicates: true });
       report.written('componentWatch', count);
       report.skipped('componentWatch', watches.length - count);
+    }
+  }
+
+  // --- Watch rows (watch) ---
+  if (watches.length > 0) {
+    report.read('watchUser', watches.length);
+    const rows: { watcherId: number; watchedId: number }[] = [];
+    for (const row of watches) {
+      const watcherId = userMap.get(Number(row.watcher));
+      const watchedId = userMap.get(Number(row.watched));
+      if (watcherId === undefined || watchedId === undefined) {
+        report.warn({
+          code: 'ORPHAN_ROW', entity: 'watchUser', sourceId: Number(row.watcher),
+          message: `watch row references a watcher or watched user that was not imported`,
+        });
+        report.skipped('watchUser');
+        continue;
+      }
+      rows.push({ watcherId, watchedId });
+    }
+    if (rows.length > 0) {
+      const { count } = await prisma.watchUser.createMany({ data: rows, skipDuplicates: true });
+      report.written('watchUser', count);
+      report.skipped('watchUser', rows.length - count);
     }
   }
 

@@ -13,8 +13,10 @@
  * 2. Rows without that attachId (public attachments, plain field changes)
  *    must NOT be flagged — no over-flagging.
  * 3. With the marker in place, the existing runtime filtering is the payoff:
- *    `GET /rest/bug/:id/history` and `GET /bug/:idOrAlias/export.xml` show the
- *    private attachment's history to `insider` group members only.
+ *    `GET /rest/bug/:id/history` shows the private attachment's history to
+ *    `insider` group members only. Bugzilla 5.2's XML export carries no bug
+ *    activity at all, so the XML assertions only pin that no history leaks
+ *    through the DTD document (for insiders or outsiders).
  *
  * Uses the real Bugzilla fixture: attachment 1 belongs to bug 1 (Widgets, the
  * permissive product), and the fixture is mutated through a writable connection
@@ -156,7 +158,7 @@ describe('import: private attachment privacy lands on its BugActivity rows', () 
     expect(res.body).not.toContain(SECRET_B);
   });
 
-  it('keeps the private attachment history in the XML export for an insider', async () => {
+  it('does not export private attachment history in XML for anyone (5.2 DTD has no activity)', async () => {
     const { insider } = await importedFixture();
     const cookie = await loginAs(app, insider);
 
@@ -167,8 +169,13 @@ describe('import: private attachment privacy lands on its BugActivity rows', () 
     });
 
     expect(res.statusCode).toBe(200);
-    expect(res.body).toContain(SECRET_A);
-    expect(res.body).toContain(SECRET_B);
+    // Bugzilla 5.2's show.xml.tmpl exports bug fields, comments and attachments,
+    // never bug activity, so no history (private or public) belongs in this XML
+    // for any viewer. The insider-only history contract is pinned on REST above;
+    // here we only ensure the removed activity element cannot leak it either way.
+    expect(res.body).not.toContain('<activity');
+    expect(res.body).not.toContain(SECRET_A);
+    expect(res.body).not.toContain(SECRET_B);
   });
 });
 

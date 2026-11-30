@@ -1,6 +1,7 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import type { prisma as prismaClient } from '../db';
+import { DtdXmlSourceReader } from './importxml';
 import { parseImportArgs, type ImportOptions } from './options';
 import { PreflightError, type PreflightIssue } from './preflight';
 import { runImport as realRunImport, type RunReport } from './run';
@@ -13,16 +14,22 @@ type Out = { write(s: string): unknown };
 
 export interface CliDeps {
   runImport?: typeof realRunImport;
-  createSource?: (options: ImportOptions) => Promise<Source>;
+  createSource?: (options: ImportOptions, prisma: typeof prismaClient) => Promise<Source>;
   prisma?: typeof prismaClient;
   stdout?: Out;
   stderr?: Out;
 }
 
-const defaultSource = async (o: ImportOptions): Promise<Source> =>
-  o.fromXml
-    ? new XmlSourceReader(o.source)
-    : new MysqlSourceReader({ uri: o.source }, { charset: o.sourceCharset, paramsFile: o.paramsFile });
+/** Detect the XML export format: the legacy M2 dump carries `<product_id>`/`<attach_id>`;
+ * the 5.2 DTD export is name/email-keyed. */
+const legacyXml = (text: string): boolean => /<product_id>|<attach_id>/.test(text);
+
+const defaultSource = async (o: ImportOptions, prisma: typeof prismaClient): Promise<Source> => {
+  if (!o.fromXml)
+    return new MysqlSourceReader({ uri: o.source }, { charset: o.sourceCharset, paramsFile: o.paramsFile });
+  const text = readFileSync(o.source, 'utf8');
+  return legacyXml(text) ? new XmlSourceReader(o.source) : new DtdXmlSourceReader(o.source, prisma);
+};
 
 const issueLines = (issues: PreflightIssue[]) => issues.map((i) => `  ${i.code}: ${i.message}\n`).join('');
 
@@ -32,6 +39,13 @@ const errorText = (err: unknown): string => {
   if (Array.isArray(issues) && issues.length > 0 && typeof issues[0]?.message === 'string')
     return issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
   return err instanceof Error ? err.message : String(err);
+};
+
+const printWarnings = (out: Out, source: Source) => {
+  const warnings = (source as { warnings?: { code: string; message: string }[] }).warnings;
+  if (!Array.isArray(warnings) || warnings.length === 0) return;
+  out.write('Source warnings:\n');
+  for (const w of warnings) out.write(`  ${w.code}: ${w.message}\n`);
 };
 
 function printReport(out: Out, report: RunReport): void {
@@ -59,11 +73,12 @@ export async function runCli(argv: string[], deps: CliDeps = {}): Promise<0 | 1 
   }
   let source: Source | undefined;
   try {
-    source = await (deps.createSource ?? defaultSource)(options);
-    await source.open?.();
     const prisma = deps.prisma ?? (await import('../db')).prisma;
+    source = await (deps.createSource ?? defaultSource)(options, prisma);
+    await source.open?.();
     const report = await (deps.runImport ?? realRunImport)({ source, prisma, options });
     printReport(stdout, report);
+    printWarnings(stdout, source);
     if (options.report) writeFileSync(options.report, `${JSON.stringify(report, null, 2)}\n`);
     return options.dryRun && report.preflight.failures.length > 0 ? 2 : 0;
   } catch (err) {
