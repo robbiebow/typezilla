@@ -1,12 +1,12 @@
 # Graph Report - typezilla  (2026-11-30)
 
 ## Corpus Check
-- 864 files · ~590,021 words
+- 864 files · ~590,071 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 12 file(s) not represented in the graph (top: (none) 6, .example 2, .toml 1)
 
 ## Summary
-- 4984 nodes · 14900 edges · 200 communities (178 shown, 22 thin omitted)
+- 4984 nodes · 14899 edges · 200 communities (178 shown, 22 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 326 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
@@ -235,8 +235,8 @@
   docs/plans/pv2-018-parallel-plan.md → apps/server/src/auth/paramAuth.ts
 - `3. Bug routes and response shapes` --references--> `fromBugzillaBugInput()`  [INFERRED]
   docs/plans/pv2-018-task23-compat.md → apps/server/src/routes/compatAdapters.ts
-- `4. cc / votes adapters, product / user / field` --references--> `removeVote()`  [INFERRED]
-  docs/plans/pv2-018-task23-compat.md → apps/server/src/repositories/voteRepository.ts
+- `Wave 1 (parallel)` --references--> `validateTransition()`  [INFERRED]
+  docs/plans/pv3-019-parallel-plan.md → packages/shared/src/workflow/index.ts
 
 ## Import Cycles
 - 2-file cycle: `apps/server/src/repositories/bugRepository.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/bugRepository.ts`
@@ -969,7 +969,7 @@ Cohesion: 0.11
 Nodes (30): ActorContext, currentActor(), currentRequestId(), runWithActor(), storage, activityEntry(), activityValue(), addFlagExclusion() (+22 more)
 
 ## Knowledge Gaps
-- **61 isolated node(s):** `RFC-2865`, `RFC-6238`, `RFC-6238`, `RFC-2822`, `RFC-822` (+56 more)
+- **61 isolated node(s):** `RFC-2865`, `RFC-6238`, `RFC-2822`, `RFC-822`, `../../tsconfig.base.json` (+56 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1843 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **22 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -977,16 +977,16 @@ Nodes (30): ActorContext, currentActor(), currentRequestId(), runWithActor(), st
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `prisma` connect `ref_vitest` to `bugService.ts`, `rpc/xmlrpc.ts`, `bugRepository.ts`, `watchUserRepository.ts`, `ref_vitest`, `resourceService.ts`, `import/cli.ts`, `advancedSearch.test-int.ts`, `createTaxonomy`, `mfaPolicy.test-int.ts`, `ConflictError`, `csvRoutes.test-int.ts`, `ldap.ts`, `services.test-int.ts`, `whineParity.test-int.ts`, `repairs.ts`, `seeAlsoUpdate.test-int.ts`, `rest.ts`, `createApiKeyFor`, `importWriters.ts`, `depTree.test-int.ts`, `permissionRepository.ts`, `scheduler.ts`, `ValidationError`, `importRun.ts`, `mfaRepository.ts`, `ldapClient.ts`, `seriesRepository.ts`, `1.1 `/rest/*` in `apps/server/src/routes/rest.ts` (786 lines total)`, `migration20-parity-fields.test-int.ts`, `routes/auth.ts`, `infra/params.ts`, `errors.ts`, `helpers/db.ts`, `extensions/registry.ts`, `customFieldRepository.ts`, `requireAuth`, `errors.ts`, `getUserGroupIds`, `source/columns.ts`, `customFieldRepository.test-int.ts`, `customFieldSearchPerf.test-int.ts`, `fidelity.test-int.ts`, `recoveryAfterFailures.test-int.ts`, `flagRepository.ts`, `bugmail.ts`, `importxml.ts`, `bugParityUpdate.test-int.ts`, `mailQueueRetention.test-int.ts`, `buglistFormats.ts`, `paramAuth.ts`, `emailPreferenceRepository.ts`, `createCustomField`, `parse.ts`, `createGroupRow`, `buglistPreferencesRepository.ts`, `run.ts`, `bugExportRepository.ts`, `ref_node_crypto`, `timeTracking.test-int.ts`, `workflowRepository.ts`, `userPreferenceRepository.ts`, `flagTypeAdmin.test-int.ts`, `ref_mysql2`, `authSecurityHardening.test-int.ts`, `mfaLockEnforcement.test-int.ts`, `mfaPersistence.test-int.ts`, `importPrerequisites.test-int.ts`?**
-  _High betweenness centrality (0.088) - this node is a cross-community bridge._
+  _High betweenness centrality (0.080) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `insertBug()` (e.g. with `makeBug()` and `makeBug()`) actually correct?**
   _`insertBug()` has 11 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `RFC-2865`, `RFC-6238`, `RFC-6238` to the rest of the system?**
+- **What connects `RFC-2865`, `RFC-6238`, `RFC-2822` to the rest of the system?**
   _61 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `bugService.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.12070874861572536 - nodes in this community are weakly interconnected._
 - **Why does `ValidationError` connect `ValidationError` to `bugService.ts`, `rpc/xmlrpc.ts`, `bugRepository.ts`, `advancedSearch.test-int.ts`, `resourceService.ts`, `createTaxonomy`, `ref_vitest`, `ConflictError`, `compatAdapters.ts`, `csvRoutes.test-int.ts`, `ldap.ts`, `tabularReport.ts`, `repairs.ts`, `rest.ts`, `depTree.test-int.ts`, `permissionRepository.ts`, `mfaRepository.ts`, `seriesRepository.ts`, `1.1 `/rest/*` in `apps/server/src/routes/rest.ts` (786 lines total)`, `routes/auth.ts`, `errors.ts`, `customFieldRepository.ts`, `getUserGroupIds`, `errors.ts`, `requireAuth`, `customFieldRepository.test-int.ts`, `flagRepository.ts`, `bugParityUpdate.test-int.ts`, `buglistFormats.ts`, `paramAuth.ts`, `emailPreferenceRepository.ts`, `createCustomField`, `parse.ts`, `createGroupRow`, `rpc/jsonrpc.ts`, `buglistPreferencesRepository.ts`, `ref_node_crypto`, `workflowRepository.ts`, `userPreferenceRepository.ts`, `flagTypeAdmin.test-int.ts`?**
-  _High betweenness centrality (0.038) - this node is a cross-community bridge._
+  _High betweenness centrality (0.030) - this node is a cross-community bridge._
 - **Should `rpc/xmlrpc.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.09468599033816426 - nodes in this community are weakly interconnected._
-- **Why does `canSeeBug()` connect `permissions/index.ts` to `permissionRepository.ts`, `run.ts`, `Typezilla Parallel Plan — Full Bugzilla 5.2 Parity (pv3)`, `bugVisibility.test.ts`, `M1–M8 task index (from `docs/plans/pv3-019-parallel-plan.md`)`?**
-  _High betweenness centrality (0.021) - this node is a cross-community bridge._
+- **Why does `zod` connect `rest.ts` to `bugRepository.ts`, `ConflictError`, `xml.ts`, `ldap.ts`, `tabularReport.ts`, `bugs/[id]/page.tsx`, `shared/package.json`, `subpathExports.test.ts`, `permissionRepository.ts`, `ValidationError`, `attachmentTools.ts`, `mfaRepository.ts`, `seeAlso/index.ts`, `seriesRepository.ts`, `routes/auth.ts`, `errors.ts`, `product.ts`, `customFieldRepository.ts`, `getUserGroupIds`, `errors.ts`, `requireAuth`, `schemas/customFields.ts`, `schemas/auth.ts`, `t.ts`, `flagRepository.ts`, `schemas/bug.ts`, `buglistFormats.ts`, `emailPreferenceRepository.ts`, `buglistPreferencesRepository.ts`, `ref_node_crypto`, `workflowRepository.ts`, `userPreferenceRepository.ts`, `booleanChart.ts`, `mfaPersistence.test-int.ts`?**
+  _High betweenness centrality (0.029) - this node is a cross-community bridge._
