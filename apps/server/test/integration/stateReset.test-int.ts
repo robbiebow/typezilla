@@ -6,9 +6,12 @@
  * and cached shadow Prisma clients.
  */
 import { describe, expect, it } from 'vitest';
+import { prisma } from '../../src/db';
 import { shadowClientFor } from '../../src/infra/shadowDb';
 import { getTransport, getSentMails } from '../../src/notifications/transport';
 import { getSystemParameterValues, setSystemParameter } from '../../src/repositories/systemParameterRepository';
+import { truncateAll } from '../helpers/db';
+import { createTaxonomy, insertBug } from '../helpers/fixtures';
 
 const shadowConfig = { host: '127.0.0.1', port: '3306', socket: '', database: 'state_reset_shadow' };
 
@@ -47,5 +50,18 @@ describe('shared integration reset clears in-process state', () => {
     // Boolean comparison: PrismaClient is a recursive object that cannot be
     // rendered into an assertion failure message.
     expect(shadowClientFor(shadowConfig) === firstShadowClient).toBe(false);
+  });
+});
+
+describe('truncateAll clears seeded table rows', () => {
+  it('seeds a BugVote row and truncateAll removes it', async () => {
+    const taxonomy = await createTaxonomy();
+    const bug = await insertBug(taxonomy);
+    await prisma.bugVote.create({ data: { bugId: bug.id, email: 'voter@x.io', count: 2 } });
+    expect(await prisma.bugVote.count()).toBe(1);
+
+    await truncateAll();
+
+    expect(await prisma.bugVote.count()).toBe(0);
   });
 });

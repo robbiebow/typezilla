@@ -68,7 +68,7 @@ test.describe.serial('admin CRUD journey', () => {
     await loginAs(page, ADMIN);
     await page.goto('/admin/products');
     const row = page.getByRole('row', { name: /TestProduct/ });
-    const componentCount = await row.locator('td:nth-child(1)').count(); // sanity: row renders
+    await expect(row).toBeVisible();
 
     await row.getByRole('link', { name: 'Edit' }).click();
 
@@ -82,7 +82,6 @@ test.describe.serial('admin CRUD journey', () => {
     // Components and versions survive the move.
     await expect(page.getByRole('row', { name: /TestComponent/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /unspecified/ })).toBeVisible();
-    expect(componentCount).toBeGreaterThanOrEqual(0);
 
     // The classifications page lists the product under its new classification.
     await page.goto('/admin/classifications');

@@ -35,10 +35,12 @@ describe('GET /api/report/table proxy', () => {
     fetchMock.mockResolvedValue(csvResponse());
     const { GET } = await import('../src/app/api/report/table/route');
 
-    await GET(new Request('http://localhost:3000/api/report/table?row=status&savedSearchId=7&format=csv'));
+    await GET(new Request('http://localhost:3000/api/report/table?row=status&savedSearchId=7&chart=%5B%5D&format=csv'));
 
-    const [url] = fetchMock.mock.calls[0];
-    expect(new URL(url).search).toBe('?row=status&savedSearchId=7&format=csv');
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(new URL(url as string).pathname).toBe('/rest/report/table');
+    expect(new URL(url as string).search).toBe('?row=status&savedSearchId=7&chart=%5B%5D&format=csv');
+    expect((init as { headers: Record<string, string> }).headers.cookie).toBe('sid=abc%20123');
   });
 
   it('rejects raw JSON format with 404 and never calls the API', async () => {

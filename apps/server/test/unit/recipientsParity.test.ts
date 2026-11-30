@@ -27,3 +27,23 @@ describe('resolveRecipients parity fields', () => {
     expect(out.filter((e) => e.toLowerCase() === 'cc@x.io')).toHaveLength(1);
   });
 });
+
+// The two claims below were lifted from test/unit/recipients.test.ts (deleted):
+// they are the only assertions that pin exact recipient ordering (watchers last)
+// and first-spelling retention in the case-insensitive dedup. Consolidated into
+// this file so resolveRecipients' ordering/dedup claims are not duplicated
+// across recipients.test.ts, bugmail.test.ts and this file. (The role-overlap
+// dedup above and the spelling dedup below are distinct scenarios.)
+describe('resolveRecipients ordering and case-insensitive dedup', () => {
+  it('returns reporter, assignee, CCs, then watchers, in that order', () => {
+    expect(resolveRecipients(base, 'a@x.io', ['w@x.io'])).toEqual([
+      'rep@x.io', 'own@x.io', 'cc@x.io', 'w@x.io',
+    ]);
+  });
+
+  it('de-duplicates case-insensitively, keeping the first spelling', () => {
+    expect(resolveRecipients(base, 'a@x.io', ['CC@X.IO', 'REP@x.io'])).toEqual([
+      'rep@x.io', 'own@x.io', 'cc@x.io',
+    ]);
+  });
+});

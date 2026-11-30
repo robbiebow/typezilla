@@ -31,7 +31,7 @@ describe('startServer and the persisted mail queue', () => {
     startRetentionScheduler.mockClear();
   });
 
-  it('starts mail queue retention once after the server begins listening, not at import time', async () => {
+  it('starts mail queue retention exactly once during startup, not at import time', async () => {
     expect(startRetentionScheduler).not.toHaveBeenCalled();
 
     running = await startServer({ port: 0 });

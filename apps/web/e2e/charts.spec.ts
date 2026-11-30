@@ -9,6 +9,7 @@ import { ADMIN, API, loginAs, PASSWORD } from './helpers';
 const NEEDLE = 'm4 new chart journey sentinel';
 const SERIES = 'E2E open chart series';
 let expectedWeeklyRow: string;
+let seriesId: number;
 test.beforeAll(async ({ playwright }) => {
   const api = await playwright.request.newContext({ baseURL: API });
   const login = await api.post('/auth/login', { data: { email: ADMIN, password: PASSWORD } });
@@ -30,7 +31,8 @@ test.beforeAll(async ({ playwright }) => {
     },
   });
   expect(series.status()).toBe(201);
-  expect((await series.json()).id).toEqual(expect.any(Number));
+  seriesId = (await series.json()).id as number;
+  expect(seriesId).toEqual(expect.any(Number));
   const collected = await api.post('/rest/collectstats', { data: { date: '2026-01-07' } });
   expect(collected.status()).toBe(200);
   const weekly = await api.get('/rest/report/weekly?weeks=1&end=2026-01-07');
@@ -40,7 +42,7 @@ test.beforeAll(async ({ playwright }) => {
   await api.dispose();
 });
 
-test('assembles a series chart and toggles a per-user subscription', async ({ page }) => {
+test('assembles a series chart from the selected series', async ({ page }) => {
   await loginAs(page, ADMIN);
   await page.goto('/charts');
 
@@ -49,8 +51,19 @@ test('assembles a series chart and toggles a per-user subscription', async ({ pa
   await page.getByRole('button', { name: 'Add to chart' }).click();
 
   await expect(page.getByRole('img', { name: SERIES })).toBeVisible();
-  await expect(page.getByText('2026-01-07')).toBeVisible();
-  await expect(page.getByText('2', { exact: true })).toBeVisible();
+  const dataRow = page.getByRole('row', { name: new RegExp(`${SERIES} 2026-01-07`) });
+  await expect(dataRow).toBeVisible();
+  await expect(dataRow.getByRole('cell', { name: '2', exact: true })).toBeVisible();
+});
+
+test('toggles a per-user subscription on a series', async ({ page }) => {
+  await loginAs(page, ADMIN);
+  // Assemble the chart straight from the arranged series id (assembly itself
+  // is the previous test's behavior). This also keeps the toggle independent
+  // of how many same-named series exist when the worker re-runs beforeAll
+  // after a failed test.
+  await page.goto(`/charts?lines=${seriesId}`);
+  await expect(page.getByRole('img', { name: SERIES })).toBeVisible();
 
   const subscribe = page.getByRole('button', { name: 'Subscribe' });
   await subscribe.click();

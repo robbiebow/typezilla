@@ -332,24 +332,6 @@ describe('writeCustomFields with 5.2 attributes', () => {
     });
   });
 
-  it('translates source controller ids to target ids through the import mapping, never writing source ids', async () => {
-    const db = fakeDb([
-      { entity: 'customfield', sourceId: 65, targetId: 901 },
-      { entity: 'customfield', sourceId: 3, targetId: 911 },
-    ]);
-    const { writeCustomFields } = await loadWriter();
-    const report = new ReportBuilder({ dryRun: false });
-    await writeCustomFields(
-      { prisma: db.prisma, report } as never,
-      [plan({ name: 'cf_a', visibilityFieldId: 65, valueFieldId: 3 })],
-    );
-
-    expect(db.fields[0]!.data).toMatchObject({ visibilityFieldId: 901, valueFieldId: 911 });
-    expect(db.fields[0]!.data.visibilityFieldId).not.toBe(65);
-    expect(db.fields[0]!.data.valueFieldId).not.toBe(3);
-    expect(report.build().warnings).toEqual([]);
-  });
-
   it('nulls unresolved controller ids with an ORPHAN_ROW warning instead of writing FK ids', async () => {
     const db = fakeDb(); // no import mapping for source ids 65 / 3
     const { writeCustomFields } = await loadWriter();

@@ -8,22 +8,34 @@ const SEARCH_NAME = 'M4 whine journey search';
 
 test.beforeAll(async ({ playwright }) => {
   // Fresh e2e DB: the seeded product, component and version all have id 1.
+  // Idempotent on purpose: the runner re-runs this hook after a failed test
+  // (worker restart), and a duplicate fixture bug would change the grouped
+  // counts the report test asserts on.
   const api = await playwright.request.newContext({ baseURL: API });
   const login = await api.post('/auth/login', { data: { email: USER, password: PASSWORD } });
   expect(login.ok()).toBeTruthy();
-  const bug = await api.post('/rest/bug', {
-    data: { summary: NEEDLE, productId: 1, componentId: 1, versionId: 1, reporterEmail: USER },
-  });
-  expect(bug.status()).toBe(201);
+  const found = await api.get(`/rest/bug?quicksearch=${encodeURIComponent(NEEDLE)}&columns=id,summary`);
+  expect(found.ok()).toBeTruthy();
+  const bugs = (await found.json()) as { data: { summary: string }[] };
+  if (!bugs.data.some((b) => b.summary === NEEDLE)) {
+    const bug = await api.post('/rest/bug', {
+      data: { summary: NEEDLE, productId: 1, componentId: 1, versionId: 1, reporterEmail: USER },
+    });
+    expect(bug.status()).toBe(201);
+  }
   // The whine form targets a saved search, so create one up front.
-  const saved = await api.post('/rest/saved-search', {
-    data: { name: SEARCH_NAME, chart: [[{ field: 'summary', operator: 'contains', value: NEEDLE }]] },
-  });
-  expect(saved.status()).toBe(201);
+  const list = await api.get('/rest/saved-search');
+  const { data } = (await list.json()) as { data: { id: number; name: string }[] };
+  if (!data.some((s) => s.name === SEARCH_NAME)) {
+    const saved = await api.post('/rest/saved-search', {
+      data: { name: SEARCH_NAME, chart: [[{ field: 'summary', operator: 'contains', value: NEEDLE }]] },
+    });
+    expect(saved.status()).toBe(201);
+  }
   await api.dispose();
 });
 
-test('export a CSV, view a report and schedule a whine', async ({ page }) => {
+test('export a CSV of the current search results', async ({ page }) => {
   await loginAs(page, USER);
 
   // The search page offers an export of the current results.
@@ -36,6 +48,10 @@ test('export a CSV, view a report and schedule a whine', async ({ page }) => {
   expect(download.suggestedFilename()).toBe('bugs.csv');
   const csv = readFileSync(await download.path()!, 'utf8');
   expect(csv).toContain(NEEDLE);
+});
+
+test('view the grouped-count report and its CSS bars', async ({ page }) => {
+  await loginAs(page, USER);
 
   // The reports page renders the grouped-count table and the CSS bars.
   await page.goto(`/reports?groupBy=status&quicksearch=${encodeURIComponent(NEEDLE)}`);
@@ -47,6 +63,10 @@ test('export a CSV, view a report and schedule a whine', async ({ page }) => {
     .locator('tr', { has: page.getByRole('cell', { name: 'UNCONFIRMED' }) })
     .locator('div[style*="width"]');
   await expect(bar).toBeVisible();
+});
+
+test('schedule a whine on a saved search and see it listed', async ({ page }) => {
+  await loginAs(page, USER);
 
   // The whines page schedules a whine on the saved search and lists it.
   await page.goto('/whines');

@@ -16,7 +16,7 @@ import { loadFeatureRouteModules } from '../../src/routes/features';
 const fixtureDir = new URL('../fixtures/featureRoutes/', import.meta.url);
 
 describe('loadFeatureRouteModules', () => {
-  it('loads every default-exported plugin in sorted filename order', async () => {
+  it('loads every default-exported plugin', async () => {
     const plugins = await loadFeatureRouteModules(
       new URL('../fixtures/featureRoutesValid/', import.meta.url),
     );

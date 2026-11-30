@@ -1,11 +1,10 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import type { ProductGroupControlRecord, VisibilityControl } from '@typezilla/shared';
-// The builder creates this module in Wave 3 (plan task 15).
 import { canSeeBug } from '@typezilla/shared/permissions/bugVisibility';
 
 /**
- * Proposed input contract for `canSeeBug` (pure, shared logic only).
+ * Input contract for `canSeeBug` (pure, shared logic only).
  *
  * Modeled on Bugzilla 5.2 `Bug::_user_has_bug_rights`:
  *

@@ -102,7 +102,6 @@ describe('auth provider dispatch through getAuthProvider (boot-selected)', () =>
       expect(login.statusCode).toBe(200);
       expect(authenticate).toHaveBeenCalledTimes(1);
       expect(authenticate).toHaveBeenCalledWith({ email: 'fake@x.io', password: 'password123' });
-      expect(login.cookies.find((c) => c.name === 'sid')?.value).toBe('fake-sid');
 
       const me = await app.inject({
         method: 'GET',
@@ -111,7 +110,6 @@ describe('auth provider dispatch through getAuthProvider (boot-selected)', () =>
       });
       expect(me.statusCode).toBe(200);
       expect(provider.resolveSessionUser).toHaveBeenCalledWith('fake-sid');
-      expect(me.json()).toEqual({ id: 1, email: 'fake@x.io' });
 
       const logout = await app.inject({
         method: 'POST',

@@ -10,11 +10,11 @@
  * 2. `currentUser()` in lib/api.ts is wrapped in React `cache()` so that
  *    `getLocale`/`getT` and page layouts share a single `/auth/me` fetch per
  *    render (static source contract).
- * 3. Every literal `error.*` key used in lib/actions.ts exists in both the
- *    `en` and `no` catalogs, and the existing catalogReferences test resolves
- *    source roots from `import.meta.url` (test-file relative) rather than
- *    `process.cwd`, so it cannot silently pass from the wrong working
- *    directory.
+ *
+ * Error-message key existence is covered by
+ * `apps/web/test/i18n/localizedErrors.test.ts` (fail() message keys in both
+ * catalogs) and `apps/web/test/i18n/catalogReferences.test.ts` (every `t()`
+ * key, including `error.*`, in both catalogs).
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -59,7 +59,6 @@ describe('contract 1: errorMessage pure behavior with locale', () => {
   it("returns the 'no' catalog string for a 403 with locale 'no'", () => {
     const res = { status: 403, ok: false, body: {}, headers: new Headers() };
     expect(errorMessage(res, 'no')).toBe((catalog.no as Record<string, string>)['error.forbidden']);
-    expect(errorMessage(res, 'no')).toBe('Ingen tilgang');
   });
 
   it('preserves the HTTP status in the localized requestFailed fallback', () => {
@@ -77,35 +76,6 @@ describe('contract 2: currentUser is wrapped in React cache()', () => {
 
   it('currentUser is a cache()-wrapped function', () => {
     expect(source).toMatch(/export const currentUser(?::|\s*=).*\bcache\s*\(/);
-  });
-});
-
-describe('contract 3: error.* keys in lib/actions.ts exist in both catalogs', () => {
-  const source = webSrc('lib/actions.ts');
-  const errorKeys = [...new Set([...source.matchAll(/'error\.[a-zA-Z0-9_.]+'/g)].map((m) => m[0].slice(1, -1)))];
-
-  it('literal error.* keys are detected (sanity)', () => {
-    expect(errorKeys.length).toBeGreaterThan(10);
-  });
-
-  it('every literal error.* key exists in the en catalog', () => {
-    expect(errorKeys.filter((key) => !(key in catalog.en))).toEqual([]);
-  });
-
-  it('every literal error.* key exists in the no catalog', () => {
-    expect(errorKeys.filter((key) => !(key in catalog.no))).toEqual([]);
-  });
-});
-
-describe('contract 3: catalogReferences.test.ts resolves sources from import.meta.url', () => {
-  const source = readFileSync(join(here, 'catalogReferences.test.ts'), 'utf8');
-
-  it('does not depend on process.cwd for source resolution', () => {
-    expect(source).not.toContain('process.cwd');
-  });
-
-  it('resolves source roots relative to import.meta.url', () => {
-    expect(source).toMatch(/import\.meta\.url/);
   });
 });
 

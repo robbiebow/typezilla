@@ -192,13 +192,15 @@ describe('writeGroupInheritance', () => {
       { entity: 'group', sourceId: 8, targetId: 508 },
     ]);
     const created: Record<string, unknown>[] = [];
+    const createManyCalls: { data: Record<string, unknown>[]; skipDuplicates: boolean }[] = [];
     const groupInheritance = {
-      createMany: async ({ data, skipDuplicates }: { data: Record<string, unknown>[]; skipDuplicates: boolean }) => {
-        created.push(...data);
-        return { count: data.length };
+      createMany: async (args: { data: Record<string, unknown>[]; skipDuplicates: boolean }) => {
+        createManyCalls.push(args);
+        created.push(...args.data);
+        return { count: args.data.length };
       },
     };
-    return { prisma: { importMap: mapFake.delegate, groupInheritance }, created, mapFake };
+    return { prisma: { importMap: mapFake.delegate, groupInheritance }, created, createManyCalls, mapFake };
   }
 
   const write = async (db: ReturnType<typeof fakeDb>, rows: Record<string, unknown>[]) => {
@@ -216,6 +218,9 @@ describe('writeGroupInheritance', () => {
     ]);
 
     expect(db.created).toEqual([{ groupId: 501, memberGroupId: 508 }]);
+    expect(db.createManyCalls).toEqual([
+      { data: [{ groupId: 501, memberGroupId: 508 }], skipDuplicates: true },
+    ]);
     expect(report.entities).toMatchObject({ groupInheritance: { written: 1 } });
     expect(report.warnings.map((w) => w.code)).toContain('ORPHAN_ROW');
   });

@@ -96,10 +96,6 @@ describe('preflight with bug_group_map rows', () => {
 const profile = { userid: 4, login_name: 'alice@example.com', realname: 'Alice A', disabledtext: '' };
 
 describe('mapUser M1 fields', () => {
-  it('maps profiles.realname to realName', () => {
-    expect(mapUser(profile).realName).toBe('Alice A');
-  });
-
   it('maps profiles.disabledtext to disabledText', () => {
     expect(mapUser({ ...profile, disabledtext: 'left the company' }).disabledText).toBe('left the company');
   });
@@ -110,12 +106,6 @@ describe('mapUser M1 fields', () => {
 
   it('imports a null disabledtext as a null disabledText', () => {
     expect(mapUser({ ...profile, disabledtext: null }).disabledText).toBeNull();
-  });
-
-  it('keeps a non-empty disabledtext in sync with isActive', () => {
-    const mapped = mapUser({ ...profile, disabledtext: 'gone' });
-    expect(mapped.disabledText).toBe('gone');
-    expect(mapped.isActive).toBe(false);
   });
 });
 

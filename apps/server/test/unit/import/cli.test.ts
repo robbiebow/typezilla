@@ -300,9 +300,10 @@ describe('runCli --from-xml', () => {
   });
 
   it('returns 1 with a message when the XML file is missing', async () => {
-    const r = await execXml(['--from-xml', '--source', join(tmpdir(), 'no-such-dump.xml')], vi.fn(async () => REPORT));
+    const missing = join(tmpdir(), 'no-such-dump.xml');
+    const r = await execXml(['--from-xml', '--source', missing], vi.fn(async () => REPORT));
 
     expect(r.code).toBe(1);
-    expect(r.err().length).toBeGreaterThan(0);
+    expect(r.err()).toContain(missing);
   });
 });

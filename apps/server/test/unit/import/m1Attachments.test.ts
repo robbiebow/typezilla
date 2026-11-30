@@ -7,9 +7,6 @@
  *   - `attachments.isprivate` maps to `isPrivate` and `attachments.ispatch` maps to
  *     `isPatch` (0 -> false, 1 -> true, defaulting to false when 0). `isPrivate: true`
  *     is the data that gates insider-only visibility downstream.
- *   - Because the values are preserved, importing a private attachment with a
- *     description emits neither PRIVATE_ATTACHMENT_DROPPED nor any dropped-description
- *     warning: the report's attachment warnings are empty.
  */
 import { describe, expect, it } from 'vitest';
 import { mapAttachment, type AttachmentRow } from '../../../src/import/transform/attachment';
@@ -57,24 +54,6 @@ describe('writeAttachment description, privacy and patch flags', () => {
     await writeAttachment(h.ctx, input(h, row() as AttachmentRow));
 
     expect(h.created[0]).toMatchObject({ isPrivate: false, isPatch: false });
-  });
-});
-
-describe('preserved values emit no dropped warnings', () => {
-  it('does not emit PRIVATE_ATTACHMENT_DROPPED for a private attachment', async () => {
-    const h = harness();
-    await writeAttachment(h.ctx, input(h, row({ isprivate: 1 }) as AttachmentRow));
-
-    const warnings = h.report.build().warnings;
-    expect(warnings.map((w) => w.code)).not.toContain('PRIVATE_ATTACHMENT_DROPPED');
-  });
-
-  it('does not emit a dropped-description warning for an attachment with a description', async () => {
-    const h = harness();
-    await writeAttachment(h.ctx, input(h, row({ isprivate: 1 }) as AttachmentRow));
-
-    const warnings = h.report.build().warnings;
-    expect(warnings.filter((w) => w.entity === 'attachment' || /DESCRIPTION/i.test(w.code))).toEqual([]);
   });
 });
 

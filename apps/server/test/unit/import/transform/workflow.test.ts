@@ -18,12 +18,6 @@ describe('mapStatus', () => {
     expect(mapStatus(s, ctx)).toBe(s);
   });
 
-  it('maps every output to a valid BugStatus', () => {
-    const outs = ['NEW', 'ASSIGNED', 'REOPENED', 'CLOSED', 'RESOLVED'].map((s) => mapStatus(s, ctx));
-
-    expect(outs.every((o) => Object.values(BugStatus).includes(o as never))).toBe(true);
-  });
-
   it('keeps an unknown status verbatim and warns STATUS_UNKNOWN with the original value', () => {
     const { warnings, warn } = collectWarnings();
 

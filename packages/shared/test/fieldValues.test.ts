@@ -1,6 +1,6 @@
 /**
- * M2 task 24. Contract for the builder (no implementation exists yet):
- * `packages/shared/src/schemas/fieldValues.ts`, re-exported from the package index, exports:
+ * M2 task 24. Contract for `packages/shared/src/schemas/fieldValues.ts`, re-exported from the
+ * package index, exports:
  * - `EDITABLE_FIELD_NAMES`: the six Bugzilla editvalues.cgi fields typezilla administers:
  *   'status', 'resolution', 'severity', 'priority', 'platform', 'os' (platform maps to Bug.hardware).
  * - `editableFieldNameSchema`: accepts exactly those names.

@@ -439,11 +439,16 @@ describe('required fields cannot be cleared on update (enforced-on-update rule)'
 
   it('accepts an update that omits the required field', async () => {
     const t = await createTaxonomy();
-    await createCustomField({ name: 'cf_req', label: 'Req', type: 'TEXT', isRequired: true });
+    const req = await createCustomField({ name: 'cf_req', label: 'Req', type: 'TEXT', isRequired: true });
     const bug = await insertBug(t);
     await updateBug(bug.id, { customFields: { cf_req: 'set' } }, ACTOR);
 
     await updateBug(bug.id, { whiteboard: 'unrelated' }, ACTOR);
+
+    // The unrelated edit landed despite omitting the required field.
+    expect((await prisma.bug.findUniqueOrThrow({ where: { id: bug.id } })).whiteboard).toBe('unrelated');
+    // The stored required-field value survived the update untouched.
+    expect(await rowsFor(bug.id, req.id)).toEqual([expect.objectContaining({ valueText: 'set' })]);
   });
 });
 

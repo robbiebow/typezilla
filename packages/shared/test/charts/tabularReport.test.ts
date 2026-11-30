@@ -8,6 +8,7 @@
  * loaded from the environment. Labels are data, never SVG/XML markup.
  */
 import { describe, expect, it } from 'vitest';
+import { renderTabularPNG, renderTabularSVG, tabularToCSV } from '../../src/charts/tabularReport';
 
 type Table = {
   row: string;
@@ -25,21 +26,6 @@ type Table = {
     total: number;
   }[];
 };
-
-type Serializers = {
-  tabularToCSV(table: Table): string;
-  renderTabularSVG(table: Table, options: { plot: 'bar' | 'line' | 'pie' }): string;
-  renderTabularPNG(table: Table, options: { plot: 'bar' | 'line' | 'pie' }): Uint8Array;
-};
-
-async function serializers(): Promise<Serializers> {
-  const modulePath = '../../src/charts/tabularReport';
-  try {
-    return await import(modulePath);
-  } catch {
-    throw new Error('shared tabular report serializers are not implemented');
-  }
-}
 
 const table = (): Table => ({
   row: 'status',
@@ -59,9 +45,7 @@ const table = (): Table => ({
 });
 
 describe('tabularToCSV', () => {
-  it('writes axes, empty intersections and totals as an RFC-4180 CSV matrix', async () => {
-    const { tabularToCSV } = await serializers();
-
+  it('writes axes, empty intersections and totals as an RFC-4180 CSV matrix', () => {
     const csv = tabularToCSV(table());
 
     expect(csv).toBe(
@@ -72,8 +56,7 @@ describe('tabularToCSV', () => {
     );
   });
 
-  it('quotes commas, quotes and newlines in dimension labels', async () => {
-    const { tabularToCSV } = await serializers();
+  it('quotes commas, quotes and newlines in dimension labels', () => {
     const input: Table = {
       row: 'product', column: null, page: null, total: 1, capped: false,
       pages: [{
@@ -92,8 +75,7 @@ describe('tabularToCSV', () => {
     expect(csv).toBe('product,Total\r\n"say ""hi"",\nnow",1\r\nTotal,1');
   });
 
-  it('identifies each page without merging page-local tables', async () => {
-    const { tabularToCSV } = await serializers();
+  it('identifies each page without merging page-local tables', () => {
     const input = table();
     input.page = 'product';
     input.pages = [
@@ -114,9 +96,7 @@ describe('renderTabularSVG', () => {
     ['bar', '<rect'],
     ['line', '<polyline'],
     ['pie', '<path'],
-  ] as const)('renders a deterministic accessible %s chart', async (plot, mark) => {
-    const { renderTabularSVG } = await serializers();
-
+  ] as const)('renders a deterministic accessible %s chart', (plot, mark) => {
     const first = renderTabularSVG(table(), { plot });
     const second = renderTabularSVG(table(), { plot });
 
@@ -128,8 +108,7 @@ describe('renderTabularSVG', () => {
     expect(first).toContain('RESOLVED');
   });
 
-  it('escapes XML markup in every supplied label', async () => {
-    const { renderTabularSVG } = await serializers();
+  it('escapes XML markup in every supplied label', () => {
     const input = table();
     input.pages[0].rows = ['<script>alert("x")</script>&'];
 
@@ -141,9 +120,7 @@ describe('renderTabularSVG', () => {
 });
 
 describe('renderTabularPNG', () => {
-  it('returns a valid PNG byte stream with no timestamp chunk', async () => {
-    const { renderTabularPNG } = await serializers();
-
+  it('returns a valid PNG byte stream with no timestamp chunk', () => {
     const bytes = renderTabularPNG(table(), { plot: 'bar' });
     const text = Buffer.from(bytes).toString('latin1');
 
@@ -154,8 +131,7 @@ describe('renderTabularPNG', () => {
     expect(text).not.toContain('tIME');
   });
 
-  it('is byte-for-byte deterministic and changes when chart data changes', async () => {
-    const { renderTabularPNG } = await serializers();
+  it('is byte-for-byte deterministic and changes when chart data changes', () => {
     const changed = table();
     changed.pages[0].cells = [[3, 0], [0, 1]];
     changed.pages[0].rowTotals = [3, 1];
@@ -173,8 +149,7 @@ describe('renderTabularPNG', () => {
 });
 
 describe('pieSlicePath full circle', () => {
-  it('renders a full circle for a single nonzero slice instead of a degenerate path', async () => {
-    const { renderTabularSVG } = await serializers();
+  it('renders a full circle for a single nonzero slice instead of a degenerate path', () => {
     const input = table();
     input.pages = [{
       ...input.pages[0],
@@ -195,8 +170,7 @@ describe('pieSlicePath full circle', () => {
 });
 
 describe('tabularToCSV safety', () => {
-  it('guards formula-injection in dimension labels', async () => {
-    const { tabularToCSV } = await serializers();
+  it('guards formula-injection in dimension labels', () => {
     const input: Table = {
       row: '=PRODUCTS', column: '+col', page: null, total: 1, capped: false,
       pages: [{
@@ -220,8 +194,7 @@ describe('tabularToCSV safety', () => {
     expect(csv).toContain("'=HYPERLINK");
   });
 
-  it('uses CRLF line endings between page blocks', async () => {
-    const { tabularToCSV } = await serializers();
+  it('uses CRLF line endings between page blocks', () => {
     const input = table();
     input.page = 'product';
     input.pages = [
@@ -235,8 +208,7 @@ describe('tabularToCSV safety', () => {
 });
 
 describe('XML-invalid control characters', () => {
-  it('strip control chars from labels in SVG output and in the title attribute', async () => {
-    const { renderTabularSVG } = await serializers();
+  it('strip control chars from labels in SVG output and in the title attribute', () => {
     const input = table();
     input.pages[0].rows = ['bad\x01\x02\x1flabel'];
     input.pages[0].cells = [[1]];
@@ -263,16 +235,19 @@ describe('multi-page representation', () => {
     ],
   });
 
-  it('aggregates row totals across all pages into one chart', async () => {
-    const { renderTabularSVG } = await serializers();
+  it('aggregates row totals across all pages into one chart', () => {
     const svg = renderTabularSVG(twoPages(), { plot: 'bar' });
-    // aggregated: NEW=3, FIXED=4 (not NEW=2/FIXED=1 from page 1 alone)
-    expect(svg).toContain('>3<');
-    expect(svg).toContain('>4<');
+    // One bar per aggregated row across ALL pages: NEW = 2+1 = 3 and
+    // FIXED = 1+3 = 4 (page-0-only totals would be 2 and 1).
+    const bars = svg.match(/<rect x="180"[^>]*>/g) ?? [];
+    expect(bars).toHaveLength(2);
+    const totals = [...svg.matchAll(/<text x="\d+" y="\d+" font-size="13" fill="#111">(\d+)<\/text>/g)].map((m) => Number(m[1]));
+    expect(totals).toEqual([3, 4]);
+    expect(svg).toContain('>NEW</text>');
+    expect(svg).toContain('>FIXED</text>');
   });
 
-  it('renders the same PNG bytes as the equivalent aggregated single-page table', async () => {
-    const { renderTabularPNG } = await serializers();
+  it('renders the same PNG bytes as the equivalent aggregated single-page table', () => {
     const multi = twoPages();
     const single: Table = {
       row: 'status', column: 'priority', page: null, total: 7, capped: false,
@@ -281,10 +256,15 @@ describe('multi-page representation', () => {
     expect(Buffer.from(renderTabularPNG(multi, { plot: 'bar' })).equals(Buffer.from(renderTabularPNG(single, { plot: 'bar' })))).toBe(true);
   });
 
-  it('encodes the row total in the title and uses no page-0-only slice', async () => {
-    const { renderTabularSVG } = await serializers();
+  it('encodes the row total in the title and uses no page-0-only slice', () => {
     const svg = renderTabularSVG(twoPages(), { plot: 'pie' });
     expect(svg).toContain('7 bugs');
+    // One slice per aggregated row, weighted by the cross-page totals NEW = 3
+    // and FIXED = 4 — not the page-0-only totals 2 and 1.
+    const slices = svg.match(/<path d="[^"]+"/g) ?? [];
+    expect(slices).toHaveLength(2);
+    expect(svg).toContain('>NEW 3</text>');
+    expect(svg).toContain('>FIXED 4</text>');
   });
 });
 
@@ -298,23 +278,20 @@ describe('dynamic dimensions', () => {
     };
   };
 
-  it('grows the SVG viewBox beyond 360px for more than 8 rows', async () => {
-    const { renderTabularSVG } = await serializers();
+  it('grows the SVG viewBox beyond 360px for more than 8 rows', () => {
     const svg = renderTabularSVG(manyRows(12), { plot: 'bar' });
     const height = Number(svg.match(/viewBox="0 0 \d+ (\d+)"/)?.[1]);
     expect(height).toBeGreaterThan(360);
   });
 
-  it('grows the PNG height beyond 360px for more than 8 rows', async () => {
-    const { renderTabularPNG } = await serializers();
+  it('grows the PNG height beyond 360px for more than 8 rows', () => {
     const bytes = renderTabularPNG(manyRows(12), { plot: 'line' });
     // IHDR: signature(8) + len(4) + "IHDR"(4) + width(4) + height(4)
     const height = new DataView(bytes.buffer, bytes.byteOffset + 20, 4).getUint32(0);
     expect(height).toBeGreaterThan(360);
   });
 
-  it('keeps 360px height for 8 or fewer rows', async () => {
-    const { renderTabularSVG, renderTabularPNG } = await serializers();
+  it('keeps 360px height for 8 or fewer rows', () => {
     const svg = renderTabularSVG(manyRows(8), { plot: 'pie' });
     expect(svg.match(/viewBox="0 0 \d+ (\d+)"/)?.[1]).toBe('360');
     const bytes = renderTabularPNG(manyRows(8), { plot: 'pie' });

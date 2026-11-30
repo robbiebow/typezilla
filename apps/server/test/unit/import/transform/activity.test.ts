@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ACTIVITY_FIELD_NAMES, mapActivity } from '../../../../src/import/transform/activity';
+import { UPDATABLE_FIELDS } from '../../../../src/repositories/bugRepository';
 import { collectWarnings } from './helpers';
 
 // bugs_activity.who is a userid and fieldid points at fielddefs, so both are lookups.
@@ -90,8 +91,7 @@ describe('ACTIVITY_FIELD_NAMES consistency with the M1 repositories', () => {
   const repo = (f: string) => readFileSync(resolve(__dirname, '../../../../src/repositories', f), 'utf8');
 
   it('maps onto every field in the bug repository UPDATABLE_FIELDS', () => {
-    const block = /const UPDATABLE_FIELDS = \[([\s\S]*?)\] as const/.exec(repo('bugRepository.ts'))![1];
-    const updatable = [...block.matchAll(/"(\w+)"/g)].map((m) => m[1]);
+    const updatable: string[] = [...UPDATABLE_FIELDS];
 
     expect(updatable.length).toBeGreaterThan(5);
     expect(Object.values(ACTIVITY_FIELD_NAMES)).toEqual(expect.arrayContaining(updatable));
@@ -120,15 +120,17 @@ describe('ACTIVITY_FIELD_NAMES consistency with the M1 repositories', () => {
     expect(ACTIVITY_FIELD_NAMES[source]).toBe(target);
   });
 
+  // Quote-style-agnostic: the repos must write the literal activity field the
+  // table targets, but which quote character wraps it is prettier's business.
   it.each([
-    ['bugRepository.ts', '"everconfirmed"'],
-    ['bugRepository.ts', '"keywords"'],
-    ['bugCcRepository.ts', "'cc'"],
-    ['dependencyRepository.ts', "'blocks'"],
-    ['dependencyRepository.ts', "'dependson'"],
-    ['attachmentRepository.ts', '"attachment.isobsolete"'],
-    ['flagRepository.ts', '`flag:${'],
-  ])('%s still writes the literal %s that the table targets', (file, literal) => {
-    expect(repo(file)).toContain(literal);
+    ['bugRepository.ts', '"everconfirmed"', /["']everconfirmed["']/],
+    ['bugRepository.ts', '"keywords"', /["']keywords["']/],
+    ['bugCcRepository.ts', "'cc'", /["']cc["']/],
+    ['dependencyRepository.ts', "'blocks'", /["']blocks["']/],
+    ['dependencyRepository.ts', "'dependson'", /["']dependson["']/],
+    ['attachmentRepository.ts', '"attachment.isobsolete"', /["']attachment\.isobsolete["']/],
+    ['flagRepository.ts', '`flag:${', /[`"']flag:\$\{/],
+  ])('%s still writes the literal %s that the table targets', (file, literal, pattern) => {
+    expect(repo(file)).toMatch(pattern);
   });
 });

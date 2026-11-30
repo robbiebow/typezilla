@@ -14,15 +14,6 @@ describe('compileChart properties', () => {
     fc.assert(fc.property(chart, (c) => 'where' in compileChart(c as BooleanChart)));
   });
 
-  it('produces a JSON-serializable where', () => {
-    fc.assert(
-      fc.property(chart, (c) => {
-        const { where } = compileChart(c as BooleanChart);
-        return JSON.stringify(where) !== undefined;
-      }),
-    );
-  });
-
   it('has one AND entry per group for a non-empty chart', () => {
     fc.assert(
       fc.property(chart.filter((c) => c.length > 0), (c) => {

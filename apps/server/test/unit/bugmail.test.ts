@@ -56,7 +56,7 @@ vi.mock('../../src/db', () => {
   };
 });
 
-import { resolveRecipients, sendBugMail } from '../../src/notifications/bugmail';
+import { sendBugMail } from '../../src/notifications/bugmail';
 
 const baseBug = () => ({
   id: 5,
@@ -87,24 +87,6 @@ beforeEach(() => {
   state.users = [];
   state.prefs = {};
   state.watchers = [];
-});
-
-describe('resolveRecipients', () => {
-  it('includes the reporter, default assignee, CCs and actor watchers', () => {
-    const bug = { ...baseBug(), ccs: [{ email: 'cc@x.io' }] };
-
-    const r = resolveRecipients(bug, 'actor@x.io', ['watcher@x.io']);
-
-    expect([...r].sort()).toEqual(['assignee@x.io', 'cc@x.io', 'reporter@x.io', 'watcher@x.io']);
-  });
-
-  it('de-duplicates case-insensitively', () => {
-    const bug = { ...baseBug(), ccs: [{ email: 'REPORTER@x.io' }, { email: 'cc@x.io' }] };
-
-    const r = resolveRecipients(bug, 'actor@x.io', ['CC@X.IO']);
-
-    expect(r.map((e) => e.toLowerCase()).sort()).toEqual(['assignee@x.io', 'cc@x.io', 'reporter@x.io']);
-  });
 });
 
 describe('sendBugMail filtering', () => {
@@ -144,9 +126,12 @@ describe('sendBugMail filtering', () => {
     expect(sentTo()).toEqual(['assignee@x.io', 'reporter@x.io']);
   });
 
-  it('mails a user when ANY changed field maps to an enabled event, not just the first', async () => {
-    // The reporter disabled PROJ_MANAGEMENT (`2:5`, the first change's event)
-    // but kept OPENED_CLOSED (`2:6`, the second change's event).
+  it("honors the repository's suppress set across the full changed-field event set (one of two events disabled)", async () => {
+    // The repository's suppress-set policy (its ANY-enabled rule, covered in
+    // test/integration/emailPreference.test-int.ts) — not bugmail — decides who
+    // is suppressed; bugmail passes every changed-field event to the lookup and
+    // honors the returned set. Fixture: the reporter disabled PROJ_MANAGEMENT
+    // (`2:5`) but kept OPENED_CLOSED (`2:6`).
     state.users = [
       { id: 1, email: 'reporter@x.io' },
       { id: 2, email: 'assignee@x.io' },
@@ -163,7 +148,11 @@ describe('sendBugMail filtering', () => {
     expect(sentTo()).toEqual(['assignee@x.io', 'reporter@x.io']);
   });
 
-  it('suppresses a user only when EVERY changed field maps to a disabled event', async () => {
+  it("honors the repository's suppress set across the full changed-field event set (all events disabled)", async () => {
+    // The repository suppresses only when EVERY changed-field event is disabled
+    // (its policy, tested in test/integration/emailPreference.test-int.ts);
+    // bugmail just honors the returned set. Fixture: the reporter disabled both
+    // PROJ_MANAGEMENT (`2:5`) and OPENED_CLOSED (`2:6`).
     state.users = [
       { id: 1, email: 'reporter@x.io' },
       { id: 2, email: 'assignee@x.io' },

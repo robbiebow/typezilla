@@ -24,10 +24,16 @@
  * - No current raw user-visible literals remain in those components.
  */
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const src = (rel: string) => readFileSync(join(process.cwd(), 'apps/web/src', rel), 'utf8');
+/** Source root resolved test-file-relative so the scan works from any cwd. */
+const here = dirname(fileURLToPath(import.meta.url));
+const src = (rel: string) => readFileSync(join(here, '../../src', rel), 'utf8');
+
+/** Raw argument text of every `t(...)` call in a source file. */
+const tCalls = (source: string): string[] => [...source.matchAll(/\bt\(([^)]*)\)/g)].map((m) => m[1]!);
 
 describe('root layout resolves locale/t from lib/i18n', () => {
   it('imports getT and getLocale from lib/i18n', () => {
@@ -47,7 +53,7 @@ describe('root layout resolves locale/t from lib/i18n', () => {
 describe('root layout has no raw user-visible literals', () => {
   /** Nav label strings live in `src/nav/items` (registry seam) — this is where
    * the previous inline layout checks moved to, with the same intent. */
-  const navItemsSource = readFileSync(join(process.cwd(), 'apps/web/src/nav/items/core.ts'), 'utf8');
+  const navItemsSource = readFileSync(join(here, '../../src/nav/items/core.ts'), 'utf8');
   const labelKeys = [...navItemsSource.matchAll(/labelKey: '([a-zA-Z0-9_.]+)'/g)].map((m) => m[1]!);
 
   it('renders nav, log in/out and register strings via t()', () => {
@@ -86,9 +92,11 @@ describe('root layout has no raw user-visible literals', () => {
 describe('BugForm (client) localizes via a client-safe t and locale prop', () => {
   it('takes a locale prop and translates with the shared t, never lib/i18n', () => {
     const source = src('app/bugs/new/BugForm.tsx');
-    expect(source).toMatch(/locale/);
-    expect(source).toMatch(/from ['"]@typezilla\/shared['"]/);
-    expect(source).toMatch(/\bt\(/);
+    expect(source).toMatch(/import\s*\{[^}]*\bt\b[^}]*\}\s*from\s*['"]@typezilla\/shared['"]/);
+    expect(source).toMatch(/locale\s*:\s*Locale\b/);
+    const calls = tCalls(source);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.filter((args) => !/\blocale\b/.test(args))).toEqual([]);
     expect(source).not.toMatch(/lib\/i18n/);
   });
 
@@ -104,9 +112,11 @@ describe('BugForm (client) localizes via a client-safe t and locale prop', () =>
 describe('VoteControls (client) localizes via a client-safe t and locale prop', () => {
   it('takes a locale prop and translates with the shared t, never lib/i18n', () => {
     const source = src('app/bugs/[id]/VoteControls.tsx');
-    expect(source).toMatch(/locale/);
-    expect(source).toMatch(/from ['"]@typezilla\/shared['"]/);
-    expect(source).toMatch(/\bt\(/);
+    expect(source).toMatch(/import\s*\{[^}]*\bt\b[^}]*\}\s*from\s*['"]@typezilla\/shared['"]/);
+    expect(source).toMatch(/locale\s*:\s*Locale\b/);
+    const calls = tCalls(source);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.filter((args) => !/\blocale\b/.test(args))).toEqual([]);
     expect(source).not.toMatch(/lib\/i18n/);
   });
 
@@ -127,8 +137,11 @@ describe('VoteControls (client) localizes via a client-safe t and locale prop', 
 describe('CustomFieldInputs localizes via translations or a locale prop', () => {
   it('accepts a locale (or translator) prop and uses it in t() calls', () => {
     const source = src('app/bugs/customFieldInputs.tsx');
-    expect(source).toMatch(/locale|translations|translator/);
-    expect(source).toMatch(/\bt\(|from ['"]@typezilla\/shared['"]/);
+    expect(source).toMatch(/import\s*\{[^}]*\bt\b[^}]*\}\s*from\s*['"]@typezilla\/shared['"]/);
+    expect(source).toMatch(/locale\s*:\s*Locale\b/);
+    const calls = tCalls(source);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.filter((args) => !/\blocale\b/.test(args))).toEqual([]);
     expect(source).not.toMatch(/lib\/i18n/);
   });
 

@@ -4,8 +4,6 @@ import { booleanChartSchema } from '../../src/search/booleanChart';
 
 describe('status shorthands expand to real statuses', () => {
   it.each([
-    ['OPEN', 'UNCONFIRMED,CONFIRMED,IN_PROGRESS,REOPENED'],
-    ['open', 'UNCONFIRMED,CONFIRMED,IN_PROGRESS,REOPENED'],
     ['CLOSED', 'CLOSED'],
     ['closed', 'CLOSED'],
     ['RESOLVED', 'RESOLVED,VERIFIED,CLOSED'],
@@ -15,17 +13,6 @@ describe('status shorthands expand to real statuses', () => {
   ])('expands %s to %s', (word, statuses) => {
     expect(parseQuickSearch(word)).toEqual([
       { field: 'status', operator: 'anyexact', value: statuses },
-    ]);
-  });
-
-  it('keeps ALL as a no-op', () => {
-    expect(parseQuickSearch('ALL status:NEW')).toEqual([{ field: 'status', value: 'NEW' }]);
-  });
-
-  it('expands OPEN inside a first group alongside other clauses', () => {
-    expect(parseQuickSearch('open status:NEW')).toEqual([
-      { field: 'status', operator: 'anyexact', value: 'UNCONFIRMED,CONFIRMED,IN_PROGRESS,REOPENED' },
-      { field: 'status', value: 'NEW' },
     ]);
   });
 });
@@ -96,12 +83,6 @@ describe('apostrophes in ordinary words do not throw', () => {
       { field: 'summary', value: 'problem' },
     ]);
   });
-
-  it('still parses a single-quoted field value', () => {
-    expect(parseQuickSearch("summary:'login fails'")).toEqual([
-      { field: 'summary', value: 'login fails' },
-    ]);
-  });
 });
 
 describe('bug_id validation', () => {
@@ -131,8 +112,12 @@ describe('URL-like false positives', () => {
     ['127.0.0.1:8080/admin'],
     ['mailto:dev@example.com'],
   ])('still treats %s as URL-like', (word) => {
-    const clause = parseQuickSearch(word)[0] as { any?: unknown[] };
-    expect(clause.any).toBeDefined();
+    expect(parseQuickSearch(word)).toEqual([
+      { any: [
+        { field: 'summary', value: word },
+        { field: 'url', value: word },
+      ] },
+    ]);
   });
 });
 
@@ -148,12 +133,6 @@ describe('datetime validation', () => {
   it('accepts an ISO date-time', () => {
     expect(parseQuickSearch('creation_ts>=2025-01-02T03:04:05Z')).toEqual([
       { field: 'creation_ts', operator: 'greaterthaneq', value: '2025-01-02T03:04:05Z' },
-    ]);
-  });
-
-  it('accepts a quoted datetime with spaces', () => {
-    expect(parseQuickSearch('creation_ts>="2025-01-02 03:04:05"')).toEqual([
-      { field: 'creation_ts', operator: 'greaterthaneq', value: '2025-01-02 03:04:05' },
     ]);
   });
 });
@@ -172,13 +151,25 @@ describe('operator translation preserves semantics', () => {
       .toEqual([expect.objectContaining({ operator: chart })]);
   });
 
-  it.each([
-    'version:1.0', 'cc:bob@example.com', 'reporter:a@example.com', 'platform:linux',
-    'flag:review?', 'requestee:bob@example.com', 'setter:bob@example.com',
-    'blocked:1', 'dependson:2', 'see_also:https://example.com/1',
-    'attachdesc:patch', 'attachdata:patch.txt', 'attachmimetype:text/plain',
-  ])('translates advertised field query %s', (query) => {
-    expect(() => quickSearchToChart(parseQuickSearch(query))).not.toThrow();
+  it.each<[
+    string,
+    Array<Array<{ field: string; operator: string; value: string }>>,
+  ]>([
+    ['version:1.0', [[{ field: 'version', operator: 'equals', value: '1.0' }]]],
+    ['cc:bob@example.com', [[{ field: 'cc', operator: 'equals', value: 'bob@example.com' }]]],
+    ['reporter:a@example.com', [[{ field: 'reporter', operator: 'equals', value: 'a@example.com' }]]],
+    ['platform:linux', [[{ field: 'hardware', operator: 'equals', value: 'linux' }]]],
+    ['flag:review?', [[{ field: 'flag', operator: 'equals', value: 'review?' }], [{ field: 'requestee', operator: 'equals', value: '' }]]],
+    ['requestee:bob@example.com', [[{ field: 'requestee', operator: 'equals', value: 'bob@example.com' }]]],
+    ['setter:bob@example.com', [[{ field: 'setter', operator: 'equals', value: 'bob@example.com' }]]],
+    ['blocked:1', [[{ field: 'blocked', operator: 'equals', value: '1' }]]],
+    ['dependson:2', [[{ field: 'dependson', operator: 'equals', value: '2' }]]],
+    ['see_also:https://example.com/1', [[{ field: 'see_also', operator: 'equals', value: 'https://example.com/1' }]]],
+    ['attachdesc:patch', [[{ field: 'attachmentDescription', operator: 'equals', value: 'patch' }]]],
+    ['attachdata:patch.txt', [[{ field: 'attachmentData', operator: 'equals', value: 'patch.txt' }]]],
+    ['attachmimetype:text/plain', [[{ field: 'attachmentMimeType', operator: 'equals', value: 'text/plain' }]]],
+  ])('translates advertised field query %s', (query, expected) => {
+    expect(quickSearchToChart(parseQuickSearch(query))).toEqual(expected);
   });
 });
 

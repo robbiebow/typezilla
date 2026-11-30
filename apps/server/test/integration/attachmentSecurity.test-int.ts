@@ -244,7 +244,7 @@ describe("attachment security (M1 gate, tester A)", () => {
       ).toBe(false);
     });
 
-    it("returns 404 to a non-insider for a private attachment (existence not leaked)", async () => {
+    it("PATCH returns 404 to a non-insider for a private attachment (existence not leaked)", async () => {
       const bug = await makeBug("patch-leak");
       const { outsider } = await insiderAndOutsider("patch-leak");
       const attachment = await insertAttachment(bug.id, {
@@ -497,7 +497,7 @@ describe("attachment security (M1 gate, tester A)", () => {
       ).not.toBeNull();
     });
 
-    it("returns 404 to a non-insider for a private attachment (existence not leaked)", async () => {
+    it("DELETE returns 404 to a non-insider for a private attachment (existence not leaked)", async () => {
       const bug = await makeBug("del-priv");
       const { outsider, insiderGroup } = await insiderAndOutsider("del-priv");
       const stranger = await createUser();

@@ -4,7 +4,7 @@ One-glance project state. Update at every wave and milestone gate.
 
 ## Where we are
 
-Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is done, approved, and committed** (`docs/plans/pv3-020-m4.md`): search/lists/reports/charts, request queues, user pages/preferences and importer M4 all passed the final gate. **pv3 M5 is done, approved, and committed**: mail parity, component watching/digests, email-in, whines and importer M5 passed final review. **pv3 M6 is done, approved, and committed**: REST bug/other-resource contracts, XML-RPC, JSON-RPC, auth parity, the shared service layer and both real clients (`python-bugzilla` and its `bugzilla` CLI) pass the contract gate. **pv3 M7 is next** (importer and XML completeness).
+Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is done, approved, and committed** (`docs/plans/pv3-020-m4.md`): search/lists/reports/charts, request queues, user pages/preferences and importer M4 all passed the final gate. **pv3 M5 is done, approved, and committed**: mail parity, component watching/digests, email-in, whines and importer M5 passed final review. **pv3 M6 is done, approved, and committed**: REST bug/other-resource contracts, XML-RPC, JSON-RPC, auth parity, the shared service layer and both real clients (`python-bugzilla` and its `bugzilla` CLI) pass the contract gate. A post-M6 **test-suite quality pass** then consolidated duplicated coverage, replaced source-text/self-fulfilling assertions with behavior or exported values, relocated mis-scoped tests, and made flaky order/concurrency assertions deterministic; all four required gates are green (see below). **pv3 M7 is next** (importer and XML completeness).
 
 ## Milestones
 
@@ -30,16 +30,50 @@ Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **do
 2. Full 5.2 DTD XML export and `importxml` round-trip (task 109/111).
 3. Close remaining matrix rows during their owning milestones; task 113 closes the matrix.
 
-## Current suite state (pv3 M6 gate)
+## Current suite state (post-M6 test-suite quality pass, 2026-11-29)
 
-- `corepack pnpm test` — 174 files, 2372 passed, 0 failed
-- `corepack pnpm test:integration` — 174 files, 2652 passed, 0 failed
-- `corepack pnpm e2e` — 77 passed, 0 failed
+- `corepack pnpm test` — 172 files, 2197 passed, 0 failed
+- `corepack pnpm test:integration` — 173 files, 2620 passed, 0 failed (full run ~33 min)
+- `corepack pnpm e2e` — 79 passed, 0 failed
 - `corepack pnpm typecheck` — clean
-- `corepack pnpm test:contract` — 4 files, 63 passed, 0 failed (with the real-client prerequisites below).
-- `corepack pnpm test:fidelity` remains explicitly separate and red for M7.
+- `corepack pnpm test:contract` — last recorded M6 result: 4 files, 63 passed, 0 failed (not rerun in this wave; real-client prerequisites below).
+- `corepack pnpm test:fidelity` remains explicitly separate. Provenance is now a **content fingerprint** rather than a dump-comment regex: 14 passed and the 4 expected M7-scoped feature-area tests stay red (watch rows, `UserSetting`, `BugUserLastVisit`, and the schema-presence summary).
 - Real-client prerequisites: `pipx install python-bugzilla` (provides both the Python API and the `bugzilla` CLI the specs call). Run contract tests with `TYPEZILLA_CLIENT_PYTHON=<python-bugzilla venv>/bin/python` so the driver can import `bugzilla`; `TYPEZILLA_BUGZILLA_CLI` overrides the CLI binary if it is not on `PATH`.
-- Known flake: the integration suite occasionally fails one random file under full-suite load and passes on the immediate rerun (seen in pv3 M3 and later waves); the M6 full run was clean.
+- Known flake: the integration suite occasionally fails one random file under full-suite load and passes on the immediate rerun (seen in pv3 M3 and later waves); this wave's full run was clean.
+
+## Test-suite quality pass (2026-11-29)
+
+A whole-suite quality pass ran after the M6 gate. No product behavior changed
+(the only source edit exports `UPDATABLE_FIELDS` from `bugRepository`); the work
+is test-only plus that export. All four required gates were re-run from the repo
+root afterward and were green.
+
+- **Duplicated coverage consolidated.** The bugmail role×event matrix is no
+  longer re-asserted in unit wiring tests (it lives in the shared
+  `emailSetting` tests and the integration matrix); `recipients.test.ts` was
+  deleted after its ordering/first-spelling claims moved into
+  `recipientsParity.test.ts`; time-tracking transform cases were merged.
+- **Self-fulfilling/source-text assertions replaced.** The fidelity
+  `PROVENANCE` comment regex (which any dump could satisfy) became a content
+  fingerprint over rows only `seed-bz52.pl` creates. The importer activity
+  test now imports `UPDATABLE_FIELDS` instead of regex-parsing the repository
+  source. Static page-wiring scans that duplicated e2e behavior were removed
+  while rendering-safety and i18n usage checks stayed.
+- **Mis-scoped tests relocated.** Bug-list sorting/pagination moved from
+  `voting.spec.ts` to `buglistFeeds.spec.ts`; combined e2e journeys were split
+  into focused specs (charts, mass change, reports/whining).
+- **Flaky/conditional assertions made deterministic.** The concurrent-vote
+  test now asserts only its invariant and a second deterministic test pins the
+  losing cast's `ConflictError`; duplicate "mailbox did not leak" tests were
+  dropped; a `truncateAll` row-clearing test was added.
+- **Weak assertions strengthened.** `VERSION` is checked as semver, URL-like
+  quicksearch results are compared exactly, and source scans resolve paths
+  test-file-relative so they work from any cwd.
+
+Removed claims were checked against surviving suites (for example `OPEN`/`ALL`
+shorthand and single-quoted field values are covered in
+`advancedQuicksearch.test.ts`). Final counts: unit **172 files / 2197 passed**,
+integration **173 files / 2620 passed**, e2e **79 passed**, typecheck clean.
 
 ## pv3 M6 final gate review
 

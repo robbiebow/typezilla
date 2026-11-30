@@ -46,7 +46,9 @@ describe('dependency graph visible-bug guard', () => {
     expect(() => buildDependencyGraphDot(tree)).toThrow(/2000/);
   });
 
-  it('shares the 2000-bug limit with the tree traversal guard', () => {
-    expect(MAX_TREE_BUGS).toBe(2000);
+  it('shares the MAX_TREE_BUGS limit with the tree traversal guard', () => {
+    const tree = syntheticTree(MAX_TREE_BUGS + 1);
+
+    expect(() => buildDependencyGraphDot(tree)).toThrow(ValidationError);
   });
 });

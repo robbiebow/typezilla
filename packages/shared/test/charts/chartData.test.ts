@@ -1,7 +1,7 @@
 /**
  * M4 new-chart logic (Bugzilla 5.2 Bugzilla::Chart + collectstats.pl).
  *
- * Builder contract: packages/shared/src/charts/chartData.ts exports
+ * Contract: packages/shared/src/charts/chartData.ts exports
  *   buildChartData(input: {
  *     series: { id: number; name: string; points: { date: string; value: number }[] }[];
  *     lines: { label: string; seriesIds: number[] }[];
@@ -16,6 +16,7 @@
  * frequency zero is paused.
  */
 import { describe, expect, it } from 'vitest';
+import { buildChartData, isCollectionDue } from '../../src/charts/chartData';
 
 type Point = { date: string; value: number };
 type ChartInput = {
@@ -24,26 +25,9 @@ type ChartInput = {
   dateFrom?: string;
   dateTo?: string;
 };
-type ChartLogic = {
-  buildChartData(input: ChartInput): {
-    dates: string[];
-    lines: { label: string; values: (number | null)[] }[];
-  };
-  isCollectionDue(seriesId: number, frequency: number, date: string): boolean;
-};
-
-async function chartLogic(): Promise<ChartLogic> {
-  const modulePath = '../../src/charts/chartData';
-  try {
-    return await import(modulePath);
-  } catch {
-    throw new Error('shared chart data and collection-cadence logic is not implemented');
-  }
-}
 
 describe('buildChartData', () => {
-  it('sums multiple series in one line by ISO date and sorts the date axis', async () => {
-    const { buildChartData } = await chartLogic();
+  it('sums multiple series in one line by ISO date and sorts the date axis', () => {
     const input: ChartInput = {
       series: [
         { id: 1, name: 'Open', points: [{ date: '2026-01-09', value: 4 }, { date: '2026-01-08', value: 2 }] },
@@ -58,8 +42,7 @@ describe('buildChartData', () => {
     });
   });
 
-  it('uses zero for a missing constituent sample but null when the whole line has no sample', async () => {
-    const { buildChartData } = await chartLogic();
+  it('uses zero for a missing constituent sample but null when the whole line has no sample', () => {
     const input: ChartInput = {
       series: [
         { id: 1, name: 'Open', points: [{ date: '2026-01-08', value: 2 }] },
@@ -76,8 +59,7 @@ describe('buildChartData', () => {
       .toEqual([null, null]);
   });
 
-  it('applies inclusive date bounds without inventing intermediate daily samples', async () => {
-    const { buildChartData } = await chartLogic();
+  it('applies inclusive date bounds without inventing intermediate daily samples', () => {
     const result = buildChartData({
       series: [{ id: 1, name: 'Open', points: [
         { date: '2026-01-07', value: 1 },
@@ -96,8 +78,7 @@ describe('buildChartData', () => {
     });
   });
 
-  it('keeps summed lines independent and returns an empty chart for no series', async () => {
-    const { buildChartData } = await chartLogic();
+  it('keeps summed lines independent and returns an empty chart for no series', () => {
     const input: ChartInput = {
       series: [{ id: 1, name: 'One', points: [{ date: '2026-01-08', value: 2 }] }],
       lines: [
@@ -115,16 +96,14 @@ describe('buildChartData', () => {
 });
 
 describe('isCollectionDue', () => {
-  it('uses the series id to distribute weekly collection across UTC epoch days', async () => {
-    const { isCollectionDue } = await chartLogic();
+  it('uses the series id to distribute weekly collection across UTC epoch days', () => {
     // 2026-01-08 is UTC epoch day 20461, which is divisible by seven.
     expect(isCollectionDue(0, 7, '2026-01-08')).toBe(true);
     expect(isCollectionDue(1, 7, '2026-01-08')).toBe(false);
     expect(isCollectionDue(0, 7, '2026-01-15')).toBe(true);
   });
 
-  it('treats frequency zero as paused and frequency one as due every day', async () => {
-    const { isCollectionDue } = await chartLogic();
+  it('treats frequency zero as paused and frequency one as due every day', () => {
     expect(isCollectionDue(3, 0, '2026-01-08')).toBe(false);
     expect(isCollectionDue(3, 1, '2026-01-08')).toBe(true);
   });

@@ -72,49 +72,29 @@ describe('time tracking source column declarations (optional-only)', () => {
 });
 
 describe('time tracking transforms', () => {
-  it('mapBugTime passes decimal strings through without float conversion', async () => {
+  it('mapBugTime passes decimal strings through unchanged (no float conversion), keeps 0.00 and null', async () => {
     const { mapBugTime } = await loadBugTransform();
 
     expect(mapBugTime({ estimated_time: '123.45', remaining_time: '67.80' })).toEqual({
       estimatedTime: '123.45',
       remainingTime: '67.80',
     });
-  });
-
-  it('mapBugTime preserves null values', async () => {
-    const { mapBugTime } = await loadBugTransform();
-
+    expect(mapBugTime({ estimated_time: '0.00', remaining_time: '0.00' })).toEqual({
+      estimatedTime: '0.00',
+      remainingTime: '0.00',
+    });
     expect(mapBugTime({ estimated_time: null, remaining_time: null })).toEqual({
       estimatedTime: null,
       remainingTime: null,
     });
   });
 
-  it("mapBugTime does not drop a '0.00' value", async () => {
-    const { mapBugTime } = await loadBugTransform();
-
-    expect(mapBugTime({ estimated_time: '0.00', remaining_time: '0.00' })).toEqual({
-      estimatedTime: '0.00',
-      remainingTime: '0.00',
-    });
-  });
-
-  it('mapCommentWorkTime passes a decimal string through without float conversion', async () => {
+  it('mapCommentWorkTime passes a decimal string through unchanged (no float conversion), keeps 0.00 and null', async () => {
     const { mapCommentWorkTime } = await loadCommentTransform();
 
     expect(mapCommentWorkTime({ work_time: '2.75' })).toEqual({ workTime: '2.75' });
-  });
-
-  it('mapCommentWorkTime preserves null', async () => {
-    const { mapCommentWorkTime } = await loadCommentTransform();
-
-    expect(mapCommentWorkTime({ work_time: null })).toEqual({ workTime: null });
-  });
-
-  it("mapCommentWorkTime does not drop a '0.00' value", async () => {
-    const { mapCommentWorkTime } = await loadCommentTransform();
-
     expect(mapCommentWorkTime({ work_time: '0.00' })).toEqual({ workTime: '0.00' });
+    expect(mapCommentWorkTime({ work_time: null })).toEqual({ workTime: null });
   });
 });
 
@@ -234,8 +214,6 @@ describe('writeBugBatch time tracking fields', () => {
     expect(db.created.bugs).toHaveLength(1);
     expect(db.created.bugs[0]!.estimatedTime).toBeUndefined();
     expect(db.created.bugs[0]!.remainingTime).toBeUndefined();
-    expect(db.created.bugs[0]!.estimatedTime).not.toBe('0');
-    expect(db.created.bugs[0]!.remainingTime).not.toBe('0');
     expect(db.created.comments).toHaveLength(1);
     expect(db.created.comments[0]!.workTime).toBeUndefined();
   });

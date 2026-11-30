@@ -14,17 +14,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const { apiAuthed } = vi.hoisted(() => ({
   apiAuthed: vi.fn(async (_url: string, _init?: unknown) => ({ ok: true, status: 201, body: {} })),
 }));
-vi.mock('../src/lib/api', () => ({
-  apiAuthed,
-  applicableCustomFields: async () => [],
-  // Mirrors lib/api.ts: 403 resolves through the catalog, anything else shows
-  // the server's message.
-  errorMessage: (res: { ok: boolean; status: number; body?: { message?: string } | null }) =>
-    res.ok ? '' : res.status === 403 ? 'Forbidden' : (res.body?.message ?? `Request failed (${res.status})`),
-  currentUser: async () => ({ email: 'user@example.com' }),
-  api: vi.fn(),
-  SESSION_COOKIE: 'sid',
-}));
+// Keep the real lib/api module so `errorMessage` resolves through the shared
+// catalog; only the network call is stubbed.
+vi.mock('../src/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/lib/api')>();
+  return { ...actual, apiAuthed };
+});
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }));
 vi.mock('../src/lib/i18n', () => ({ getLocale: async () => 'en' }));
 

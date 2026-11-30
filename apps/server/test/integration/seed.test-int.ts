@@ -31,7 +31,7 @@ describe('runSeed (task 9)', () => {
     });
 
     expect(component.product.name).toBe('TestProduct');
-    expect(component.defaultAssignee).toBeTruthy();
+    expect(component.defaultAssignee).toBe('triage@example.com');
   });
 
   it('creates version "unspecified" under TestProduct', async () => {

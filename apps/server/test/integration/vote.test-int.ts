@@ -326,22 +326,35 @@ describe('aggregate vote total limits', () => {
 });
 
 describe('concurrent casts (serializable)', () => {
-  it('cannot exceed the budget and conflicts map to ConflictError', async () => {
+  it('cannot exceed the budget', async () => {
     const { t } = await setup({ votesPerUser: 3 });
     const bugs = [await insertBug(t), await insertBug(t)];
 
     // Two concurrent casts of 2 each by the same user; only 3 fit in the budget.
-    const results = await Promise.allSettled(bugs.map((b) => castVote(b.id, VOTER, 2)));
+    await Promise.allSettled(bugs.map((b) => castVote(b.id, VOTER, 2)));
 
-    for (const r of results) {
-      if (r.status === 'rejected') expect(r.reason).toBeInstanceOf(ConflictError);
-    }
+    // Invariant check only. The error mapping of the losing cast is asserted
+    // deterministically in the next test; a conditional assertion here ran only
+    // when the race happened to produce a rejection.
     const used = await Promise.all(bugs.map((b) => votesSum(b.id)));
     expect(used.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(3);
     for (const b of bugs) await expectTotalsInSync(b.id);
     // At least one cast succeeded (both failing would also satisfy the invariant,
     // but the budget of 3 always admits at least one cast of 2).
     expect(used.some((n) => n > 0)).toBe(true);
+  });
+
+  it('maps a conflicting second commit to ConflictError', async () => {
+    const { t } = await setup({ votesPerUser: 3 });
+    const bugs = [await insertBug(t), await insertBug(t)];
+
+    // Deterministic version of the race's error mapping: the first commit takes
+    // 2 of the 3-vote budget, so the second cast of 2 cannot fit and its conflict
+    // must surface as ConflictError, never a raw driver error.
+    await castVote(bugs[0].id, VOTER, 2);
+    await expect(castVote(bugs[1].id, VOTER, 2)).rejects.toBeInstanceOf(ConflictError);
+    expect(await votesSum(bugs[0].id) + (await votesSum(bugs[1].id))).toBe(2);
+    for (const b of bugs) await expectTotalsInSync(b.id);
   });
   it('two users concurrently voting on the same UNCONFIRMED bug cross the threshold exactly once', async () => {
     const { bug } = await setup({ votesToConfirm: 2 });
