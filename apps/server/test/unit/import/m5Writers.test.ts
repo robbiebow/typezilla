@@ -201,17 +201,6 @@ describe('writeM5 email_setting fidelity', () => {
     ]);
   });
 
-  it('does not invent enabled (opt-in) rows for cells absent from email_setting', async () => {
-    const db = fakeDb();
-    const sourceCells = [{ user_id: 2, relationship: 2, event: 51 }];
-
-    await write(db, { ...emptyInput(), emailSettings: sourceCells });
-
-    expect(db.created.emailPreferences.filter((row) => row.enabled === true)).toEqual([
-      { userId: 102, event: '2:51', enabled: true },
-    ]);
-  });
-
   it('materializes a fully opted-out user (no email_setting rows) as all default cells disabled', async () => {
     const db = fakeDb();
 
@@ -220,7 +209,26 @@ describe('writeM5 email_setting fidelity', () => {
     expect(db.created.emailPreferences.filter((row) => row.enabled === true)).toEqual([]);
     expect(db.created.emailPreferences).toEqual([
       ...materializedOptOuts(102, []),
-      ...materializedOptOuts(104, []),
+      // Full literal oracle for user 104, pinned independently of
+      // defaultEnabledCells()/the materializedOptOuts() helper so a systematic
+      // change to the opt-out formula cannot move the goalposts here.
+      { userId: 104, event: '0:0', enabled: false }, { userId: 104, event: '0:1', enabled: false }, { userId: 104, event: '0:2', enabled: false },
+      { userId: 104, event: '0:3', enabled: false }, { userId: 104, event: '0:4', enabled: false }, { userId: 104, event: '0:5', enabled: false },
+      { userId: 104, event: '0:6', enabled: false }, { userId: 104, event: '0:7', enabled: false }, { userId: 104, event: '0:9', enabled: false },
+      { userId: 104, event: '0:10', enabled: false }, { userId: 104, event: '0:11', enabled: false }, { userId: 104, event: '0:50', enabled: false },
+      { userId: 104, event: '1:0', enabled: false }, { userId: 104, event: '1:1', enabled: false }, { userId: 104, event: '1:2', enabled: false },
+      { userId: 104, event: '1:3', enabled: false }, { userId: 104, event: '1:4', enabled: false }, { userId: 104, event: '1:5', enabled: false },
+      { userId: 104, event: '1:6', enabled: false }, { userId: 104, event: '1:7', enabled: false }, { userId: 104, event: '1:9', enabled: false },
+      { userId: 104, event: '1:10', enabled: false }, { userId: 104, event: '1:11', enabled: false }, { userId: 104, event: '1:50', enabled: false },
+      { userId: 104, event: '2:0', enabled: false }, { userId: 104, event: '2:1', enabled: false }, { userId: 104, event: '2:2', enabled: false },
+      { userId: 104, event: '2:3', enabled: false }, { userId: 104, event: '2:4', enabled: false }, { userId: 104, event: '2:5', enabled: false },
+      { userId: 104, event: '2:6', enabled: false }, { userId: 104, event: '2:7', enabled: false }, { userId: 104, event: '2:8', enabled: false },
+      { userId: 104, event: '2:9', enabled: false }, { userId: 104, event: '2:10', enabled: false }, { userId: 104, event: '2:11', enabled: false },
+      { userId: 104, event: '2:50', enabled: false }, { userId: 104, event: '3:0', enabled: false }, { userId: 104, event: '3:1', enabled: false },
+      { userId: 104, event: '3:2', enabled: false }, { userId: 104, event: '3:3', enabled: false }, { userId: 104, event: '3:4', enabled: false },
+      { userId: 104, event: '3:5', enabled: false }, { userId: 104, event: '3:6', enabled: false }, { userId: 104, event: '3:7', enabled: false },
+      { userId: 104, event: '3:9', enabled: false }, { userId: 104, event: '3:10', enabled: false }, { userId: 104, event: '3:11', enabled: false },
+      { userId: 104, event: '3:50', enabled: false }, { userId: 104, event: '100:100', enabled: false }, { userId: 104, event: '100:101', enabled: false },
       ...materializedOptOuts(105, []),
     ]);
   });

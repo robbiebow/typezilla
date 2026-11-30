@@ -262,7 +262,10 @@ describe('GET /rest/report/table downloads and plots', () => {
     expect(first.headers['content-disposition']).toBe('attachment; filename="report.svg"');
     expect(first.body).toContain('<svg');
     expect(first.body).toContain('NEW');
-    expect(first.body).toContain('2');
+    // The count must render as text content, not merely as a digit in an SVG
+    // coordinate: a <text> element holding "2" (bar) or the "NEW 2" label
+    // (line/pie).
+    expect(first.body).toMatch(/<text[^>]*>(?:NEW )?2<\/text>/);
     expect(second.body).toBe(first.body);
   });
 

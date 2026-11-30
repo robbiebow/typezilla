@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadFeatureCatalogs, mergeFeatureCatalogs } from '../../src/i18n';
 
@@ -38,7 +39,12 @@ describe('loadFeatureCatalogs', () => {
 
   it('loads the live src/i18n feature catalogs', () => {
     const merged = loadFeatureCatalogs();
-    expect(merged.en?.['bugs.list.columns']).toBe('Columns');
-    expect(merged.no?.['bugs.list.columns']).toBe('Kolonner');
+    // Catalog-relative: the merged output must surface the on-disk catalog
+    // entries verbatim, without the test pinning a second copy of the wording.
+    const buglist = JSON.parse(
+      readFileSync(new URL('../../src/i18n/buglist.json', import.meta.url), 'utf8'),
+    ) as Record<string, Record<string, string>>;
+    expect(merged.en?.['bugs.list.columns']).toBe(buglist.en?.['bugs.list.columns']);
+    expect(merged.no?.['bugs.list.columns']).toBe(buglist.no?.['bugs.list.columns']);
   });
 });

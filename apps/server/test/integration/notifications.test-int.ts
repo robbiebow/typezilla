@@ -132,18 +132,4 @@ describe('edge cases (M7 task 16)', () => {
 
     expect(getSentMails()).toEqual([]);
   });
-
-  it('starts each test with an empty mailbox (no leak across tests, part 1)', async () => {
-    const { bug } = await seed();
-    await updateBug(bug.id, { status: 'CONFIRMED' }, ACTOR);
-
-    expect(getSentMails()).toHaveLength(EXPECTED.length);
-  });
-
-  it('starts each test with an empty mailbox (no leak across tests, part 2)', async () => {
-    const { bug } = await seed();
-    await updateBug(bug.id, { status: 'CONFIRMED' }, ACTOR);
-
-    expect(getSentMails()).toHaveLength(EXPECTED.length);
-  });
 });

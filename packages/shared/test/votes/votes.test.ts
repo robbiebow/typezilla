@@ -60,7 +60,7 @@ describe('remainingBudget', () => {
 
 describe('canCast', () => {
   it('allows a cast that fits within the remaining budget', () => {
-    expect(canCast(3, 2, 5)).toBe(true);
+    expect(canCast(3, 1, 5)).toBe(true);
   });
 
   it('allows a cast that exactly exhausts the budget', () => {

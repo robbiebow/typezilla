@@ -236,11 +236,8 @@ describe('OpenAPI document (whine routes)', () => {
 });
 
 describe("NOTIFICATION_EVENTS gains 'WHINE'", () => {
-  it("includes WHINE in NOTIFICATION_EVENTS", () => {
-    expect(NOTIFICATION_EVENTS).toContain('WHINE');
-  });
-
   it('includes WHINE: true in the default preferences', async () => {
+    expect(NOTIFICATION_EVENTS).toContain('WHINE');
     const { headers } = await authed();
     const res = await app.inject({ method: 'GET', url: '/rest/user/preferences', headers });
     expect(res.statusCode).toBe(200);

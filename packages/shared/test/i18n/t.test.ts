@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { localeSchema, SUPPORTED_LOCALES, t } from '@typezilla/shared';
+import { catalog, en, localeSchema, SUPPORTED_LOCALES, t } from '@typezilla/shared';
 
 /**
  * Localization catalog tests (task 7, RED only).
@@ -24,9 +24,7 @@ describe('SUPPORTED_LOCALES', () => {
 
 describe('t', () => {
   it('returns the en string for a known key with no locale given', () => {
-    const r = t('common.ok');
-    expect(typeof r).toBe('string');
-    expect(r.length).toBeGreaterThan(0);
+    expect(t('common.ok')).toBe(en['common.ok']);
   });
 
   it('returns the same string as the default when en is passed explicitly', () => {
@@ -37,16 +35,22 @@ describe('t', () => {
     expect(t('definitely.not.a.real.key')).toBe('definitely.not.a.real.key');
   });
 
-  it('falls back to the en string when a non-en locale lacks the key', () => {
-    // Whatever the first non-en supported locale is, an absent key must
-    // resolve to the en string, never undefined or a bare placeholder.
-    const en = t('common.ok');
-    for (const locale of SUPPORTED_LOCALES.filter((l) => l !== 'en')) {
+  it('returns the key itself for an unknown key in every locale (never undefined)', () => {
+    // The shipped en/no catalogs have identical key sets, so a key present in en
+    // but missing from `no` cannot be constructed here. The reachable miss path
+    // is an unknown key: it must echo the key, never undefined or an empty string.
+    for (const locale of SUPPORTED_LOCALES) {
       expect(t('definitely.not.a.real.key', undefined, locale)).toBe('definitely.not.a.real.key');
-      expect(typeof t('common.ok', undefined, locale)).toBe('string');
-      expect(t('common.ok', undefined, locale).length).toBeGreaterThan(0);
-      expect(en.length).toBeGreaterThan(0);
     }
+  });
+
+  it("uses the locale's own translation when it has one", () => {
+    // Guards locale routing: a non-en locale must read its own catalog entry,
+    // not silently fall back to the en string (catalog-relative, no prose pins).
+    const key = 'login.title';
+    expect(catalog.no[key]).not.toBe(catalog.en[key]);
+    expect(t(key, undefined, 'no')).toBe(catalog.no[key]);
+    expect(t(key, undefined, 'en')).toBe(catalog.en[key]);
   });
 
   it('interpolates {param} placeholders from params', () => {
@@ -58,10 +62,8 @@ describe('t', () => {
   });
 
   it('leaves placeholders that have no matching param in place', () => {
-    const r = t('common.greeting');
-    if (r.includes('{')) {
-      expect(r).toContain('{name}');
-    }
+    expect(t('common.greeting')).toContain('{name}');
+    expect(t('common.greeting')).toContain('{count}');
   });
 
   it('returns the same translation regardless of object key order in params', () => {

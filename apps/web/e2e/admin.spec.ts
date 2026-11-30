@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ADMIN, loginAs, USER } from './helpers';
+import { ADMIN, loginAs } from './helpers';
 
 test('admin creates a product and sees it in the list', async ({ page }) => {
   await loginAs(page, ADMIN);
@@ -8,11 +8,4 @@ test('admin creates a product and sees it in the list', async ({ page }) => {
   await page.getByRole('button', { name: 'Create product' }).click();
   await expect(page.getByRole('cell', { name: 'E2E Product' })).toBeVisible();
 });
-
-test('non-admin sees a 403 message when creating a product', async ({ page }) => {
-  await loginAs(page, USER);
-  await page.goto('/admin/products');
-  await page.getByLabel('Name').fill('Nope Product');
-  await page.getByRole('button', { name: 'Create product' }).click();
-  await expect(page.getByText('Forbidden')).toBeVisible();
-});
+// The non-admin 403 gate on admin pages is covered once, in adminCrud.spec.ts.

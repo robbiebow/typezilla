@@ -11,18 +11,24 @@
  * Contract being driven:
  * - Every `fail(path, message)` call in lib/actions.ts passes a
  *   dot-namespaced catalog key (e.g. `error.nameRequired`) — not an English
- *   sentence — and that key exists in the `en` catalog.
+ *   sentence — and that key exists in both the `en` and `no` catalogs (the
+ *   single error-key existence check, consolidating the overlapping scan that
+ *   used to live in runtimeContracts.test.ts; keys reached via `t()` are
+ *   covered by catalogReferences.test.ts).
  * - `errorMessage()` in lib/api.ts returns translated values for the 403
  *   Forbidden case and the generic request-failed case, with the HTTP status
  *   still interpolated into `error.requestFailed` (en value:
  *   `Request failed ({status})`).
  */
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { en, t } from '@typezilla/shared';
+import { catalog, en, t } from '@typezilla/shared';
 
-const webSrc = (rel: string) => readFileSync(join(process.cwd(), 'apps/web/src', rel), 'utf8');
+/** Source root resolved test-file-relative so the scan works from any cwd. */
+const here = dirname(fileURLToPath(import.meta.url));
+const webSrc = (rel: string) => readFileSync(join(here, '../../src', rel), 'utf8');
 
 const KEY_PATTERN = /^[a-z][a-zA-Z0-9]*(\.[a-zA-Z0-9]+)+$/;
 
@@ -43,9 +49,9 @@ describe('lib/actions.ts fail messages are catalog keys', () => {
     expect(raw).toEqual([]);
   });
 
-  it('every fail() message key exists in the en catalog', () => {
-    const unknown = messages.filter((message) => !(message in en));
-    expect(unknown).toEqual([]);
+  it('every fail() message key exists in both catalogs', () => {
+    expect(messages.filter((message) => !(message in en))).toEqual([]);
+    expect(messages.filter((message) => !(message in catalog.no))).toEqual([]);
   });
 
   it('representative raw English literals are gone from the source', () => {
@@ -82,8 +88,8 @@ describe('lib/api.ts errorMessage resolves through catalog keys', () => {
 });
 
 describe('error message keys translate with status interpolation', () => {
-  it("error.forbidden translates to 'Forbidden' in en", () => {
-    expect(t('error.forbidden')).toBe('Forbidden');
+  it('error.forbidden resolves to the en catalog string', () => {
+    expect(t('error.forbidden')).toBe(en['error.forbidden']);
   });
 
   it('error.requestFailed interpolates the HTTP status', () => {

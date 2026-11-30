@@ -111,7 +111,7 @@ test('mass change updates only selected bugs, adds shared history, and preserves
   await expect(page.getByText('bulk triage from browser')).toHaveCount(0);
 });
 
-test('clone prefill stays editable and guided bookmarks reopen with values intact without creating early', async ({ page }) => {
+test('clone prefill stays editable', async ({ page }) => {
   await loginAs(page, USER);
   const source = await createBug(page, 'Browser clone source');
 
@@ -122,13 +122,28 @@ test('clone prefill stays editable and guided bookmarks reopen with values intac
   await page.getByRole('button', { name: 'Create bug' }).click();
   await expect(page).toHaveURL(/\/bugs\/\d+$/);
   await expect(page.getByText('Edited browser clone')).toBeVisible();
+});
 
+test('guided bookmarks reopen with values intact without creating early', async ({ page }) => {
+  await loginAs(page, USER);
   await page.goto('/bugs/new');
   await page.getByLabel('Entry format').selectOption('guided');
   await page.getByLabel('Summary').fill('Bookmarked guided bug');
   await page.getByLabel('Steps to reproduce').fill('Reopen this bookmark');
   await page.getByLabel('Actual results').fill('Values are retained');
   await page.getByLabel('Expected results').fill('No bug is created yet');
+
+  // The bookmark flow must not create the bug before the user submits one.
+  const conn = await db();
+  try {
+    const [rows] = await conn.query('SELECT COUNT(*) AS n FROM Bug WHERE summary = ?', [
+      'Bookmarked guided bug',
+    ]);
+    expect((rows as { n: number }[])[0].n).toBe(0);
+  } finally {
+    await conn.end();
+  }
+
   await page.getByRole('button', { name: 'Make template' }).click();
 
   await expect(page).toHaveURL(/\/bugs\/new\/template\?/);

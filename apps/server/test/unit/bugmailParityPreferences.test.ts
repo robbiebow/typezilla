@@ -155,6 +155,28 @@ function arrange(recipientRelationship: number, event: number, enabled: boolean)
   };
 }
 
+/** The actor is the sole assignee and the only registered user: the shared
+ * fixture for the recipient/actor identity cases (the actor holds a role and is
+ * the one who made the change). */
+function arrangeSoleAssignee() {
+  state.users = [{ id: 1, email: recipient }];
+  state.settings = {};
+  state.globalWatchers = '';
+  state.bug = {
+    id: 5,
+    productId: 1,
+    summary: 'Summary',
+    status: 'CONFIRMED',
+    reporterEmail: recipient,
+    component: { name: 'Component', defaultAssignee: recipient },
+    product: { name: 'Product' },
+    assigneeEmail: recipient,
+    qaContactEmail: null,
+    ccs: [],
+    groups: [],
+  };
+}
+
 const sentTo = () => sendMail.mock.calls.map(([message]) => (message as { to: string }).to);
 
 beforeEach(() => {
@@ -164,46 +186,65 @@ beforeEach(() => {
   state.globalWatchers = '';
 });
 
-describe('Bugzilla 5.2 default role x event email_setting matrix', () => {
-  it.each(roles.flatMap(([roleName, relationship]) =>
-    events.map(([eventName, event]) => ({ roleName, relationship, eventName, event })),
-  ))(
-    '$roleName / $eventName uses the 5.2 default',
-    async ({ relationship, event }) => {
-      const enabled =
-        relationship === REL.GLOBAL_WATCHER ||
-        (event !== EVT.CHANGED_BY_ME && (event !== EVT.CC || relationship === REL.REPORTER));
-      arrange(relationship, event, enabled);
+describe('email_setting preference lookup wiring and recipient identity', () => {
+  // Wiring only. Each case asserts the call shape that reaches
+  // getPreferencesForUsers (userIds, events, relationship) and who is mailed.
+  // The Bugzilla 5.2 default matrix itself is covered in
+  // packages/shared/test/emailSetting.test.ts and
+  // test/integration/emailMatrixPrefs.test-int.ts — not verified here.
+  it.each(roles.filter(([, relationship]) => relationship !== REL.GLOBAL_WATCHER))(
+    'wires the %s relationship into the preference lookup',
+    async (_roleName, relationship) => {
+      arrange(relationship, EVT.COMMENT, true);
 
-      await sendBugMail(5, addressFor(relationship, event), [], event as any);
+      await sendBugMail(5, addressFor(relationship, EVT.COMMENT), [], EVT.COMMENT as any);
 
-      expect(sentTo()).toEqual(enabled ? [recipient] : []);
-      if (relationship === REL.GLOBAL_WATCHER) {
-        expect(getPreferencesForUsers).not.toHaveBeenCalled();
-      } else {
-        expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [event], relationship);
-      }
+      expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [EVT.COMMENT], relationship);
+      expect(sentTo()).toEqual([recipient]);
     },
   );
-});
 
-describe('Bugzilla 5.2 per-cell email_setting overrides', () => {
-  it.each(roles.filter(([, relationship]) => relationship !== REL.GLOBAL_WATCHER).flatMap(
-    ([roleName, relationship]) =>
-      events.map(([eventName, event]) => ({ roleName, relationship, eventName, event })),
-  ))(
-    '$roleName / $eventName honors the inverse of its default',
-    async ({ relationship, event }) => {
-      const defaultEnabled = event !== EVT.CHANGED_BY_ME &&
-        (event !== EVT.CC || relationship === REL.REPORTER);
-      arrange(relationship, event, !defaultEnabled);
+  it.each(
+    events.filter(([eventName]) => ['comment', 'attachment created'].includes(eventName)),
+  )('wires a directly-passed %s event into the preference lookup', async (_eventName, event) => {
+    arrange(REL.ASSIGNEE, event, true);
 
-      await sendBugMail(5, addressFor(relationship, event), [], event as any);
+    await sendBugMail(5, addressFor(REL.ASSIGNEE, event), [], event as any);
 
-      expect(sentTo()).toEqual(defaultEnabled ? [] : [recipient]);
-      expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [event], relationship);
-    },
-  );
+    expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [event], REL.ASSIGNEE);
+    expect(sentTo()).toEqual([recipient]);
+  });
+
+  it('bypasses the preference lookup for a global watcher', async () => {
+    arrange(REL.GLOBAL_WATCHER, EVT.COMMENT, true);
+
+    await sendBugMail(5, addressFor(REL.GLOBAL_WATCHER, EVT.COMMENT), [], EVT.COMMENT as any);
+
+    expect(getPreferencesForUsers).not.toHaveBeenCalled();
+    expect(sentTo()).toEqual([recipient]);
+  });
+
+  // Recipient/actor identity: same fixture and actor in both cases — only the
+  // event differs. An ordinary event excludes the actor from the recipient set
+  // even though they hold the assignee role; a CHANGED_BY_ME event mails the
+  // actor their own change.
+  it('excludes the actor from the recipient set for an ordinary event', async () => {
+    arrangeSoleAssignee();
+
+    await sendBugMail(5, recipient, [], EVT.COMMENT as any);
+
+    expect(getPreferencesForUsers).not.toHaveBeenCalled();
+    expect(sentTo()).toEqual([]);
+  });
+
+  it('mails the actor their own change when the event is CHANGED_BY_ME', async () => {
+    arrangeSoleAssignee();
+
+    await sendBugMail(5, recipient, [], EVT.CHANGED_BY_ME as any);
+
+    expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [EVT.CHANGED_BY_ME], REL.ASSIGNEE);
+    expect(sentTo()).toEqual([recipient]);
+  });
 });
 
 describe('global email_setting rows', () => {

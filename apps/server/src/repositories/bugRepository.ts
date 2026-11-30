@@ -430,7 +430,7 @@ async function assertMilestoneInProduct(
  * `bugSchema`/`bugRowSchema` (routes/schemas.ts); SCALAR_COLUMNS/COLUMNS (here);
  * CHART_FIELDS (shared search). Write history through recordActivity.
  */
-const UPDATABLE_FIELDS = [
+export const UPDATABLE_FIELDS = [
   "productId",
   "componentId",
   "versionId",

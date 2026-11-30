@@ -176,8 +176,6 @@ const messagesTo = (email: string) =>
     .filter((message) => message.to.toLowerCase() === email.toLowerCase());
 
 async function flushDigests() {
-  expect(digestApi.flushBugDigests, 'flushBugDigests must release queued per-user digests')
-    .toBeTypeOf('function');
   await digestApi.flushBugDigests!();
 }
 
@@ -208,6 +206,10 @@ afterEach(async () => {
 });
 
 describe('per-user bugmail digest delivery', () => {
+  it('exposes flushBugDigests to release queued per-user digests', () => {
+    expect(digestApi.flushBugDigests).toBeTypeOf('function');
+  });
+
   it('buffers a digest recipient while preserving immediate delivery for other recipients', async () => {
     arrangeBug(1);
     state.bugs.get(1).ccs = [{ email: immediateUser }];

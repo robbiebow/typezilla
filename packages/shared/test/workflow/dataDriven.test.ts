@@ -1,6 +1,6 @@
 /**
- * M2 task 25. Contract for the builder (no implementation exists yet):
- * `packages/shared/src/workflow/dataDriven.ts`, re-exported from the package index, exports:
+ * M2 task 25. Contract for `packages/shared/src/workflow/dataDriven.ts`, re-exported from the
+ * package index, exports:
  * - `WorkflowStatusDef`: { value: string; sortkey?: number; isActive?: boolean;
  *   isTerminal?: boolean } — one administrable bug status.
  * - `WorkflowTransitionDef`: { from: string; to: string; commentRequired?: boolean } — one

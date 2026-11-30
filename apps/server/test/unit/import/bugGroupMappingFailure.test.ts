@@ -112,13 +112,17 @@ describe('writeBugBatch — bug_group_map with an unmapped group', () => {
   it('rejects when a bug_group_map row references a group with no ImportMap entry', async () => {
     const { ctx } = stubContext(baseMaps());
 
-    await expect(run(ctx, [{ bug_id: 1, group_id: 42 }])).rejects.toThrow(/group/i);
+    await expect(run(ctx, [{ bug_id: 1, group_id: 42 }])).rejects.toThrow(
+      'bug 1 references unmapped group 42; refusing to write bug batch with a dropped group',
+    );
   });
 
   it('names the offending bug and group in the rejection', async () => {
     const { ctx } = stubContext(baseMaps());
 
-    await expect(run(ctx, [{ bug_id: 1, group_id: 42 }])).rejects.toThrow(/42/);
+    await expect(run(ctx, [{ bug_id: 1, group_id: 42 }])).rejects.toThrow(
+      /^bug 1 references unmapped group 42/,
+    );
   });
 
   it('rejects the whole batch (no partial write, no silently dropped group)', async () => {

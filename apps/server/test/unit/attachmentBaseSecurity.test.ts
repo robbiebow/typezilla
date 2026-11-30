@@ -13,9 +13,9 @@ describe('attachment-base configuration safety', () => {
     expect(buildAttachmentBaseRedirect({ ...bases, attachmentBase: 'https://user:pass@cdn.example.test/' }, request)).toBeNull();
   });
 
-  it('accepts only matching valid base hosts for anonymous-content policy', () => {
+  it('builds the exact attachment-base redirect URL, independent of the request Host', () => {
     const config = { ...bases, attachmentBase: 'https://cdn.example.test/prefix' };
     expect(buildAttachmentBaseRedirect(config, request)).toBe('https://cdn.example.test/prefix/rest/attachment/1?raw=1');
-    expect(buildAttachmentBaseRedirect(config, { ...request, host: 'evil.example.test' })).toContain('cdn.example.test');
+    expect(buildAttachmentBaseRedirect(config, { ...request, host: 'evil.example.test' })).toBe('https://cdn.example.test/prefix/rest/attachment/1?raw=1');
   });
 });

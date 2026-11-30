@@ -162,7 +162,7 @@ test('my requests filters requests I made from requests assigned to me', async (
   await expect(page.getByText('No requests match these filters.')).toBeVisible();
 });
 
-test('profile edits every user setting through legal choices and persists after reload', async ({ page }) => {
+test('profile shows 16 preference controls and comment sort order and email format edits persist after reload', async ({ page }) => {
   await loginAs(page, USER);
   await page.goto('/profile');
 

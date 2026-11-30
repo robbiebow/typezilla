@@ -9,14 +9,13 @@
  * like test/helpers/bugzillaFixture.ts.
  *
  * DUMP PROVENANCE — read before trusting these comparisons:
- *   bz52-full.sql is currently a clearly labelled MINIMAL DEV FIXTURE, not a
- *   reference-generated dump. A real reference Bugzilla 5.2 instance could not be
- *   produced in this environment (missing Perl modules: DBD::mysql, Template,
- *   DateTime, DBIx::Connector, Moo, Email::Sender, Email::MIME, List::MoreUtils,
- *   JSON::XS, ...; no network to install them — checksetup.pl aborts). The
- *   all-feature fidelity assertion therefore fails: comprehensive reference coverage
- *   is unavailable. See the header of bz52-full.sql and README.md in this directory
- *   for the regeneration procedure once a reference instance exists.
+ *   bz52-full.sql is a reference-generated dump: seed-bz52.pl seeded the all-feature
+ *   dataset into the Bugzilla 5.2 (commit 276673a) instance from the pinned
+ *   docker-compose.bz52.yml reference, and mariadb-dump produced this file. The
+ *   provenance gate below is a content fingerprint — rows only seed-bz52.pl seeds
+ *   must be present in the imported source database — not a regex over the dump's
+ *   comment header (a comment proves nothing about the data). See README.md in this
+ *   directory for the regeneration procedure.
  *
  * Target entity names specified here for the M1–M7 importer tasks:
  *   - Bug.estimatedTime / Bug.remainingTime / BugComment.workTime fields,
@@ -35,8 +34,6 @@ import { scratchDbName, startMysqlOnceForWorker } from '../helpers/db';
 import { runFixtureImport } from '../helpers/importRun';
 
 const SQL_PATH = fileURLToPath(new URL('bz52-full.sql', import.meta.url));
-const PROVENANCE_LINE =
-  'reference-generated bugzilla-5.2 commit 276673a seed-bz52.pl';
 
 /** Source bug_status → target status, mirroring transform/workflow.ts STATUS_MAP. */
 const statusMappings: Record<string, string> = { NEW: 'CONFIRMED', ASSIGNED: 'IN_PROGRESS' };
@@ -134,20 +131,43 @@ afterAll(async () => {
 });
 
 describe('all-feature fidelity: reference dump provenance', () => {
-  it('uses a reference-generated dump from a seeded Bugzilla 5.2 instance (commit 276673a)', () => {
-    // The all-feature fidelity assertion. It fails today because comprehensive
-    // reference coverage is unavailable: checksetup.pl cannot run here (missing
-    // required Perl modules, no network), so seed-bz52.pl has never been executed
-    // against a reference instance and bz52-full.sql is a minimal dev fixture.
-    const header = readFileSync(SQL_PATH, 'utf8').split('\n').slice(0, 40).join('\n');
-    const provenance = /^-- PROVENANCE: (.+)$/m.exec(header)?.[1];
+  it('contains the rows only seed-bz52.pl seeds (content fingerprint)', async () => {
+    // Content fingerprint of the seeded reference instance, replacing the old
+    // PROVENANCE-comment regex (self-fulfilling: any dump can carry a comment).
+    // These rows and structures exist only because seed-bz52.pl ran against a real
+    // Bugzilla 5.2 install: the legal-value row created with the seeded
+    // cf_fidelity_select field, the seeded cf_fidelity_* custom-field definitions
+    // with their literal descriptions, the bug_cf_fidelity_multi value table the
+    // seeded multi-select field creates (it holds no rows in this dump), and the
+    // bz_schema version row checksetup.pl writes on installation.
+    const selectRows = await src<{ value: string }>('SELECT value FROM cf_fidelity_select');
+    expect(selectRows.map((r) => r.value), 'cf_fidelity_select rows').toContain('---');
+
+    const seededFields = await src<{ name: string; description: string }>(
+      "SELECT name, description FROM fielddefs WHERE name LIKE 'cf\\_fidelity%' ORDER BY name",
+    );
     expect(
-      provenance,
-      'comprehensive reference coverage unavailable: bz52-full.sql is a minimal dev fixture ' +
-        'because a reference Bugzilla 5.2 instance cannot be built in this environment ' +
-        '(checksetup.pl missing required Perl modules, no network). Regenerate with ' +
-        'seed-bz52.pl + mysqldump once a reference instance exists — see test/fidelity/README.md',
-    ).toBe(PROVENANCE_LINE);
+      seededFields.map((f) => `${f.name}=${f.description}`),
+      'seeded cf_fidelity_* fielddefs rows',
+    ).toEqual([
+      'cf_fidelity_bugid=seed bug id',
+      'cf_fidelity_date=seed date',
+      'cf_fidelity_datetime=seed datetime',
+      'cf_fidelity_integer=seed integer',
+      'cf_fidelity_multi=seed multi',
+      'cf_fidelity_select=seed select',
+      'cf_fidelity_text=seed free text',
+      'cf_fidelity_textarea=seed large text',
+    ]);
+
+    const multiTable = await src<{ n: string }>(
+      "SELECT TABLE_NAME AS n FROM information_schema.TABLES" +
+        " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bug_cf_fidelity_multi'",
+    );
+    expect(multiTable.map((r) => r.n), 'bug_cf_fidelity_multi table').toEqual(['bug_cf_fidelity_multi']);
+
+    const schemaRows = await src<{ version: unknown }>('SELECT version FROM bz_schema');
+    expect(schemaRows.map((r) => Number(r.version)), 'bz_schema version row').toEqual([3]);
   });
 });
 
@@ -420,10 +440,10 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
 });
 
 describe('all-feature fidelity: dropped-data report', () => {
-  it('reports zero dropped entities and fields across every feature area', async () => {
-    // Aggregated fidelity summary. Every entry in `dropped` names a source entity or
-    // field the importer did not preserve. Red until M1–M7 importer parity lands;
-    // additionally gated on the reference provenance above.
+  it('every feature area has its target table and Bug has the time-tracking columns', async () => {
+    // Schema-presence summary only: every feature area's target table exists and
+    // Bug carries estimatedTime/remainingTime. The per-area tests above hold the
+    // row- and field-level comparisons. Red until importer parity lands.
     const dropped: string[] = [];
     const tables = await targetTables();
 
@@ -441,10 +461,6 @@ describe('all-feature fidelity: dropped-data report', () => {
     const bugCols = await targetColumns('Bug');
     if (!bugCols.has('estimatedTime') || !bugCols.has('remainingTime'))
       dropped.push('time tracking: Bug.estimatedTime/remainingTime missing');
-    if (dropped.length === 0) {
-      // Table-level presence is necessary but not sufficient; the per-area tests above
-      // hold the field-level comparisons.
-    }
     expect(dropped, 'dropped feature areas').toEqual([]);
   });
 });

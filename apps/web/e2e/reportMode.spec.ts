@@ -7,7 +7,7 @@ test('default /reports is the grouped-count report with an accessible mode switc
 
   // count mode (default): the grouped-count form and headers render
   await expect(page.getByLabel('Group by')).toBeVisible();
-  await expect(page.getByRole('columnheader', { name: 'Value' })).toBeHidden(); // no source yet
+  await expect(page.getByRole('columnheader', { name: 'Value' })).toHaveCount(0); // no source yet: no report table renders
 
   const switchNav = page.getByRole('navigation', { name: 'Report type' });
   const countLink = switchNav.getByRole('link', { name: 'Bug count' });

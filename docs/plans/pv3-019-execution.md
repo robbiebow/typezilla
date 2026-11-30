@@ -257,3 +257,12 @@ Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed
 - Auth parity: compat/XML-RPC/JSON-RPC logins now use the boot-selected provider, so `user_verify_class` chaining and lockout apply to API transports.
 - Test corrections, all documented: the `bug-comment` fixture regained the recorder body; replay seeds mirror the reference's admin-first ids, two description comments, reference groups and editbugs/timetracking membership; `update_token` is volatile; the reference install parameters (`maintainer`, `useclassification`, `requirelogin`, `upgrade_notification`) are seeded; real-client assertions match python-bugzilla's tokenfile and `{bugs:[...]}` JSON; the import golden gained only `Product.isOpen`.
 - Gate: unit **174 files / 2372 passed**, integration **174 files / 2652 passed**, e2e **77 passed**, contract **4 files / 63 passed**, typecheck clean. Fidelity stays M7-scoped. **M7 is unblocked.**
+
+### Post-M6 test-suite quality pass (2026-11-29)
+
+- Consolidated duplicated coverage: bugmail role×event matrix reduced to wiring assertions (matrix owned by shared `emailSetting` and the integration matrix), `recipients.test.ts` folded into `recipientsParity.test.ts` with its ordering/first-spelling claims preserved, time-tracking transform cases merged.
+- Replaced self-fulfilling/source-text checks: fidelity provenance is now a content fingerprint over the rows only `seed-bz52.pl` creates (the old `PROVENANCE` comment regex was self-fulfilling); the importer activity test imports the newly exported `UPDATABLE_FIELDS` instead of regex-parsing `bugRepository.ts`; static page-wiring scans that duplicated e2e were removed while rendering-safety and i18n usage checks stayed.
+- Relocated mis-scoped e2e: bug-list sorting/pagination moved from `voting.spec.ts` to `buglistFeeds.spec.ts`; combined journeys split into focused specs (charts, mass change, reports/whining).
+- Made flaky or conditional assertions deterministic: concurrent-vote invariant kept and a deterministic `ConflictError` test added; duplicate mailbox-leak tests removed; `truncateAll` row-clearing coverage added. Weak checks strengthened (semver `VERSION`, exact URL-like quicksearch shape, cwd-independent source paths).
+- One source edit only: `UPDATABLE_FIELDS` is exported from `bugRepository` for the importer test; no behavior changed.
+- Gate: unit **172 files / 2197 passed**, integration **173 files / 2620 passed**, e2e **79 passed**, typecheck clean. Fidelity (not a gate) **14 passed / 4 expected M7 red**, provenance green.

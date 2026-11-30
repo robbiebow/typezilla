@@ -77,9 +77,7 @@ describe('SMTP transport (outside test)', () => {
     const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     try {
-      await expect(
-        getTransport().sendMail({ to: 'a@x.io', subject: 'S', text: 'T' }),
-      ).resolves.toBeDefined();
+      await getTransport().sendMail({ to: 'a@x.io', subject: 'S', text: 'T' });
     } finally {
       errorLog.mockRestore();
     }

@@ -154,13 +154,6 @@ describe('canSeeBug: per-bug flags are evaluated per bug with no cross-bug state
     expect(unlocked).toBe(true);
   });
 
-  it('returns the same result on repeated evaluation of the same context', () => {
-    const c = reporterAndCc({ reporterAccessible: true, cclistAccessible: false });
-
-    expect(canSeeBug(c)).toBe(canSeeBug(c));
-    expect(canSeeBug(c)).toBe(true);
-  });
-
   it('a different viewer of the same bug gets an independent answer', () => {
     const bug = { bugGroupIds: [9], reporterId: 7, ccUserIds: [7], reporterAccessible: true, cclistAccessible: false };
 

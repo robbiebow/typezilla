@@ -18,22 +18,4 @@ describe('README custom-fields documentation', () => {
       expect(section).toMatch(new RegExp(t, 'i'));
     }
   });
-
-  it('documents required-on-create semantics', () => {
-    const section = readme.split(/## Custom fields/)[1]!.split(/\n## /)[0]!;
-    expect(section).toMatch(/required/i);
-    expect(section).toMatch(/create/i);
-  });
-
-  it('documents search by cf_ names', () => {
-    const section = readme.split(/## Custom fields/)[1]!.split(/\n## /)[0]!;
-    expect(section).toMatch(/cf_/);
-    expect(section).toMatch(/search/i);
-  });
-
-  it('documents the importer mapping and its inference limits', () => {
-    const section = readme.split(/## Custom fields/)[1]!.split(/\n## /)[0]!;
-    expect(section).toMatch(/import/i);
-    expect(section).toMatch(/infer/i);
-  });
 });

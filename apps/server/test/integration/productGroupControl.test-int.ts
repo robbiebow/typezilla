@@ -58,15 +58,4 @@ describe('ProductGroupControl table', () => {
       }),
     ).rejects.toThrow();
   });
-
-  it('is empty at the start of each test (truncateAll clears it)', async () => {
-    expect(await prisma.productGroupControl.count()).toBe(0);
-    const product = await createProduct();
-    const group = await createGroupRow('g');
-    await setControl(product.id, group.id);
-  });
-
-  it('is empty again in the next test after a row was inserted', async () => {
-    expect(await prisma.productGroupControl.count()).toBe(0);
-  });
 });

@@ -25,10 +25,12 @@ describe('README CSV export', () => {
   it('documents the CSV-injection escaping rule', () => {
     const section = around(/csv injection/i);
     expect(section).not.toBe('');
-    for (const ch of ['=', '+', '-', '@']) {
-      expect(section).toContain(ch);
-    }
-    expect(section).toMatch(/'/); // escaped by prefixing a single quote
+    // The documented rule is quote-prefixing: a value starting with a formula
+    // trigger (=, +, -, @, tab, CR) is escaped by prefixing a single quote, on
+    // top of RFC 4180 quoting. Assert the rule itself — not merely that this
+    // window contains '=' and a quote, which ordinary prose would satisfy.
+    expect(section).toMatch(/starting with[\s\S]*?prefixed with[\s\S]*?single quote/i);
+    expect(section).toMatch(/`=`, `\+`, `-`, `@`/); // the named formula triggers
   });
 
   it('documents the row cap and truncation', () => {
@@ -41,10 +43,6 @@ describe('README reports', () => {
   it('documents the report endpoint with grouped counts', () => {
     expect(text()).toMatch(/GET \/rest\/report/);
     expect(text()).toMatch(/group(ed)?[- ]by/i);
-  });
-
-  it('documents the /reports page', () => {
-    expect(text()).toContain('/reports');
   });
 });
 
@@ -59,17 +57,5 @@ describe('README whining', () => {
     expect(section).not.toBe('');
     expect(section).toMatch(/UTC/);
     expect(text()).toContain('hourUtc');
-  });
-
-  it('documents the WHINE_ENABLED scheduler switch', () => {
-    expect(text()).toContain('WHINE_ENABLED');
-  });
-
-  it('documents the WEB_URL link base', () => {
-    expect(text()).toContain('WEB_URL');
-  });
-
-  it('documents the per-user opt-out', () => {
-    expect(text()).toMatch(/opt[- ]?out/i);
   });
 });

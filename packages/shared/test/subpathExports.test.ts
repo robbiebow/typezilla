@@ -26,7 +26,7 @@ describe('@typezilla/shared per-feature subpath exports', () => {
     ['whine/cadence', featureCadence],
     ['seeAlso', featureSeeAlso],
     ['patch', featurePatch],
-  ])('%s resolves and exports its public surface', (_name, mod) => {
+  ])('%s resolves with at least one export', (_name, mod) => {
     expect(Object.keys(mod).length).toBeGreaterThan(0);
   });
 

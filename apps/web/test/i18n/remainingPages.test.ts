@@ -21,10 +21,13 @@
  *   server error messages via `errorMessage`) stay out of scope.
  */
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const src = (rel: string) => readFileSync(join(process.cwd(), 'apps/web/src', rel), 'utf8');
+/** Source root resolved test-file-relative so the scan works from any cwd. */
+const here = dirname(fileURLToPath(import.meta.url));
+const src = (rel: string) => readFileSync(join(here, '../../src', rel), 'utf8');
 
 const pages: Record<string, string> = {
   'register page': 'app/register/page.tsx',

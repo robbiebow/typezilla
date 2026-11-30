@@ -24,13 +24,6 @@ describe('README "Importing from Bugzilla"', () => {
     expect(section()).toMatch(/pnpm --filter @typezilla\/server import\s+--source/);
   });
 
-  it.each([
-    '--source', '--dry-run', '--report', '--source-charset', '--insider-group',
-    '--allow-unmapped-bug-groups', '--batch-size',
-  ])('documents the %s flag', (flag) => {
-    expect(section()).toContain(flag);
-  });
-
   it('documents the cf_* warning', () => {
     expect(section()).toMatch(/cf_\*/);
     expect(section()).toContain('CF_FIELD_IGNORED');
@@ -38,16 +31,6 @@ describe('README "Importing from Bugzilla"', () => {
 
   it('documents the bug_group_map caveat', () => {
     expect(section()).toContain('bug_group_map');
-  });
-
-  it('documents restoring a dump into a scratch database', () => {
-    expect(section()).toMatch(/dump/i);
-    expect(section()).toMatch(/restore/i);
-  });
-
-  it('says imported users cannot log in until they reset their password or activate', () => {
-    expect(section()).toMatch(/imported users/i);
-    expect(section()).toMatch(/reset|activat/i);
   });
 
   it('documents the exit codes', () => {

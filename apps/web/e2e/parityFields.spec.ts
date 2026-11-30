@@ -104,11 +104,4 @@ test('admin creates a keyword and sees it in the list', async ({ page }) => {
   await page.getByRole('button', { name: 'Create keyword' }).click();
   await expect(page.getByRole('cell', { name: 'e2e-keyword' })).toBeVisible();
 });
-
-test('non-admin sees a 403 message when creating a keyword', async ({ page }) => {
-  await loginAs(page, USER);
-  await page.goto('/admin/keywords');
-  await page.getByLabel('Name').fill('nope-keyword');
-  await page.getByRole('button', { name: 'Create keyword' }).click();
-  await expect(page.getByText('Forbidden')).toBeVisible();
-});
+// The non-admin 403 gate on admin pages is covered once, in adminCrud.spec.ts.

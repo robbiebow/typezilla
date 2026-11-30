@@ -30,8 +30,13 @@
  * runtime in Bugzilla; the registry must carry a non-empty string default.
  */
 import { describe, expect, it } from 'vitest';
-
-const load = () => import(/* @vite-ignore */ '../../src/params/registry');
+import {
+  isKnownParam,
+  PARAM_NAMES,
+  PARAM_PANELS,
+  PARAM_REGISTRY,
+  validateParameterValue,
+} from '../../src/params/registry';
 
 /** The 103 upstream Bugzilla names from docs/parity/bugzilla-5.2-params.md plus 2 Typezilla extensions. */
 const EXPECTED: ReadonlyArray<{ name: string; panel: string; type: string; default: string | boolean }> = [
@@ -198,19 +203,16 @@ const EXPECTED_PANELS = [
 ] as const;
 
 describe('parameter registry — full 5.2 inventory and Typezilla extensions', () => {
-  it('contains exactly 103 upstream Bugzilla parameters and 2 Typezilla extensions', async () => {
-    const { PARAM_REGISTRY } = await load();
+  it('contains exactly 103 upstream Bugzilla parameters and 2 Typezilla extensions', () => {
     expect(Object.keys(PARAM_REGISTRY)).toHaveLength(105);
     expect(Object.keys(PARAM_REGISTRY).sort()).toEqual(EXPECTED.map((e) => e.name).sort());
   });
 
-  it('exposes PARAM_NAMES covering every inventory name', async () => {
-    const { PARAM_NAMES } = await load();
+  it('exposes PARAM_NAMES covering every inventory name', () => {
     expect([...PARAM_NAMES].sort()).toEqual(EXPECTED.map((e) => e.name).sort());
   });
 
-  it.each(EXPECTED)('carries panel, type and default for %s', async (expected) => {
-    const { PARAM_REGISTRY } = await load();
+  it.each(EXPECTED)('carries panel, type and default for %s', (expected) => {
     const spec = PARAM_REGISTRY[expected.name];
     expect(spec).toBeDefined();
     expect(spec!.panel).toBe(expected.panel);
@@ -226,13 +228,11 @@ describe('parameter registry — full 5.2 inventory and Typezilla extensions', (
     }
   });
 
-  it('lists the 17 panels in sortkey (presentation) order', async () => {
-    const { PARAM_PANELS } = await load();
+  it('lists the 17 panels in sortkey (presentation) order', () => {
     expect([...PARAM_PANELS]).toEqual([...EXPECTED_PANELS]);
   });
 
-  it('isKnownParam accepts a registry name and rejects anything else', async () => {
-    const { isKnownParam } = await load();
+  it('isKnownParam accepts a registry name and rejects anything else', () => {
     expect(isKnownParam('urlbase')).toBe(true);
     expect(isKnownParam('strict_transport_security')).toBe(true);
     expect(isKnownParam('no_such_parameter')).toBe(false);
@@ -241,27 +241,23 @@ describe('parameter registry — full 5.2 inventory and Typezilla extensions', (
 });
 
 describe('validateParameterValue — validation per type', () => {
-  it('accepts booleans for b params and returns the boolean unchanged', async () => {
-    const { validateParameterValue } = await load();
+  it('accepts booleans for b params and returns the boolean unchanged', () => {
     expect(validateParameterValue('ssl_redirect', true)).toEqual({ ok: true, value: true });
     expect(validateParameterValue('ssl_redirect', false)).toEqual({ ok: true, value: false });
   });
 
-  it("coerces the strings '0'/'1' to booleans for b params", async () => {
-    const { validateParameterValue } = await load();
+  it("coerces the strings '0'/'1' to booleans for b params", () => {
     expect(validateParameterValue('requirelogin', '0')).toEqual({ ok: true, value: false });
     expect(validateParameterValue('requirelogin', '1')).toEqual({ ok: true, value: true });
   });
 
-  it("rejects non-'0'/'1' strings for b params", async () => {
-    const { validateParameterValue } = await load();
+  it("rejects non-'0'/'1' strings for b params", () => {
     expect(validateParameterValue('ssl_redirect', 'yes')).toMatchObject({ ok: false });
     expect(validateParameterValue('ssl_redirect', 2)).toMatchObject({ ok: false });
     expect(validateParameterValue('ssl_redirect', null)).toMatchObject({ ok: false });
   });
 
-  it('accepts strings for t, p, l and r params and echoes the string', async () => {
-    const { validateParameterValue } = await load();
+  it('accepts strings for t, p, l and r params and echoes the string', () => {
     expect(validateParameterValue('urlbase', 'https://bz.example.com/')).toEqual({
       ok: true,
       value: 'https://bz.example.com/',
@@ -270,8 +266,7 @@ describe('validateParameterValue — validation per type', () => {
     expect(validateParameterValue('shutdownhtml', '<p>down</p>')).toEqual({ ok: true, value: '<p>down</p>' });
   });
 
-  it('accepts only the Bugzilla 5.2 choices for select (s) params', async () => {
-    const { validateParameterValue } = await load();
+  it('accepts only the Bugzilla 5.2 choices for select (s) params', () => {
     for (const value of [
       'development_snapshot',
       'latest_stable_release',
@@ -298,8 +293,7 @@ describe('validateParameterValue — validation per type', () => {
     expect(validateParameterValue('utf8', 'utf8mb3')).toEqual({ ok: true, value: 'utf8mb3' });
   });
 
-  it('rejects a value outside the choices for select (s) params', async () => {
-    const { validateParameterValue } = await load();
+  it('rejects a value outside the choices for select (s) params', () => {
     // Previously accepted (the registry only checked the JS type), and a wrong
     // password_complexity silently falls back to the legacy policy.
     expect(validateParameterValue('upgrade_notification', 'development_tree')).toMatchObject({ ok: false });
@@ -309,26 +303,22 @@ describe('validateParameterValue — validation per type', () => {
     expect(validateParameterValue('quip_list_entry_control', 'open,closed')).toMatchObject({ ok: false });
   });
 
-  it('rejects non-string values for text params', async () => {
-    const { validateParameterValue } = await load();
+  it('rejects non-string values for text params', () => {
     expect(validateParameterValue('urlbase', 42)).toMatchObject({ ok: false });
     expect(validateParameterValue('urlbase', { url: 'x' })).toMatchObject({ ok: false });
     expect(validateParameterValue('smtp_password', null)).toMatchObject({ ok: false });
   });
 
-  it("accepts a comma-separated string for orderable ('o') params", async () => {
-    const { validateParameterValue } = await load();
+  it("accepts a comma-separated string for orderable ('o') params", () => {
     expect(validateParameterValue('user_verify_class', 'DB')).toEqual({ ok: true, value: 'DB' });
     expect(validateParameterValue('user_verify_class', 'LDAP,DB')).toEqual({ ok: true, value: 'LDAP,DB' });
   });
 
-  it("accepts string arrays for orderable ('o') params, canonically comma-joined", async () => {
-    const { validateParameterValue } = await load();
+  it("accepts string arrays for orderable ('o') params, canonically comma-joined", () => {
     expect(validateParameterValue('user_verify_class', ['LDAP', 'DB'])).toEqual({ ok: true, value: 'LDAP,DB' });
   });
 
-  it('rejects unknown parameter names regardless of value', async () => {
-    const { validateParameterValue } = await load();
+  it('rejects unknown parameter names regardless of value', () => {
     expect(validateParameterValue('nope', 'x')).toMatchObject({ ok: false });
     expect(validateParameterValue('', 'x')).toMatchObject({ ok: false });
     expect(validateParameterValue('urlbase_typo', 'x')).toMatchObject({ ok: false });
