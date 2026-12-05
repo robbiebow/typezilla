@@ -11,10 +11,17 @@
     "test:fidelity": "TYPEZILLA_PARITY_SPECS=1 corepack pnpm --filter @typezilla/server exec vitest run --config vitest.config.integration.ts test/fidelity",
     "seed": "corepack pnpm --filter @typezilla/server seed",
     "e2e": "corepack pnpm --filter @typezilla/web exec playwright test",
-    "test:perf": "corepack pnpm --filter @typezilla/server test:perf"
+    "test:perf": "corepack pnpm --filter @typezilla/server test:perf",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "lint": "biome lint .",
+    "lint:fix": "biome lint --write .",
+    "test:contract:clients": "TYPEZILLA_PARITY_SPECS=1 TYPEZILLA_REAL_CLIENTS=1 corepack pnpm --filter @typezilla/server exec vitest run --config vitest.config.integration.ts test/contract/clients/realClients.contract.test-int.ts"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
     "typescript": "^5.9.3",
-    "vitest": "^5.0.5"
+    "vitest": "^5.0.5",
+    "yaml": "^2.9.1"
   }
 }

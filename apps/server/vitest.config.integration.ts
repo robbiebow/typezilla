@@ -1,6 +1,6 @@
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 // Pinned to this file's directory so focused runs work from any cwd (repo root
 // included): vitest resolves include/globalSetup/setupFiles relative to root,
@@ -22,6 +22,12 @@ export default defineConfig({
       ...(process.env.TYPEZILLA_PARITY_SPECS === '1'
         ? ['test/contract/**/*.test-int.ts', 'test/fidelity/**/*.test-int.ts']
         : []),
+    ],
+    exclude: [
+      ...configDefaults.exclude,
+      ...(process.env.TYPEZILLA_REAL_CLIENTS === '1'
+        ? []
+        : ['test/contract/clients/realClients.contract.test-int.ts']),
     ],
     setupFiles: ['test/setup/integration.ts'],
     // Boots the MySQL server once and passes its port to workers (see test/setup/global.ts).
