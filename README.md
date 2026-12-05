@@ -509,6 +509,6 @@ See [`.github/workflows/ci.yml`](.github/workflows/ci.yml). The real Python clie
 suite is intentionally **not** in CI (it needs `python-bugzilla` and the
 `bugzilla` CLI); it remains a manual gate via `test:contract:clients`.
 
-Repository administrators must mark the `quality` job and the `test` job's
-contract/fidelity checks required in branch protection; adding the jobs alone
-does not enforce merges.
+Repository administrators must mark the `quality` and `test` jobs as required
+checks in branch protection; the `test` job includes the contract/fidelity
+gates. Adding the jobs alone does not enforce merges.
