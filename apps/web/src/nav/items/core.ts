@@ -8,7 +8,11 @@ export const navItems: NavItem[] = [
   { href: '/profile', labelKey: 'nav.profile', audience: 'signed-in' },
   { href: '/saved-searches', labelKey: 'nav.savedSearches', audience: 'signed-in' },
   { href: '/admin/products', labelKey: 'admin.products.heading', audience: 'signed-in' },
-  { href: '/admin/classifications', labelKey: 'admin.classifications.heading', audience: 'signed-in' },
+  {
+    href: '/admin/classifications',
+    labelKey: 'admin.classifications.heading',
+    audience: 'signed-in',
+  },
   { href: '/admin/flag-types', labelKey: 'admin.flagTypes.heading', audience: 'signed-in' },
   { href: '/admin/keywords', labelKey: 'admin.keywords.heading', audience: 'signed-in' },
   { href: '/admin/params', labelKey: 'admin.params.heading', audience: 'signed-in' },

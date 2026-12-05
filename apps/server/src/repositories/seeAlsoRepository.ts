@@ -74,11 +74,7 @@ async function listInTx(tx: TX, bugId: number): Promise<string[]> {
  * see-also writes cannot deadlock) and returns the rows that exist. A missing id
  * in `required` is a 404.
  */
-async function lockBugs(
-  tx: TX,
-  ids: number[],
-  required: number[],
-): Promise<Map<number, BugLock>> {
+async function lockBugs(tx: TX, ids: number[], required: number[]): Promise<Map<number, BugLock>> {
   const found = new Map<number, BugLock>();
   for (const id of [...ids].sort((a, b) => a - b)) {
     await tx.$queryRaw`SELECT id FROM Bug WHERE id = ${id} FOR UPDATE`;
@@ -253,8 +249,7 @@ export async function replaceSeeAlsoInTx(
   actorUserId: number,
 ): Promise<{ urls: string[]; activity: ActivityChange[] }> {
   try {
-    if (!(await paramFlag('use_see_also')))
-      throw new ValidationError('see also is disabled');
+    if (!(await paramFlag('use_see_also'))) throw new ValidationError('see also is disabled');
     const base = await urlbase();
 
     const wanted = new Map<string, number | null>();
@@ -262,8 +257,7 @@ export async function replaceSeeAlsoInTx(
       const url = normalizeOrThrow(raw);
       if (wanted.has(url)) continue;
       const targetId = localBugIdFromUrl(url, base);
-      if (targetId === bugId)
-        throw new ValidationError('a bug cannot see also itself');
+      if (targetId === bugId) throw new ValidationError('a bug cannot see also itself');
       wanted.set(url, targetId);
     }
 

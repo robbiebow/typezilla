@@ -88,17 +88,31 @@ describe('createSavedSearch / getSavedSearch', () => {
   // M5 follow-up: the ValidationError names the first chart issue, not a generic
   // 'invalid chart', so the API and UI can explain what was wrong.
   it.each([
-    ['a non-canonical votes value', [[{ field: 'votes', operator: 'equals', value: 'abc' }]], 'votes requires a canonical integer value'],
-    ['an out-of-range votes value', [[{ field: 'votes', operator: 'greaterThan', value: '2147483648' }]], 'votes value must fit in a signed 32-bit integer'],
-    ['a string operator on votes', [[{ field: 'votes', operator: 'contains', value: '1' }]], 'votes supports only numeric and empty operators'],
+    [
+      'a non-canonical votes value',
+      [[{ field: 'votes', operator: 'equals', value: 'abc' }]],
+      'votes requires a canonical integer value',
+    ],
+    [
+      'an out-of-range votes value',
+      [[{ field: 'votes', operator: 'greaterThan', value: '2147483648' }]],
+      'votes value must fit in a signed 32-bit integer',
+    ],
+    [
+      'a string operator on votes',
+      [[{ field: 'votes', operator: 'contains', value: '1' }]],
+      'votes supports only numeric and empty operators',
+    ],
   ] as [string, unknown, string][])(
     'rejects a saved search with %s, naming the exact chart problem',
     async (_label, badChart, message) => {
       const user = await createUser();
-      await expect(createSavedSearch(user.id, 'n', badChart as BooleanChart)).rejects.toMatchObject({
-        name: 'ValidationError',
-        message,
-      });
+      await expect(createSavedSearch(user.id, 'n', badChart as BooleanChart)).rejects.toMatchObject(
+        {
+          name: 'ValidationError',
+          message,
+        },
+      );
     },
   );
 });

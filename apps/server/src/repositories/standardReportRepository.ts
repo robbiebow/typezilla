@@ -125,10 +125,7 @@ export async function duplicateReport(
   const rows: DuplicateRow[] = [];
   for (const bug of bugs) {
     if (FULLY_EXCLUDED_STATUSES.has(bug.status)) continue;
-    if (
-      PARTLY_EXCLUDED_STATUSES.has(bug.status) &&
-      !EXCEPT_RESOLUTIONS.has(bug.resolution ?? '')
-    ) {
+    if (PARTLY_EXCLUDED_STATUSES.has(bug.status) && !EXCEPT_RESOLUTIONS.has(bug.resolution ?? '')) {
       continue;
     }
     if (query.openonly && RESOLVED_STATUSES.has(bug.status)) continue;
@@ -152,7 +149,6 @@ export async function duplicateReport(
   });
   return { changedsince, sortby, rows: rows.slice(0, maxrows) };
 }
-
 
 // ── Weekly standard report (charts/series slice) ────────────────────────────
 
@@ -223,7 +219,8 @@ export async function weeklyReport(
   for (const row of rows) {
     const entry = byDate.get(row.date) ?? { open: 0, resolved: 0 };
     if ((OPEN_DATASETS as readonly string[]).includes(row.dataset)) entry.open += row.value;
-    else if ((RESOLVED_DATASETS as readonly string[]).includes(row.dataset)) entry.resolved += row.value;
+    else if ((RESOLVED_DATASETS as readonly string[]).includes(row.dataset))
+      entry.resolved += row.value;
     byDate.set(row.date, entry);
   }
   const sortedDates = [...byDate.keys()].sort();

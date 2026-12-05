@@ -8,7 +8,10 @@ import { getSystemParameterValuesFresh } from '../repositories/systemParameterRe
 
 /** Numeric strings are bug ids; anything else is an alias. */
 const exportParams = z.object({
-  idOrAlias: z.string().min(1).transform((v) => (/^\d+$/.test(v) ? Number(v) : v)),
+  idOrAlias: z
+    .string()
+    .min(1)
+    .transform((v) => (/^\d+$/.test(v) ? Number(v) : v)),
 });
 
 function withTrailingSlash(urlbase: string): string {
@@ -22,16 +25,25 @@ function withTrailingSlash(urlbase: string): string {
  */
 export async function xmlExportRoutes(fastify: FastifyInstance) {
   const app = fastify.withTypeProvider<ZodTypeProvider>();
-  app.get('/bug/:idOrAlias/export.xml', { schema: { hide: true, params: exportParams } }, async (request, reply) => {
-    const user = request.user ?? (await resolveUser(request));
-    const data = await loadBugExport(request.params.idOrAlias, user?.id);
-    const { urlbase, maintainer } = await getSystemParameterValuesFresh(['urlbase', 'maintainer']);
-    const dtd = {
-      ...data,
-      urlbase: withTrailingSlash(urlbase),
-      maintainer: maintainer ?? '',
-      exporter: user?.email ?? null,
-    };
-    return reply.header('Content-Type', 'application/xml; charset=utf-8').send(serializeBugExport(dtd));
-  });
+  app.get(
+    '/bug/:idOrAlias/export.xml',
+    { schema: { hide: true, params: exportParams } },
+    async (request, reply) => {
+      const user = request.user ?? (await resolveUser(request));
+      const data = await loadBugExport(request.params.idOrAlias, user?.id);
+      const { urlbase, maintainer } = await getSystemParameterValuesFresh([
+        'urlbase',
+        'maintainer',
+      ]);
+      const dtd = {
+        ...data,
+        urlbase: withTrailingSlash(urlbase),
+        maintainer: maintainer ?? '',
+        exporter: user?.email ?? null,
+      };
+      return reply
+        .header('Content-Type', 'application/xml; charset=utf-8')
+        .send(serializeBugExport(dtd));
+    },
+  );
 }

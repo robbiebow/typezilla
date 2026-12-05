@@ -93,11 +93,7 @@ describe('attachment privacy flip: public → private', () => {
     const rows = await prisma.bugActivity.findMany({ where: { attachId: flipId } });
     expect(rows.length).toBeGreaterThanOrEqual(3);
     expect(rows.map((r) => r.field).sort()).toEqual(
-      expect.arrayContaining([
-        'attachment',
-        'attachment.description',
-        'attachment.isobsolete',
-      ]),
+      expect.arrayContaining(['attachment', 'attachment.description', 'attachment.isobsolete']),
     );
     expect(rows.every((r) => r.isPrivate === true)).toBe(true);
   });
@@ -306,6 +302,8 @@ describe('bug group changes: unknown group names refuse like unauthorized known 
     expect(unknownMessage).toBe(knownMessage.replace(sec.name, 'apf-no-such-group'));
     // Neither change was applied and neither wrote history.
     expect(await prisma.bugGroup.findMany({ where: { bugId: bug.id } })).toEqual([]);
-    expect(await prisma.bugActivity.findMany({ where: { bugId: bug.id, field: 'bug_group' } })).toEqual([]);
+    expect(
+      await prisma.bugActivity.findMany({ where: { bugId: bug.id, field: 'bug_group' } }),
+    ).toEqual([]);
   });
 });

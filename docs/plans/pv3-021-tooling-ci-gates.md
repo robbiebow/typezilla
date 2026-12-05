@@ -56,17 +56,17 @@ Apply formatting once as a separate mechanical change so review and `git blame` 
 Add a `quality` job to `.github/workflows/ci.yml`. It needs no MySQL or Prisma generation:
 
 ```yaml
-  quality:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: corepack enable
-      - run: corepack pnpm install --frozen-lockfile
-      - run: corepack pnpm format:check
-      - run: corepack pnpm lint
+quality:
+  runs-on: ubuntu-latest
+  steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - run: corepack enable
+    - run: corepack pnpm install --frozen-lockfile
+    - run: corepack pnpm format:check
+    - run: corepack pnpm lint
 ```
 
 ### Contract/fidelity split
@@ -99,8 +99,8 @@ Root scripts:
 Append to the existing CI `test` job, after `test:integration`, so the job reuses its MySQL libraries, install, and Prisma generation:
 
 ```yaml
-      - run: corepack pnpm test:contract
-      - run: corepack pnpm test:fidelity
+- run: corepack pnpm test:contract
+- run: corepack pnpm test:fidelity
 ```
 
 This boots the in-memory MySQL once per suite. Accept the extra boot time for clear, independently diagnosable CI steps; a combined `test:parity` invocation is a possible later optimization.

@@ -28,7 +28,9 @@ export interface FakeSourceOptions {
 
 /** Every SOURCE_COLUMNS column, text-ish or not, tagged with one charset. */
 export const fullColumns = (charset: string | null = 'utf8mb4'): SchemaColumn[] =>
-  Object.entries(SOURCE_COLUMNS).flatMap(([table, cols]) => cols.map((column) => ({ table, column, charset })));
+  Object.entries(SOURCE_COLUMNS).flatMap(([table, cols]) =>
+    cols.map((column) => ({ table, column, charset })),
+  );
 
 export function fakeSource(o: FakeSourceOptions = {}) {
   return {
@@ -39,7 +41,10 @@ export function fakeSource(o: FakeSourceOptions = {}) {
       return o.blobs?.[id] ?? null;
     },
     async inspectSchema() {
-      return { columns: o.columns ?? fullColumns(), maxAllowedPacket: o.maxAllowedPacket ?? 256 * 1024 * 1024 };
+      return {
+        columns: o.columns ?? fullColumns(),
+        maxAllowedPacket: o.maxAllowedPacket ?? 256 * 1024 * 1024,
+      };
     },
   };
 }
@@ -48,13 +53,20 @@ export function fakeSource(o: FakeSourceOptions = {}) {
  * Failure injection (task 32): wraps a real source so that reading `table` throws when `shouldFail(row)` is true,
  * i.e. when the importer pulls the offending row from the source. All other calls pass through.
  */
-export function failingSource<T extends object>(real: T, table: string, shouldFail: (row: Row) => boolean): T {
+export function failingSource<T extends object>(
+  real: T,
+  table: string,
+  shouldFail: (row: Row) => boolean,
+): T {
   return new Proxy(real, {
     get(target, prop, receiver) {
       if (prop === 'readTable') {
         return async function* (t: string, opts?: unknown) {
-          for await (const row of (target as never as { readTable(t: string, o?: unknown): AsyncIterable<Row> }).readTable(t, opts)) {
-            if (t === table && shouldFail(row)) throw new Error(`injected source failure in ${table}`);
+          for await (const row of (
+            target as never as { readTable(t: string, o?: unknown): AsyncIterable<Row> }
+          ).readTable(t, opts)) {
+            if (t === table && shouldFail(row))
+              throw new Error(`injected source failure in ${table}`);
             yield row;
           }
         };

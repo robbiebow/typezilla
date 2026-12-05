@@ -9,8 +9,17 @@ import { ErrorAlert } from '../../ErrorAlert';
  * GET /rest/report/weekly.
  */
 
-interface WeeklyRow { weekEnding: string; open: number; resolved: number; total: number }
-interface WeeklyReport { productId: number; data: WeeklyRow[]; total: number }
+interface WeeklyRow {
+  weekEnding: string;
+  open: number;
+  resolved: number;
+  total: number;
+}
+interface WeeklyReport {
+  productId: number;
+  data: WeeklyRow[];
+  total: number;
+}
 
 export default async function WeeklyReportPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();

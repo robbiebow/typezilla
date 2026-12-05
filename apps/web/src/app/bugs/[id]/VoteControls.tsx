@@ -84,7 +84,10 @@ export function VoteControls({
   return (
     <>
       <form action={saveVoteAction.bind(null, bugId)} className="stack">
-        <label>{t('vote.count', undefined, locale)} <input name="count" type="number" min="1" defaultValue={myVote || ''} /></label>
+        <label>
+          {t('vote.count', undefined, locale)}{' '}
+          <input name="count" type="number" min="1" defaultValue={myVote || ''} />
+        </label>
         <button type="submit">{t('vote.save', undefined, locale)}</button>
       </form>
       {remove}

@@ -44,7 +44,8 @@ vi.mock('../../src/db', () => {
       systemParameter: { findUnique: vi.fn(async () => null) },
       user: {
         findUnique: vi.fn(async ({ where }: any) =>
-          where.email !== undefined ? find(where.email) : findById(where.id)),
+          where.email !== undefined ? find(where.email) : findById(where.id),
+        ),
         findFirst: vi.fn(async ({ where }: any) => find(where.email)),
         findMany: vi.fn(async ({ where }: any) =>
           state.users.filter((u) =>
@@ -289,7 +290,11 @@ describe('sendBugMail composition', () => {
   });
 
   it('does not send when there are no recipients', async () => {
-    state.bug = { ...baseBug(), reporterEmail: 'actor@x.io', component: { defaultAssignee: 'actor@x.io' } };
+    state.bug = {
+      ...baseBug(),
+      reporterEmail: 'actor@x.io',
+      component: { defaultAssignee: 'actor@x.io' },
+    };
 
     await sendBugMail(5, 'actor@x.io', [change('status', 'A', 'B')], 'FIELD_CHANGE');
 

@@ -13,7 +13,6 @@ import {
   type SqlConnection,
 } from '../../helpers/db';
 
-
 type TableMeta = { name: string; autoIncrement: string | null };
 
 /** Minimally faithful mysql2 double: answers the listing, the batched COUNT
@@ -27,11 +26,17 @@ function fakeDb(opts: {
     query: async (sql: string, params?: unknown[]) => {
       opts.onQuery?.(sql, params);
       if (sql.includes('information_schema.TABLES')) {
-        return [opts.tables.map((t) => ({ name: t.name, autoIncrement: t.autoIncrement })), []] as unknown as [unknown, unknown];
+        return [
+          opts.tables.map((t) => ({ name: t.name, autoIncrement: t.autoIncrement })),
+          [],
+        ] as unknown as [unknown, unknown];
       }
       if (sql.includes('COUNT(*)')) {
         const names = [...sql.matchAll(/COUNT\(\*\) AS c FROM `([^`]+)`/g)].map((m) => m[1]);
-        return [names.map((n) => [{ c: opts.counts[n] ?? 0 }]), []] as unknown as [unknown, unknown];
+        return [names.map((n) => [{ c: opts.counts[n] ?? 0 }]), []] as unknown as [
+          unknown,
+          unknown,
+        ];
       }
       return [[], []] as unknown as [unknown, unknown];
     },
@@ -70,11 +75,15 @@ describe('scratchDbName', () => {
   });
 
   it('is idempotent for one worker', () => {
-    expect(scratchDbName('migration22_scratch', '2')).toBe(scratchDbName('migration22_scratch', '2'));
+    expect(scratchDbName('migration22_scratch', '2')).toBe(
+      scratchDbName('migration22_scratch', '2'),
+    );
   });
 
   it('keeps different scratch bases distinct for the same worker', () => {
-    expect(scratchDbName('migration20_scratch', '1')).not.toBe(scratchDbName('migration22_scratch', '1'));
+    expect(scratchDbName('migration20_scratch', '1')).not.toBe(
+      scratchDbName('migration22_scratch', '1'),
+    );
   });
 });
 
@@ -229,12 +238,21 @@ describe('truncateAll cleanup mechanism', () => {
 });
 
 describe('truncateAll connection reuse', () => {
-  const opts = { host: '127.0.0.1', port: 3306, user: 'root', password: '', database: 'worker_alpha' };
+  const opts = {
+    host: '127.0.0.1',
+    port: 3306,
+    user: 'root',
+    password: '',
+    database: 'worker_alpha',
+  };
 
   function fakeConn(): { conn: SqlConnection; ends: () => number } {
     let ends = 0;
     return {
-      conn: { query: async () => [[], []] as unknown as [unknown, unknown], end: async () => void ends++ },
+      conn: {
+        query: async () => [[], []] as unknown as [unknown, unknown],
+        end: async () => void ends++,
+      },
       ends: () => ends,
     };
   }
@@ -260,7 +278,9 @@ describe('truncateAll connection reuse', () => {
   it('keeps separate connections for different schemas', async () => {
     const a = fakeConn();
     const b = fakeConn();
-    const cache = createCachedConnect(async (o) => (o.database === 'worker_alpha' ? a.conn : b.conn));
+    const cache = createCachedConnect(async (o) =>
+      o.database === 'worker_alpha' ? a.conn : b.conn,
+    );
 
     expect(await cache.connect(opts)).toBe(a.conn);
     expect(await cache.connect({ ...opts, database: 'worker_beta' })).toBe(b.conn);

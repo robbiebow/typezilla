@@ -4,7 +4,13 @@ import { prismaCode } from './prismaErrors';
 
 const SELECT = { id: true, email: true, isActive: true, realName: true, lastSeenAt: true } as const;
 
-const present = (u: { id: number; email: string; isActive: boolean; realName: string | null; lastSeenAt: Date | null }) => ({
+const present = (u: {
+  id: number;
+  email: string;
+  isActive: boolean;
+  realName: string | null;
+  lastSeenAt: Date | null;
+}) => ({
   id: u.id,
   email: u.email,
   isActive: u.isActive,

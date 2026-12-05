@@ -26,7 +26,10 @@ function totpAt(secret: string, step: number): string {
   const digest = createHmac('sha1', base32Decode(secret)).update(counter).digest();
   const offset = digest[digest.length - 1] & 0xf;
   const binary =
-    ((digest[offset] & 0x7f) << 24) | (digest[offset + 1] << 16) | (digest[offset + 2] << 8) | digest[offset + 3];
+    ((digest[offset] & 0x7f) << 24) |
+    (digest[offset + 1] << 16) |
+    (digest[offset + 2] << 8) |
+    digest[offset + 3];
   return String(binary % 10 ** 6).padStart(6, '0');
 }
 
@@ -55,7 +58,9 @@ const post = (url: string, payload?: object, cookie?: string) =>
   app.inject({ method: 'POST', url, payload, headers: cookie ? { cookie } : {} });
 
 /** Enrolls and activates TOTP for `user`, returning the enrolled secret and recovery codes. */
-async function enrollAndActivate(user: TestUser): Promise<{ secret: string; recoveryCodes: string[] }> {
+async function enrollAndActivate(
+  user: TestUser,
+): Promise<{ secret: string; recoveryCodes: string[] }> {
   const sid = await loginAs(app, user);
   const enroll = await post('/auth/mfa/enroll', undefined, sid);
   expect(enroll.statusCode).toBe(200);
@@ -107,7 +112,10 @@ describe('M1 gate 3 — MFA lock enforcement across outstanding challenges', () 
 
     // The still-unexpired older challenge must not survive the lock: neither a
     // correct TOTP code nor a recovery code may complete the login.
-    const totp = await post('/auth/mfa/verify', { mfaToken: olderToken, code: codeFor(secret, STEP + 1) });
+    const totp = await post('/auth/mfa/verify', {
+      mfaToken: olderToken,
+      code: codeFor(secret, STEP + 1),
+    });
     expect(totp.statusCode).toBe(401);
 
     const recovery = await post('/auth/mfa/recovery', { mfaToken: olderToken, code: 'AAAA-BBBB' });
@@ -244,7 +252,10 @@ describe('M1 gate 3 — MFA lock enforcement across outstanding challenges', () 
     const freshToken = await passwordLoginForMfa(user);
 
     // ~15 minutes later the live step is STEP+30; use a code inside its ±1 drift window.
-    const res = await post('/auth/mfa/verify', { mfaToken: freshToken, code: codeFor(secret, STEP + 31) });
+    const res = await post('/auth/mfa/verify', {
+      mfaToken: freshToken,
+      code: codeFor(secret, STEP + 31),
+    });
 
     expect(res.statusCode).toBe(200);
     expect(await prisma.session.count({ where: { userId: user.id } })).toBe(1);

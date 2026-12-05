@@ -25,7 +25,10 @@ beforeEach(() => {
 describe('bug-list preference decode hardening', () => {
   it('filters stale and malformed stored sort keys while preserving valid ordered sorts', async () => {
     db.findMany.mockResolvedValue([
-      { name: 'buglist_sort', value: 'status:desc,retired_column:asc,priority:sideways,severity:asc' },
+      {
+        name: 'buglist_sort',
+        value: 'status:desc,retired_column:asc,priority:sideways,severity:asc',
+      },
     ]);
 
     const preferences = await getBuglistPreferences(42);
@@ -57,5 +60,4 @@ describe('bug-list preference write hardening', () => {
     expect(db.transaction).not.toHaveBeenCalled();
     expect(db.upsert).not.toHaveBeenCalled();
   });
-
 });

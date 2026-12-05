@@ -27,10 +27,12 @@ export const en: Catalog = {
   'login.mfaRecoveryCode': 'Recovery code',
   'login.mfaRecoverySubmit': 'Use recovery code',
   'login.mfaEnrollTitle': 'Set up two-factor authentication',
-  'login.mfaEnrollPrompt': 'Your account policy requires two-factor authentication. Set it up to finish logging in.',
+  'login.mfaEnrollPrompt':
+    'Your account policy requires two-factor authentication. Set it up to finish logging in.',
   'login.mfaEnrollStart': 'Set up now',
   'login.mfaSecret': 'Secret',
-  'login.mfaActivatePrompt': 'Add the secret to your authenticator app, then enter the current code to activate.',
+  'login.mfaActivatePrompt':
+    'Add the secret to your authenticator app, then enter the current code to activate.',
   'login.mfaActivate': 'Activate',
   'login.mfaInvalid': 'Invalid code or token. Try again.',
   'login.mfaActivated': 'Two-factor authentication is enabled. Log in again.',
@@ -254,7 +256,8 @@ export const en: Catalog = {
   'bugs.template.open': 'Open bookmarkable bug template',
   'bug.massTokenFailed': 'Could not prepare the mass change',
   'bug.massFailed': 'Mass change failed',
-  'bug.midairWarning': 'This bug changed while you were editing it. Your edit was not applied — review the changes below and try again.',
+  'bug.midairWarning':
+    'This bug changed while you were editing it. Your edit was not applied — review the changes below and try again.',
 
   // apps/web — BugForm (client)
   'bugForm.product': 'Product',
@@ -635,10 +638,12 @@ export const catalog: Record<Locale, Catalog> = {
     'login.mfaRecoveryCode': 'Gjenopprettingskode',
     'login.mfaRecoverySubmit': 'Bruk gjenopprettingskode',
     'login.mfaEnrollTitle': 'Sett opp totfaktorautentisering',
-    'login.mfaEnrollPrompt': 'Kontorets policy krever totfaktorautentisering. Sett den opp for å fullføre innloggingen.',
+    'login.mfaEnrollPrompt':
+      'Kontorets policy krever totfaktorautentisering. Sett den opp for å fullføre innloggingen.',
     'login.mfaEnrollStart': 'Sett opp nå',
     'login.mfaSecret': 'Hemmelighet',
-    'login.mfaActivatePrompt': 'Legg hemmeligheten til i autentiseringsappen, og skriv inn den gjeldende koden for å aktivere.',
+    'login.mfaActivatePrompt':
+      'Legg hemmeligheten til i autentiseringsappen, og skriv inn den gjeldende koden for å aktivere.',
     'login.mfaActivate': 'Aktiver',
     'login.mfaInvalid': 'Ugyldig kode eller token. Prøv igjen.',
     'login.mfaActivated': 'Totfaktorautentisering er aktivert. Logg inn igjen.',
@@ -867,7 +872,8 @@ export const catalog: Record<Locale, Catalog> = {
     'bugs.template.open': 'Åpne bokmerkbare feilmal',
     'bug.massTokenFailed': 'Kunne ikke forberede massendring',
     'bug.massFailed': 'Massendring feilet',
-    'bug.midairWarning': 'Feilen ble endret mens du redigerte den. Endringen ble ikke gjennomført — gjennomgå endringene under og prøv igjen.',
+    'bug.midairWarning':
+      'Feilen ble endret mens du redigerte den. Endringen ble ikke gjennomført — gjennomgå endringene under og prøv igjen.',
 
     // apps/web — BugForm (client)
     'bugForm.product': 'Produkt',
@@ -1132,25 +1138,25 @@ export const catalog: Record<Locale, Catalog> = {
 
     'nav.charts': 'Diagrammer',
 
-  // apps/web — charts page
-  'charts.heading': 'Diagrammer',
-  'charts.addToChart': 'Legg til i diagram',
-  'charts.subscribe': 'Abonner',
-  'charts.unsubscribe': 'Avbryt abonnement',
-  'charts.noSeries': 'Ingen serier ennå.',
-  'charts.title': 'Diagram',
-  'charts.subscriptionFailed': 'Abonnement feilet.',
+    // apps/web — charts page
+    'charts.heading': 'Diagrammer',
+    'charts.addToChart': 'Legg til i diagram',
+    'charts.subscribe': 'Abonner',
+    'charts.unsubscribe': 'Avbryt abonnement',
+    'charts.noSeries': 'Ingen serier ennå.',
+    'charts.title': 'Diagram',
+    'charts.subscriptionFailed': 'Abonnement feilet.',
 
-  // apps/web — weekly standard report
-  'weekly.heading': 'Ukentlig sammendrag',
-  'weekly.back': 'Tilbake til rapporter',
-  'weekly.weekEnding': 'Uke slutt',
-  'weekly.open': 'Åpne',
-  'weekly.resolved': 'Løst',
-  'weekly.total': 'Totalt',
-  'weekly.none': 'Ingen snapshots samlet ennå.',
+    // apps/web — weekly standard report
+    'weekly.heading': 'Ukentlig sammendrag',
+    'weekly.back': 'Tilbake til rapporter',
+    'weekly.weekEnding': 'Uke slutt',
+    'weekly.open': 'Åpne',
+    'weekly.resolved': 'Løst',
+    'weekly.total': 'Totalt',
+    'weekly.none': 'Ingen snapshots samlet ennå.',
 
-  // apps/web — search page
+    // apps/web — search page
     'search.heading': 'Søk',
     'search.missingChartField': 'Mangler diagramfelt',
     'search.exportCsv': 'Eksporter CSV',
@@ -1170,7 +1176,8 @@ export const catalog: Record<Locale, Catalog> = {
     'search.advanced.operator': 'Operator {n}',
     'search.advanced.value': 'Verdi {n}',
     'search.advanced.search': 'Søk',
-    'search.advanced.historyNote': 'Historikk viser tidsbaserte felt for medlemmer i timetrackinggroup.',
+    'search.advanced.historyNote':
+      'Historikk viser tidsbaserte felt for medlemmer i timetrackinggroup.',
 
     // apps/web — specific bug search page
     'search.specific.heading': 'Spesifikk feilsøk',

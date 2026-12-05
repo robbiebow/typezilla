@@ -7,7 +7,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
 import {
-  createApiKeyFor, createGroupRow, createTaxonomy, createUser, insertBug, setControl,
+  createApiKeyFor,
+  createGroupRow,
+  createTaxonomy,
+  createUser,
+  insertBug,
+  setControl,
 } from '../helpers/fixtures';
 
 let app: ReturnType<typeof buildApp>;
@@ -26,7 +31,16 @@ async function authHeaders() {
   return { authorization: `ApiKey ${key}` };
 }
 
-const NEW_FIELDS = ['assigneeEmail', 'qaContactEmail', 'alias', 'whiteboard', 'targetMilestoneId', 'deadline', 'everconfirmed', 'keywords'];
+const NEW_FIELDS = [
+  'assigneeEmail',
+  'qaContactEmail',
+  'alias',
+  'whiteboard',
+  'targetMilestoneId',
+  'deadline',
+  'everconfirmed',
+  'keywords',
+];
 
 async function parityBug() {
   const t = await createTaxonomy();
@@ -35,8 +49,13 @@ async function parityBug() {
   await prisma.bug.update({
     where: { id: bug.id },
     data: {
-      assigneeEmail: 'dev@x.io', qaContactEmail: 'qa@x.io', alias: 'my-alias', whiteboard: 'wb',
-      targetMilestoneId: m.id, deadline: new Date('2030-01-15T00:00:00.000Z'), everconfirmed: true,
+      assigneeEmail: 'dev@x.io',
+      qaContactEmail: 'qa@x.io',
+      alias: 'my-alias',
+      whiteboard: 'wb',
+      targetMilestoneId: m.id,
+      deadline: new Date('2030-01-15T00:00:00.000Z'),
+      everconfirmed: true,
     },
   });
   for (const name of ['regression', 'crash']) {
@@ -50,7 +69,11 @@ describe('GET /rest/bug/:idOrAlias', () => {
   it('resolves a bug by alias', async () => {
     const { bug } = await parityBug();
 
-    const res = await app.inject({ method: 'GET', url: '/rest/bug/my-alias', headers: await authHeaders() });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/bug/my-alias',
+      headers: await authHeaders(),
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.json().id).toBe(bug.id);
@@ -59,7 +82,11 @@ describe('GET /rest/bug/:idOrAlias', () => {
   it('resolves an alias case-insensitively', async () => {
     const { bug } = await parityBug();
 
-    const res = await app.inject({ method: 'GET', url: '/rest/bug/MY-Alias', headers: await authHeaders() });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/bug/MY-Alias',
+      headers: await authHeaders(),
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.json().id).toBe(bug.id);
@@ -68,7 +95,11 @@ describe('GET /rest/bug/:idOrAlias', () => {
   it('still resolves a numeric id', async () => {
     const { bug } = await parityBug();
 
-    const res = await app.inject({ method: 'GET', url: `/rest/bug/${bug.id}`, headers: await authHeaders() });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/rest/bug/${bug.id}`,
+      headers: await authHeaders(),
+    });
 
     expect(res.statusCode).toBe(200);
   });
@@ -76,7 +107,11 @@ describe('GET /rest/bug/:idOrAlias', () => {
   it('returns the 404 envelope for an unknown alias', async () => {
     await parityBug();
 
-    const res = await app.inject({ method: 'GET', url: '/rest/bug/no-such-alias', headers: await authHeaders() });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/bug/no-such-alias',
+      headers: await authHeaders(),
+    });
 
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual(envelope(404));
@@ -89,7 +124,11 @@ describe('GET /rest/bug/:idOrAlias', () => {
     const bug = await insertBug(t);
     await prisma.bug.update({ where: { id: bug.id }, data: { alias: 'hidden-one' } });
 
-    const res = await app.inject({ method: 'GET', url: '/rest/bug/hidden-one', headers: await authHeaders() });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/bug/hidden-one',
+      headers: await authHeaders(),
+    });
 
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual(envelope(404));
@@ -100,18 +139,31 @@ describe('bug responses include the parity fields', () => {
   it('GET /rest/bug/:id returns the scalar parity fields', async () => {
     const { bug, m } = await parityBug();
 
-    const res = await app.inject({ method: 'GET', url: `/rest/bug/${bug.id}`, headers: await authHeaders() });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/rest/bug/${bug.id}`,
+      headers: await authHeaders(),
+    });
 
     expect(res.json()).toMatchObject({
-      assigneeEmail: 'dev@x.io', qaContactEmail: 'qa@x.io', alias: 'my-alias', whiteboard: 'wb',
-      targetMilestoneId: m.id, deadline: '2030-01-15T00:00:00.000Z', everconfirmed: true,
+      assigneeEmail: 'dev@x.io',
+      qaContactEmail: 'qa@x.io',
+      alias: 'my-alias',
+      whiteboard: 'wb',
+      targetMilestoneId: m.id,
+      deadline: '2030-01-15T00:00:00.000Z',
+      everconfirmed: true,
     });
   });
 
   it('GET /rest/bug/:id returns keywords as a sorted array of names', async () => {
     const { bug } = await parityBug();
 
-    const res = await app.inject({ method: 'GET', url: `/rest/bug/${bug.id}`, headers: await authHeaders() });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/rest/bug/${bug.id}`,
+      headers: await authHeaders(),
+    });
 
     expect(res.json().keywords).toEqual(['crash', 'regression']);
   });
@@ -120,10 +172,19 @@ describe('bug responses include the parity fields', () => {
     const t = await createTaxonomy();
     const bug = await insertBug(t);
 
-    const res = await app.inject({ method: 'GET', url: `/rest/bug/${bug.id}`, headers: await authHeaders() });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/rest/bug/${bug.id}`,
+      headers: await authHeaders(),
+    });
 
     expect(res.json()).toMatchObject({
-      keywords: [], alias: null, whiteboard: null, deadline: null, targetMilestoneId: null, everconfirmed: false,
+      keywords: [],
+      alias: null,
+      whiteboard: null,
+      deadline: null,
+      targetMilestoneId: null,
+      everconfirmed: false,
     });
   });
 
@@ -138,8 +199,14 @@ describe('bug responses include the parity fields', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.json().data[0]).toEqual({
-      id: bug.id, assigneeEmail: 'dev@x.io', qaContactEmail: 'qa@x.io', alias: 'my-alias', whiteboard: 'wb',
-      targetMilestoneId: m.id, deadline: '2030-01-15T00:00:00.000Z', everconfirmed: true,
+      id: bug.id,
+      assigneeEmail: 'dev@x.io',
+      qaContactEmail: 'qa@x.io',
+      alias: 'my-alias',
+      whiteboard: 'wb',
+      targetMilestoneId: m.id,
+      deadline: '2030-01-15T00:00:00.000Z',
+      everconfirmed: true,
       keywords: ['crash', 'regression'],
     });
   });
@@ -150,7 +217,9 @@ describe('bug responses include the parity fields', () => {
     const chart = JSON.stringify([[{ field: 'alias', operator: 'equals', value: 'my-alias' }]]);
 
     const res = await app.inject({
-      method: 'GET', url: `/rest/bug?chart=${encodeURIComponent(chart)}&columns=id`, headers: await authHeaders(),
+      method: 'GET',
+      url: `/rest/bug?chart=${encodeURIComponent(chart)}&columns=id`,
+      headers: await authHeaders(),
     });
 
     expect(res.statusCode).toBe(200);
@@ -167,7 +236,8 @@ describe('OpenAPI parity properties', () => {
   it.each(NEW_FIELDS)('documents %s on the GET /rest/bug/{id} response', async (field) => {
     const doc = await schemas();
 
-    const schema = doc.paths['/rest/bug/{id}'].get.responses['200'].content['application/json'].schema;
+    const schema =
+      doc.paths['/rest/bug/{id}'].get.responses['200'].content['application/json'].schema;
 
     expect(schema.properties?.[field], field).toBeDefined();
   });
@@ -175,7 +245,8 @@ describe('OpenAPI parity properties', () => {
   it('documents keywords as an array of strings', async () => {
     const doc = await schemas();
 
-    const schema = doc.paths['/rest/bug/{id}'].get.responses['200'].content['application/json'].schema;
+    const schema =
+      doc.paths['/rest/bug/{id}'].get.responses['200'].content['application/json'].schema;
 
     expect(schema.properties?.keywords).toMatchObject({ type: 'array', items: { type: 'string' } });
   });

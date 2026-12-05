@@ -60,10 +60,20 @@ describe('import custom fields', () => {
   it('creates definitions with ImportMap rows and options', async () => {
     await runFixtureImport(fixture.config);
 
-    const fields = await prisma.customField.findMany({ include: { options: true, products: true }, orderBy: { name: 'asc' } });
+    const fields = await prisma.customField.findMany({
+      include: { options: true, products: true },
+      orderBy: { name: 'asc' },
+    });
     // Exactly these six: fielddefs rows with custom=1 plus the inferred cf_bool/cf_foo — built-in
     // and custom=0 fielddefs rows never become definitions.
-    expect(fields.map((f) => f.name)).toEqual(['cf_bool', 'cf_date', 'cf_foo', 'cf_multi', 'cf_team', 'cf_text']);
+    expect(fields.map((f) => f.name)).toEqual([
+      'cf_bool',
+      'cf_date',
+      'cf_foo',
+      'cf_multi',
+      'cf_team',
+      'cf_text',
+    ]);
     for (const f of fields) {
       expect(f.products).toEqual([]);
       expect(f.isRequired).toBe(false);
@@ -72,10 +82,17 @@ describe('import custom fields', () => {
     const team = fields.find((f) => f.name === 'cf_team')!;
     expect(team.type).toBe('SELECT');
     // Value-table options keep their sortkeys (A=1, B=2); added 'C' sorts after them (3).
-    expect(team.options.map((o) => [o.value, o.sortkey])).toEqual([['A', 1], ['B', 2], ['C', 3]]);
+    expect(team.options.map((o) => [o.value, o.sortkey])).toEqual([
+      ['A', 1],
+      ['B', 2],
+      ['C', 3],
+    ]);
     const multi = fields.find((f) => f.name === 'cf_multi')!;
     expect(multi.type).toBe('MULTI_SELECT');
-    expect(multi.options.map((o) => [o.value, o.sortkey])).toEqual([['X', 1], ['Y', 2]]);
+    expect(multi.options.map((o) => [o.value, o.sortkey])).toEqual([
+      ['X', 1],
+      ['Y', 2],
+    ]);
     expect(fields.find((f) => f.name === 'cf_date')!.type).toBe('DATE');
     expect(fields.find((f) => f.name === 'cf_text')!.type).toBe('TEXT');
     expect(fields.find((f) => f.name === 'cf_bool')!.type).toBe('BOOLEAN');
@@ -89,7 +106,9 @@ describe('import custom fields', () => {
 
     expect((await cfValues(3, 'cf_text'))[0]!.valueText).toBe('text three');
     expect((await cfValues(3, 'cf_team'))[0]!.option?.value).toBe('A');
-    expect((await cfValues(3, 'cf_date'))[0]!.valueDate?.toISOString().slice(0, 10)).toBe('2020-06-20');
+    expect((await cfValues(3, 'cf_date'))[0]!.valueDate?.toISOString().slice(0, 10)).toBe(
+      '2020-06-20',
+    );
     expect((await cfValues(3, 'cf_bool'))[0]!.value).toBe('0');
     expect((await cfValues(2, 'cf_bool'))[0]!.value).toBe('1');
     // '---' is unset: bug 2 cf_team and bug 4 cf_text write no rows.
@@ -102,7 +121,9 @@ describe('import custom fields', () => {
 
   it('no longer reports CF_FIELD_IGNORED for imported cf_* columns', async () => {
     const report = await runFixtureImport(fixture.config);
-    expect(report.warnings.filter((w: { code: string }) => w.code === 'CF_FIELD_IGNORED')).toEqual([]);
+    expect(report.warnings.filter((w: { code: string }) => w.code === 'CF_FIELD_IGNORED')).toEqual(
+      [],
+    );
   });
 
   it('reports CF_OPTION_ADDED exactly once: only bug 1 cf_team value C is missing from the value table', async () => {
@@ -114,7 +135,9 @@ describe('import custom fields', () => {
 
   it('maps cf_* activity fields to their definitions without UNKNOWN_ACTIVITY_FIELD', async () => {
     const report = await runFixtureImport(fixture.config);
-    expect(report.warnings.filter((w: { code: string }) => w.code === 'UNKNOWN_ACTIVITY_FIELD')).toEqual([]);
+    expect(
+      report.warnings.filter((w: { code: string }) => w.code === 'UNKNOWN_ACTIVITY_FIELD'),
+    ).toEqual([]);
     const rows = await prisma.bugActivity.findMany({ where: { field: 'cf_team' } });
     expect(rows.length).toBe(1);
     expect(rows[0]!.newValue).toBe('B');
@@ -139,9 +162,7 @@ describe('import custom fields', () => {
         },
       }) as MysqlSourceReader;
 
-    await expect(
-      runFixtureImport(fixture.config, { batchSize: 2 }, failBug3),
-    ).rejects.toThrow();
+    await expect(runFixtureImport(fixture.config, { batchSize: 2 }, failBug3)).rejects.toThrow();
     // Bugs 1–2 committed (batch 1); nothing for bug 3, and no custom-field value rows survive for it.
     expect(await cfValues(3, 'cf_text')).toEqual([]);
   });

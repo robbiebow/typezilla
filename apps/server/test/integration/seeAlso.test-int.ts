@@ -71,10 +71,7 @@ describe('See Also collection CRUD', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
-      see_also: [
-        'https://a.example.com/browse/TZ-1',
-        'https://z.example.com/show_bug.cgi?id=9',
-      ],
+      see_also: ['https://a.example.com/browse/TZ-1', 'https://z.example.com/show_bug.cgi?id=9'],
       enabled: true,
     });
 

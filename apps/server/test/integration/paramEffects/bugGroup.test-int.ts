@@ -290,9 +290,7 @@ describe('BugFields panel parameters', () => {
       headers: await apiKeyHeaders(tagger),
     });
     expect(listRes.statusCode).toBe(200);
-    const tagged = listRes
-      .json()
-      .comments.find((c: { id: number }) => c.id === comment.id);
+    const tagged = listRes.json().comments.find((c: { id: number }) => c.id === comment.id);
     expect(tagged.collapsed).toBe(true);
   });
 });
@@ -310,9 +308,7 @@ describe('GroupSecurity panel parameters', () => {
     });
     expect(res.statusCode).toBe(201);
 
-    expect(
-      await prisma.group.findUnique({ where: { name: 'AutoGroupProduct' } }),
-    ).not.toBeNull();
+    expect(await prisma.group.findUnique({ where: { name: 'AutoGroupProduct' } })).not.toBeNull();
   });
 
   it('chartgroup: a user outside the configured group cannot run reports', async () => {
@@ -479,7 +475,7 @@ describe('GroupSecurity panel parameters', () => {
     expect(res.statusCode).toBe(404);
   });
 
-  it('or_groups=1: membership in one of a bug\'s groups is enough to see it', async () => {
+  it("or_groups=1: membership in one of a bug's groups is enough to see it", async () => {
     await set('or_groups', '1');
     const groupA = await createGroupRow('or-a');
     const groupB = await createGroupRow('or-b');

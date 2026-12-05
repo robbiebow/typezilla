@@ -13,7 +13,13 @@ import { describe, expect, it } from 'vitest';
 const IMPORT_DIR = fileURLToPath(new URL('../../../src/import/', import.meta.url));
 
 /** Names exported by packages/shared/src/workflow that perform validation or transition rules. */
-const WORKFLOW_VALIDATORS = ['validateTransition', 'validateResolution', 'TRANSITIONS', 'isReopen', 'RESOLVED_STATUSES'];
+const WORKFLOW_VALIDATORS = [
+  'validateTransition',
+  'validateResolution',
+  'TRANSITIONS',
+  'isReopen',
+  'RESOLVED_STATUSES',
+];
 
 function specifiers(source: string): { spec: string; clause: string }[] {
   const out: { spec: string; clause: string }[] = [];
@@ -31,10 +37,15 @@ export function findForbiddenImports(raw: string): string[] {
   const hits: string[] = [];
   for (const { spec, clause } of specifiers(source)) {
     if (/(^|\/)notifications(\/|$)/.test(spec)) hits.push(`mail: ${spec}`);
-    else if (/repositories\/bugRepository(\.[jt]s)?$/.test(spec)) hits.push(`bugRepository: ${spec}`);
-    else if (/repositories\/customFieldRepository(\.[jt]s)?$/.test(spec)) hits.push(`customFieldRepository: ${spec}`);
+    else if (/repositories\/bugRepository(\.[jt]s)?$/.test(spec))
+      hits.push(`bugRepository: ${spec}`);
+    else if (/repositories\/customFieldRepository(\.[jt]s)?$/.test(spec))
+      hits.push(`customFieldRepository: ${spec}`);
     else if (/^@typezilla\/shared\/(src\/)?workflow/.test(spec)) hits.push(`workflow: ${spec}`);
-    else if (spec === '@typezilla/shared' && WORKFLOW_VALIDATORS.some((n) => new RegExp(`\\b${n}\\b`).test(clause)))
+    else if (
+      spec === '@typezilla/shared' &&
+      WORKFLOW_VALIDATORS.some((n) => new RegExp(`\\b${n}\\b`).test(clause))
+    )
       hits.push(`workflow validator from ${spec}`);
     else if (spec === '@typezilla/shared' && clause === '*') hits.push(`dynamic import of ${spec}`);
   }
@@ -44,7 +55,11 @@ export function findForbiddenImports(raw: string): string[] {
 function tsFiles(dir: string): string[] {
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? tsFiles(join(dir, e.name)) : e.name.endsWith('.ts') ? [join(dir, e.name)] : [],
+    e.isDirectory()
+      ? tsFiles(join(dir, e.name))
+      : e.name.endsWith('.ts')
+        ? [join(dir, e.name)]
+        : [],
   );
 }
 

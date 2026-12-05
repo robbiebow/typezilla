@@ -13,7 +13,13 @@ import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
 import { ConflictError } from '../../src/errors';
 import { createBug } from '../../src/repositories/bugRepository';
-import { createApiKeyFor, createTaxonomy, createUser, insertBug, type Taxonomy } from '../helpers/fixtures';
+import {
+  createApiKeyFor,
+  createTaxonomy,
+  createUser,
+  insertBug,
+  type Taxonomy,
+} from '../helpers/fixtures';
 
 let app: ReturnType<typeof buildApp>;
 beforeEach(() => {
@@ -36,7 +42,8 @@ function input(t: Taxonomy, extra: Record<string, unknown> = {}) {
   };
 }
 
-const milestone = (productId: number, name = 'M1') => prisma.milestone.create({ data: { name, productId } });
+const milestone = (productId: number, name = 'M1') =>
+  prisma.milestone.create({ data: { name, productId } });
 const reload = (id: number) => prisma.bug.findUniqueOrThrow({ where: { id } });
 
 async function authHeaders() {
@@ -98,7 +105,10 @@ describe('createBug defaults (task 3)', () => {
     await createBug(input(t, { alias: 'taken' }));
 
     const res = await app.inject({
-      method: 'POST', url: '/rest/bug', headers: await authHeaders(), payload: input(t, { alias: 'TAKEN' }),
+      method: 'POST',
+      url: '/rest/bug',
+      headers: await authHeaders(),
+      payload: input(t, { alias: 'TAKEN' }),
     });
 
     expect(res.statusCode).toBe(409);
@@ -138,7 +148,9 @@ describe('createBug milestone validation (task 6)', () => {
     const foreign = await milestone(t2.product.id);
 
     const res = await app.inject({
-      method: 'POST', url: '/rest/bug', headers: await authHeaders(),
+      method: 'POST',
+      url: '/rest/bug',
+      headers: await authHeaders(),
       payload: input(t1, { targetMilestoneId: foreign.id }),
     });
 

@@ -18,7 +18,12 @@ function fetchText(url: string, proxyUrl: string): Promise<string | null> {
       if (proxyUrl) {
         const proxy = new URL(proxyUrl);
         if (proxy.protocol !== 'http:' || target.protocol !== 'http:') return resolve(null);
-        request = http.request({ host: proxy.hostname, port: proxy.port || 80, path: url, headers: { host: target.host } });
+        request = http.request({
+          host: proxy.hostname,
+          port: proxy.port || 80,
+          path: url,
+          headers: { host: target.host },
+        });
       } else {
         request = (target.protocol === 'https:' ? https : http).request(target);
       }
@@ -36,7 +41,13 @@ function fetchText(url: string, proxyUrl: string): Promise<string | null> {
         else chunks.push(chunk);
       });
       response.on('error', () => resolve(null));
-      response.on('close', () => resolve(response.statusCode === 200 && size <= MAX_BYTES ? Buffer.concat(chunks).toString('utf8') : null));
+      response.on('close', () =>
+        resolve(
+          response.statusCode === 200 && size <= MAX_BYTES
+            ? Buffer.concat(chunks).toString('utf8')
+            : null,
+        ),
+      );
     });
     request.end();
   });
@@ -49,7 +60,9 @@ function fetchText(url: string, proxyUrl: string): Promise<string | null> {
  */
 export async function runReleaseCheck(params: InfraParams): Promise<void> {
   if (params.upgrade_notification === 'disabled') return;
-  const configKey = [params.proxy_url, params.memcached_servers, params.memcached_namespace].join('|');
+  const configKey = [params.proxy_url, params.memcached_servers, params.memcached_namespace].join(
+    '|',
+  );
   const now = Date.now();
   if (now - (lastAttempt.get(configKey) ?? 0) < CHECK_INTERVAL_MS) return;
   lastAttempt.set(configKey, now);
@@ -57,7 +70,8 @@ export async function runReleaseCheck(params: InfraParams): Promise<void> {
     const cache = { servers: params.memcached_servers, namespace: params.memcached_namespace };
     if (cache.servers && (await cacheGet(cache, 'release-check')) !== null) return;
     const body = await fetchText(RELEASE_URL, params.proxy_url);
-    if (body !== null && cache.servers) await cacheSet(cache, 'release-check', body, CACHE_TTL_SECONDS);
+    if (body !== null && cache.servers)
+      await cacheSet(cache, 'release-check', body, CACHE_TTL_SECONDS);
   } catch {
     // Best effort: the release check must never affect request handling.
   }

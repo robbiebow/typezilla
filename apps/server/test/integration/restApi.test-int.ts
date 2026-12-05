@@ -44,7 +44,9 @@ const req = (
   payload?: object,
 ) => app.inject({ method, url, headers, payload });
 
-function multipart(parts: { name: string; value: string | Buffer; filename?: string; type?: string }[]) {
+function multipart(
+  parts: { name: string; value: string | Buffer; filename?: string; type?: string }[],
+) {
   const boundary = '----m8boundary';
   const chunks: Buffer[] = [];
   for (const p of parts) {
@@ -55,12 +57,24 @@ function multipart(parts: { name: string; value: string | Buffer; filename?: str
     chunks.push(Buffer.from(`${head}\r\n`), Buffer.from(p.value), Buffer.from('\r\n'));
   }
   chunks.push(Buffer.from(`--${boundary}--\r\n`));
-  return { payload: Buffer.concat(chunks), contentType: `multipart/form-data; boundary=${boundary}` };
+  return {
+    payload: Buffer.concat(chunks),
+    contentType: `multipart/form-data; boundary=${boundary}`,
+  };
 }
 
-const upload = (url: string, headers: Record<string, string>, parts: Parameters<typeof multipart>[0]) => {
+const upload = (
+  url: string,
+  headers: Record<string, string>,
+  parts: Parameters<typeof multipart>[0],
+) => {
   const { payload, contentType } = multipart(parts);
-  return app.inject({ method: 'POST', url, headers: { ...headers, 'content-type': contentType }, payload });
+  return app.inject({
+    method: 'POST',
+    url,
+    headers: { ...headers, 'content-type': contentType },
+    payload,
+  });
 };
 
 async function hiddenBug() {
@@ -412,7 +426,12 @@ describe('PUT /rest/bug/:id', () => {
 describe('GET /rest/bug/:id/comment', () => {
   const addComments = (bugId: number, n: number, isPrivate = false) =>
     prisma.bugComment.createMany({
-      data: Array.from({ length: n }, (_, i) => ({ bugId, authorEmail: 'a@x.io', text: `c${i}`, isPrivate })),
+      data: Array.from({ length: n }, (_, i) => ({
+        bugId,
+        authorEmail: 'a@x.io',
+        text: `c${i}`,
+        isPrivate,
+      })),
     });
 
   it('returns 401 without credentials', async () => {
@@ -496,18 +515,26 @@ describe('POST /rest/bug/:id/comment', () => {
     await addToGroup(user.id, (insiderGroup ?? (await createGroupRow('insider'))).id);
     const bug = await insertBug(await createTaxonomy());
 
-    const res = await req('POST', `/rest/bug/${bug.id}/comment`, headers, { text: 'secret', isPrivate: true });
+    const res = await req('POST', `/rest/bug/${bug.id}/comment`, headers, {
+      text: 'secret',
+      isPrivate: true,
+    });
 
     expect(res.statusCode).toBe(201);
     expect(res.json().isPrivate).toBe(true);
-    expect((await prisma.bugComment.findFirstOrThrow({ where: { bugId: bug.id } })).isPrivate).toBe(true);
+    expect((await prisma.bugComment.findFirstOrThrow({ where: { bugId: bug.id } })).isPrivate).toBe(
+      true,
+    );
   });
 
   it('stores isPrivate=false for a non-insider', async () => {
     const { headers } = await authed();
     const bug = await insertBug(await createTaxonomy());
 
-    const res = await req('POST', `/rest/bug/${bug.id}/comment`, headers, { text: 'secret', isPrivate: true });
+    const res = await req('POST', `/rest/bug/${bug.id}/comment`, headers, {
+      text: 'secret',
+      isPrivate: true,
+    });
 
     expect(res.statusCode).toBe(201);
     expect(res.json().isPrivate).toBe(false);
@@ -548,7 +575,14 @@ describe('GET /rest/bug/:id/attachment', () => {
     const bug = await insertBug(await createTaxonomy());
     for (let i = 0; i < 3; i++) {
       await prisma.attachment.create({
-        data: { bugId: bug.id, authorEmail: 'a@x.io', filename: `f${i}.txt`, mimeType: 'text/plain', size: 3, content: Buffer.from('abc') },
+        data: {
+          bugId: bug.id,
+          authorEmail: 'a@x.io',
+          filename: `f${i}.txt`,
+          mimeType: 'text/plain',
+          size: 3,
+          content: Buffer.from('abc'),
+        },
       });
     }
 
@@ -570,7 +604,12 @@ describe('GET /rest/bug/:id/attachment', () => {
 });
 
 describe('POST /rest/bug/:id/attachment', () => {
-  const file = { name: 'file', value: Buffer.from([1, 2, 3, 4]), filename: 'a.bin', type: 'application/octet-stream' };
+  const file = {
+    name: 'file',
+    value: Buffer.from([1, 2, 3, 4]),
+    filename: 'a.bin',
+    type: 'application/octet-stream',
+  };
 
   it('returns 201 with the new id and stores the bytes', async () => {
     const { user, headers } = await authed();
@@ -582,7 +621,12 @@ describe('POST /rest/bug/:id/attachment', () => {
     const { id } = res.json();
     expect(id).toEqual(expect.any(Number));
     const row = await prisma.attachment.findUniqueOrThrow({ where: { id } });
-    expect(row).toMatchObject({ bugId: bug.id, filename: 'a.bin', mimeType: 'application/octet-stream', authorEmail: user.email });
+    expect(row).toMatchObject({
+      bugId: bug.id,
+      filename: 'a.bin',
+      mimeType: 'application/octet-stream',
+      authorEmail: user.email,
+    });
     expect(Buffer.from(row.content)).toEqual(Buffer.from([1, 2, 3, 4]));
   });
 
@@ -590,7 +634,9 @@ describe('POST /rest/bug/:id/attachment', () => {
     const { headers } = await authed();
     const bug = await insertBug(await createTaxonomy());
 
-    const res = await upload(`/rest/bug/${bug.id}/attachment`, headers, [{ name: 'note', value: 'hi' }]);
+    const res = await upload(`/rest/bug/${bug.id}/attachment`, headers, [
+      { name: 'note', value: 'hi' },
+    ]);
 
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual(envelope(400));
@@ -621,7 +667,14 @@ describe('GET /rest/attachment/:id', () => {
     const bug = await insertBug(await createTaxonomy());
     const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0xff]);
     const row = await prisma.attachment.create({
-      data: { bugId: bug.id, authorEmail: 'a@x.io', filename: 'pic.png', mimeType: 'image/png', size: bytes.length, content: bytes },
+      data: {
+        bugId: bug.id,
+        authorEmail: 'a@x.io',
+        filename: 'pic.png',
+        mimeType: 'image/png',
+        size: bytes.length,
+        content: bytes,
+      },
     });
 
     const res = await req('GET', `/rest/attachment/${row.id}`, headers);
@@ -653,9 +706,18 @@ describe('flags', () => {
     const auth = await authed();
     const bug = await insertBug(await createTaxonomy());
     const attachment = await prisma.attachment.create({
-      data: { bugId: bug.id, authorEmail: 'a@x.io', filename: 'p.patch', mimeType: 'text/plain', size: 1, content: Buffer.from('x') },
+      data: {
+        bugId: bug.id,
+        authorEmail: 'a@x.io',
+        filename: 'p.patch',
+        mimeType: 'text/plain',
+        size: 1,
+        content: Buffer.from('x'),
+      },
     });
-    const flagType = await prisma.flagType.create({ data: { name: 'review', isRequestable: true } });
+    const flagType = await prisma.flagType.create({
+      data: { name: 'review', isRequestable: true },
+    });
     return { ...auth, bug, attachment, flagType };
   }
 
@@ -664,7 +726,13 @@ describe('flags', () => {
       const { headers, bug, attachment, flagType } = await flagSetup();
       for (let i = 0; i < 3; i++) {
         await prisma.flag.create({
-          data: { bugId: bug.id, attachmentId: attachment.id, flagTypeId: flagType.id, status: '+', setterEmail: 'a@x.io' },
+          data: {
+            bugId: bug.id,
+            attachmentId: attachment.id,
+            flagTypeId: flagType.id,
+            status: '+',
+            setterEmail: 'a@x.io',
+          },
         });
       }
 
@@ -693,7 +761,11 @@ describe('flags', () => {
       });
 
       expect(res.statusCode).toBe(201);
-      expect(res.json()).toMatchObject({ id: expect.any(Number), status: '+', setterEmail: user.email });
+      expect(res.json()).toMatchObject({
+        id: expect.any(Number),
+        status: '+',
+        setterEmail: user.email,
+      });
     });
 
     it('accepts a requestee for a "?" flag', async () => {
@@ -726,11 +798,16 @@ describe('flags', () => {
     it('returns 401 without credentials', async () => {
       const { bug, attachment, flagType } = await flagSetup();
 
-      const res = await req('POST', `/rest/bug/${bug.id}/flag`, {}, {
-        attachmentId: attachment.id,
-        flagTypeId: flagType.id,
-        status: '+',
-      });
+      const res = await req(
+        'POST',
+        `/rest/bug/${bug.id}/flag`,
+        {},
+        {
+          attachmentId: attachment.id,
+          flagTypeId: flagType.id,
+          status: '+',
+        },
+      );
 
       expect(res.statusCode).toBe(401);
       expect(await prisma.flag.count()).toBe(0);
@@ -741,7 +818,13 @@ describe('flags', () => {
     it('removes the flag and returns 200 or 204', async () => {
       const { headers, bug, attachment, flagType } = await flagSetup();
       const flag = await prisma.flag.create({
-        data: { bugId: bug.id, attachmentId: attachment.id, flagTypeId: flagType.id, status: '+', setterEmail: 'a@x.io' },
+        data: {
+          bugId: bug.id,
+          attachmentId: attachment.id,
+          flagTypeId: flagType.id,
+          status: '+',
+          setterEmail: 'a@x.io',
+        },
       });
 
       const res = await req('DELETE', `/rest/bug/${bug.id}/flag/${flag.id}`, headers);
@@ -762,7 +845,13 @@ describe('flags', () => {
     it('returns 401 without credentials and keeps the flag', async () => {
       const { bug, attachment, flagType } = await flagSetup();
       const flag = await prisma.flag.create({
-        data: { bugId: bug.id, attachmentId: attachment.id, flagTypeId: flagType.id, status: '+', setterEmail: 'a@x.io' },
+        data: {
+          bugId: bug.id,
+          attachmentId: attachment.id,
+          flagTypeId: flagType.id,
+          status: '+',
+          setterEmail: 'a@x.io',
+        },
       });
 
       const res = await req('DELETE', `/rest/bug/${bug.id}/flag/${flag.id}`);
@@ -802,7 +891,9 @@ describe('GET/POST/DELETE /rest/bug/:id/dependency', () => {
     const { headers } = await authed();
     const bug = await visibleBug();
     const blocker = await visibleBug();
-    const res = await req('POST', `/rest/bug/${bug.id}/dependency`, headers, { blockerId: blocker.id });
+    const res = await req('POST', `/rest/bug/${bug.id}/dependency`, headers, {
+      blockerId: blocker.id,
+    });
     expect(res.statusCode).toBe(201);
     const get = await req('GET', `/rest/bug/${bug.id}/dependency`, headers);
     expect(get.json()).toEqual({ blocks: [], dependsOn: [blocker.id] });
@@ -868,7 +959,9 @@ describe('GET /rest/bug/:id/history', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().data.some((a: { field: string }) => a.field === 'summary')).toBe(true);
 
-    const paged = (await req('GET', `/rest/bug/${bug.id}/history?limit=1&offset=0`, headers)).json();
+    const paged = (
+      await req('GET', `/rest/bug/${bug.id}/history?limit=1&offset=0`, headers)
+    ).json();
     expect(paged.total).toBeGreaterThanOrEqual(1);
     expect(paged.data).toHaveLength(1);
   });
@@ -887,7 +980,11 @@ describe('/rest/saved-search', () => {
     const empty = await req('GET', '/rest/saved-search', headers);
     expect(empty.json()).toMatchObject({ data: [], total: 0 });
 
-    const created = await req('POST', '/rest/saved-search', headers, { name: 'mine', chart, isShared: false });
+    const created = await req('POST', '/rest/saved-search', headers, {
+      name: 'mine',
+      chart,
+      isShared: false,
+    });
     expect(created.statusCode).toBe(201);
     const saved = created.json();
     expect(saved).toMatchObject({ name: 'mine', isShared: false, chart });
@@ -948,12 +1045,10 @@ describe('/rest/user/component-watch', () => {
     const { product, component } = await createTaxonomy('1');
     expect((await req('GET', '/rest/user/component-watch', headers)).json()).toEqual({ data: [] });
 
-    const add = await req(
-      'POST',
-      '/rest/user/component-watch',
-      headers,
-      { componentId: component.id, flagRequestsOnly: true },
-    );
+    const add = await req('POST', '/rest/user/component-watch', headers, {
+      componentId: component.id,
+      flagRequestsOnly: true,
+    });
     expect(add.statusCode).toBe(201);
     expect(add.json()).toEqual({
       data: [
@@ -967,12 +1062,16 @@ describe('/rest/user/component-watch', () => {
     });
 
     // Re-adding is idempotent and updates the preference.
-    const readd = await req('POST', '/rest/user/component-watch', headers, { componentId: component.id });
+    const readd = await req('POST', '/rest/user/component-watch', headers, {
+      componentId: component.id,
+    });
     expect(readd.statusCode).toBe(201);
     expect(readd.json().data).toHaveLength(1);
     expect(readd.json().data[0].flagRequestsOnly).toBe(false);
 
-    expect((await req('DELETE', `/rest/user/component-watch/${component.id}`, headers)).statusCode).toBe(204);
+    expect(
+      (await req('DELETE', `/rest/user/component-watch/${component.id}`, headers)).statusCode,
+    ).toBe(204);
     expect((await req('GET', '/rest/user/component-watch', headers)).json()).toEqual({ data: [] });
   });
 
@@ -990,15 +1089,24 @@ describe('/rest/user/preferences', () => {
     const { headers } = await authed();
     expect((await req('GET', '/rest/user/preferences', headers)).json()).toEqual(defaults);
 
-    const put = await req('PUT', '/rest/user/preferences', headers, { event: 'COMMENT', enabled: false });
+    const put = await req('PUT', '/rest/user/preferences', headers, {
+      event: 'COMMENT',
+      enabled: false,
+    });
     expect(put.statusCode).toBe(200);
     expect(put.json()).toEqual({ ...defaults, COMMENT: false });
-    expect((await req('GET', '/rest/user/preferences', headers)).json()).toEqual({ ...defaults, COMMENT: false });
+    expect((await req('GET', '/rest/user/preferences', headers)).json()).toEqual({
+      ...defaults,
+      COMMENT: false,
+    });
   });
 
   it('rejects an unknown event with 400', async () => {
     const { headers } = await authed();
-    const res = await req('PUT', '/rest/user/preferences', headers, { event: 'NOPE', enabled: true });
+    const res = await req('PUT', '/rest/user/preferences', headers, {
+      event: 'NOPE',
+      enabled: true,
+    });
     expect(res.statusCode).toBe(400);
   });
 });
@@ -1016,7 +1124,9 @@ describe('PUT /rest/bug/:id/comment/:commentId', () => {
 
   it('returns 200 and the updated comment when the author edits text', async () => {
     const { bug, author, comment } = await setup();
-    const res = await req('PUT', `/rest/bug/${bug.id}/comment/${comment.id}`, author.headers, { text: 'new' });
+    const res = await req('PUT', `/rest/bug/${bug.id}/comment/${comment.id}`, author.headers, {
+      text: 'new',
+    });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ id: comment.id, text: 'new' });
   });
@@ -1024,13 +1134,17 @@ describe('PUT /rest/bug/:id/comment/:commentId', () => {
   it('returns 403 when a different user edits', async () => {
     const { bug, comment } = await setup();
     const other = await authed();
-    const res = await req('PUT', `/rest/bug/${bug.id}/comment/${comment.id}`, other.headers, { text: 'x' });
+    const res = await req('PUT', `/rest/bug/${bug.id}/comment/${comment.id}`, other.headers, {
+      text: 'x',
+    });
     expect(res.statusCode).toBe(403);
   });
 
   it('returns 404 for a nonexistent comment', async () => {
     const { bug, author } = await setup();
-    const res = await req('PUT', `/rest/bug/${bug.id}/comment/999999`, author.headers, { text: 'x' });
+    const res = await req('PUT', `/rest/bug/${bug.id}/comment/999999`, author.headers, {
+      text: 'x',
+    });
     expect(res.statusCode).toBe(404);
   });
 
@@ -1083,7 +1197,14 @@ describe('PUT /rest/attachment/:id', () => {
     const bug = await insertBug(t);
     const author = await authed();
     const att = await prisma.attachment.create({
-      data: { bugId: bug.id, authorEmail: author.user.email, filename: 'a.txt', mimeType: 'text/plain', size: 1, content: Buffer.from('a') },
+      data: {
+        bugId: bug.id,
+        authorEmail: author.user.email,
+        filename: 'a.txt',
+        mimeType: 'text/plain',
+        size: 1,
+        content: Buffer.from('a'),
+      },
     });
     return { author, att };
   }
@@ -1093,7 +1214,9 @@ describe('PUT /rest/attachment/:id', () => {
     const on = await req('PUT', `/rest/attachment/${att.id}`, author.headers, { isObsolete: true });
     expect(on.statusCode).toBe(200);
     expect(on.json().isObsolete).toBe(true);
-    const off = await req('PUT', `/rest/attachment/${att.id}`, author.headers, { isObsolete: false });
+    const off = await req('PUT', `/rest/attachment/${att.id}`, author.headers, {
+      isObsolete: false,
+    });
     expect(off.statusCode).toBe(200);
     expect(off.json().isObsolete).toBe(false);
   });

@@ -9,9 +9,7 @@
       "path": "/rest/bug/1",
       "body": {
         "see_also": {
-          "add": [
-            "https://github.com/typezilla/typezilla/issues/1"
-          ]
+          "add": ["https://github.com/typezilla/typezilla/issues/1"]
         }
       },
       "auth": "apiKey",

@@ -21,16 +21,13 @@
  *    get 403 even when it is enabled, and authorized callers (the author)
  *    keep the intended delete behavior.
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { buildApp } from "../../src/app";
-import { prisma } from "../../src/db";
-import {
-  clearSentMails,
-  getSentMails,
-} from "../../src/notifications/transport";
-import { createAttachment } from "../../src/repositories/attachmentRepository";
-import { setSystemParameter } from "../../src/repositories/systemParameterRepository";
-import type { CreateAttachmentInput } from "@typezilla/shared";
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { buildApp } from '../../src/app';
+import { prisma } from '../../src/db';
+import { clearSentMails, getSentMails } from '../../src/notifications/transport';
+import { createAttachment } from '../../src/repositories/attachmentRepository';
+import { setSystemParameter } from '../../src/repositories/systemParameterRepository';
+import type { CreateAttachmentInput } from '@typezilla/shared';
 import {
   addToGroup,
   createGroupRow,
@@ -39,16 +36,14 @@ import {
   insertBug,
   loginAs,
   setControl,
-} from "../helpers/fixtures";
+} from '../helpers/fixtures';
 
-const makeBug = (suffix = "sec1") => createTaxonomy(suffix).then(insertBug);
-const file = (
-  over: Partial<CreateAttachmentInput> = {},
-): CreateAttachmentInput =>
+const makeBug = (suffix = 'sec1') => createTaxonomy(suffix).then(insertBug);
+const file = (over: Partial<CreateAttachmentInput> = {}): CreateAttachmentInput =>
   ({
-    filename: "plain.txt",
-    mimeType: "text/plain",
-    content: Buffer.from("attachment body"),
+    filename: 'plain.txt',
+    mimeType: 'text/plain',
+    content: Buffer.from('attachment body'),
     ...over,
   }) as CreateAttachmentInput;
 
@@ -61,18 +56,14 @@ function multipart(
     type?: string;
   }[],
 ) {
-  const boundary = "----secboundary";
+  const boundary = '----secboundary';
   const chunks: Buffer[] = [];
   for (const p of parts) {
     let head = `--${boundary}\r\nContent-Disposition: form-data; name="${p.name}"`;
     if (p.filename) head += `; filename="${p.filename}"`;
-    head += "\r\n";
+    head += '\r\n';
     if (p.type) head += `Content-Type: ${p.type}\r\n`;
-    chunks.push(
-      Buffer.from(`${head}\r\n`),
-      Buffer.from(p.value),
-      Buffer.from("\r\n"),
-    );
+    chunks.push(Buffer.from(`${head}\r\n`), Buffer.from(p.value), Buffer.from('\r\n'));
   }
   chunks.push(Buffer.from(`--${boundary}--\r\n`));
   return {
@@ -81,23 +72,19 @@ function multipart(
   };
 }
 
-const upload = (
-  url: string,
-  cookie: string,
-  parts: Parameters<typeof multipart>[0],
-) => {
+const upload = (url: string, cookie: string, parts: Parameters<typeof multipart>[0]) => {
   const { payload, contentType } = multipart(parts);
   return app.inject({
-    method: "POST",
+    method: 'POST',
     url,
-    headers: { cookie, "content-type": contentType },
+    headers: { cookie, 'content-type': contentType },
     payload,
   });
 };
 
 let app: ReturnType<typeof buildApp>;
 
-describe("attachment security (M1 gate, tester A)", () => {
+describe('attachment security (M1 gate, tester A)', () => {
   beforeEach(() => {
     app = buildApp();
   });
@@ -108,8 +95,8 @@ describe("attachment security (M1 gate, tester A)", () => {
   /** An insider group member, an outsider with no privileges, and the insider group id. */
   async function insiderAndOutsider(suffix: string) {
     const insiderGroup =
-      (await prisma.group.findUnique({ where: { name: "insider" } })) ??
-      (await createGroupRow("insider"));
+      (await prisma.group.findUnique({ where: { name: 'insider' } })) ??
+      (await createGroupRow('insider'));
     const insider = await createUser({ email: `insider-${suffix}@x.io` });
     await addToGroup(insider.id, insiderGroup.id);
     const outsider = await createUser({ email: `outsider-${suffix}@x.io` });
@@ -121,7 +108,7 @@ describe("attachment security (M1 gate, tester A)", () => {
     const taxonomy = await createTaxonomy(suffix);
     const group = await createGroupRow(`sec-${suffix}`);
     await setControl(taxonomy.product.id, group.id, {
-      memberControl: "Mandatory",
+      memberControl: 'Mandatory',
     });
     const bug = await insertBug(taxonomy, { summary: `sec-${suffix} hidden` });
     await prisma.bugGroup.create({
@@ -131,18 +118,15 @@ describe("attachment security (M1 gate, tester A)", () => {
   }
 
   /** Inserts an attachment row directly (no mail, no activity side effects). */
-  async function insertAttachment(
-    bugId: number,
-    over: Record<string, unknown> = {},
-  ) {
-    const content = Buffer.from("attachment body");
+  async function insertAttachment(bugId: number, over: Record<string, unknown> = {}) {
+    const content = Buffer.from('attachment body');
     return prisma.attachment.create({
       data: {
         bugId,
-        authorEmail: "author@x.io",
-        filename: "doc.txt",
-        description: "original description",
-        mimeType: "text/plain",
+        authorEmail: 'author@x.io',
+        filename: 'doc.txt',
+        description: 'original description',
+        mimeType: 'text/plain',
         size: content.length,
         content,
         ...over,
@@ -152,61 +136,61 @@ describe("attachment security (M1 gate, tester A)", () => {
 
   // ── 1. PATCH /rest/attachment/:id — visibility + edit authorization ──────
 
-  describe("PATCH /rest/attachment/:id authorization", () => {
-    it("returns 404 and leaves the attachment untouched when the editor cannot see the bug", async () => {
-      const bug = await hiddenBug("patch-hidden");
+  describe('PATCH /rest/attachment/:id authorization', () => {
+    it('returns 404 and leaves the attachment untouched when the editor cannot see the bug', async () => {
+      const bug = await hiddenBug('patch-hidden');
       const attachment = await insertAttachment(bug.id);
       const attacker = await createUser();
       const cookie = await loginAs(app, attacker);
 
       const res = await app.inject({
-        method: "PATCH",
+        method: 'PATCH',
         url: `/rest/attachment/${attachment.id}`,
         headers: { cookie },
-        payload: { description: "hacked", isPrivate: true },
+        payload: { description: 'hacked', isPrivate: true },
       });
 
       expect(res.statusCode).toBe(404);
       const row = await prisma.attachment.findUniqueOrThrow({
         where: { id: attachment.id },
       });
-      expect(row.description).toBe("original description");
+      expect(row.description).toBe('original description');
       expect(row.isPrivate).toBe(false);
     });
 
-    it("forbids a non-author non-editbugs editor from changing a visible bug attachment", async () => {
-      const bug = await makeBug("patch-auth");
+    it('forbids a non-author non-editbugs editor from changing a visible bug attachment', async () => {
+      const bug = await makeBug('patch-auth');
       const attachment = await insertAttachment(bug.id);
       const bystander = await createUser();
       const cookie = await loginAs(app, bystander);
 
       const res = await app.inject({
-        method: "PATCH",
+        method: 'PATCH',
         url: `/rest/attachment/${attachment.id}`,
         headers: { cookie },
-        payload: { description: "hacked" },
+        payload: { description: 'hacked' },
       });
 
       expect(res.statusCode).toBe(403);
       const row = await prisma.attachment.findUniqueOrThrow({
         where: { id: attachment.id },
       });
-      expect(row.description).toBe("original description");
+      expect(row.description).toBe('original description');
     });
 
-    it("allows the author to edit their own attachment (intended behavior retained)", async () => {
-      const bug = await makeBug("patch-author");
-      const author = await createUser({ email: "author@x.io" });
+    it('allows the author to edit their own attachment (intended behavior retained)', async () => {
+      const bug = await makeBug('patch-author');
+      const author = await createUser({ email: 'author@x.io' });
       const attachment = await insertAttachment(bug.id, {
         authorEmail: author.email,
       });
       const cookie = await loginAs(app, author);
 
       const res = await app.inject({
-        method: "PATCH",
+        method: 'PATCH',
         url: `/rest/attachment/${attachment.id}`,
         headers: { cookie },
-        payload: { description: "second take" },
+        payload: { description: 'second take' },
       });
 
       expect(res.statusCode).toBe(200);
@@ -216,11 +200,11 @@ describe("attachment security (M1 gate, tester A)", () => {
             where: { id: attachment.id },
           })
         ).description,
-      ).toBe("second take");
+      ).toBe('second take');
     });
 
-    it("forbids a non-insider from making an attachment private", async () => {
-      const bug = await makeBug("patch-priv");
+    it('forbids a non-insider from making an attachment private', async () => {
+      const bug = await makeBug('patch-priv');
       const author = await createUser();
       const attachment = await insertAttachment(bug.id, {
         authorEmail: author.email,
@@ -228,7 +212,7 @@ describe("attachment security (M1 gate, tester A)", () => {
       const cookie = await loginAs(app, author);
 
       const res = await app.inject({
-        method: "PATCH",
+        method: 'PATCH',
         url: `/rest/attachment/${attachment.id}`,
         headers: { cookie },
         payload: { isPrivate: true },
@@ -244,42 +228,42 @@ describe("attachment security (M1 gate, tester A)", () => {
       ).toBe(false);
     });
 
-    it("PATCH returns 404 to a non-insider for a private attachment (existence not leaked)", async () => {
-      const bug = await makeBug("patch-leak");
-      const { outsider } = await insiderAndOutsider("patch-leak");
+    it('PATCH returns 404 to a non-insider for a private attachment (existence not leaked)', async () => {
+      const bug = await makeBug('patch-leak');
+      const { outsider } = await insiderAndOutsider('patch-leak');
       const attachment = await insertAttachment(bug.id, {
-        filename: "secret-data.txt",
+        filename: 'secret-data.txt',
         isPrivate: true,
       });
       const cookie = await loginAs(app, outsider);
 
       const res = await app.inject({
-        method: "PATCH",
+        method: 'PATCH',
         url: `/rest/attachment/${attachment.id}`,
         headers: { cookie },
-        payload: { description: "hacked" },
+        payload: { description: 'hacked' },
       });
 
       expect(res.statusCode).toBe(404);
-      expect(res.body).not.toContain("secret-data.txt");
+      expect(res.body).not.toContain('secret-data.txt');
       const row = await prisma.attachment.findUniqueOrThrow({
         where: { id: attachment.id },
       });
-      expect(row.description).toBe("original description");
+      expect(row.description).toBe('original description');
     });
   });
 
   // ── 2. PUT /rest/attachment/:id — visibility + edit authorization ─────────
 
-  describe("PUT /rest/attachment/:id authorization", () => {
-    it("returns 404 and does not obsolete the attachment when the caller cannot see the bug", async () => {
-      const bug = await hiddenBug("put-hidden");
+  describe('PUT /rest/attachment/:id authorization', () => {
+    it('returns 404 and does not obsolete the attachment when the caller cannot see the bug', async () => {
+      const bug = await hiddenBug('put-hidden');
       const attachment = await insertAttachment(bug.id);
       const attacker = await createUser();
       const cookie = await loginAs(app, attacker);
 
       const res = await app.inject({
-        method: "PUT",
+        method: 'PUT',
         url: `/rest/attachment/${attachment.id}`,
         headers: { cookie },
         payload: { isObsolete: true },
@@ -295,14 +279,14 @@ describe("attachment security (M1 gate, tester A)", () => {
       ).toBe(false);
     });
 
-    it("returns 403 to a non-author non-editbugs caller on a visible bug", async () => {
-      const bug = await makeBug("put-auth");
+    it('returns 403 to a non-author non-editbugs caller on a visible bug', async () => {
+      const bug = await makeBug('put-auth');
       const attachment = await insertAttachment(bug.id);
       const bystander = await createUser();
       const cookie = await loginAs(app, bystander);
 
       const res = await app.inject({
-        method: "PUT",
+        method: 'PUT',
         url: `/rest/attachment/${attachment.id}`,
         headers: { cookie },
         payload: { isObsolete: true },
@@ -321,20 +305,20 @@ describe("attachment security (M1 gate, tester A)", () => {
 
   // ── 3. POST /rest/bug/:id/attachment — who may create private attachments ─
 
-  describe("POST /rest/bug/:id/attachment is_private", () => {
-    it("returns 403 and creates nothing when a non-insider uploads with is_private=1", async () => {
-      const bug = await makeBug("post-priv-out");
-      const { outsider } = await insiderAndOutsider("post-priv-out");
+  describe('POST /rest/bug/:id/attachment is_private', () => {
+    it('returns 403 and creates nothing when a non-insider uploads with is_private=1', async () => {
+      const bug = await makeBug('post-priv-out');
+      const { outsider } = await insiderAndOutsider('post-priv-out');
       const cookie = await loginAs(app, outsider);
 
       const res = await upload(`/rest/bug/${bug.id}/attachment`, cookie, [
         {
-          name: "file",
-          value: Buffer.from("body"),
-          filename: "sneaky.txt",
-          type: "text/plain",
+          name: 'file',
+          value: Buffer.from('body'),
+          filename: 'sneaky.txt',
+          type: 'text/plain',
         },
-        { name: "is_private", value: "1" },
+        { name: 'is_private', value: '1' },
       ]);
 
       expect(res.statusCode).toBe(403);
@@ -344,19 +328,19 @@ describe("attachment security (M1 gate, tester A)", () => {
       expect(rows).toHaveLength(0);
     });
 
-    it("creates a private attachment for an insider uploading with is_private=1", async () => {
-      const bug = await makeBug("post-priv-in");
-      const { insider } = await insiderAndOutsider("post-priv-in");
+    it('creates a private attachment for an insider uploading with is_private=1', async () => {
+      const bug = await makeBug('post-priv-in');
+      const { insider } = await insiderAndOutsider('post-priv-in');
       const cookie = await loginAs(app, insider);
 
       const res = await upload(`/rest/bug/${bug.id}/attachment`, cookie, [
         {
-          name: "file",
-          value: Buffer.from("body"),
-          filename: "eyes-only.txt",
-          type: "text/plain",
+          name: 'file',
+          value: Buffer.from('body'),
+          filename: 'eyes-only.txt',
+          type: 'text/plain',
         },
-        { name: "is_private", value: "1" },
+        { name: 'is_private', value: '1' },
       ]);
 
       expect(res.statusCode).toBe(201);
@@ -369,16 +353,16 @@ describe("attachment security (M1 gate, tester A)", () => {
 
   // ── 4. Bugmail must not leak private attachment data to non-insiders ──────
 
-  describe("bugmail privacy", () => {
+  describe('bugmail privacy', () => {
     beforeEach(() => {
       clearSentMails();
     });
 
-    it("hides a private attachment filename and description from non-insider mail, insiders still get them", async () => {
-      const taxonomy = await createTaxonomy("mail");
-      const { insider, outsider } = await insiderAndOutsider("mail");
+    it('hides a private attachment filename and description from non-insider mail, insiders still get them', async () => {
+      const taxonomy = await createTaxonomy('mail');
+      const { insider, outsider } = await insiderAndOutsider('mail');
       const bug = await insertBug(taxonomy, {
-        summary: "mail privacy",
+        summary: 'mail privacy',
         reporterEmail: outsider.email,
       });
       await prisma.bugCc.create({
@@ -391,8 +375,8 @@ describe("attachment security (M1 gate, tester A)", () => {
         bug.id,
         insider.email,
         file({
-          filename: "secret-data.txt",
-          description: "classified payload",
+          filename: 'secret-data.txt',
+          description: 'classified payload',
           isPrivate: true,
         }),
       );
@@ -405,80 +389,76 @@ describe("attachment security (M1 gate, tester A)", () => {
       expect(outsiderMail).toBeUndefined();
       expect(insiderMail).toBeDefined();
 
-      const text = (m: { text?: unknown }) => String(m.text ?? "");
-      expect(text(insiderMail!)).toContain("secret-data.txt");
-      expect(text(insiderMail!)).toContain("classified payload");
+      const text = (m: { text?: unknown }) => String(m.text ?? '');
+      expect(text(insiderMail!)).toContain('secret-data.txt');
+      expect(text(insiderMail!)).toContain('classified payload');
     });
   });
 
   // ── 5. History must not leak private attachment data to non-insiders ──────
 
-  describe("history privacy", () => {
+  describe('history privacy', () => {
     it.each([
-      ["/rest/bug/:id/history", (id: number) => `/rest/bug/${id}/history`],
-      [
-        "/rest/v1/bug/:id/history",
-        (id: number) => `/rest/v1/bug/${id}/history`,
-      ],
+      ['/rest/bug/:id/history', (id: number) => `/rest/bug/${id}/history`],
+      ['/rest/v1/bug/:id/history', (id: number) => `/rest/v1/bug/${id}/history`],
     ])(
-      "omits private attachment history from %s for a non-insider but not for insiders",
+      'omits private attachment history from %s for a non-insider but not for insiders',
       async (_name, url) => {
-        const bug = await makeBug("hist");
-        const { insider, outsider } = await insiderAndOutsider("hist");
+        const bug = await makeBug('hist');
+        const { insider, outsider } = await insiderAndOutsider('hist');
         await createAttachment(
           bug.id,
           insider.email,
           file({
-            filename: "secret-data.txt",
-            description: "classified payload",
+            filename: 'secret-data.txt',
+            description: 'classified payload',
             isPrivate: true,
           }),
         );
-        const privateId = (
-          await prisma.attachment.findFirstOrThrow({ where: { bugId: bug.id } })
-        ).id;
+        const privateId = (await prisma.attachment.findFirstOrThrow({ where: { bugId: bug.id } }))
+          .id;
         const insiderCookie = await loginAs(app, insider);
         await app.inject({
-          method: "PATCH",
+          method: 'PATCH',
           url: `/rest/attachment/${privateId}`,
           headers: { cookie: insiderCookie },
-          payload: { description: "revised classified payload" },
+          payload: { description: 'revised classified payload' },
         });
 
         const outsiderCookie = await loginAs(app, outsider);
         const outsiderRes = await app.inject({
-          method: "GET",
+          method: 'GET',
           url: url(bug.id),
           headers: { cookie: outsiderCookie },
         });
         expect(outsiderRes.statusCode).toBe(200);
-        expect(outsiderRes.body).not.toContain("secret-data.txt");
-        expect(outsiderRes.body).not.toContain("classified");
+        expect(outsiderRes.body).not.toContain('secret-data.txt');
+        expect(outsiderRes.body).not.toContain('classified');
 
         const insiderRes = await app.inject({
-          method: "GET",
+          method: 'GET',
           url: url(bug.id),
           headers: { cookie: insiderCookie },
         });
         expect(insiderRes.statusCode).toBe(200);
-        expect(insiderRes.body).toContain("secret-data.txt");
-        expect(insiderRes.body).toContain("revised classified payload");
+        expect(insiderRes.body).toContain('secret-data.txt');
+        expect(insiderRes.body).toContain('revised classified payload');
       },
     );
   });
 
   // ── 6. DELETE /rest/attachment/:id — authorization even when enabled ───────
 
-  describe("DELETE /rest/attachment/:id authorization", () => {
+  describe('DELETE /rest/attachment/:id authorization', () => {
     beforeEach(async () => {
-      await setSystemParameter("allow_attachment_deletion", "1");
+      await setSystemParameter('allow_attachment_deletion', '1');
     });
     afterEach(async () => {
-      await setSystemParameter("allow_attachment_deletion", "0");
+      await setSystemParameter('allow_attachment_deletion', '0');
     });
 
-    it("returns 404 and keeps the attachment when the caller cannot see the bug, even as its author", async () => {
-      const bug = await hiddenBug("del-hidden");
+    it('returns 404 and keeps the attachment when the caller cannot see the bug, even as its author', async () => {
+      const bug = await hiddenBug('del-hidden');
       const author = await createUser();
       const attachment = await insertAttachment(bug.id, {
         authorEmail: author.email,
@@ -486,61 +466,55 @@ describe("attachment security (M1 gate, tester A)", () => {
       const cookie = await loginAs(app, author);
 
       const res = await app.inject({
-        method: "DELETE",
+        method: 'DELETE',
         url: `/rest/attachment/${attachment.id}`,
         headers: { cookie },
       });
 
       expect(res.statusCode).toBe(404);
-      expect(
-        await prisma.attachment.findUnique({ where: { id: attachment.id } }),
-      ).not.toBeNull();
+      expect(await prisma.attachment.findUnique({ where: { id: attachment.id } })).not.toBeNull();
     });
 
-    it("DELETE returns 404 to a non-insider for a private attachment (existence not leaked)", async () => {
-      const bug = await makeBug("del-priv");
-      const { outsider, insiderGroup } = await insiderAndOutsider("del-priv");
+    it('DELETE returns 404 to a non-insider for a private attachment (existence not leaked)', async () => {
+      const bug = await makeBug('del-priv');
+      const { outsider, insiderGroup } = await insiderAndOutsider('del-priv');
       const stranger = await createUser();
       await addToGroup(stranger.id, insiderGroup.id); // ensure the group has members, but outsider does not
       const attachment = await insertAttachment(bug.id, {
-        filename: "secret-data.txt",
+        filename: 'secret-data.txt',
         isPrivate: true,
       });
       const cookie = await loginAs(app, outsider);
 
       const res = await app.inject({
-        method: "DELETE",
+        method: 'DELETE',
         url: `/rest/attachment/${attachment.id}`,
         headers: { cookie },
       });
 
       expect(res.statusCode).toBe(404);
-      expect(res.body).not.toContain("secret-data.txt");
-      expect(
-        await prisma.attachment.findUnique({ where: { id: attachment.id } }),
-      ).not.toBeNull();
+      expect(res.body).not.toContain('secret-data.txt');
+      expect(await prisma.attachment.findUnique({ where: { id: attachment.id } })).not.toBeNull();
     });
 
-    it("returns 403 to an unauthorized user even with allow_attachment_deletion enabled", async () => {
-      const bug = await makeBug("del-403");
+    it('returns 403 to an unauthorized user even with allow_attachment_deletion enabled', async () => {
+      const bug = await makeBug('del-403');
       const attachment = await insertAttachment(bug.id);
       const bystander = await createUser();
       const cookie = await loginAs(app, bystander);
 
       const res = await app.inject({
-        method: "DELETE",
+        method: 'DELETE',
         url: `/rest/attachment/${attachment.id}`,
         headers: { cookie },
       });
 
       expect(res.statusCode).toBe(403);
-      expect(
-        await prisma.attachment.findUnique({ where: { id: attachment.id } }),
-      ).not.toBeNull();
+      expect(await prisma.attachment.findUnique({ where: { id: attachment.id } })).not.toBeNull();
     });
 
-    it("lets the author delete with allow_attachment_deletion enabled (intended behavior retained)", async () => {
-      const bug = await makeBug("del-author");
+    it('lets the author delete with allow_attachment_deletion enabled (intended behavior retained)', async () => {
+      const bug = await makeBug('del-author');
       const author = await createUser();
       const attachment = await insertAttachment(bug.id, {
         authorEmail: author.email,
@@ -548,15 +522,13 @@ describe("attachment security (M1 gate, tester A)", () => {
       const cookie = await loginAs(app, author);
 
       const res = await app.inject({
-        method: "DELETE",
+        method: 'DELETE',
         url: `/rest/attachment/${attachment.id}`,
         headers: { cookie },
       });
 
       expect(res.statusCode).toBe(204);
-      expect(
-        await prisma.attachment.findUnique({ where: { id: attachment.id } }),
-      ).toBeNull();
+      expect(await prisma.attachment.findUnique({ where: { id: attachment.id } })).toBeNull();
     });
   });
 });

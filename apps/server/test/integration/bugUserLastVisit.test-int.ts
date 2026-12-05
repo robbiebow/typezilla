@@ -64,7 +64,6 @@ describe('BugUserLastVisit update and get', () => {
     expect(Number.isNaN(Date.parse(updated.json()[0].last_visit_ts))).toBe(false);
     expect(read.statusCode).toBe(200);
     expect(read.json()).toEqual(updated.json());
-
   });
 
   it('updates the existing per-user/per-bug row instead of returning duplicate visits', async () => {
@@ -72,7 +71,11 @@ describe('BugUserLastVisit update and get', () => {
     const bug = await involvedBug(user.email, 'repeat-visit');
 
     await app.inject({ method: 'POST', url: `/rest/bug_user_last_visit/${bug.id}`, headers });
-    const second = await app.inject({ method: 'POST', url: `/rest/bug_user_last_visit/${bug.id}`, headers });
+    const second = await app.inject({
+      method: 'POST',
+      url: `/rest/bug_user_last_visit/${bug.id}`,
+      headers,
+    });
     const all = await app.inject({ method: 'GET', url: '/rest/bug_user_last_visit', headers });
 
     expect(second.statusCode).toBe(200);
@@ -122,20 +125,27 @@ describe('BugUserLastVisit update and get', () => {
     const { user } = await authed();
     const bug = await involvedBug(user.email, 'auth-visit');
 
-    expect((await app.inject({ method: 'GET', url: `/rest/bug_user_last_visit/${bug.id}` })).statusCode).toBe(401);
-    expect((await app.inject({ method: 'POST', url: `/rest/bug_user_last_visit/${bug.id}` })).statusCode).toBe(401);
+    expect(
+      (await app.inject({ method: 'GET', url: `/rest/bug_user_last_visit/${bug.id}` })).statusCode,
+    ).toBe(401);
+    expect(
+      (await app.inject({ method: 'POST', url: `/rest/bug_user_last_visit/${bug.id}` })).statusCode,
+    ).toBe(401);
   });
 
   it('forbids updates from a visible user who is not involved in the bug', async () => {
     const { headers } = await authed();
     const bug = await involvedBug('reporter@x.io', 'uninvolved-visit');
 
-    const res = await app.inject({ method: 'POST', url: `/rest/bug_user_last_visit/${bug.id}`, headers });
+    const res = await app.inject({
+      method: 'POST',
+      url: `/rest/bug_user_last_visit/${bug.id}`,
+      headers,
+    });
 
     expect(res.statusCode).toBe(403);
     expect(res.json()).toEqual(envelope(403));
   });
-
 });
 
 describe('BugUserLastVisit per-user authorization', () => {
@@ -199,7 +209,9 @@ describe('BugUserLastVisit retention', () => {
     const res = await app.inject({ method: 'GET', url: '/rest/bug_user_last_visit', headers });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual([{ id: recentBug.id, last_visit_ts: recentTimestamp.toISOString() }]);
+    expect(res.json()).toEqual([
+      { id: recentBug.id, last_visit_ts: recentTimestamp.toISOString() },
+    ]);
   });
 });
 

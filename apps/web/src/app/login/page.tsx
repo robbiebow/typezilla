@@ -15,8 +15,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
       {mfaActivated && <p>{t('login.mfaActivated')}</p>}
       <ErrorAlert message={error} />
       <form action={loginAction} className="stack">
-        <label>{t('login.email')} <input name="email" type="email" required /></label>
-        <label>{t('login.password')} <input name="password" type="password" required /></label>
+        <label>
+          {t('login.email')} <input name="email" type="email" required />
+        </label>
+        <label>
+          {t('login.password')} <input name="password" type="password" required />
+        </label>
         <button type="submit">{t('login.submit')}</button>
       </form>
     </>

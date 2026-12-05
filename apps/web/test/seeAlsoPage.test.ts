@@ -15,19 +15,20 @@ vi.mock('../src/lib/actions', () => ({
   removeSeeAlsoAction: vi.fn(),
 }));
 
-
 describe('See Also stored link rendering', () => {
   it('renders only safe HTTP(S) stored URLs as anchors and unsafe imported values as plain text', () => {
     const safeUrl = 'https://example.com/bugs/42';
     const javascriptUrl = 'javascript:alert(1)';
     const dataUrl = 'data:text/plain,imported';
 
-    const html = renderToStaticMarkup(createElement(SeeAlso, {
-      bugId: 42,
-      links: [safeUrl, javascriptUrl, dataUrl],
-      enabled: false,
-      locale: 'en',
-    }));
+    const html = renderToStaticMarkup(
+      createElement(SeeAlso, {
+        bugId: 42,
+        links: [safeUrl, javascriptUrl, dataUrl],
+        enabled: false,
+        locale: 'en',
+      }),
+    );
 
     expect(html).toContain(`<a href="${safeUrl}">${safeUrl}</a>`);
     expect(html).toContain(javascriptUrl);

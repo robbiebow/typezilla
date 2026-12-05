@@ -32,7 +32,9 @@ describe('loadNavItems', () => {
 
   it('loads fixture item modules', async () => {
     const items = await loadNavItems(new URL('./fixtures/navItemsValid/', import.meta.url));
-    expect(items).toEqual([{ href: '/fixtures/feature', labelKey: 'nav.bugs', audience: 'signed-in' }]);
+    expect(items).toEqual([
+      { href: '/fixtures/feature', labelKey: 'nav.bugs', audience: 'signed-in' },
+    ]);
   });
 
   it('throws for a module without a navItems export', async () => {

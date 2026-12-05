@@ -75,7 +75,9 @@ const envelope = (code: number) => ({ error: true, code, message: expect.any(Str
 async function authed(admin: boolean) {
   const user = await createUser();
   if (admin) {
-    const group = (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+    const group =
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
     await addToGroup(user.id, group.id);
   }
   const { key } = await createApiKeyFor(user);
@@ -170,7 +172,10 @@ describe('task 29: real 5.2 custom-field types', () => {
     });
     expect(ok.statusCode).toBe(201);
     const okGet = await app.inject({ method: 'GET', url: `/rest/bug/${ok.json().id}`, headers });
-    expect(okGet.json().customFields.cf_links).toEqual(['https://x.example/1', 'http://y.example/2']);
+    expect(okGet.json().customFields.cf_links).toEqual([
+      'https://x.example/1',
+      'http://y.example/2',
+    ]);
 
     const bad = await app.inject({
       method: 'POST',
@@ -188,9 +193,22 @@ describe('task 29: import shape of fielddefs', () => {
     // Ground truth: test/fidelity/bz52-full.sql CREATE TABLE `fielddefs`.
     expect([...SOURCE_COLUMNS.fielddefs].sort()).toEqual(
       [
-        'id', 'name', 'type', 'custom', 'description', 'long_desc', 'mailhead', 'sortkey',
-        'obsolete', 'enter_bug', 'buglist', 'visibility_field_id', 'value_field_id',
-        'reverse_desc', 'is_mandatory', 'is_numeric',
+        'id',
+        'name',
+        'type',
+        'custom',
+        'description',
+        'long_desc',
+        'mailhead',
+        'sortkey',
+        'obsolete',
+        'enter_bug',
+        'buglist',
+        'visibility_field_id',
+        'value_field_id',
+        'reverse_desc',
+        'is_mandatory',
+        'is_numeric',
       ].sort(),
     );
   });
@@ -199,7 +217,9 @@ describe('task 29: import shape of fielddefs', () => {
 describe('task 29: visibility_field and value_field', () => {
   async function mkController() {
     const res = await adminPost({
-      name: 'cf_ctrl', label: 'Controller', type: 'SELECT',
+      name: 'cf_ctrl',
+      label: 'Controller',
+      type: 'SELECT',
       options: [{ value: 'A' }, { value: 'B' }],
     });
     expect(res.statusCode).toBe(201);
@@ -211,12 +231,17 @@ describe('task 29: visibility_field and value_field', () => {
   it('accepts another select field as valueFieldId and stores the field id', async () => {
     const ctrl = await mkController();
     const decider = await adminPost({
-      name: 'cf_decider', label: 'Decider', type: 'SELECT', options: [{ value: 'D' }],
+      name: 'cf_decider',
+      label: 'Decider',
+      type: 'SELECT',
+      options: [{ value: 'D' }],
     });
     expect(decider.statusCode).toBe(201);
 
     const res = await adminPost({
-      name: 'cf_kid', label: 'Kid', type: 'SELECT',
+      name: 'cf_kid',
+      label: 'Kid',
+      type: 'SELECT',
       options: [{ value: 'X' }, { value: 'Y' }],
       visibilityFieldId: ctrl.id,
       valueFieldId: decider.json().id,
@@ -234,11 +259,16 @@ describe('task 29: visibility_field and value_field', () => {
   it('keeps valueFieldId independent of visibilityFieldId', async () => {
     const ctrl = await mkController();
     const decider = await adminPost({
-      name: 'cf_decider', label: 'Decider', type: 'SELECT', options: [{ value: 'D' }],
+      name: 'cf_decider',
+      label: 'Decider',
+      type: 'SELECT',
+      options: [{ value: 'D' }],
     });
     expect(decider.statusCode).toBe(201);
     const res = await adminPost({
-      name: 'cf_kid2', label: 'Kid2', type: 'TEXT',
+      name: 'cf_kid2',
+      label: 'Kid2',
+      type: 'TEXT',
       visibilityFieldId: ctrl.id,
       valueFieldId: decider.json().id,
     });
@@ -249,7 +279,9 @@ describe('task 29: visibility_field and value_field', () => {
   it('rejects a valueFieldId that is not a field definition', async () => {
     const ctrl = await mkController();
     const res = await adminPost({
-      name: 'cf_kid3', label: 'Kid3', type: 'TEXT',
+      name: 'cf_kid3',
+      label: 'Kid3',
+      type: 'TEXT',
       visibilityFieldId: ctrl.id,
       valueFieldId: 99_999_999,
     });
@@ -259,10 +291,17 @@ describe('task 29: visibility_field and value_field', () => {
 
   it('rejects a valueFieldId that is not a select field', async () => {
     const ctrl = await mkController();
-    const plain = await adminPost({ name: 'cf_plain_v', label: 'Plain', type: 'TEXT', visibilityFieldId: ctrl.id });
+    const plain = await adminPost({
+      name: 'cf_plain_v',
+      label: 'Plain',
+      type: 'TEXT',
+      visibilityFieldId: ctrl.id,
+    });
     expect(plain.statusCode).toBe(201);
     const res = await adminPost({
-      name: 'cf_kid4', label: 'Kid4', type: 'TEXT',
+      name: 'cf_kid4',
+      label: 'Kid4',
+      type: 'TEXT',
       visibilityFieldId: ctrl.id,
       valueFieldId: plain.json().id,
     });
@@ -272,14 +311,24 @@ describe('task 29: visibility_field and value_field', () => {
 
   it('accepts a visibility field without any value field', async () => {
     const ctrl = await mkController();
-    const res = await adminPost({ name: 'cf_any', label: 'Any', type: 'TEXT', visibilityFieldId: ctrl.id });
+    const res = await adminPost({
+      name: 'cf_any',
+      label: 'Any',
+      type: 'TEXT',
+      visibilityFieldId: ctrl.id,
+    });
     expect(res.statusCode).toBe(201);
     expect(res.json().valueFieldId).toBeNull();
   });
 
   it('rejects a valueFieldId with no visibilityFieldId', async () => {
     const ctrl = await mkController();
-    const res = await adminPost({ name: 'cf_orphan', label: 'Orphan', type: 'TEXT', valueFieldId: ctrl.id });
+    const res = await adminPost({
+      name: 'cf_orphan',
+      label: 'Orphan',
+      type: 'TEXT',
+      valueFieldId: ctrl.id,
+    });
     expect(res.statusCode).toBe(400);
     expect(res.json().message).toMatch(/visibility/i);
   });
@@ -288,7 +337,10 @@ describe('task 29: visibility_field and value_field', () => {
     const text = await adminPost({ name: 'cf_plain', label: 'Plain', type: 'TEXT' });
     expect(text.statusCode).toBe(201);
     const res = await adminPost({
-      name: 'cf_badkid', label: 'Bad', type: 'SELECT', options: [{ value: 'X' }],
+      name: 'cf_badkid',
+      label: 'Bad',
+      type: 'SELECT',
+      options: [{ value: 'X' }],
       visibilityFieldId: text.json().id,
     });
     expect(res.statusCode).toBe(400);
@@ -302,7 +354,9 @@ describe('task 29: visibility_field and value_field', () => {
     const ctrl = await mkController();
     const optA = ctrl.options.find((o: { value: string }) => o.value === 'A');
     const kid = await adminPost({
-      name: 'cf_kid', label: 'Kid', type: 'SELECT',
+      name: 'cf_kid',
+      label: 'Kid',
+      type: 'SELECT',
       options: [{ value: 'X' }, { value: 'Y' }],
       visibilityFieldId: ctrl.id,
       valueFieldId: ctrl.id,
@@ -346,7 +400,9 @@ describe('task 29: visibility_field and value_field', () => {
     const t = await createTaxonomy();
     const ctrl = await mkController();
     const kid = await adminPost({
-      name: 'cf_kid5', label: 'Kid5', type: 'TEXT',
+      name: 'cf_kid5',
+      label: 'Kid5',
+      type: 'TEXT',
       visibilityFieldId: ctrl.id,
       valueFieldId: ctrl.id,
     });

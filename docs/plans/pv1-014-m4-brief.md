@@ -30,23 +30,25 @@
 
 ## 3. Test strategy
 
-| Level | Content |
-|---|---|
-| Unit (Vitest, `packages/shared/test`, `apps/server/test/unit`) | `cell()` injection escaping; `groupRows` counts/sort/multi-select/(none); groupBy field validation against `FieldDef[]`; `nextDueAfter` cadence math (UTC boundaries); whine mail builder; `whineEnabled()` env matrix. |
-| Integration (mysql-memory-server, `*.test-int.ts`) | CSV route (headers, body, 400 envelope, visibility, truncation, `savedSearchId`); report route/repository on seeded data; whine CRUD + permission envelopes; `runDueWhines` with the capturing transport and an injected `now`; lock claim/release/stale-reclaim; per-schedule claim (no duplicate send on re-run/restart); opt-out skipping. |
-| E2E (Playwright) | **One** journey: search page → Export CSV downloads a file → `/reports` renders table + bars → create a whine on a saved search and see it listed. Scheduler firing is *not* e2e (injected clock in integration). |
+| Level                                                          | Content                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit (Vitest, `packages/shared/test`, `apps/server/test/unit`) | `cell()` injection escaping; `groupRows` counts/sort/multi-select/(none); groupBy field validation against `FieldDef[]`; `nextDueAfter` cadence math (UTC boundaries); whine mail builder; `whineEnabled()` env matrix.                                                                                                                       |
+| Integration (mysql-memory-server, `*.test-int.ts`)             | CSV route (headers, body, 400 envelope, visibility, truncation, `savedSearchId`); report route/repository on seeded data; whine CRUD + permission envelopes; `runDueWhines` with the capturing transport and an injected `now`; lock claim/release/stale-reclaim; per-schedule claim (no duplicate send on re-run/restart); opt-out skipping. |
+| E2E (Playwright)                                               | **One** journey: search page → Export CSV downloads a file → `/reports` renders table + bars → create a whine on a saved search and see it listed. Scheduler firing is _not_ e2e (injected clock in integration).                                                                                                                             |
 
 Edge cases: a value starting with each of `= + - @`; exactly 10k vs 10k+1 rows; empty result set; unknown/`cf_text` groupBy; multi-select double-counting; weekly without `dayOfWeek`; due-at-hour boundary (09:00:00 UTC); `lastRunAt` in the future; opted-out recipient; deleted recipient user; scheduler disabled by env; two overlapping ticks.
 
 ## 4. Tasks (Test → Implement)
 
 ### Wave A — CSV export
+
 1. Test (unit): `cell()` prefixes `'` before `=`, `+`, `-`, `@`, tab, CR-leading values and leaves safe values and existing quoting unchanged → Implement: `packages/shared/src/search/csv.ts`.
 2. Test (integration): `GET /rest/bug.csv` with `chart`/`columns` returns `text/csv`, `Content-Disposition`, a CRLF body matching `bugsToCSV`, and respects visibility; an unknown column or bad chart returns the 400 error envelope → Implement: the route in `routes/rest.ts` calling `listBugs` with the raised export cap.
 3. Test (integration): >10k matching bugs truncates at 10,000 rows with `X-Truncated-At: 10000`; `savedSearchId` runs the saved search; `limit` can lower the row count → Implement: `CSV_ROW_CAP`, truncation and the `savedSearchId` branch.
 4. Test (web unit): the `api/bug.csv` proxy forwards the session cookie and passes through `content-type`/`content-disposition` (mock `fetch`), and the export links render on `/search` and the saved-search run page → Implement: `apps/web/src/app/api/bug.csv/route.ts` + the two links.
 
 ### Wave B — Reports
+
 5. Test (unit): `groupRows` — counts per value, count-desc/value-asc sort, multi-select counts once per option, empty → `""`, `capped` flag → Implement: `packages/shared/src/search/report.ts`.
 6. Test (unit): groupBy validation accepts the nine built-ins and SELECT/MULTI_SELECT/BOOLEAN `cf_*`, rejects `summary`, text/date `cf_*` and unknown names (error naming the field) → Implement: `reportQuerySchema`/`validateGroupBy` in the same module.
 7. Test (integration): `runReport` over seeded bugs (chart, `savedSearchId` and `quicksearch` inputs) returns correct counts, visible bugs only; >10k rows sets `capped: true` → Implement: `repositories/reportRepository.ts` (reuses `compileChart` + the `cf_*` select path from `listBugs`).
@@ -54,6 +56,7 @@ Edge cases: a value starting with each of `= + - @`; exactly 10k vs 10k+1 rows; 
 9. Test (web unit): the bar-width helper (percent of max, zero-case) → Implement: `apps/web/src/app/reports/page.tsx` (form + table + CSS bars).
 
 ### Wave C — Whining
+
 10. Test (integration): migration 24 applies over a populated DB at migration 23; the tables, FKs and cascade-on-saved-search-delete work → Implement: `migrations/20260101000024_whining/migration.sql`, Prisma models, regenerate.
 11. Test (unit): `nextDueAfter` — daily runs at `hourUtc` after 24h, weekly only on `dayOfWeek`, `lastRunAt=null` is due immediately at the next tick, boundary instants, weekly missing `dayOfWeek` throws → Implement: `packages/shared/src/whine/cadence.ts`.
 12. Test (unit): the whine mail builder — subject with count, body with link (`WEB_URL`), top-20 rows, "showing 20 of N", opt-out line → Implement: `apps/server/src/whine/mail.ts`.
@@ -82,6 +85,7 @@ Edge cases: a value starting with each of `= + - @`; exactly 10k vs 10k+1 rows; 
 7. **`NOTIFICATION_EVENTS` convention drift** — `'WHINE'` is not change-triggered; documented as a deliberate deviation so the preferences UI and `EmailPreference` pattern are reused verbatim.
 
 ## 7. Milestone gate
+
 All suites green with exact counts against the recorded baseline; the perf caps (10k) hold in the truncation tests; README updated and M4 outcome notes appended after review.
 
 ## 8. M4 outcome notes (recorded at the gate)

@@ -8,11 +8,7 @@ vi.mock('nodemailer', async (importOriginal) => {
 
 import nodemailer from 'nodemailer';
 import { prisma } from '../../src/db';
-import {
-  clearSentMails,
-  flushMailQueue,
-  getSentMails,
-} from '../../src/notifications/transport';
+import { clearSentMails, flushMailQueue, getSentMails } from '../../src/notifications/transport';
 import { setSystemParameter } from '../../src/repositories/systemParameterRepository';
 
 const set = setSystemParameter;
@@ -91,6 +87,8 @@ describe('DB-backed mail queue retry and abandonment', () => {
 
     const row = await prisma.mailQueueEntry.findUniqueOrThrow({ where: { id: queued.id } });
     expect(row.attempts).toBe(10);
-    expect(vi.mocked(nodemailer.createTransport).mock.results).toHaveLength(attemptsAfterAbandonment);
+    expect(vi.mocked(nodemailer.createTransport).mock.results).toHaveLength(
+      attemptsAfterAbandonment,
+    );
   });
 });

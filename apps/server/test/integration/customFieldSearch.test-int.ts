@@ -35,8 +35,9 @@ afterEach(async () => {
   await app.close();
 });
 
-const chart = (field: string, operator: string, value?: string): BooleanChart =>
-  [[{ field, operator, value } as never]];
+const chart = (field: string, operator: string, value?: string): BooleanChart => [
+  [{ field, operator, value } as never],
+];
 const ids = (r: { bugs: { id: number }[] }) => r.bugs.map((b) => b.id).sort((a, b) => a - b);
 
 const envelope = (code: number) => ({ error: true, code, message: expect.any(String) });
@@ -51,15 +52,21 @@ async function seedShapes() {
   const t = await createTaxonomy();
   const text = await createCustomField({ name: 'cf_s_text', label: 'Text', type: 'TEXT' });
   const team = await createCustomField({
-    name: 'cf_s_team', label: 'Team', type: 'SELECT', options: [{ value: 'A' }, { value: 'B' }],
+    name: 'cf_s_team',
+    label: 'Team',
+    type: 'SELECT',
+    options: [{ value: 'A' }, { value: 'B' }],
   });
   const tags = await createCustomField({
-    name: 'cf_s_tags', label: 'Tags', type: 'MULTI_SELECT',
+    name: 'cf_s_tags',
+    label: 'Tags',
+    type: 'MULTI_SELECT',
     options: [{ value: 'X' }, { value: 'Y' }],
   });
   const flag = await createCustomField({ name: 'cf_s_flag', label: 'Flag', type: 'BOOLEAN' });
   const due = await createCustomField({ name: 'cf_s_due', label: 'Due', type: 'DATE' });
-  const option = (field: typeof team, value: string) => field.options.find((o) => o.value === value)!.id;
+  const option = (field: typeof team, value: string) =>
+    field.options.find((o) => o.value === value)!.id;
 
   const hit = await insertBug(t);
   const other = await insertBug(t);
@@ -87,7 +94,9 @@ describe('task 15: chart filters per type', () => {
     const { hit } = await seedShapes();
     const user = await createUser();
 
-    const r = await listBugs(user.id, { chart: chart('cf_s_text', 'equals', 'needle in a haystack') });
+    const r = await listBugs(user.id, {
+      chart: chart('cf_s_text', 'equals', 'needle in a haystack'),
+    });
 
     expect(ids(r)).toEqual([hit.id]);
     expect(r.total).toBe(1);
@@ -189,9 +198,9 @@ describe('task 15: unknown cf_ names and visibility', () => {
     await seedShapes();
     const user = await createUser();
 
-    await expect(listBugs(user.id, { chart: chart('cf_s_missing', 'equals', 'x') })).rejects.toBeInstanceOf(
-      ValidationError,
-    );
+    await expect(
+      listBugs(user.id, { chart: chart('cf_s_missing', 'equals', 'x') }),
+    ).rejects.toBeInstanceOf(ValidationError);
   });
 
   it('rejects an invalid date value with ValidationError (400, not a 500)', async () => {
@@ -221,25 +230,28 @@ describe('task 15: unknown cf_ names and visibility', () => {
     const member = await createUser();
     await addToGroup(member.id, group.id);
 
-    expect(ids(await listBugs(user.id, { chart: chart('cf_s_text', 'equals', 'needle') }))).toEqual([
-      visible.id,
-    ]);
+    expect(ids(await listBugs(user.id, { chart: chart('cf_s_text', 'equals', 'needle') }))).toEqual(
+      [visible.id],
+    );
     // Fixed authoring bug: ids() sorts ascending and visible is created first,
     // so the expected order is [visible, invisible], not descending.
-    expect(ids(await listBugs(member.id, { chart: chart('cf_s_text', 'equals', 'needle') }))).toEqual([
-      visible.id,
-      invisible.id,
-    ]);
+    expect(
+      ids(await listBugs(member.id, { chart: chart('cf_s_text', 'equals', 'needle') })),
+    ).toEqual([visible.id, invisible.id]);
   });
 });
 
 describe('task 15: REST search route', () => {
   it('filters by a cf_ chart condition over REST', async () => {
     const { hit } = await seedShapes();
-    const chartJson = JSON.stringify([[{ field: 'cf_s_text', operator: 'contains', value: 'haystack' }]]);
+    const chartJson = JSON.stringify([
+      [{ field: 'cf_s_text', operator: 'contains', value: 'haystack' }],
+    ]);
 
     const res = await app.inject({
-      method: 'GET', url: `/rest/bug?chart=${encodeURIComponent(chartJson)}`, headers: await authHeaders(),
+      method: 'GET',
+      url: `/rest/bug?chart=${encodeURIComponent(chartJson)}`,
+      headers: await authHeaders(),
     });
 
     expect(res.statusCode).toBe(200);
@@ -252,7 +264,9 @@ describe('task 15: REST search route', () => {
     const chartJson = JSON.stringify([[{ field: 'cf_s_missing', operator: 'equals', value: 'x' }]]);
 
     const res = await app.inject({
-      method: 'GET', url: `/rest/bug?chart=${encodeURIComponent(chartJson)}`, headers: await authHeaders(),
+      method: 'GET',
+      url: `/rest/bug?chart=${encodeURIComponent(chartJson)}`,
+      headers: await authHeaders(),
     });
 
     expect(res.statusCode).toBe(400);

@@ -284,9 +284,13 @@ describe('POST /rest/bug/:id/vote', () => {
 
     expect(res.statusCode).toBe(409);
     expect(res.json()).toEqual(envelope(409));
-    expect((await prisma.bugVote.findUniqueOrThrow({
-      where: { bugId_email: { bugId: bug.id, email: user.email } },
-    })).count).toBe(2);
+    expect(
+      (
+        await prisma.bugVote.findUniqueOrThrow({
+          where: { bugId_email: { bugId: bug.id, email: user.email } },
+        })
+      ).count,
+    ).toBe(2);
     expect((await prisma.bug.findUniqueOrThrow({ where: { id: bug.id } })).votesTotal).toBe(2);
   });
 });

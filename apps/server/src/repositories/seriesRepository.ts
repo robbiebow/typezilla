@@ -28,7 +28,6 @@ import {
   type Viewer,
 } from './permissionRepository';
 
-
 const MAX_LINES = 10;
 const MAX_DATASETS = 20;
 
@@ -65,8 +64,12 @@ async function isAdmin(userId: number): Promise<boolean> {
  * group; `full` is the subset whose mapped groups the viewer belongs to ALL
  * of. Membership in one of several mapped groups is not enough.
  */
-async function categoryGroupRestrictions(userId: number): Promise<{ all: Set<number>; full: Set<number> }> {
-  const rows = await prisma.categoryGroupMap.findMany({ select: { categoryId: true, groupId: true } });
+async function categoryGroupRestrictions(
+  userId: number,
+): Promise<{ all: Set<number>; full: Set<number> }> {
+  const rows = await prisma.categoryGroupMap.findMany({
+    select: { categoryId: true, groupId: true },
+  });
   const all = new Set(rows.map((r) => r.categoryId));
   if (rows.length === 0) return { all, full: new Set() };
   const userGroupIds = new Set(await getUserGroupIds(userId));
@@ -98,11 +101,20 @@ function canViewSeries(
   return !restrictions.all.has(series.categoryId) || restrictions.full.has(series.categoryId);
 }
 
-function serialize(series: {
-  id: number; name: string; frequency: number; ownerId: number; isPublic: boolean;
-  createdAt: Date; subcategory: string; quicksearch: string;
-  category: { name: string };
-}, subscribed: boolean): SerializedSeries {
+function serialize(
+  series: {
+    id: number;
+    name: string;
+    frequency: number;
+    ownerId: number;
+    isPublic: boolean;
+    createdAt: Date;
+    subcategory: string;
+    quicksearch: string;
+    category: { name: string };
+  },
+  subscribed: boolean,
+): SerializedSeries {
   return {
     id: series.id,
     name: series.name,
@@ -127,7 +139,11 @@ export async function loadVisibleSeries(id: number, viewerId: number) {
   const owner = series.ownerId === viewerId;
   // Owners and admins see every series; everyone else is subject to the 5.2
   // public-and-every-mapped-group rule.
-  if (!owner && !(await isAdmin(viewerId)) && !canViewSeries(series, await categoryGroupRestrictions(viewerId))) {
+  if (
+    !owner &&
+    !(await isAdmin(viewerId)) &&
+    !canViewSeries(series, await categoryGroupRestrictions(viewerId))
+  ) {
     throw new NotFoundError('series not found');
   }
   return series;
@@ -139,19 +155,24 @@ export async function getSeries(id: number, viewer: Viewer): Promise<SerializedS
 }
 
 async function isSubscribed(seriesId: number, userId: number): Promise<boolean> {
-  return (await prisma.seriesSubscription.findUnique({
-    where: { seriesId_userId: { seriesId, userId } },
-  })) !== null;
+  return (
+    (await prisma.seriesSubscription.findUnique({
+      where: { seriesId_userId: { seriesId, userId } },
+    })) !== null
+  );
 }
 
 export async function listSeries(viewer: Viewer): Promise<SerializedSeries[]> {
   const admin = await isAdmin(viewer.id);
   const [rows, restrictions] = await Promise.all([
     prisma.series.findMany({ include: { category: true }, orderBy: { id: 'asc' } }),
-    admin ? Promise.resolve({ all: new Set<number>(), full: new Set<number>() }) : categoryGroupRestrictions(viewer.id),
+    admin
+      ? Promise.resolve({ all: new Set<number>(), full: new Set<number>() })
+      : categoryGroupRestrictions(viewer.id),
   ]);
-  const visible = rows.filter((s) =>
-    admin || s.ownerId === viewer.id || canViewSeries(s, restrictions));
+  const visible = rows.filter(
+    (s) => admin || s.ownerId === viewer.id || canViewSeries(s, restrictions),
+  );
   const subscriptions = await prisma.seriesSubscription.findMany({
     where: { userId: viewer.id, seriesId: { in: visible.map((row) => row.id) } },
     select: { seriesId: true },
@@ -162,8 +183,12 @@ export async function listSeries(viewer: Viewer): Promise<SerializedSeries[]> {
 
 /** Validate and normalize the create payload; 400s are ValidationErrors. */
 export function validateSeriesInput(input: {
-  name?: unknown; category?: unknown; subcategory?: unknown; quicksearch?: unknown;
-  frequency?: unknown; public?: unknown;
+  name?: unknown;
+  category?: unknown;
+  subcategory?: unknown;
+  quicksearch?: unknown;
+  frequency?: unknown;
+  public?: unknown;
 }): SeriesInput {
   for (const field of ['name', 'category', 'subcategory', 'quicksearch'] as const) {
     if (typeof input[field] !== 'string' || (input[field] as string).trim() === '') {
@@ -224,7 +249,9 @@ export async function createSeries(viewer: Viewer, input: SeriesInput): Promise<
 }
 
 export async function updateSeries(
-  id: number, viewer: Viewer, patch: { name?: string; frequency?: number },
+  id: number,
+  viewer: Viewer,
+  patch: { name?: string; frequency?: number },
 ): Promise<SerializedSeries> {
   const series = await loadVisibleSeries(id, viewer.id);
   const owner = series.ownerId === viewer.id;
@@ -234,14 +261,16 @@ export async function updateSeries(
   if (patch.frequency !== undefined) {
     const f = patch.frequency;
     const valid = Number.isInteger(f) && (f === 1 || (f >= 7 && f % 7 === 0));
-    if (!valid) throw new ValidationError('frequency must be 1 (daily) or a positive multiple of 7 (weekly)');
+    if (!valid)
+      throw new ValidationError('frequency must be 1 (daily) or a positive multiple of 7 (weekly)');
   }
   if (patch.frequency === 1 && !(await isAdmin(viewer.id))) {
     throw new ForbiddenError('daily cadence requires admin');
   }
   if (patch.name !== undefined) {
     if (patch.name.trim() === '') throw new ValidationError('name is required');
-    if (patch.name.trim().length > 191) throw new ValidationError('name must be at most 191 characters');
+    if (patch.name.trim().length > 191)
+      throw new ValidationError('name must be at most 191 characters');
   }
   const updated = await prisma.series.update({
     where: { id: series.id },
@@ -269,7 +298,9 @@ export async function deleteSeries(id: number, viewer: Viewer): Promise<void> {
   }
 }
 
-export async function listCategories(viewer: Viewer): Promise<{ id: number; name: string; subcategories: { name: string }[] }[]> {
+export async function listCategories(
+  viewer: Viewer,
+): Promise<{ id: number; name: string; subcategories: { name: string }[] }[]> {
   const admin = await isAdmin(viewer.id);
   const [categories, restrictions] = await Promise.all([
     prisma.seriesCategory.findMany({
@@ -280,15 +311,18 @@ export async function listCategories(viewer: Viewer): Promise<{ id: number; name
         },
       },
     }),
-    admin ? Promise.resolve({ all: new Set<number>(), full: new Set<number>() }) : categoryGroupRestrictions(viewer.id),
+    admin
+      ? Promise.resolve({ all: new Set<number>(), full: new Set<number>() })
+      : categoryGroupRestrictions(viewer.id),
   ]);
   const out: { id: number; name: string; subcategories: { name: string }[] }[] = [];
   for (const c of categories) {
     // A restricted category is listed only when the viewer belongs to every
     // mapped group (or ownership/admin); a hidden category leaks no name or
     // subcategory.
-    const visible = c.series.filter((s) =>
-      admin || s.ownerId === viewer.id || canViewSeries(s, restrictions));
+    const visible = c.series.filter(
+      (s) => admin || s.ownerId === viewer.id || canViewSeries(s, restrictions),
+    );
     if (visible.length === 0) continue;
     const names = [...new Set(visible.map((s) => s.subcategory))].sort();
     out.push({ id: c.id, name: c.name, subcategories: names.map((name) => ({ name })) });
@@ -304,12 +338,17 @@ export async function chartData(
 ) {
   const { label, dateFrom, dateTo } = opts;
   const lineIds = [...new Set(opts.lineIds)];
-  if (dateFrom && !isRealCalendarDate(dateFrom)) throw new ValidationError('dateFrom must be a real ISO YYYY-MM-DD calendar day');
-  if (dateTo && !isRealCalendarDate(dateTo)) throw new ValidationError('dateTo must be a real ISO YYYY-MM-DD calendar day');
-  if (dateFrom && dateTo && dateFrom > dateTo) throw new ValidationError('dateFrom must be on or before dateTo');
+  if (dateFrom && !isRealCalendarDate(dateFrom))
+    throw new ValidationError('dateFrom must be a real ISO YYYY-MM-DD calendar day');
+  if (dateTo && !isRealCalendarDate(dateTo))
+    throw new ValidationError('dateTo must be a real ISO YYYY-MM-DD calendar day');
+  if (dateFrom && dateTo && dateFrom > dateTo)
+    throw new ValidationError('dateFrom must be on or before dateTo');
   if (lineIds.length === 0) throw new ValidationError('line is required');
-  if (lineIds.length > MAX_LINES) throw new ValidationError(`line must name at most ${MAX_LINES} series`);
-  if (lineIds.some((id) => !Number.isInteger(id) || id <= 0)) throw new ValidationError('line ids must be positive integers');
+  if (lineIds.length > MAX_LINES)
+    throw new ValidationError(`line must name at most ${MAX_LINES} series`);
+  if (lineIds.some((id) => !Number.isInteger(id) || id <= 0))
+    throw new ValidationError('line ids must be positive integers');
 
   const series = await Promise.all(lineIds.map((id) => loadVisibleSeries(id, viewer.id)));
   // Fail closed for non-owner reads: stored counts were computed at collection
@@ -338,15 +377,14 @@ export async function chartData(
   return output;
 }
 
-export async function oldChart(
-  viewer: Viewer,
-  opts: { productId: number; datasets: string[] },
-) {
+export async function oldChart(viewer: Viewer, opts: { productId: number; datasets: string[] }) {
   const { productId } = opts;
   const datasets = [...new Set(opts.datasets)];
   if (datasets.length === 0) throw new ValidationError('datasets is required');
-  if (datasets.length > MAX_DATASETS) throw new ValidationError(`datasets must name at most ${MAX_DATASETS} datasets`);
-  if (datasets.some((d) => d.length === 0 || d.length > 50)) throw new ValidationError('datasets must be at most 50 characters each');
+  if (datasets.length > MAX_DATASETS)
+    throw new ValidationError(`datasets must name at most ${MAX_DATASETS} datasets`);
+  if (datasets.some((d) => d.length === 0 || d.length > 50))
+    throw new ValidationError('datasets must be at most 50 characters each');
   const visible = await getVisibleProductIds(viewer.id);
   if (productId > 0) {
     const product = await prisma.product.findUnique({ where: { id: productId } });
@@ -364,7 +402,9 @@ export async function oldChart(
   }
   const out = datasets.map((name) => {
     const byDate = byDataset.get(name) ?? new Map();
-    const points = [...byDate.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, value]) => ({ date, value }));
+    const points = [...byDate.entries()]
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([date, value]) => ({ date, value }));
     return { name, points };
   });
   return { productId, datasets: out };

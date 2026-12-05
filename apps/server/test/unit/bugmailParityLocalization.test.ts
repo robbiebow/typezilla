@@ -22,13 +22,15 @@ vi.mock('../../src/repositories/emailPreferenceRepository', () => ({
 }));
 vi.mock('../../src/repositories/userPreferenceRepository', () => ({
   getUserPreference: vi.fn(async (userId: number, name: string) => ({
-    value: state.settings[`${userId}:${name}`] ??
+    value:
+      state.settings[`${userId}:${name}`] ??
       (name === 'email_format' ? 'html' : name === 'timezone' ? 'UTC' : 'en'),
   })),
 }));
 vi.mock('../../src/repositories/systemParameterRepository', () => ({
   getSystemParameter: vi.fn(async (name: string) =>
-    name === 'urlbase' ? 'https://bugs.example.test/' : ''),
+    name === 'urlbase' ? 'https://bugs.example.test/' : '',
+  ),
   getSystemParameterValue: vi.fn(async () => null),
 }));
 vi.mock('../../src/db', () => {
@@ -46,7 +48,7 @@ vi.mock('../../src/db', () => {
         findUnique: vi.fn(async ({ where }: any) =>
           where.email !== undefined
             ? find(where.email)
-            : state.users.find((user) => user.id === where.id) ?? null,
+            : (state.users.find((user) => user.id === where.id) ?? null),
         ),
         findMany: vi.fn(async ({ where }: any) =>
           state.users.filter((user) =>
@@ -137,11 +139,7 @@ describe('recipient timezone and locale isolation', () => {
   it('keeps the RFC Date header at the same UTC instant for every recipient', async () => {
     await sendLocalizedMail();
 
-    expect(header(messageTo('norwegian@x.io'), 'Date')).toBe(
-      'Mon, 15 Jan 2024 12:30:00 +0000',
-    );
-    expect(header(messageTo('english@x.io'), 'Date')).toBe(
-      'Mon, 15 Jan 2024 12:30:00 +0000',
-    );
+    expect(header(messageTo('norwegian@x.io'), 'Date')).toBe('Mon, 15 Jan 2024 12:30:00 +0000');
+    expect(header(messageTo('english@x.io'), 'Date')).toBe('Mon, 15 Jan 2024 12:30:00 +0000');
   });
 });

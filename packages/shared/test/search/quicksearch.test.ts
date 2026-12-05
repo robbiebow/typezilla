@@ -14,7 +14,9 @@ describe('parseQuickSearch', () => {
   );
 
   it('keeps an email value intact (splits on first colon only)', () => {
-    expect(parseQuickSearch('assignee:bar@x.com')).toEqual([{ field: 'assignee', value: 'bar@x.com' }]);
+    expect(parseQuickSearch('assignee:bar@x.com')).toEqual([
+      { field: 'assignee', value: 'bar@x.com' },
+    ]);
   });
 
   it('treats a bare word as a summary clause', () => {

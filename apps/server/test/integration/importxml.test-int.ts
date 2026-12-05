@@ -147,9 +147,18 @@ async function seedTarget() {
   await addToGroup(admin.id, adminGroup.id);
 
   const taxonomy = await createTaxonomy('xml');
-  const product = await prisma.product.update({ where: { id: taxonomy.product.id }, data: { name: 'Widget' } });
-  const component = await prisma.component.update({ where: { id: taxonomy.component.id }, data: { name: 'General' } });
-  const version = await prisma.version.update({ where: { id: taxonomy.version.id }, data: { name: '1.0' } });
+  const product = await prisma.product.update({
+    where: { id: taxonomy.product.id },
+    data: { name: 'Widget' },
+  });
+  const component = await prisma.component.update({
+    where: { id: taxonomy.component.id },
+    data: { name: 'General' },
+  });
+  const version = await prisma.version.update({
+    where: { id: taxonomy.version.id },
+    data: { name: '1.0' },
+  });
   await prisma.milestone.create({ data: { productId: product.id, name: 'M2' } });
   await prisma.keyword.create({ data: { name: 'regression' } });
   await prisma.flagType.create({
@@ -215,22 +224,27 @@ describe('--from-xml Bugzilla 5.2 DTD import', () => {
     expect(bug.targetMilestone?.name).toBe('M2');
     expect(bug.deadline?.toISOString().slice(0, 10)).toBe('2024-02-29');
 
-    const comments = await prisma.bugComment.findMany({ where: { bugId: bug.id }, orderBy: { id: 'asc' } });
+    const comments = await prisma.bugComment.findMany({
+      where: { bugId: bug.id },
+      orderBy: { id: 'asc' },
+    });
     expect(comments).toHaveLength(2);
-    expect(comments).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        authorEmail: EMAILS.commenter,
-        text: 'Initial & detailed description',
-        workTime: '0.75',
-        isPrivate: false,
-      }),
-      expect.objectContaining({
-        authorEmail: EMAILS.attacher,
-        text: 'Created attachment 8001',
-        isPrivate: true,
-        attachId: expect.any(Number),
-      }),
-    ]));
+    expect(comments).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          authorEmail: EMAILS.commenter,
+          text: 'Initial & detailed description',
+          workTime: '0.75',
+          isPrivate: false,
+        }),
+        expect.objectContaining({
+          authorEmail: EMAILS.attacher,
+          text: 'Created attachment 8001',
+          isPrivate: true,
+          attachId: expect.any(Number),
+        }),
+      ]),
+    );
 
     const attachment = await prisma.attachment.findUniqueOrThrow({
       where: { id: comments.find((comment) => comment.attachId !== null)?.attachId ?? -1 },
@@ -254,39 +268,51 @@ describe('--from-xml Bugzilla 5.2 DTD import', () => {
       orderBy: { attachmentId: 'asc' },
     });
     expect(flags).toHaveLength(2);
-    expect(flags).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        attachmentId: null,
-        status: '+',
-        setterEmail: EMAILS.setter,
-        requesteeEmail: null,
-        flagType: expect.objectContaining({ name: 'review' }),
-      }),
-      expect.objectContaining({
-        attachmentId: attachment.id,
-        status: '?',
-        setterEmail: EMAILS.setter,
-        requesteeEmail: EMAILS.requestee,
-        flagType: expect.objectContaining({ name: 'review' }),
-      }),
-    ]));
+    expect(flags).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          attachmentId: null,
+          status: '+',
+          setterEmail: EMAILS.setter,
+          requesteeEmail: null,
+          flagType: expect.objectContaining({ name: 'review' }),
+        }),
+        expect.objectContaining({
+          attachmentId: attachment.id,
+          status: '?',
+          setterEmail: EMAILS.setter,
+          requesteeEmail: EMAILS.requestee,
+          flagType: expect.objectContaining({ name: 'review' }),
+        }),
+      ]),
+    );
 
-    const ccs = await prisma.bugCc.findMany({ where: { bugId: bug.id }, orderBy: { email: 'asc' } });
+    const ccs = await prisma.bugCc.findMany({
+      where: { bugId: bug.id },
+      orderBy: { email: 'asc' },
+    });
     expect(ccs.map((cc) => cc.email)).toEqual([EMAILS.ccOne, EMAILS.ccTwo].sort());
-    const keywords = await prisma.bugKeyword.findMany({ where: { bugId: bug.id }, include: { keyword: true } });
+    const keywords = await prisma.bugKeyword.findMany({
+      where: { bugId: bug.id },
+      include: { keyword: true },
+    });
     expect(keywords.map((keyword) => keyword.keyword.name)).toEqual(['regression']);
     const seeAlso = await prisma.bugSeeAlso.findMany({ where: { bugId: bug.id } });
     expect(seeAlso.map((row) => row.url)).toEqual(['https://tracker.example/issues/77']);
 
-    const dependencyTarget = await prisma.bug.findFirstOrThrow({ where: { summary: 'Dependency target' } });
+    const dependencyTarget = await prisma.bug.findFirstOrThrow({
+      where: { summary: 'Dependency target' },
+    });
     expect(dependencyTarget).toMatchObject({ reporterAccessible: true, cclistAccessible: false });
     // Bugzilla `<dependson>502</dependson>` on bug 501 means 501 depends on 502,
     // i.e. 502 is the blocker and 501 is blocked (dependencies.blocked=501,
     // dependson=502), the same orientation the importer and fidelity harness use.
-    expect(await prisma.bugDependency.findMany({ where: { blocksId: bug.id } }))
-      .toEqual([{ blockerId: dependencyTarget.id, blocksId: bug.id }]);
-    expect(await prisma.bugGroup.findMany({ where: { bugId: bug.id } }))
-      .toEqual([{ bugId: bug.id, groupId: target.security.id }]);
+    expect(await prisma.bugDependency.findMany({ where: { blocksId: bug.id } })).toEqual([
+      { blockerId: dependencyTarget.id, blocksId: bug.id },
+    ]);
+    expect(await prisma.bugGroup.findMany({ where: { bugId: bug.id } })).toEqual([
+      { bugId: bug.id, groupId: target.security.id },
+    ]);
   });
 
   it('round-trips reporter and CC-list accessibility through the XML export', async () => {
@@ -297,7 +323,9 @@ describe('--from-xml Bugzilla 5.2 DTD import', () => {
     const app = buildApp();
 
     try {
-      const headers = { cookie: await loginAs(app, { email: EMAILS.admin, password: 'password123' }) };
+      const headers = {
+        cookie: await loginAs(app, { email: EMAILS.admin, password: 'password123' }),
+      };
       const res = await app.inject({ method: 'GET', url: '/bug/501/export.xml', headers });
 
       expect(res.statusCode).toBe(200);

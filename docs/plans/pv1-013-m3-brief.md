@@ -7,17 +7,20 @@
 **Goal:** Add admin-defined per-bug custom fields (text, select, multi-select, date, boolean). Storage is EAV with no runtime DDL. Fields are validated against their definitions, written with `recordActivity`, searchable as `cf_<name>`, and shown in the UI. The M2 importer maps `cf_*` columns to them.
 
 **Assumptions**
+
 1. Custom fields are bug-only. Bugzilla's `cf_*` columns live on `bugs` in practice. Attachment and user fields are out.
 2. The M1 checklist in `bugRepository.ts` (schema, `UPDATABLE_FIELDS`, `updateBugBody`, `bugSchema`/`bugRowSchema`, `SCALAR_COLUMNS`/`COLUMNS`, `CHART_FIELDS`) is the pattern. Custom fields can't use the static lists, so M3 adds a definition-driven path beside them.
 3. Definitions change rarely, so they can be cached in-process.
 
 **In scope**
+
 - `CustomField`, `CustomFieldOption`, `CustomFieldProduct` and `BugCustomValue` tables.
 - Admin CRUD with deactivate, and option management.
 - A `customFields` record on bug create, update and GET.
 - Activity rows, search (chart and list columns), the web UI and the importer extension.
 
 **Out of scope**
+
 - Attachment and user fields.
 - Visibility rules such as "shown only when status is X".
 - Per-field permissions.
@@ -26,6 +29,7 @@
 - Reordering UI (`sortkey` is editable but there's no drag and drop).
 
 **Decisions**
+
 - Each field has `description` (help text) and `sortkey`.
 - Fields are not in the default buglist columns. They're opt-in through the column picker and `columns=cf_x`.
 - `cf_` is part of the stored name, matching Bugzilla. Chart and column names equal the stored name.
@@ -33,6 +37,7 @@
 ## 2. Design
 
 ### Data model (migration `20260101000022_custom_fields`)
+
 ```
 CustomField(id, name VARCHAR(64) UNIQUE   -- 'cf_' + [a-z0-9_]{1,60}
             label VARCHAR(100), description VARCHAR(255) NULL,
@@ -45,6 +50,7 @@ BugCustomValue(id, bugId FK cascade, fieldId FK, value VARCHAR(255) NULL, valueT
                valueDate DATE NULL, optionId INT NULL FK,
                INDEX(fieldId, value), INDEX(fieldId, valueDate), INDEX(fieldId, optionId), INDEX(bugId, fieldId))
 ```
+
 - **Product scoping:** a join table, not a nullable FK. Scoping to several products is common, and "no rows = global" needs no sentinel. The FK cost is one extra query, which the cached definitions absorb.
 - **Value representation (decision):** typed columns on a single row per (bug, field, value), not a single varchar and not JSON.
   - TEXT uses `valueText`, which is not indexed. Search is `contains`/`equals`.
@@ -60,6 +66,7 @@ BugCustomValue(id, bugId FK cascade, fieldId FK, value VARCHAR(255) NULL, valueT
 - **Required:** `isRequired` is enforced on create only (for applicable, active fields), and on update only when the patch explicitly clears it. Existing bugs are **not** backfilled. A required field that is empty on an old bug is allowed until someone edits that field. The UI marks it as missing but doesn't block unrelated edits.
 
 ### Write path
+
 - A new `customFieldRepository.ts` has:
   - admin CRUD
   - `loadDefinitions()`, cached with `invalidate()` on any admin write
@@ -74,6 +81,7 @@ BugCustomValue(id, bugId FK cascade, fieldId FK, value VARCHAR(255) NULL, valueT
 - Activity changes feed `sendBugMail` through the existing `FIELD_CHANGE` path with no further change.
 
 ### Runtime Zod
+
 - `buildCustomFieldsSchema(defs, {productId, mode:'create'|'update'})` in `packages/shared/src/schemas/customFields.ts` is a pure function that returns a `z.object({...}).strict()`. It uses the definitions as plain data (`FieldDef[]`), so it is unit-testable without a database.
   - TEXT: `z.string().max(…)`, nullable.
   - SELECT: `z.enum` of the active option values, nullable.
@@ -85,6 +93,7 @@ BugCustomValue(id, bugId FK cascade, fieldId FK, value VARCHAR(255) NULL, valueT
 - The repository maps a Zod failure to a `ValidationError` with the field name, giving the usual envelope.
 
 ### REST
+
 - `GET /rest/bug/:id` and the list return `customFields: {cf_x: value}`, containing every applicable field with a value or `null`, including inactive fields that have values. `POST`/`PUT /rest/bug` accept `customFields`.
 - Admin routes (the `/rest/keyword` pattern, HIDDEN from OpenAPI like the other admin routes):
   - `GET /rest/field/custom` (`?includeInactive=1`), including options and `productIds`.
@@ -96,6 +105,7 @@ BugCustomValue(id, bugId FK cascade, fieldId FK, value VARCHAR(255) NULL, valueT
 - Update `bugSchema`/`bugRowSchema` in `routes/schemas.ts` so responses declare `customFields`.
 
 ### Search
+
 - `CHART_FIELDS` is a static enum, so `cf_*` can't be added to it. Change the chart condition schema to `z.union([z.enum(CHART_FIELDS), z.string().regex(/^cf_[a-z0-9_]{1,60}$/)])`.
 - `compileChart(chart, {customFields?: Record<string, FieldDef>})` takes definitions as an optional second argument, kept pure and database-free. Unknown `cf_` names throw a `ValidationError` in the repository before compile.
 - `wrap` for `cf_*` emits `{ customValues: { some: { fieldId, ...leaf } } }`, where the leaf is:
@@ -110,6 +120,7 @@ BugCustomValue(id, bugId FK cascade, fieldId FK, value VARCHAR(255) NULL, valueT
 - **Indexes** (see Risks) cover the `some` subqueries.
 
 ### Web UI
+
 - `apps/web/src/app/admin/custom-fields/page.tsx`, mirroring `admin/keywords/page.tsx`, plus a nav link in `layout.tsx`:
   - a list that shows inactive fields in a muted style
   - a create form (type picker, product multi-select, required checkbox)
@@ -119,7 +130,8 @@ BugCustomValue(id, bugId FK cascade, fieldId FK, value VARCHAR(255) NULL, valueT
 - `bugs/[id]/page.tsx` shows the set values after Keywords, and the history table shows the `cf_` rows through the existing activity rendering.
 
 ### Importer extension
-- `SOURCE_COLUMNS` gains `customfields: ['id','name','type','description','sortkey','mandatory','enter_bug','obsolete','custom']` and `fielddefs` gains `type`. The `cf_*` column names remain the source of truth for values (readable through the existing `/^cf_\w+$/` exception in `mysqlReader.ts`). The drift test covers `customfields`. *Verify* the Bugzilla 5.0 versus 5.2 column set (`fielddefs` holds the definitions in some releases) and use whichever exists, falling back to inference.
+
+- `SOURCE_COLUMNS` gains `customfields: ['id','name','type','description','sortkey','mandatory','enter_bug','obsolete','custom']` and `fielddefs` gains `type`. The `cf_*` column names remain the source of truth for values (readable through the existing `/^cf_\w+$/` exception in `mysqlReader.ts`). The drift test covers `customfields`. _Verify_ the Bugzilla 5.0 versus 5.2 column set (`fielddefs` holds the definitions in some releases) and use whichever exists, falling back to inference.
 - New `transform/customField.ts`:
   - `mapFieldType(bzType)`: Bugzilla `FIELD_TYPE_FREETEXT(1)`/`TEXTAREA(4)`/`BUG_ID(6)` → TEXT, `SINGLE_SELECT(2)` → SELECT, `MULTI_SELECT(3)` → MULTI_SELECT, `DATETIME(5)`/`DATE(10)` → DATE, `BUG_URLS(7)`, `KEYWORDS(8)`, `NUMERIC`, `EXTENSION` and others → TEXT with a `CF_TYPE_DOWNGRADED` warning.
   - `inferType(column, sampleValues)`, used only when metadata is missing: all values parse as dates → DATE, tiny int `0/1` → BOOLEAN, otherwise TEXT. There is no inferred SELECT.
@@ -131,11 +143,11 @@ BugCustomValue(id, bugId FK cascade, fieldId FK, value VARCHAR(255) NULL, valueT
 
 ## 3. Test strategy
 
-| Level | Content | Location |
-|---|---|---|
-| Unit | `buildCustomFieldsSchema`, `compileChart` with `cf_*`, field-name regex, importer transforms, `activityValue` formats, with Prisma mocked. | `packages/shared/test`, `apps/server/test/unit/**` |
-| Integration | Migration 22 on a populated DB; definition repository; create and update paths with activity; search against real data; admin routes; importer against the Bugzilla fixture (add `cf_*` columns and value tables). | `apps/server/test/integration/*.test-int.ts` |
-| E2E | One journey (admin defines, user files, edits, searches). | `apps/web` e2e |
+| Level       | Content                                                                                                                                                                                                            | Location                                           |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| Unit        | `buildCustomFieldsSchema`, `compileChart` with `cf_*`, field-name regex, importer transforms, `activityValue` formats, with Prisma mocked.                                                                         | `packages/shared/test`, `apps/server/test/unit/**` |
+| Integration | Migration 22 on a populated DB; definition repository; create and update paths with activity; search against real data; admin routes; importer against the Bugzilla fixture (add `cf_*` columns and value tables). | `apps/server/test/integration/*.test-int.ts`       |
+| E2E         | One journey (admin defines, user files, edits, searches).                                                                                                                                                          | `apps/web` e2e                                     |
 
 Edge cases: every type and `null` clearing; a select value that's inactive or not in the options; a field out of product scope; a required field on create versus update; a multi-select with duplicates; a deactivated field with stored values; a name collision with built-in fields (`cf_` prefix makes this impossible, tested); date boundaries.
 Run: `pnpm test`, `pnpm test:integration`, `pnpm e2e`.
@@ -143,6 +155,7 @@ Run: `pnpm test`, `pnpm test:integration`, `pnpm e2e`.
 ## 4. Tasks (Test → Implement)
 
 ### Wave A — Schema and admin CRUD
+
 1. Test (integration): migration 22 applies over a populated DB. The four tables exist, `UNIQUE(name)` and `UNIQUE(fieldId, value)` reject duplicates, and deleting a bug cascades values → Implement: `migrations/20260101000022_custom_fields/migration.sql`, the Prisma models and a regenerate.
 2. Test (unit): `customFieldNameSchema` accepts `cf_[a-z0-9_]{1,60}` and rejects uppercase, spaces, no prefix, and a name that is too long → Implement: `packages/shared/src/schemas/customFields.ts`.
 3. Test (unit): `customFieldInputSchema` — type enum, options required for select types and forbidden otherwise, `label` ≤ 100 → Implement: same file.
@@ -153,6 +166,7 @@ Run: `pnpm test`, `pnpm test:integration`, `pnpm e2e`.
 8. Test (integration, routes): the admin endpoints return 403 for non-admins, 401 for anonymous, the error envelope for validation failures, and a correct list with `includeInactive` → Implement: routes in `rest.ts`, a `customFieldBody` Zod object and the `applicable` route.
 
 ### Wave B — Write/read path, activity and search
+
 9. Test (unit): `buildCustomFieldsSchema` per type, with `.strict()` unknown-name rejection, option enum membership, required in create mode only, `null` clearing in update mode, and product scoping → Implement: the same shared module.
 10. Test (integration): `createBug` with `customFields` stores typed rows, a missing required field returns 400, and an out-of-scope or inactive field returns 400. A failure rolls back the bug → Implement: `setBugCustomValues`, called in `createBug` (and `createBugSchema` gets the static record).
 11. Test (integration): `updateBug` — set, change and clear for each type. One activity row per changed field with the right old and new strings (including multi-select as a sorted list and dates as `YYYY-MM-DD`). An unchanged value writes none. A 403 for a user without `editbugs` → Implement: the hook in `updateBug` (next to keywords) and `BugPatch.customFields`.
@@ -164,6 +178,7 @@ Run: `pnpm test`, `pnpm test:integration`, `pnpm e2e`.
 17. Test (integration): a notification is sent for a custom-field change (`FIELD_CHANGE`) and respects `EmailPreference` → Implement: none expected.
 
 ### Wave C — REST/OpenAPI, importer, UI, e2e
+
 18. Test (integration): `POST`/`PUT /rest/bug` accept `customFields` and invalid input yields the envelope with the field name; `GET` returns them → Implement: `updateBugBody`, `bugSchema`/`bugRowSchema`, route wiring.
 19. Test (integration): the OpenAPI document lists `customFields` on the bug schema → Implement: `routes/schemas.ts`.
 20. Test (unit): `mapFieldType` for every Bugzilla type constant, `inferType` for date/boolean/text samples, and the option value-table merge with `CF_OPTION_ADDED` → Implement: `import/transform/customField.ts`.
@@ -193,6 +208,7 @@ Run: `pnpm test`, `pnpm test:integration`, `pnpm e2e`.
 8. **Source Bugzilla variance** (`fielddefs` vs `customfields`, value-table naming). The preflight checks which exists and falls back to inference, with a warning.
 
 ## 6. Milestone gate
+
 - `pnpm test`, `pnpm test:integration` and `pnpm e2e` are green, with exact counts reported against the 677 / 850 / 17 baseline.
 - The performance test (task 16) passes with its budget recorded.
 - The importer fixture imports custom fields with a stable golden file, an idempotent re-run and a zero-write dry-run.

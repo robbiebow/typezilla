@@ -24,7 +24,10 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Days since the Unix epoch for an ISO UTC calendar day. */
 export function epochDay(date: string): number {
-  return Math.floor(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 86_400_000);
+  return Math.floor(
+    Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) /
+      86_400_000,
+  );
 }
 
 /** Collection cadence: a series is due when (epoch days + series id) % frequency === 0. */

@@ -18,11 +18,7 @@ interface ProductOption {
   components: { id: number; name: string }[];
 }
 
-export default async function ComponentWatchPage({
-  searchParams,
-}: {
-  searchParams: SearchParams;
-}) {
+export default async function ComponentWatchPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
   const user = await currentUser();
   if (!user) redirect('/login');
@@ -61,7 +57,10 @@ export default async function ComponentWatchPage({
                 <td>
                   {watch.product.name} / {watch.component.name}
                   {watch.flagRequestsOnly ? ` (${t('profile.componentWatchFlagged')})` : ''}
-                  <form style={{ display: 'inline' }} action={removeComponentWatchAction.bind(null, watch.componentId)}>
+                  <form
+                    style={{ display: 'inline' }}
+                    action={removeComponentWatchAction.bind(null, watch.componentId)}
+                  >
                     <button type="submit">{t('profile.unwatch')}</button>
                   </form>
                 </td>
@@ -73,9 +72,7 @@ export default async function ComponentWatchPage({
 
       <h2>{t('profile.componentWatchAdd')}</h2>
       <form action={addComponentWatchAction} className="stack">
-        <label htmlFor="component-watch-component">
-          {t('profile.componentWatchComponent')}
-        </label>
+        <label htmlFor="component-watch-component">{t('profile.componentWatchComponent')}</label>
         <select id="component-watch-component" name="componentId">
           {options.map((option) => (
             <option key={option.value} value={option.value}>
@@ -84,8 +81,7 @@ export default async function ComponentWatchPage({
           ))}
         </select>
         <label htmlFor="component-watch-flag-only">
-          <input id="component-watch-flag-only" type="checkbox" name="flagRequestsOnly" value="1" />
-          {' '}
+          <input id="component-watch-flag-only" type="checkbox" name="flagRequestsOnly" value="1" />{' '}
           {t('profile.componentWatchFlagOnly')}
         </label>
         <button type="submit">{t('profile.componentWatchAdd')}</button>

@@ -7,14 +7,14 @@ the fix, then the test went green.
 
 ## Permission model under review
 
-| Layer | Location | Responsibility |
-|---|---|---|
-| Pure visibility | `packages/shared/src/permissions/bugVisibility.ts` | `canSeeBug` = product controls AND (all mandatory bug groups OR reporter/CC override) |
-| Product visibility | `packages/shared/src/permissions/index.ts` | `canSeeProduct`, `canEditBug`, `canConfirmBug`, `canSeeComment` |
+| Layer                 | Location                                               | Responsibility                                                                                                    |
+| --------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Pure visibility       | `packages/shared/src/permissions/bugVisibility.ts`     | `canSeeBug` = product controls AND (all mandatory bug groups OR reporter/CC override)                             |
+| Product visibility    | `packages/shared/src/permissions/index.ts`             | `canSeeProduct`, `canEditBug`, `canConfirmBug`, `canSeeComment`                                                   |
 | Effective memberships | `apps/server/src/repositories/permissionRepository.ts` | direct + regexp + transitive `GroupInheritance` closure, `strict_isolation`, `or_groups`, insider/editbugs checks |
-| Session/API identity | `apps/server/src/middleware/auth.ts` | API key, `X-Bugzilla-API-Key`, compat query key/token, session cookie, env auth |
-| Admin gate | `apps/server/src/routes/adminGuard.ts` | `requireAdmin` membership in the `admin` group |
-| Request policy | `apps/server/src/middleware/siteParams.ts` | `requirelogin`, `shutdownhtml`, `websocket_email_filter`, HSTS/SSL redirects |
+| Session/API identity  | `apps/server/src/middleware/auth.ts`                   | API key, `X-Bugzilla-API-Key`, compat query key/token, session cookie, env auth                                   |
+| Admin gate            | `apps/server/src/routes/adminGuard.ts`                 | `requireAdmin` membership in the `admin` group                                                                    |
+| Request policy        | `apps/server/src/middleware/siteParams.ts`             | `requirelogin`, `shutdownhtml`, `websocket_email_filter`, HSTS/SSL redirects                                      |
 
 ## `canSeeBug` call sites
 
@@ -23,24 +23,24 @@ the fix, then the test went green.
 caller of `canViewBugRow` / `canViewBug` / `bugGroupVisibilityCondition` was
 reviewed:
 
-| Call site | Surface | Verdict |
-|---|---|---|
-| `routes/rest.ts` (`authorizeBug`, `getBug`, attachment get, history, comments, activity) | `/rest` API | enforced (404, no existence leak) |
-| `routes/compat.ts`, `services/bugService.ts` | `/rest/v1`, XML-RPC, JSON-RPC | enforced through `authorizeBug` before every bug/comment/attachment read/write |
-| `routes/features/attachmentTools.ts` | diff/interdiff/tools | enforced via `assertAttachmentVisible`; anonymous content only on the configured attachment base host |
-| `routes/xmlExport.ts` → `bugExportRepository.ts` | DTD XML export | enforced; private comments/attachment flags insider-only, time-tracking group-gated |
-| `repositories/bugRepository.ts` (`compileBugWhere`, `listBugs`, `getBug`, activity, update guards) | search, list, CSV, feeds, reports | enforced in the shared where-compiler (`getVisibleProductIds` + `bugGroupVisibilityCondition` + `or_groups`) |
-| `repositories/reportRepository.ts`, `timeTrackingRepository.ts` | grouped/tabular/time reports | reuse `compileBugWhere` |
-| `repositories/standardReportRepository.ts`, `seriesRepository.ts` | duplicates/weekly/series | per-row `canViewBugRow` / product visibility, owner-visibility snapshot semantics |
-| `repositories/requestQueueRepository.ts` | flag request queue | per-row `canViewBugRow` + private-attachment insider gate |
-| `repositories/userListRepository.ts` | my bugs/votes/requests | per-row `canViewBugRow` |
-| `repositories/commentRepository.ts` | private comments, work time, tagging | insider + time-group + tagger-group gates |
-| `repositories/attachmentRepository.ts` | attachment metadata/bytes/edits | bug visibility + insider + author/editor gates |
-| `repositories/dependencyRepository.ts` | dependency tree/graph | every returned node visibility-checked; actor must see the source bug |
-| `repositories/bugUserLastVisitRepository.ts` | last-visit API | `canViewBugRow` |
-| `emailIn/process.ts` | inbound mail create/update/attachment | actor must see the target bug; private attachments insider-only |
-| `notifications/bugmail.ts` | every recipient | per-recipient `canViewBugRow`; private-content digest recipients re-checked at flush |
-| `repositories/massChangeRepository.ts` | mass change | per-bug `applyBugUpdate` guard (fix below) |
+| Call site                                                                                          | Surface                               | Verdict                                                                                                      |
+| -------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `routes/rest.ts` (`authorizeBug`, `getBug`, attachment get, history, comments, activity)           | `/rest` API                           | enforced (404, no existence leak)                                                                            |
+| `routes/compat.ts`, `services/bugService.ts`                                                       | `/rest/v1`, XML-RPC, JSON-RPC         | enforced through `authorizeBug` before every bug/comment/attachment read/write                               |
+| `routes/features/attachmentTools.ts`                                                               | diff/interdiff/tools                  | enforced via `assertAttachmentVisible`; anonymous content only on the configured attachment base host        |
+| `routes/xmlExport.ts` → `bugExportRepository.ts`                                                   | DTD XML export                        | enforced; private comments/attachment flags insider-only, time-tracking group-gated                          |
+| `repositories/bugRepository.ts` (`compileBugWhere`, `listBugs`, `getBug`, activity, update guards) | search, list, CSV, feeds, reports     | enforced in the shared where-compiler (`getVisibleProductIds` + `bugGroupVisibilityCondition` + `or_groups`) |
+| `repositories/reportRepository.ts`, `timeTrackingRepository.ts`                                    | grouped/tabular/time reports          | reuse `compileBugWhere`                                                                                      |
+| `repositories/standardReportRepository.ts`, `seriesRepository.ts`                                  | duplicates/weekly/series              | per-row `canViewBugRow` / product visibility, owner-visibility snapshot semantics                            |
+| `repositories/requestQueueRepository.ts`                                                           | flag request queue                    | per-row `canViewBugRow` + private-attachment insider gate                                                    |
+| `repositories/userListRepository.ts`                                                               | my bugs/votes/requests                | per-row `canViewBugRow`                                                                                      |
+| `repositories/commentRepository.ts`                                                                | private comments, work time, tagging  | insider + time-group + tagger-group gates                                                                    |
+| `repositories/attachmentRepository.ts`                                                             | attachment metadata/bytes/edits       | bug visibility + insider + author/editor gates                                                               |
+| `repositories/dependencyRepository.ts`                                                             | dependency tree/graph                 | every returned node visibility-checked; actor must see the source bug                                        |
+| `repositories/bugUserLastVisitRepository.ts`                                                       | last-visit API                        | `canViewBugRow`                                                                                              |
+| `emailIn/process.ts`                                                                               | inbound mail create/update/attachment | actor must see the target bug; private attachments insider-only                                              |
+| `notifications/bugmail.ts`                                                                         | every recipient                       | per-recipient `canViewBugRow`; private-content digest recipients re-checked at flush                         |
+| `repositories/massChangeRepository.ts`                                                             | mass change                           | per-bug `applyBugUpdate` guard (fix below)                                                                   |
 
 ## Findings
 

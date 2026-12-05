@@ -7,12 +7,12 @@ JSON-RPC — see `docs/plans/pv3-019-parallel-plan.md`, M0 task 2 and wave 28).
 
 ## Layout
 
-| Path | Purpose |
-|---|---|
-| `harness.ts` | Fixture types, volatile-value normalization, `/rest` → `/rest/v1` path mapping, fixture loading |
-| `recorder.ts` | Records fixtures from the pinned live 5.2 reference (Docker, network) |
-| `replay.contract.test-int.ts` | Offline replay runner: seeds, replays, compares (no Docker, no network) |
-| `fixtures/rest/*.json` | Committed fixtures, one file per scenario |
+| Path                          | Purpose                                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| `harness.ts`                  | Fixture types, volatile-value normalization, `/rest` → `/rest/v1` path mapping, fixture loading |
+| `recorder.ts`                 | Records fixtures from the pinned live 5.2 reference (Docker, network)                           |
+| `replay.contract.test-int.ts` | Offline replay runner: seeds, replays, compares (no Docker, no network)                         |
+| `fixtures/rest/*.json`        | Committed fixtures, one file per scenario                                                       |
 
 ## Fixtures
 
@@ -83,7 +83,6 @@ install parameters the fixtures record (`maintainer`, `useclassification`,
 launched, keep the `authored` fixtures — they are grounded in the 5.2 source —
 and leave `provenance` as `authored`; never mark a fixture `recorded` without a
 live reference run.
-
 
 ## Real clients (XML-RPC, JSON-RPC and REST)
 

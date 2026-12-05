@@ -57,7 +57,12 @@ describe('remaining pages use the web i18n module', () => {
 describe('remaining pages have no raw user-visible literals', () => {
   it('register page renders heading, labels and messages via t()', () => {
     const source = src('app/register/page.tsx');
-    for (const literal of ['>Register</h1>', '>Email <', '>Password <', 'Please check email for an activation link.']) {
+    for (const literal of [
+      '>Register</h1>',
+      '>Email <',
+      '>Password <',
+      'Please check email for an activation link.',
+    ]) {
       expect(source).not.toContain(literal);
     }
     expect(source).toMatch(/t\('register\./);
@@ -71,7 +76,17 @@ describe('remaining pages have no raw user-visible literals', () => {
 
   it('bugs list page renders heading, search controls and table headers via t()', () => {
     const source = src('app/bugs/page.tsx');
-    for (const literal of ['<h1>Bugs</h1>', 'placeholder="Quick search"', '>Search</button>', '<th>ID</th>', '<th>Summary</th>', '<th>Status</th>', '<th>Priority</th>', '<th>Assignee</th>', '>Votes</a>']) {
+    for (const literal of [
+      '<h1>Bugs</h1>',
+      'placeholder="Quick search"',
+      '>Search</button>',
+      '<th>ID</th>',
+      '<th>Summary</th>',
+      '<th>Status</th>',
+      '<th>Priority</th>',
+      '<th>Assignee</th>',
+      '>Votes</a>',
+    ]) {
       expect(source).not.toContain(literal);
     }
     expect(source).toMatch(/t\('bugs\./);
@@ -94,7 +109,17 @@ describe('remaining pages have no raw user-visible literals', () => {
 
   it('whines page renders heading, empty state, table headers and form labels via t()', () => {
     const source = src('app/whines/page.tsx');
-    for (const literal of ['<h1>Whines</h1>', 'No whines.', '<th>Saved search</th>', '<th>Recipients</th>', '<th>Cadence</th>', '<th>Actions</th>', '>Delete</button>', '>Create whine</h2>', '>Create</button>']) {
+    for (const literal of [
+      '<h1>Whines</h1>',
+      'No whines.',
+      '<th>Saved search</th>',
+      '<th>Recipients</th>',
+      '<th>Cadence</th>',
+      '<th>Actions</th>',
+      '>Delete</button>',
+      '>Create whine</h2>',
+      '>Create</button>',
+    ]) {
       expect(source).not.toContain(literal);
     }
     expect(source).toMatch(/t\('whines\./);
@@ -109,7 +134,17 @@ describe('remaining pages have no raw user-visible literals', () => {
 
   it('saved searches list page renders heading, empty state, table headers and buttons via t()', () => {
     const source = src('app/saved-searches/page.tsx');
-    for (const literal of ['<h1>Saved searches</h1>', 'No saved searches.', '<th>Name</th>', '<th>Shared</th>', '<th>Actions</th>', '>Run</a>', '>Delete</button>', '>Create saved search</h2>', '>Save</button>']) {
+    for (const literal of [
+      '<h1>Saved searches</h1>',
+      'No saved searches.',
+      '<th>Name</th>',
+      '<th>Shared</th>',
+      '<th>Actions</th>',
+      '>Run</a>',
+      '>Delete</button>',
+      '>Create saved search</h2>',
+      '>Save</button>',
+    ]) {
       expect(source).not.toContain(literal);
     }
     expect(source).toMatch(/t\('savedSearches\./);
@@ -122,7 +157,14 @@ describe('remaining pages have no raw user-visible literals', () => {
 
   it('run saved search page renders heading, total, export link and table headers via t()', () => {
     const source = src('app/saved-searches/[id]/run/page.tsx');
-    for (const literal of ['<h1>Search results</h1>', 'Total: ', '>Export CSV</a>', '<th>ID</th>', '<th>Summary</th>', '<th>Status</th>']) {
+    for (const literal of [
+      '<h1>Search results</h1>',
+      'Total: ',
+      '>Export CSV</a>',
+      '<th>ID</th>',
+      '<th>Summary</th>',
+      '<th>Status</th>',
+    ]) {
       expect(source).not.toContain(literal);
     }
     expect(source).toMatch(/t\('savedSearches\./);
@@ -135,7 +177,14 @@ describe('remaining pages have no raw user-visible literals', () => {
 
   it('profile page renders headings and table headers via t()', () => {
     const source = src('app/profile/page.tsx');
-    for (const literal of ['<h1>Profile</h1>', '<h2>Account</h2>', '<h2>Notification preferences</h2>', '<th>Event</th>', '<th>Enabled</th>', '<h2>Watching</h2>']) {
+    for (const literal of [
+      '<h1>Profile</h1>',
+      '<h2>Account</h2>',
+      '<h2>Notification preferences</h2>',
+      '<th>Event</th>',
+      '<th>Enabled</th>',
+      '<h2>Watching</h2>',
+    ]) {
       expect(source).not.toContain(literal);
     }
     expect(source).toMatch(/t\('profile\./);
@@ -143,7 +192,12 @@ describe('remaining pages have no raw user-visible literals', () => {
 
   it('profile page localizes enable/disable buttons, empty state and watch labels via t()', () => {
     const source = src('app/profile/page.tsx');
-    for (const literal of ["'Disable' : 'Enable'", 'Not watching anyone.', '>Unwatch</button>', 'User #${']) {
+    for (const literal of [
+      "'Disable' : 'Enable'",
+      'Not watching anyone.',
+      '>Unwatch</button>',
+      'User #${',
+    ]) {
       expect(source).not.toContain(literal);
     }
     expect(source).toMatch(/t\('profile\.[^']*', *\{/);
@@ -151,7 +205,14 @@ describe('remaining pages have no raw user-visible literals', () => {
 
   it('reports page renders heading, form labels and table headers via t()', () => {
     const source = src('app/reports/page.tsx');
-    for (const literal of ['<h1>Reports</h1>', 'Group by', 'Saved search', '>Run report</button>', '<th>Value</th>', '<th>Count</th>']) {
+    for (const literal of [
+      '<h1>Reports</h1>',
+      'Group by',
+      'Saved search',
+      '>Run report</button>',
+      '<th>Value</th>',
+      '<th>Count</th>',
+    ]) {
       expect(source).not.toContain(literal);
     }
     expect(source).toMatch(/t\('reports\./);
@@ -165,7 +226,14 @@ describe('remaining pages have no raw user-visible literals', () => {
 
   it('search page renders heading, error, export link and table headers via t()', () => {
     const source = src('app/search/page.tsx');
-    for (const literal of ['<h1>Search</h1>', 'Missing chart field', '>Export CSV</a>', 'No bugs found.', '<th>ID</th>', '<th>Summary</th>']) {
+    for (const literal of [
+      '<h1>Search</h1>',
+      'Missing chart field',
+      '>Export CSV</a>',
+      'No bugs found.',
+      '<th>ID</th>',
+      '<th>Summary</th>',
+    ]) {
       expect(source).not.toContain(literal);
     }
     expect(source).toMatch(/t\('search\./);
@@ -173,7 +241,13 @@ describe('remaining pages have no raw user-visible literals', () => {
 
   it('admin users page renders heading, table headers and buttons via t()', () => {
     const source = src('app/admin/users/page.tsx');
-    for (const literal of ['<h1>Users</h1>', '<th>ID</th>', '<th>Email</th>', '<th>Actions</th>', '>Impersonate</button>']) {
+    for (const literal of [
+      '<h1>Users</h1>',
+      '<th>ID</th>',
+      '<th>Email</th>',
+      '<th>Actions</th>',
+      '>Impersonate</button>',
+    ]) {
       expect(source).not.toContain(literal);
     }
     expect(source).toMatch(/t\('admin\./);

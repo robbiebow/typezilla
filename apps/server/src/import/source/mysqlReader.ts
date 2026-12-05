@@ -69,11 +69,15 @@ export class MysqlSourceReader {
       if (replacement != null && present.has(replacement)) out.push(replacement);
     }
     // A column listed in both the base and the optional set is selected once.
-    for (const extra of optional ?? []) if (present.has(extra) && !out.includes(extra)) out.push(extra);
+    for (const extra of optional ?? [])
+      if (present.has(extra) && !out.includes(extra)) out.push(extra);
     return out;
   }
 
-  async *readTable(table: string, opts: { batchSize?: number } = {}): AsyncGenerator<Record<string, unknown>> {
+  async *readTable(
+    table: string,
+    opts: { batchSize?: number } = {},
+  ): AsyncGenerator<Record<string, unknown>> {
     if (!Object.hasOwn(SOURCE_COLUMNS, table)) throw new Error(`Unknown source table: ${table}`);
     // Optional tables (bugs_aliases, customfields) read as empty when absent, so legacy 5.0-era
     // sources that keep bugs.alias / fielddefs.mandatory import without the 5.2 shapes.
@@ -125,7 +129,10 @@ export class MysqlSourceReader {
   }
 
   async fetchBlob(attachId: number): Promise<Buffer | null> {
-    const [rows] = await this.connection.query('SELECT `thedata` FROM `attach_data` WHERE `id` = ?', [attachId]);
+    const [rows] = await this.connection.query(
+      'SELECT `thedata` FROM `attach_data` WHERE `id` = ?',
+      [attachId],
+    );
     const row = (rows as { thedata: Buffer }[])[0];
     return row ? Buffer.from(row.thedata) : null;
   }
@@ -161,14 +168,18 @@ export class MysqlSourceReader {
     const cf = (cols as { c: string }[]).map((r) => r.c).filter(isCfName);
     if (cf.length === 0) return [];
     const select = ['bug_id', ...cf].map(q).join(', ');
-    const [rows] = await this.connection.query(`SELECT ${select} FROM ${q('bugs')} ORDER BY ${q('bug_id')}`);
+    const [rows] = await this.connection.query(
+      `SELECT ${select} FROM ${q('bugs')} ORDER BY ${q('bug_id')}`,
+    );
     return (rows as Record<string, unknown>[]).map((row) => this.decodeRow(row));
   }
 
   /** The `<field>` select value table (id, value, sortkey). Empty when the table is absent. */
   async readValueTable(field: string): Promise<{ id: number; value: string; sortkey: number }[]> {
     if (!isCfName(field) || !(await this.tableExists(field))) return [];
-    const [rows] = await this.connection.query(`SELECT ${q('id')}, ${q('value')}, ${q('sortkey')} FROM ${q(field)} ORDER BY ${q('id')}`);
+    const [rows] = await this.connection.query(
+      `SELECT ${q('id')}, ${q('value')}, ${q('sortkey')} FROM ${q(field)} ORDER BY ${q('id')}`,
+    );
     return (rows as Record<string, unknown>[]).map((row) => {
       const r = this.decodeRow(row);
       return { id: Number(r.id), value: String(r.value), sortkey: Number(r.sortkey ?? 0) };
@@ -179,8 +190,13 @@ export class MysqlSourceReader {
   async readValueMap(field: string): Promise<{ bug_id: number; value_id: number }[] | null> {
     const table = `bugs_${field}`;
     if (!isCfName(field) || !(await this.tableExists(table))) return null;
-    const [rows] = await this.connection.query(`SELECT ${q('bug_id')}, ${q('value_id')} FROM ${q(table)} ORDER BY ${q('bug_id')}, ${q('value_id')}`);
-    return (rows as Record<string, unknown>[]).map((row) => ({ bug_id: Number(row.bug_id), value_id: Number(row.value_id) }));
+    const [rows] = await this.connection.query(
+      `SELECT ${q('bug_id')}, ${q('value_id')} FROM ${q(table)} ORDER BY ${q('bug_id')}, ${q('value_id')}`,
+    );
+    return (rows as Record<string, unknown>[]).map((row) => ({
+      bug_id: Number(row.bug_id),
+      value_id: Number(row.value_id),
+    }));
   }
 
   async inspectSchema(): Promise<SchemaInfo> {
@@ -193,7 +209,9 @@ export class MysqlSourceReader {
     const [packet] = await this.connection.query('SELECT @@max_allowed_packet AS p');
     return {
       columns: (cols as { t: unknown; c: unknown; cs: unknown }[]).map((r) => ({
-        table: String(r.t), column: String(r.c), charset: r.cs === null ? null : String(r.cs),
+        table: String(r.t),
+        column: String(r.c),
+        charset: r.cs === null ? null : String(r.cs),
       })),
       maxAllowedPacket: Number((packet as { p: number | string }[])[0]!.p),
     };
@@ -201,7 +219,8 @@ export class MysqlSourceReader {
 
   async countNonNull(table: string, column: string): Promise<number> {
     if (!Object.hasOwn(SOURCE_COLUMNS, table)) throw new Error(`Unknown source table: ${table}`);
-    if (!SOURCE_COLUMNS[table]!.includes(column) && !isCfName(column)) throw new Error(`Unknown source column: ${table}.${column}`);
+    if (!SOURCE_COLUMNS[table]!.includes(column) && !isCfName(column))
+      throw new Error(`Unknown source column: ${table}.${column}`);
     const [rows] = await this.connection.query(`SELECT COUNT(${q(column)}) AS n FROM ${q(table)}`);
     return Number((rows as { n: number | string }[])[0]!.n);
   }

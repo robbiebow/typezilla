@@ -12,9 +12,7 @@
         "product": "Pcontract",
         "description": "second contract component",
         "default_assignee": "contract@x.io",
-        "default_cc": [
-          "contract@x.io"
-        ],
+        "default_cc": ["contract@x.io"],
         "is_open": true
       },
       "auth": "apiKey",

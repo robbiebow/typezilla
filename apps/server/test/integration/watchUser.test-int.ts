@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
 import { WatchError } from '../../src/errors';
-import { addWatch, getWatching, getWatchers, removeWatch } from '../../src/repositories/watchUserRepository';
+import {
+  addWatch,
+  getWatching,
+  getWatchers,
+  removeWatch,
+} from '../../src/repositories/watchUserRepository';
 import { createUser } from '../helpers/fixtures';
 
 describe('watchUserRepository', () => {

@@ -12,10 +12,7 @@
         "status": 200,
         "mode": "exact",
         "body": {
-          "ids": [
-            2,
-            1
-          ]
+          "ids": [2, 1]
         }
       }
     },
@@ -28,10 +25,7 @@
         "status": 200,
         "mode": "exact",
         "body": {
-          "ids": [
-            2,
-            1
-          ]
+          "ids": [2, 1]
         }
       }
     },
@@ -44,10 +38,7 @@
         "status": 200,
         "mode": "exact",
         "body": {
-          "ids": [
-            2,
-            1
-          ]
+          "ids": [2, 1]
         }
       }
     },

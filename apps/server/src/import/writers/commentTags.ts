@@ -20,7 +20,9 @@ export async function writeCommentTags(ctx: WriterContext, input: CommentTagInpu
     const commentId = map.get(r.commentId);
     if (commentId === undefined) {
       report.warn({
-        code: 'ORPHAN_ROW', entity: 'commentTag', sourceId: r.commentId,
+        code: 'ORPHAN_ROW',
+        entity: 'commentTag',
+        sourceId: r.commentId,
         message: `comment tag row references a comment that was not imported`,
       });
       report.skipped('commentTag');

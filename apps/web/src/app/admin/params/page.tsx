@@ -45,7 +45,12 @@ export default async function ParamsPage({ searchParams }: { searchParams: Searc
                         <input type="hidden" name="name" value={name} />
                         {spec.type === 'b' ? (
                           <label>
-                            <input type="checkbox" name="value" value="1" defaultChecked={byName.get(name) === '1'} />
+                            <input
+                              type="checkbox"
+                              name="value"
+                              value="1"
+                              defaultChecked={byName.get(name) === '1'}
+                            />
                           </label>
                         ) : (
                           <input name="value" defaultValue={byName.get(name) ?? ''} size={40} />

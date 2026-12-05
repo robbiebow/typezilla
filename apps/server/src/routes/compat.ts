@@ -62,11 +62,15 @@ export async function compatRoutes(app: FastifyInstance) {
     const query = request.query as Record<string, unknown>;
     const login = query.login;
     const password = typeof query.password === 'string' ? query.password : undefined;
-    if (typeof login !== 'string' || login === '' || password === undefined) return { result: false };
+    if (typeof login !== 'string' || login === '' || password === undefined)
+      return { result: false };
     try {
       // Use the same verifier chain as a real login (lockout, providers, password
       // policy), then discard the session: valid_login only checks credentials.
-      const { session } = await authenticateCompat({ login, password }, request.server.authProvider);
+      const { session } = await authenticateCompat(
+        { login, password },
+        request.server.authProvider,
+      );
       await logoutCompat(session.id);
       return { result: true };
     } catch (err) {
@@ -119,26 +123,41 @@ export async function compatRoutes(app: FastifyInstance) {
     bugs.listComments(user(request), (request.params as { id: string }).id),
   );
 
-  app.post('/rest/v1/bug/:id/comment', { preHandler: requireAuth, ...HIDDEN }, async (request, reply) =>
-    reply.code(201).send(
-      await bugs.addComment(user(request), (request.params as { id: string }).id, body(request)),
-    ),
+  app.post(
+    '/rest/v1/bug/:id/comment',
+    { preHandler: requireAuth, ...HIDDEN },
+    async (request, reply) =>
+      reply
+        .code(201)
+        .send(
+          await bugs.addComment(
+            user(request),
+            (request.params as { id: string }).id,
+            body(request),
+          ),
+        ),
   );
 
-  app.put('/rest/v1/bug/comment/:commentId/tags', { preHandler: requireAuth, ...HIDDEN }, async (request) =>
-    bugs.updateCommentTags(
-      user(request),
-      (request.params as { commentId: string }).commentId,
-      body(request),
-    ),
+  app.put(
+    '/rest/v1/bug/comment/:commentId/tags',
+    { preHandler: requireAuth, ...HIDDEN },
+    async (request) =>
+      bugs.updateCommentTags(
+        user(request),
+        (request.params as { commentId: string }).commentId,
+        body(request),
+      ),
   );
 
-  app.get('/rest/v1/bug/comment/tags/:query', { preHandler: requireAuth, ...HIDDEN }, async (request) =>
-    bugs.searchCommentTags(
-      user(request),
-      (request.params as { query: string }).query,
-      (request.query as bugs.CompatQuery).limit,
-    ),
+  app.get(
+    '/rest/v1/bug/comment/tags/:query',
+    { preHandler: requireAuth, ...HIDDEN },
+    async (request) =>
+      bugs.searchCommentTags(
+        user(request),
+        (request.params as { query: string }).query,
+        (request.query as bugs.CompatQuery).limit,
+      ),
   );
 
   // ── attachments ──────────────────────────────────────────────────────────
@@ -151,19 +170,29 @@ export async function compatRoutes(app: FastifyInstance) {
     ),
   );
 
-  app.post('/rest/v1/bug/:id/attachment', { preHandler: requireAuth, ...HIDDEN }, async (request, reply) => {
-    const id = (request.params as { id: string }).id;
-    // Bugzilla 5.2 also accepts base64 JSON in addition to multipart upload.
-    const result = String(request.headers['content-type'] ?? '').includes('application/json')
-      ? await bugs.createJsonAttachment(user(request), id, body(request))
-      : await bugs.createUploadedAttachment(user(request), id, () => readAttachmentUpload(request, user(request).id));
-    return reply.code(201).send(result);
-  });
+  app.post(
+    '/rest/v1/bug/:id/attachment',
+    { preHandler: requireAuth, ...HIDDEN },
+    async (request, reply) => {
+      const id = (request.params as { id: string }).id;
+      // Bugzilla 5.2 also accepts base64 JSON in addition to multipart upload.
+      const result = String(request.headers['content-type'] ?? '').includes('application/json')
+        ? await bugs.createJsonAttachment(user(request), id, body(request))
+        : await bugs.createUploadedAttachment(user(request), id, () =>
+            readAttachmentUpload(request, user(request).id),
+          );
+      return reply.code(201).send(result);
+    },
+  );
 
-  app.put('/rest/v1/bug/:id/attachment/:aid', { preHandler: requireAuth, ...HIDDEN }, async (request) => {
-    const params = request.params as { id: string; aid: string };
-    return bugs.updateAttachment(user(request), params.id, params.aid, body(request));
-  });
+  app.put(
+    '/rest/v1/bug/:id/attachment/:aid',
+    { preHandler: requireAuth, ...HIDDEN },
+    async (request) => {
+      const params = request.params as { id: string; aid: string };
+      return bugs.updateAttachment(user(request), params.id, params.aid, body(request));
+    },
+  );
 
   app.get('/rest/v1/bug/attachment/:aid', { preHandler: requireAuth, ...HIDDEN }, async (request) =>
     bugs.getAttachment(
@@ -200,7 +229,11 @@ export async function compatRoutes(app: FastifyInstance) {
   );
 
   app.get('/rest/v1/product/:id', { preHandler: requireAuth, ...HIDDEN }, async (request) =>
-    resources.getProduct(user(request).id, (request.params as { id: string }).id, request.query as Record<string, unknown>),
+    resources.getProduct(
+      user(request).id,
+      (request.params as { id: string }).id,
+      request.query as Record<string, unknown>,
+    ),
   );
 
   app.get('/rest/v1/user', { preHandler: requireAuth, ...HIDDEN }, async (request) =>
@@ -208,7 +241,10 @@ export async function compatRoutes(app: FastifyInstance) {
   );
 
   app.get('/rest/v1/user/:idOrEmail', { preHandler: requireAuth, ...HIDDEN }, async (request) =>
-    resources.getUser((request.params as { idOrEmail: string }).idOrEmail, request.query as Record<string, unknown>),
+    resources.getUser(
+      (request.params as { idOrEmail: string }).idOrEmail,
+      request.query as Record<string, unknown>,
+    ),
   );
 
   app.get('/rest/v1/field/bug', { preHandler: requireAuth, ...HIDDEN }, async () =>

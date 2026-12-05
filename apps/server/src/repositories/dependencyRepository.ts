@@ -1,7 +1,13 @@
 import { Prisma } from '../generated/prisma/client';
 import { canEditBug } from '@typezilla/shared';
 import { prisma } from '../db';
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError, WorkflowError } from '../errors';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+  WorkflowError,
+} from '../errors';
 import { prismaCode } from './prismaErrors';
 import { recordActivity } from './activity';
 import { canViewBug, getProductControls, getUserGroupIds } from './permissionRepository';
@@ -67,8 +73,7 @@ export async function applyCreateDependencies(
     const groupIds = await getUserGroupIds(actor.userId);
     for (const { productId } of rows.values()) {
       const controls = await getProductControls(productId);
-      if (!canEditBug(groupIds, controls))
-        throw new ForbiddenError('not allowed to edit this bug');
+      if (!canEditBug(groupIds, controls)) throw new ForbiddenError('not allowed to edit this bug');
     }
   }
   for (const blockerId of uniqueDependsOn) {
@@ -113,7 +118,8 @@ export async function addDependency(blockerId: number, blocksId: number, actorEm
   } catch (err) {
     if (err instanceof WorkflowError) throw err;
     if (prismaCode(err) === 'P2002') throw new ConflictError('dependency already exists');
-    if (prismaCode(err) === 'P2034') throw new ConflictError('concurrent modification — please retry');
+    if (prismaCode(err) === 'P2034')
+      throw new ConflictError('concurrent modification — please retry');
     throw err;
   }
 }
@@ -181,7 +187,13 @@ function isOpen(row: TreeBugRow): boolean {
 }
 
 function toNode(row: TreeBugRow): DependencyTreeNode {
-  return { id: row.id, summary: row.summary, status: row.status, resolution: row.resolution, children: [] };
+  return {
+    id: row.id,
+    summary: row.summary,
+    status: row.status,
+    resolution: row.resolution,
+    children: [],
+  };
 }
 
 /**
@@ -198,21 +210,34 @@ async function expandNode(
   bugId: number,
   level: number,
   options: Required<Pick<DependencyTreeOptions, 'maxdepth' | 'hideResolved' | 'maxNodes'>> &
-    Pick<DependencyTreeOptions, 'viewerUserId' | 'viewerEmail'> & { direction: 'dependsOn' | 'blocked' },
+    Pick<DependencyTreeOptions, 'viewerUserId' | 'viewerEmail'> & {
+      direction: 'dependsOn' | 'blocked';
+    },
   seen: Set<number>,
   budget: { remaining: number },
 ): Promise<void> {
   if (options.maxdepth > 0 && level >= options.maxdepth + 1) return;
   const childIds =
     options.direction === 'dependsOn'
-      ? (await prisma.bugDependency.findMany({ where: { blocksId: bugId }, select: { blockerId: true } })).map(
-          (edge) => edge.blockerId,
-        )
-      : (await prisma.bugDependency.findMany({ where: { blockerId: bugId }, select: { blocksId: true } })).map(
-          (edge) => edge.blocksId,
-        );
-  const rows = await prisma.bug.findMany({ where: { id: { in: childIds } }, select: TREE_BUG_SELECT });
-  const visible = await Promise.all(rows.map((row) => canViewBug(row.id, options.viewerUserId, options.viewerEmail)));
+      ? (
+          await prisma.bugDependency.findMany({
+            where: { blocksId: bugId },
+            select: { blockerId: true },
+          })
+        ).map((edge) => edge.blockerId)
+      : (
+          await prisma.bugDependency.findMany({
+            where: { blockerId: bugId },
+            select: { blocksId: true },
+          })
+        ).map((edge) => edge.blocksId);
+  const rows = await prisma.bug.findMany({
+    where: { id: { in: childIds } },
+    select: TREE_BUG_SELECT,
+  });
+  const visible = await Promise.all(
+    rows.map((row) => canViewBug(row.id, options.viewerUserId, options.viewerEmail)),
+  );
   const candidates = rows
     .filter((row, i) => visible[i] && !seen.has(row.id))
     .sort((a, b) => Number(isOpen(b)) - Number(isOpen(a)) || a.id - b.id);
@@ -222,7 +247,8 @@ async function expandNode(
     // (Bugzilla collapses the branch instead of filtering it in place).
     if (options.hideResolved && !isOpen(row)) continue;
     budget.remaining -= 1;
-    if (budget.remaining < 0) throw new ValidationError(`dependency tree exceeds the ${options.maxNodes}-bug limit`);
+    if (budget.remaining < 0)
+      throw new ValidationError(`dependency tree exceeds the ${options.maxNodes}-bug limit`);
     const child = toNode(row);
     seen.add(row.id);
     node.children.push(child);
@@ -256,7 +282,13 @@ export async function getDependencyTree(
   bugId: number,
   options: DependencyTreeOptions = {},
 ): Promise<DependencyTree | null> {
-  const { maxdepth = 0, hideResolved = false, maxNodes = MAX_TREE_BUGS, viewerUserId, viewerEmail } = options;
+  const {
+    maxdepth = 0,
+    hideResolved = false,
+    maxNodes = MAX_TREE_BUGS,
+    viewerUserId,
+    viewerEmail,
+  } = options;
   if (!(await canViewBug(bugId, viewerUserId, viewerEmail))) return null;
   const rootRow = await prisma.bug.findUnique({ where: { id: bugId }, select: TREE_BUG_SELECT });
   if (rootRow === null) return null;
@@ -284,10 +316,10 @@ function deepestLevel(node: DependencyTreeNode): number {
  * graph routes: invalid or absent maxdepth means unlimited (0), and only the
  * literal string `"1"` enables hide_resolved.
  */
-export function parseTreeControls(query: {
-  maxdepth?: string;
-  hide_resolved?: string;
-}): { maxdepth: number; hideResolved: boolean } {
+export function parseTreeControls(query: { maxdepth?: string; hide_resolved?: string }): {
+  maxdepth: number;
+  hideResolved: boolean;
+} {
   const parsed = query.maxdepth === undefined ? NaN : Number(query.maxdepth);
   return {
     maxdepth: Number.isInteger(parsed) && parsed > 0 ? parsed : 0,

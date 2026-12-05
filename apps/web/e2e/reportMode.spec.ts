@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { loginAs, USER } from './helpers';
 
-test('default /reports is the grouped-count report with an accessible mode switch', async ({ page }) => {
+test('default /reports is the grouped-count report with an accessible mode switch', async ({
+  page,
+}) => {
   await loginAs(page, USER);
   await page.goto('/reports');
 

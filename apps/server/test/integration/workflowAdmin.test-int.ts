@@ -61,7 +61,8 @@ async function authed(admin: boolean) {
   const user = await createUser();
   if (admin) {
     const group =
-      (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
     await addToGroup(user.id, group.id);
   }
   const { key } = await createApiKeyFor(user);
@@ -84,9 +85,7 @@ function withTransition(
     ...DEFAULT_WORKFLOW,
     transitions: DEFAULT_WORKFLOW.transitions.flatMap((t) => {
       if (t.from !== from || t.to !== to) return [t];
-      return replacement === null
-        ? []
-        : [{ from, to: replacement, commentRequired }];
+      return replacement === null ? [] : [{ from, to: replacement, commentRequired }];
     }),
   };
 }
@@ -175,7 +174,9 @@ describe('workflow repository — stored definition', () => {
     const shrunk = {
       ...DEFAULT_WORKFLOW,
       statuses: DEFAULT_WORKFLOW.statuses.filter((s) => s.value !== 'IN_PROGRESS'),
-      transitions: DEFAULT_WORKFLOW.transitions.filter((t) => t.from !== 'IN_PROGRESS' && t.to !== 'IN_PROGRESS'),
+      transitions: DEFAULT_WORKFLOW.transitions.filter(
+        (t) => t.from !== 'IN_PROGRESS' && t.to !== 'IN_PROGRESS',
+      ),
     };
 
     await expect(saveWorkflowDefinition(shrunk)).rejects.toBeInstanceOf(ConflictError);
@@ -190,9 +191,10 @@ describe('updateBug honors the database workflow', () => {
       updateBug(bug.id, { status: 'IN_PROGRESS' }, 'editor@x.io'),
     ).rejects.toBeInstanceOf(WorkflowError);
 
-    await expect(
-      updateBug(bug.id, { status: 'CONFIRMED' }, 'editor@x.io'),
-    ).resolves.toMatchObject({ id: bug.id, status: 'CONFIRMED' });
+    await expect(updateBug(bug.id, { status: 'CONFIRMED' }, 'editor@x.io')).resolves.toMatchObject({
+      id: bug.id,
+      status: 'CONFIRMED',
+    });
   });
 
   it('rejects a transition the admin removed from the matrix', async () => {
@@ -227,9 +229,9 @@ describe('updateBug honors the database workflow', () => {
     await saveWorkflowDefinition(withTransition('UNCONFIRMED', 'CONFIRMED', 'CONFIRMED', true));
     const bug = await makeBug('UNCONFIRMED');
 
-    await expect(
-      updateBug(bug.id, { status: 'CONFIRMED' }, 'editor@x.io'),
-    ).rejects.toBeInstanceOf(WorkflowError);
+    await expect(updateBug(bug.id, { status: 'CONFIRMED' }, 'editor@x.io')).rejects.toBeInstanceOf(
+      WorkflowError,
+    );
 
     const commentsBefore = await prisma.bugComment.count({ where: { bugId: bug.id } });
 
@@ -239,7 +241,10 @@ describe('updateBug honors the database workflow', () => {
 
     const comments = await prisma.bugComment.findMany({ where: { bugId: bug.id } });
     expect(comments).toHaveLength(commentsBefore + 1);
-    expect(comments.at(-1)).toMatchObject({ authorEmail: 'editor@x.io', text: 'reproduced locally' });
+    expect(comments.at(-1)).toMatchObject({
+      authorEmail: 'editor@x.io',
+      text: 'reproduced locally',
+    });
   });
 
   it('rejects an empty comment on a comment-required transition', async () => {
@@ -263,9 +268,9 @@ describe('updateBug honors the database workflow', () => {
   it('does not require a comment when the stored transition is not comment-required', async () => {
     const bug = await makeBug('UNCONFIRMED');
 
-    await expect(
-      updateBug(bug.id, { status: 'CONFIRMED' }, 'editor@x.io'),
-    ).resolves.toMatchObject({ status: 'CONFIRMED' });
+    await expect(updateBug(bug.id, { status: 'CONFIRMED' }, 'editor@x.io')).resolves.toMatchObject({
+      status: 'CONFIRMED',
+    });
   });
 });
 

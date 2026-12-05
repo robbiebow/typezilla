@@ -4,7 +4,10 @@ import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { prismaCode } from './prismaErrors';
 
 /** The Bug column that holds each administered field's value. */
-const BUG_COLUMN: Record<EditableFieldName, 'status' | 'resolution' | 'severity' | 'priority' | 'hardware' | 'os'> = {
+const BUG_COLUMN: Record<
+  EditableFieldName,
+  'status' | 'resolution' | 'severity' | 'priority' | 'hardware' | 'os'
+> = {
   status: 'status',
   resolution: 'resolution',
   severity: 'severity',
@@ -13,7 +16,10 @@ const BUG_COLUMN: Record<EditableFieldName, 'status' | 'resolution' | 'severity'
   os: 'os',
 };
 
-export function listFieldValues(field: string, { onlyActive = false }: { onlyActive?: boolean } = {}) {
+export function listFieldValues(
+  field: string,
+  { onlyActive = false }: { onlyActive?: boolean } = {},
+) {
   return prisma.fieldValue.findMany({
     where: { field, ...(onlyActive ? { isActive: true } : {}) },
     orderBy: [{ sortkey: 'asc' }, { value: 'asc' }],
@@ -22,17 +28,25 @@ export function listFieldValues(field: string, { onlyActive = false }: { onlyAct
 
 async function assertVisibilityValue(field: string, visibilityValue: string | null | undefined) {
   if (visibilityValue == null) return;
-  if (!(await prisma.fieldValue.findUnique({ where: { field_value: { field, value: visibilityValue } } })))
+  if (
+    !(await prisma.fieldValue.findUnique({
+      where: { field_value: { field, value: visibilityValue } },
+    }))
+  )
     throw new ValidationError(`visibilityValue ${visibilityValue} is not a value of ${field}`);
 }
 
-export async function createFieldValue(field: string, input: Partial<FieldValueInput> & { value: string }) {
+export async function createFieldValue(
+  field: string,
+  input: Partial<FieldValueInput> & { value: string },
+) {
   await assertVisibilityValue(field, input.visibilityValue);
   try {
     // Without an explicit sortkey a new value sorts after the existing ones.
     const sortkey =
       input.sortkey ??
-      ((await prisma.fieldValue.aggregate({ where: { field }, _max: { sortkey: true } }))._max.sortkey ?? -1) + 1;
+      ((await prisma.fieldValue.aggregate({ where: { field }, _max: { sortkey: true } }))._max
+        .sortkey ?? -1) + 1;
     return await prisma.fieldValue.create({ data: { ...input, sortkey, field } });
   } catch (err) {
     if (prismaCode(err) === 'P2002') throw new ConflictError('field value already exists');

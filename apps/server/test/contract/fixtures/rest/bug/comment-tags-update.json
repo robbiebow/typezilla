@@ -8,17 +8,13 @@
       "method": "PUT",
       "path": "/rest/bug/comment/5/tags",
       "body": {
-        "add": [
-          "contract-tag"
-        ]
+        "add": ["contract-tag"]
       },
       "auth": "apiKey",
       "expect": {
         "status": 200,
         "mode": "exact",
-        "body": [
-          "contract-tag"
-        ]
+        "body": ["contract-tag"]
       }
     }
   ]

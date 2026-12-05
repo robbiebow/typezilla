@@ -4,8 +4,14 @@ import { t, type Locale } from '@typezilla/shared';
 import type { CustomFieldDef } from '../../../lib/customFields';
 import { CustomFieldInputs } from '../customFieldInputs';
 
-interface Named { id: number; name: string }
-export interface ProductOption extends Named { components: Named[]; versions: Named[] }
+interface Named {
+  id: number;
+  name: string;
+}
+export interface ProductOption extends Named {
+  components: Named[];
+  versions: Named[];
+}
 
 /**
  * Prefill for the new-bug form: a clone draft (cloned_bug_id) and/or a
@@ -72,58 +78,134 @@ export function BugForm({
     <form action={action} className="stack">
       <label>
         {tr('bugForm.product')}{' '}
-        <select name="productId" value={productId} onChange={(e) => selectProduct(Number(e.target.value))}>
-          {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        <select
+          name="productId"
+          value={productId}
+          onChange={(e) => selectProduct(Number(e.target.value))}
+        >
+          {products.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
         </select>
       </label>
       <label>
         {tr('bugForm.component')}{' '}
-        <select name="componentId" value={componentId} onChange={(e) => setComponentId(Number(e.target.value))}>
-          {product?.components.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        <select
+          name="componentId"
+          value={componentId}
+          onChange={(e) => setComponentId(Number(e.target.value))}
+        >
+          {product?.components.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
         </select>
       </label>
       <label>
         {tr('bugForm.version')}{' '}
-        <select name="versionId" value={versionId} onChange={(e) => setVersionId(Number(e.target.value))}>
-          {product?.versions.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+        <select
+          name="versionId"
+          value={versionId}
+          onChange={(e) => setVersionId(Number(e.target.value))}
+        >
+          {product?.versions.map((v) => (
+            <option key={v.id} value={v.id}>
+              {v.name}
+            </option>
+          ))}
         </select>
       </label>
       <label htmlFor="new-format">{tr('bugForm.entryFormat')}</label>
-      <select id="new-format" name="format" value={format} onChange={(e) => setFormat(e.target.value)}>
+      <select
+        id="new-format"
+        name="format"
+        value={format}
+        onChange={(e) => setFormat(e.target.value)}
+      >
         <option value="default">{tr('bugForm.formatDefault')}</option>
         <option value="guided">{tr('bugForm.formatGuided')}</option>
       </select>
-      <label>{tr('bugForm.summary')} <input name="summary" required defaultValue={initial?.summary} /></label>
+      <label>
+        {tr('bugForm.summary')} <input name="summary" required defaultValue={initial?.summary} />
+      </label>
       {format === 'guided' ? (
         <>
           <label htmlFor="new-steps">{tr('bugForm.stepsToReproduce')}</label>
-          <textarea id="new-steps" name="stepsToReproduce" rows={4} defaultValue={initial?.stepsToReproduce} />
+          <textarea
+            id="new-steps"
+            name="stepsToReproduce"
+            rows={4}
+            defaultValue={initial?.stepsToReproduce}
+          />
           <label htmlFor="new-actual">{tr('bugForm.actualResults')}</label>
-          <textarea id="new-actual" name="actualResults" rows={3} defaultValue={initial?.actualResults ?? tr('bugForm.actualResultsPlaceholder')} />
+          <textarea
+            id="new-actual"
+            name="actualResults"
+            rows={3}
+            defaultValue={initial?.actualResults ?? tr('bugForm.actualResultsPlaceholder')}
+          />
           <label htmlFor="new-expected">{tr('bugForm.expectedResults')}</label>
-          <textarea id="new-expected" name="expectedResults" rows={3} defaultValue={initial?.expectedResults ?? tr('bugForm.expectedResultsPlaceholder')} />
+          <textarea
+            id="new-expected"
+            name="expectedResults"
+            rows={3}
+            defaultValue={initial?.expectedResults ?? tr('bugForm.expectedResultsPlaceholder')}
+          />
           <label htmlFor="new-additional">{tr('bugForm.additionalInformation')}</label>
-          <textarea id="new-additional" name="additionalInformation" rows={3} defaultValue={initial?.additionalInformation} />
+          <textarea
+            id="new-additional"
+            name="additionalInformation"
+            rows={3}
+            defaultValue={initial?.additionalInformation}
+          />
         </>
       ) : (
-        <label>{tr('bugForm.description')} <textarea name="description" rows={6} defaultValue={initial?.description} /></label>
+        <label>
+          {tr('bugForm.description')}{' '}
+          <textarea name="description" rows={6} defaultValue={initial?.description} />
+        </label>
       )}
-      <label>{tr('bugForm.alias')} <input name="alias" defaultValue={initial?.alias} /></label>
+      <label>
+        {tr('bugForm.alias')} <input name="alias" defaultValue={initial?.alias} />
+      </label>
       <label>
         {tr('bugForm.keywords')}{' '}
-        <input name="keywords" placeholder={tr('bugForm.keywordsHint')} defaultValue={initial?.keywords} />
+        <input
+          name="keywords"
+          placeholder={tr('bugForm.keywordsHint')}
+          defaultValue={initial?.keywords}
+        />
       </label>
-      <label>{tr('bugForm.hardware')} <input name="hardware" defaultValue={initial?.hardware} /></label>
-      <label>{tr('bugForm.os')} <input name="os" defaultValue={initial?.os} /></label>
-      <label>{tr('bugForm.cc')} <input name="cc" defaultValue={initial?.cc} /></label>
-      <label>{tr('bugForm.dependsOn')} <input name="dependsOn" defaultValue={initial?.dependsOn} /></label>
-      <label>{tr('bugForm.blocks')} <input name="blocks" defaultValue={initial?.blocks} /></label>
+      <label>
+        {tr('bugForm.hardware')} <input name="hardware" defaultValue={initial?.hardware} />
+      </label>
+      <label>
+        {tr('bugForm.os')} <input name="os" defaultValue={initial?.os} />
+      </label>
+      <label>
+        {tr('bugForm.cc')} <input name="cc" defaultValue={initial?.cc} />
+      </label>
+      <label>
+        {tr('bugForm.dependsOn')} <input name="dependsOn" defaultValue={initial?.dependsOn} />
+      </label>
+      <label>
+        {tr('bugForm.blocks')} <input name="blocks" defaultValue={initial?.blocks} />
+      </label>
       <label>
         <input type="checkbox" name="commentIsPrivate" /> {tr('bugForm.privateFirstComment')}
       </label>
-      <CustomFieldInputs fields={fieldsByProduct[productId] ?? []} enforceRequired locale={locale} />
+      <CustomFieldInputs
+        fields={fieldsByProduct[productId] ?? []}
+        enforceRequired
+        locale={locale}
+      />
       <button type="submit">{tr('bugForm.create')}</button>
-      <button type="submit" name="maketemplate">{tr('bugForm.makeTemplate')}</button>
+      <button type="submit" name="maketemplate">
+        {tr('bugForm.makeTemplate')}
+      </button>
     </form>
   );
 }

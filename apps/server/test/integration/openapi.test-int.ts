@@ -79,7 +79,9 @@ describe('OpenAPI document', () => {
   it('documents only the /rest operations (plus none missing)', async () => {
     const doc = await spec();
 
-    const rest = Object.keys(doc.paths).filter((p) => p.startsWith('/rest/')).sort();
+    const rest = Object.keys(doc.paths)
+      .filter((p) => p.startsWith('/rest/'))
+      .sort();
     expect(rest).toEqual(Object.keys(EXPECTED).sort());
   });
 
@@ -90,7 +92,10 @@ describe('OpenAPI document', () => {
       if (!path.startsWith('/rest/')) continue;
       for (const [method, op] of Object.entries<any>(item)) {
         expect(op.tags?.length, `${method} ${path} tags`).toBeGreaterThan(0);
-        expect(Object.keys(op.responses ?? {}).some((c) => c.startsWith('2')), `${method} ${path} 2xx`).toBe(true);
+        expect(
+          Object.keys(op.responses ?? {}).some((c) => c.startsWith('2')),
+          `${method} ${path} 2xx`,
+        ).toBe(true);
       }
     }
   });
@@ -99,37 +104,49 @@ describe('OpenAPI document', () => {
     const doc = await spec();
 
     // Bug list — must document the paginated envelope
-    const bugList = doc.paths['/rest/bug'].get.responses?.['200']?.content?.['application/json']?.schema;
-    expect(bugList?.properties?.data,  'GET /rest/bug: data').toBeDefined();
+    const bugList =
+      doc.paths['/rest/bug'].get.responses?.['200']?.content?.['application/json']?.schema;
+    expect(bugList?.properties?.data, 'GET /rest/bug: data').toBeDefined();
     expect(bugList?.properties?.total, 'GET /rest/bug: total').toBeDefined();
 
     // Bug get — must document id and summary
-    const bugGet = doc.paths['/rest/bug/{id}'].get.responses?.['200']?.content?.['application/json']?.schema;
-    expect(bugGet?.properties?.id,      'GET /rest/bug/:id: id').toBeDefined();
+    const bugGet =
+      doc.paths['/rest/bug/{id}'].get.responses?.['200']?.content?.['application/json']?.schema;
+    expect(bugGet?.properties?.id, 'GET /rest/bug/:id: id').toBeDefined();
     expect(bugGet?.properties?.summary, 'GET /rest/bug/:id: summary').toBeDefined();
     expect(bugGet?.properties?.delta_ts, 'GET /rest/bug/:id: delta_ts').toBeDefined();
     expect(bugGet?.properties?.updateToken, 'GET /rest/bug/:id: updateToken').toBeDefined();
 
-    const massToken = doc.paths['/rest/bug/mass-change/token'].post.requestBody.content['application/json'].schema;
+    const massToken =
+      doc.paths['/rest/bug/mass-change/token'].post.requestBody.content['application/json'].schema;
     const massUpdate = doc.paths['/rest/bug/mass-change'].post;
     expect(massToken.properties.ids).toBeDefined();
     expect(massUpdate.requestBody.content['application/json'].schema.properties).toMatchObject({
-      ids: expect.any(Object), patch: expect.any(Object), token: expect.any(Object),
+      ids: expect.any(Object),
+      patch: expect.any(Object),
+      token: expect.any(Object),
     });
-    expect(massUpdate.responses['200'].content['application/json'].schema.properties).toMatchObject({
-      data: expect.any(Object), total: expect.any(Object),
-    });
+    expect(massUpdate.responses['200'].content['application/json'].schema.properties).toMatchObject(
+      {
+        data: expect.any(Object),
+        total: expect.any(Object),
+      },
+    );
 
     // Comment list — must document paginated envelope
-    const commentList = doc.paths['/rest/bug/{id}/comment'].get.responses?.['200']?.content?.['application/json']?.schema;
-    expect(commentList?.properties?.data,  'GET comments: data').toBeDefined();
+    const commentList =
+      doc.paths['/rest/bug/{id}/comment'].get.responses?.['200']?.content?.['application/json']
+        ?.schema;
+    expect(commentList?.properties?.data, 'GET comments: data').toBeDefined();
     expect(commentList?.properties?.total, 'GET comments: total').toBeDefined();
   });
 
   it('documents the bug fields usable in chart conditions (Wave 2: includes votes)', async () => {
     const doc = await spec();
 
-    const chartFields = doc.paths['/rest/saved-search']?.post?.requestBody?.content?.['application/json']?.schema?.properties?.chart;
+    const chartFields =
+      doc.paths['/rest/saved-search']?.post?.requestBody?.content?.['application/json']?.schema
+        ?.properties?.chart;
     const fieldEnum = collectEnumValues(chartFields?.items?.items?.properties?.field);
     expect(fieldEnum).toContain('votes');
     for (const existing of ['summary', 'status', 'priority', 'severity', 'everconfirmed']) {

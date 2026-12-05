@@ -23,25 +23,40 @@ describe('migration 22 (custom fields, scratch DB)', () => {
   let conn: Connection;
 
   const apply = async (names: string[]) => {
-    for (const d of names) await conn.query(readFileSync(`${MIGRATIONS_DIR}${d}/migration.sql`, 'utf8'));
+    for (const d of names)
+      await conn.query(readFileSync(`${MIGRATIONS_DIR}${d}/migration.sql`, 'utf8'));
   };
 
   beforeEach(async () => {
     const db = await startMysqlOnceForWorker();
-    const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+    const admin = await createConnection({
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+    });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.query(`CREATE DATABASE ${SCRATCH_DB}`);
     await admin.end();
     conn = await createConnection({
-      host: '127.0.0.1', port: db.port, user: db.username, password: '',
-      database: SCRATCH_DB, multipleStatements: true,
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+      database: SCRATCH_DB,
+      multipleStatements: true,
     });
   });
 
   afterEach(async () => {
     await conn.end();
     const db = await startMysqlOnceForWorker();
-    const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+    const admin = await createConnection({
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+    });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.end();
   });
@@ -60,7 +75,10 @@ describe('migration 22 (custom fields, scratch DB)', () => {
     await apply(all.filter((d) => d < FIRST_NEW));
     if (populate) await conn.query(POPULATE + extra);
     const newer = all.filter((d) => d >= FIRST_NEW);
-    expect(newer.length, 'expected a migration directory starting with 20260101000022_').toBeGreaterThan(0);
+    expect(
+      newer.length,
+      'expected a migration directory starting with 20260101000022_',
+    ).toBeGreaterThan(0);
     await apply(newer);
   }
 
@@ -82,7 +100,13 @@ describe('migration 22 (custom fields, scratch DB)', () => {
        FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION`,
       [SCRATCH_DB, table],
     );
-    return rows as { name: string; type: string; columnType: string; len: number | null; nullable: string }[];
+    return rows as {
+      name: string;
+      type: string;
+      columnType: string;
+      len: number | null;
+      nullable: string;
+    }[];
   };
 
   /** Index name -> ordered column list, plus uniqueness. */
@@ -99,10 +123,14 @@ describe('migration 22 (custom fields, scratch DB)', () => {
     return Object.values(out);
   };
   const hasIndex = (idx: { cols: string[]; unique: boolean }[], cols: string[], unique?: boolean) =>
-    idx.some((i) => i.cols.join(',') === cols.join(',') && (unique === undefined || i.unique === unique));
+    idx.some(
+      (i) => i.cols.join(',') === cols.join(',') && (unique === undefined || i.unique === unique),
+    );
 
   const seedField = async () => {
-    await conn.query("INSERT INTO CustomField (id, name, label, type) VALUES (1, 'cf_team', 'Team', 'SELECT')");
+    await conn.query(
+      "INSERT INTO CustomField (id, name, label, type) VALUES (1, 'cf_team', 'Team', 'SELECT')",
+    );
   };
 
   it('applies cleanly on a populated database and keeps existing rows', async () => {
@@ -121,7 +149,10 @@ describe('migration 22 (custom fields, scratch DB)', () => {
       [SCRATCH_DB],
     );
     expect((rows as { name: string }[]).map((r) => r.name)).toEqual([
-      'BugCustomValue', 'CustomField', 'CustomFieldOption', 'CustomFieldProduct',
+      'BugCustomValue',
+      'CustomField',
+      'CustomFieldOption',
+      'CustomFieldProduct',
     ]);
   });
 
@@ -129,10 +160,22 @@ describe('migration 22 (custom fields, scratch DB)', () => {
     await migrateAll();
 
     expect((await columns('CustomField')).map((c) => c.name)).toEqual([
-      'id', 'name', 'label', 'description', 'type', 'sortkey', 'isRequired', 'isActive', 'createdAt',
+      'id',
+      'name',
+      'label',
+      'description',
+      'type',
+      'sortkey',
+      'isRequired',
+      'isActive',
+      'createdAt',
       // M2 (migration 36): fielddefs enter_bug / mailhead / buglist and the
       // visibility_field_id / value_field_id controlling-field columns.
-      'enterBug', 'isMailhead', 'isBuglist', 'visibilityFieldId', 'valueFieldId',
+      'enterBug',
+      'isMailhead',
+      'isBuglist',
+      'visibilityFieldId',
+      'valueFieldId',
     ]);
   });
 
@@ -151,13 +194,17 @@ describe('migration 22 (custom fields, scratch DB)', () => {
       `,
     );
 
-    const [kid] = await conn.query('SELECT valueFieldId, visibilityFieldId FROM CustomField WHERE id = 3');
+    const [kid] = await conn.query(
+      'SELECT valueFieldId, visibilityFieldId FROM CustomField WHERE id = 3',
+    );
     expect((kid as { valueFieldId: number | null; visibilityFieldId: number }[])[0]).toEqual({
       valueFieldId: null,
       visibilityFieldId: 2,
     });
 
-    const [vis] = await conn.query('SELECT fieldId, optionId FROM CustomFieldVisibilityValue WHERE fieldId = 3');
+    const [vis] = await conn.query(
+      'SELECT fieldId, optionId FROM CustomFieldVisibilityValue WHERE fieldId = 3',
+    );
     expect(vis as { fieldId: number; optionId: number }[]).toEqual([{ fieldId: 3, optionId: 10 }]);
   });
 
@@ -169,7 +216,9 @@ describe('migration 22 (custom fields, scratch DB)', () => {
        WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'CustomFieldVisibilityValue'`,
       [SCRATCH_DB],
     );
-    expect((tables as { name: string }[]).map((r) => r.name)).toEqual(['CustomFieldVisibilityValue']);
+    expect((tables as { name: string }[]).map((r) => r.name)).toEqual([
+      'CustomFieldVisibilityValue',
+    ]);
 
     // Bugzilla 5.2: fielddefs.value_field_id REFERENCES fielddefs(id), never an option.
     const [fks] = await conn.query(
@@ -189,9 +238,12 @@ describe('migration 22 (custom fields, scratch DB)', () => {
     await migrateAll();
 
     const by = Object.fromEntries((await columns('CustomField')).map((c) => [c.name, c]));
-    expect([Number(by.name!.len), Number(by.label!.len), Number(by.description!.len), by.description!.nullable]).toEqual([
-      64, 100, 255, 'YES',
-    ]);
+    expect([
+      Number(by.name!.len),
+      Number(by.label!.len),
+      Number(by.description!.len),
+      by.description!.nullable,
+    ]).toEqual([64, 100, 255, 'YES']);
   });
 
   it('makes CustomField.type an ENUM of the real Bugzilla 5.2 types', async () => {
@@ -208,7 +260,9 @@ describe('migration 22 (custom fields, scratch DB)', () => {
     await migrateAll();
     await seedField();
 
-    const [rows] = await conn.query('SELECT sortkey, isRequired, isActive, createdAt FROM CustomField WHERE id = 1');
+    const [rows] = await conn.query(
+      'SELECT sortkey, isRequired, isActive, createdAt FROM CustomField WHERE id = 1',
+    );
     const r = (rows as Record<string, unknown>[])[0]!;
     expect([Number(r.sortkey), Number(r.isRequired), Number(r.isActive)]).toEqual([0, 0, 1]);
     expect(r.createdAt).toBeTruthy();
@@ -235,7 +289,11 @@ describe('migration 22 (custom fields, scratch DB)', () => {
     await migrateAll();
 
     expect((await columns('CustomFieldOption')).map((c) => c.name)).toEqual([
-      'id', 'fieldId', 'value', 'sortkey', 'isActive',
+      'id',
+      'fieldId',
+      'value',
+      'sortkey',
+      'isActive',
     ]);
   });
 
@@ -244,24 +302,30 @@ describe('migration 22 (custom fields, scratch DB)', () => {
     await seedField();
     await conn.query("INSERT INTO CustomFieldOption (fieldId, value) VALUES (1, 'A')");
 
-    await expect(conn.query("INSERT INTO CustomFieldOption (fieldId, value) VALUES (1, 'A')")).rejects.toThrow(
-      /duplicate/i,
-    );
+    await expect(
+      conn.query("INSERT INTO CustomFieldOption (fieldId, value) VALUES (1, 'A')"),
+    ).rejects.toThrow(/duplicate/i);
   });
 
   it('allows the same option value under a different field', async () => {
     await migrateAll();
     await seedField();
-    await conn.query("INSERT INTO CustomField (id, name, label, type) VALUES (2, 'cf_other', 'O', 'SELECT')");
+    await conn.query(
+      "INSERT INTO CustomField (id, name, label, type) VALUES (2, 'cf_other', 'O', 'SELECT')",
+    );
     await conn.query("INSERT INTO CustomFieldOption (fieldId, value) VALUES (1, 'A')");
 
-    await expect(conn.query("INSERT INTO CustomFieldOption (fieldId, value) VALUES (2, 'A')")).resolves.toBeDefined();
+    await expect(
+      conn.query("INSERT INTO CustomFieldOption (fieldId, value) VALUES (2, 'A')"),
+    ).resolves.toBeDefined();
   });
 
   it('rejects an option for a nonexistent field (FK)', async () => {
     await migrateAll();
 
-    await expect(conn.query("INSERT INTO CustomFieldOption (fieldId, value) VALUES (99, 'A')")).rejects.toThrow();
+    await expect(
+      conn.query("INSERT INTO CustomFieldOption (fieldId, value) VALUES (99, 'A')"),
+    ).rejects.toThrow();
   });
 
   it('gives CustomFieldProduct a composite primary key (fieldId, productId)', async () => {
@@ -269,7 +333,10 @@ describe('migration 22 (custom fields, scratch DB)', () => {
 
     const idx = await indexes('CustomFieldProduct');
     expect(hasIndex(idx, ['fieldId', 'productId'], true)).toBe(true);
-    expect((await columns('CustomFieldProduct')).map((c) => c.name)).toEqual(['fieldId', 'productId']);
+    expect((await columns('CustomFieldProduct')).map((c) => c.name)).toEqual([
+      'fieldId',
+      'productId',
+    ]);
   });
 
   it('rejects a duplicate (fieldId, productId) scope row', async () => {
@@ -277,16 +344,22 @@ describe('migration 22 (custom fields, scratch DB)', () => {
     await seedField();
     await conn.query('INSERT INTO CustomFieldProduct (fieldId, productId) VALUES (1, 1)');
 
-    await expect(conn.query('INSERT INTO CustomFieldProduct (fieldId, productId) VALUES (1, 1)')).rejects.toThrow(
-      /duplicate/i,
-    );
+    await expect(
+      conn.query('INSERT INTO CustomFieldProduct (fieldId, productId) VALUES (1, 1)'),
+    ).rejects.toThrow(/duplicate/i);
   });
 
   it('gives BugCustomValue the brief columns plus the M2 valueInt column', async () => {
     await migrateAll();
 
     expect((await columns('BugCustomValue')).map((c) => c.name)).toEqual([
-      'id', 'bugId', 'fieldId', 'value', 'valueText', 'valueDate', 'optionId',
+      'id',
+      'bugId',
+      'fieldId',
+      'value',
+      'valueText',
+      'valueDate',
+      'optionId',
       // M2 (migration 36): BUG_ID custom fields store the referenced bug id.
       'valueInt',
     ]);
@@ -326,7 +399,9 @@ describe('migration 22 (custom fields, scratch DB)', () => {
   it('cascades BugCustomValue rows when the bug is deleted', async () => {
     await migrateAll(true);
     await seedField();
-    await conn.query("INSERT INTO BugCustomValue (bugId, fieldId, valueText) VALUES (7, 1, 'x'), (7, 1, 'y')");
+    await conn.query(
+      "INSERT INTO BugCustomValue (bugId, fieldId, valueText) VALUES (7, 1, 'x'), (7, 1, 'y')",
+    );
 
     await conn.query('DELETE FROM Bug WHERE id = 7');
 
@@ -337,7 +412,9 @@ describe('migration 22 (custom fields, scratch DB)', () => {
   it('rejects a BugCustomValue for a nonexistent field (FK)', async () => {
     await migrateAll(true);
 
-    await expect(conn.query("INSERT INTO BugCustomValue (bugId, fieldId, valueText) VALUES (7, 99, 'x')")).rejects.toThrow();
+    await expect(
+      conn.query("INSERT INTO BugCustomValue (bugId, fieldId, valueText) VALUES (7, 99, 'x')"),
+    ).rejects.toThrow();
   });
 
   it('rejects deleting a CustomField that still has values (no cascade from field)', async () => {
@@ -358,7 +435,9 @@ describe('migration 22 (custom fields, scratch DB)', () => {
 
     const [o] = await conn.query('SELECT COUNT(*) AS n FROM CustomFieldOption');
     const [p] = await conn.query('SELECT COUNT(*) AS n FROM CustomFieldProduct');
-    expect([Number((o as { n: number }[])[0]!.n), Number((p as { n: number }[])[0]!.n)]).toEqual([0, 0]);
+    expect([Number((o as { n: number }[])[0]!.n), Number((p as { n: number }[])[0]!.n)]).toEqual([
+      0, 0,
+    ]);
   });
 });
 
@@ -372,10 +451,21 @@ describe('custom field Prisma models', () => {
     const field = await prisma.customField.create({
       data: { name: 'cf_team', label: 'Team', type: 'SELECT' },
     });
-    const option = await prisma.customFieldOption.create({ data: { fieldId: field.id, value: 'A', sortkey: 3 } });
-    await prisma.customFieldProduct.create({ data: { fieldId: field.id, productId: tax.product.id } });
+    const option = await prisma.customFieldOption.create({
+      data: { fieldId: field.id, value: 'A', sortkey: 3 },
+    });
+    await prisma.customFieldProduct.create({
+      data: { fieldId: field.id, productId: tax.product.id },
+    });
     await prisma.bugCustomValue.create({
-      data: { bugId: bug.id, fieldId: field.id, optionId: option.id, value: null, valueText: null, valueDate: null },
+      data: {
+        bugId: bug.id,
+        fieldId: field.id,
+        optionId: option.id,
+        value: null,
+        valueText: null,
+        valueDate: null,
+      },
     });
 
     const back = await prisma.customField.findUniqueOrThrow({ where: { id: field.id } });
@@ -383,7 +473,12 @@ describe('custom field Prisma models', () => {
       where: { fieldId_productId: { fieldId: field.id, productId: tax.product.id } },
     });
     const values = await prisma.bugCustomValue.findMany({ where: { bugId: bug.id } });
-    expect([back.sortkey, back.isRequired, back.isActive, back.description]).toEqual([0, false, true, null]);
+    expect([back.sortkey, back.isRequired, back.isActive, back.description]).toEqual([
+      0,
+      false,
+      true,
+      null,
+    ]);
     expect(scope).not.toBeNull();
     expect(values.map((v) => v.optionId)).toEqual([option.id]);
     expect(option.isActive).toBe(true);

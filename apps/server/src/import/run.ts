@@ -23,31 +23,64 @@ import { mapFlagTarget } from './transform/flag';
 import { mapSeeAlso } from './transform/seeAlso';
 import { mapCommentTags } from './transform/comment';
 import { planParameters } from './transform/params';
-import { mapStatusWorkflow, mapValueListRow, VALUE_LIST_TABLES, type ValueListRow } from './transform/values';
+import {
+  mapStatusWorkflow,
+  mapValueListRow,
+  VALUE_LIST_TABLES,
+  type ValueListRow,
+} from './transform/values';
 
-export type RunReport = ImportReport & { preflight: { failures: PreflightIssue[]; warnings: PreflightIssue[] } };
+export type RunReport = ImportReport & {
+  preflight: { failures: PreflightIssue[]; warnings: PreflightIssue[] };
+};
 
 export class ImportStageError extends Error {
   override name = 'ImportStageError';
-  constructor(readonly stage: string, readonly report: RunReport, cause: unknown) {
-    super(`Import stage '${stage}' failed: ${cause instanceof Error ? cause.message : String(cause)}`, { cause });
+  constructor(
+    readonly stage: string,
+    readonly report: RunReport,
+    cause: unknown,
+  ) {
+    super(
+      `Import stage '${stage}' failed: ${cause instanceof Error ? cause.message : String(cause)}`,
+      { cause },
+    );
   }
 }
 
 /** Source table -> report entity, for the dry-run read counts. */
 const DRY_RUN_TABLES: Record<string, string> = {
-  profiles: 'user', groups: 'group', products: 'product', components: 'component', bugs: 'bug',
-  longdescs: 'comment', attachments: 'attachment', flagtypes: 'flagtype', flags: 'flag', namedqueries: 'savedSearch',
-  bug_group_map: 'bugGroup', bug_see_also: 'seeAlso', longdescs_tags: 'commentTag',
+  profiles: 'user',
+  groups: 'group',
+  products: 'product',
+  components: 'component',
+  bugs: 'bug',
+  longdescs: 'comment',
+  attachments: 'attachment',
+  flagtypes: 'flagtype',
+  flags: 'flag',
+  namedqueries: 'savedSearch',
+  bug_group_map: 'bugGroup',
+  bug_see_also: 'seeAlso',
+  longdescs_tags: 'commentTag',
   // M4: charts/series, settings, saved-search metadata and last visits.
-  series_categories: 'seriesCategory', series: 'series', series_data: 'seriesData',
-  series_subscriptions: 'seriesSubscription', category_group_map: 'categoryGroupMap',
-  setting: 'setting', setting_value: 'settingValue', profile_setting: 'userSetting',
-  namedquery_group_map: 'savedSearchShare', namedqueries_link_in_footer: 'footerLink',
+  series_categories: 'seriesCategory',
+  series: 'series',
+  series_data: 'seriesData',
+  series_subscriptions: 'seriesSubscription',
+  category_group_map: 'categoryGroupMap',
+  setting: 'setting',
+  setting_value: 'settingValue',
+  profile_setting: 'userSetting',
+  namedquery_group_map: 'savedSearchShare',
+  namedqueries_link_in_footer: 'footerLink',
   bug_user_last_visit: 'bugUserLastVisit',
   // M5: enabled bugmail cells, component watches and the whine graph.
-  email_setting: 'emailPreference', component_watch: 'componentWatch',
-  whine_events: 'whineEvent', whine_queries: 'whineQuery', whine_schedules: 'whineSchedule',
+  email_setting: 'emailPreference',
+  component_watch: 'componentWatch',
+  whine_events: 'whineEvent',
+  whine_queries: 'whineQuery',
+  whine_schedules: 'whineSchedule',
   watch: 'watchUser',
 };
 
@@ -63,12 +96,15 @@ export async function runImport(args: {
   if (!pre.ok && !options.dryRun) throw new PreflightError(pre);
 
   const report = new ReportBuilder({ dryRun: options.dryRun });
-  for (const w of pre.warnings) report.warn({ code: w.code, entity: 'source', sourceId: 0, message: w.message });
+  for (const w of pre.warnings)
+    report.warn({ code: w.code, entity: 'source', sourceId: 0, message: w.message });
   const custom = await planCustomFields(source, (w) => report.warn(w));
   // CF_FIELD_IGNORED stays only for cf_* columns that are not imported (no metadata and no values).
   for (const column of custom.unimported)
     report.warn({
-      code: 'CF_FIELD_IGNORED', entity: 'bug', sourceId: 0,
+      code: 'CF_FIELD_IGNORED',
+      entity: 'bug',
+      sourceId: 0,
       message: `Custom field ${column} is not imported (no metadata and no readable values)`,
     });
   const preflight = { failures: pre.failures, warnings: pre.warnings };
@@ -112,22 +148,34 @@ export async function runImport(args: {
 
   await stage('users', async () =>
     writeUsersAndGroups(ctx, {
-      profiles, groups: await rows('groups'), userGroups: await rows('user_group_map'),
-      groupGroups: await rows('group_group_map'), insiderGroup: options.insiderGroup,
-    }));
+      profiles,
+      groups: await rows('groups'),
+      userGroups: await rows('user_group_map'),
+      groupGroups: await rows('group_group_map'),
+      insiderGroup: options.insiderGroup,
+    }),
+  );
 
   await stage('taxonomy', async () =>
     writeTaxonomy(ctx, {
-      classifications: await rows('classifications'), products: await rows('products'),
-      components: await rows('components'), componentCcs: await rows('component_cc'),
-      versions: await rows('versions'), milestones: await rows('milestones'),
-      keywords: await rows('keyworddefs'), lookups: userLookups,
-    }));
+      classifications: await rows('classifications'),
+      products: await rows('products'),
+      components: await rows('components'),
+      componentCcs: await rows('component_cc'),
+      versions: await rows('versions'),
+      milestones: await rows('milestones'),
+      keywords: await rows('keyworddefs'),
+      lookups: userLookups,
+    }),
+  );
 
   await stage('groupInheritance', async () =>
-    writeGroupInheritance(ctx, { rows: mapGroupInheritance(await rows('group_group_map')) }));
+    writeGroupInheritance(ctx, { rows: mapGroupInheritance(await rows('group_group_map')) }),
+  );
 
-  await stage('groupControls', async () => writeGroupControls(ctx, { controls: await rows('group_control_map') }));
+  await stage('groupControls', async () =>
+    writeGroupControls(ctx, { controls: await rows('group_control_map') }),
+  );
 
   await stage('parameters', async () => {
     const raw = await source.readParameters?.();
@@ -135,7 +183,9 @@ export async function runImport(args: {
     const { parameters, unknown } = planParameters(raw);
     for (const name of unknown)
       report.warn({
-        code: 'PARAM_UNKNOWN', entity: 'parameter', sourceId: 0,
+        code: 'PARAM_UNKNOWN',
+        entity: 'parameter',
+        sourceId: 0,
         message: `Parameter '${name}' is not in the parameter registry; not imported`,
       });
     await writeParameters(ctx, { parameters });
@@ -148,14 +198,17 @@ export async function runImport(args: {
       const list: ValueListRow[] = await rows(table);
       if (field === 'status') statusRows = list;
       const valueById = new Map(list.map((r) => [r.id, r.value]));
-      await writeFieldValues(ctx, list.map((r) => mapValueListRow(field, r, (id) => valueById.get(id) ?? null, warn)));
+      await writeFieldValues(
+        ctx,
+        list.map((r) => mapValueListRow(field, r, (id) => valueById.get(id) ?? null, warn)),
+      );
     }
     const statusById = new Map(statusRows.map((r) => [r.id, r.value]));
     await writeWorkflowTransitions(
       ctx,
       mapStatusWorkflow(
         await rows('status_workflow'),
-        (id) => (id === null ? '' : statusById.get(id) ?? null),
+        (id) => (id === null ? '' : (statusById.get(id) ?? null)),
         warn,
       ),
     );
@@ -193,8 +246,15 @@ export async function runImport(args: {
       if (batch.length === 0) return;
       const of = (m: Map<number, any[]>) => batch.flatMap((b) => m.get(b.bug_id) ?? []);
       await writeBugBatch(ctx, {
-        bugs: batch, comments: of(comments), cc: of(cc), keywords: of(keywords), activity: of(activity),
-        bugGroups: of(bugGroups), customValues: of(customValues), lookups, commentAttachLinks,
+        bugs: batch,
+        comments: of(comments),
+        cc: of(cc),
+        keywords: of(keywords),
+        activity: of(activity),
+        bugGroups: of(bugGroups),
+        customValues: of(customValues),
+        lookups,
+        commentAttachLinks,
       });
       batch = [];
     };
@@ -207,7 +267,11 @@ export async function runImport(args: {
 
   await stage('attachment', async () => {
     for await (const row of source.readTable('attachments'))
-      await writeAttachment(ctx, { row: row as any, fetchBlob: (id) => source.fetchBlob(id), lookups: userLookups });
+      await writeAttachment(ctx, {
+        row: row as any,
+        fetchBlob: (id) => source.fetchBlob(id),
+        lookups: userLookups,
+      });
   });
 
   // BugComment.attachId links the attachment-creation comments announced in
@@ -231,7 +295,9 @@ export async function runImport(args: {
         });
         if (!attachment) {
           report.warn({
-            code: 'COMMENT_ATTACH_MISSING', entity: 'comment', sourceId: attachId,
+            code: 'COMMENT_ATTACH_MISSING',
+            entity: 'comment',
+            sourceId: attachId,
             message: `Comment attachment link references missing attachment ${attachId}; link dropped`,
           });
           continue;
@@ -264,25 +330,41 @@ export async function runImport(args: {
   });
 
   await stage('flags', async () => {
-    const productNames = new Map<number, string>((await rows('products')).map((p) => [p.id, p.name]));
-    const componentNames = new Map<number, string>((await rows('components')).map((c) => [c.id, c.name]));
+    const productNames = new Map<number, string>(
+      (await rows('products')).map((p) => [p.id, p.name]),
+    );
+    const componentNames = new Map<number, string>(
+      (await rows('components')).map((c) => [c.id, c.name]),
+    );
     const targetLookups = {
       productName: (id: number) => productNames.get(id) ?? null,
       componentName: (id: number) => componentNames.get(id) ?? null,
     };
     const targets = async (table: string) =>
-      (await rows(table)).flatMap((r) => mapFlagTarget(r, targetLookups, (w) => report.warn(w)) ?? []);
+      (await rows(table)).flatMap(
+        (r) => mapFlagTarget(r, targetLookups, (w) => report.warn(w)) ?? [],
+      );
     await writeFlags(ctx, {
-      flagTypes: await rows('flagtypes'), flags: await rows('flags'), lookups: userLookups,
-      targets: { inclusions: await targets('flaginclusions'), exclusions: await targets('flagexclusions') },
+      flagTypes: await rows('flagtypes'),
+      flags: await rows('flags'),
+      lookups: userLookups,
+      targets: {
+        inclusions: await targets('flaginclusions'),
+        exclusions: await targets('flagexclusions'),
+      },
     });
   });
 
   await stage('relations', async () =>
-    writeRelations(ctx, { dependencies: await rows('dependencies'), duplicates: await rows('duplicates') }));
+    writeRelations(ctx, {
+      dependencies: await rows('dependencies'),
+      duplicates: await rows('duplicates'),
+    }),
+  );
 
   await stage('savedSearches', async () =>
-    writeSavedSearches(ctx, { queries: await rows('namedqueries'), lookups: userLookups }));
+    writeSavedSearches(ctx, { queries: await rows('namedqueries'), lookups: userLookups }),
+  );
 
   await stage('m4', async () =>
     writeM4(ctx, {
@@ -298,7 +380,8 @@ export async function runImport(args: {
       namedqueriesLinkInFooter: await rows('namedqueries_link_in_footer'),
       bugUserLastVisit: await rows('bug_user_last_visit'),
       lookups: userLookups,
-    }));
+    }),
+  );
 
   // M5: enabled bugmail cells, component watches and the whine graph. Runs after
   // the savedSearches stage so the savedSearch ImportMap (and the owner's
@@ -307,9 +390,10 @@ export async function runImport(args: {
   // preference information: import nothing and materialize nothing. A PRESENT
   // but empty table means every user deleted all rows: the writer materializes
   // the full opt-out.
-  const emailSettings = source.hasTable && !(await source.hasTable('email_setting'))
-    ? undefined
-    : await rows('email_setting');
+  const emailSettings =
+    source.hasTable && !(await source.hasTable('email_setting'))
+      ? undefined
+      : await rows('email_setting');
   await stage('m5', async () =>
     writeM5(ctx, {
       emailSettings,
@@ -321,7 +405,8 @@ export async function runImport(args: {
       whineEvents: await rows('whine_events'),
       whineQueries: await rows('whine_queries'),
       whineSchedules: await rows('whine_schedules'),
-    }));
+    }),
+  );
 
   await stage('autoIncrement', () => bumpAutoIncrement({ prisma }));
 

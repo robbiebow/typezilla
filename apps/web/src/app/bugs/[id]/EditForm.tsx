@@ -89,39 +89,99 @@ export function EditForm({
   return (
     <form action={action} className="stack">
       <label htmlFor="edit-product">{tr('bugForm.product')}</label>
-      <select id="edit-product" name="productId" value={productId} onChange={(e) => selectProduct(Number(e.target.value))}>
-        {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+      <select
+        id="edit-product"
+        name="productId"
+        value={productId}
+        onChange={(e) => selectProduct(Number(e.target.value))}
+      >
+        {products.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.name}
+          </option>
+        ))}
       </select>
       <label htmlFor="edit-component">{tr('bugForm.component')}</label>
-      <select id="edit-component" name="componentId" value={componentId} onChange={(e) => setComponentId(Number(e.target.value))}>
-        {product?.components.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      <select
+        id="edit-component"
+        name="componentId"
+        value={componentId}
+        onChange={(e) => setComponentId(Number(e.target.value))}
+      >
+        {product?.components.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
       </select>
       <label htmlFor="edit-version">{tr('bugForm.version')}</label>
-      <select id="edit-version" name="versionId" value={versionId} onChange={(e) => setVersionId(Number(e.target.value))}>
-        {product?.versions.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+      <select
+        id="edit-version"
+        name="versionId"
+        value={versionId}
+        onChange={(e) => setVersionId(Number(e.target.value))}
+      >
+        {product?.versions.map((v) => (
+          <option key={v.id} value={v.id}>
+            {v.name}
+          </option>
+        ))}
       </select>
       <label htmlFor="edit-status">{tr('bug.status')}</label>
       <select id="edit-status" name="status" defaultValue={bug.status}>
-        {Object.values(BugStatus).map((s) => <option key={s} value={s}>{s}</option>)}
+        {Object.values(BugStatus).map((s) => (
+          <option key={s} value={s}>
+            {s}
+          </option>
+        ))}
       </select>
       <label htmlFor="edit-resolution">{tr('bug.resolution')}</label>
       <select id="edit-resolution" name="resolution" defaultValue={bug.resolution ?? ''}>
         <option value=""></option>
-        {EDITABLE_RESOLUTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
+        {EDITABLE_RESOLUTIONS.map((r) => (
+          <option key={r} value={r}>
+            {r}
+          </option>
+        ))}
       </select>
       <label htmlFor="edit-duplicate-of">{tr('bug.duplicateOf')}</label>
-      <input id="edit-duplicate-of" name="duplicateOfId" type="number" min="1" defaultValue={bug.duplicateOfId ?? ''} />
+      <input
+        id="edit-duplicate-of"
+        name="duplicateOfId"
+        type="number"
+        min="1"
+        defaultValue={bug.duplicateOfId ?? ''}
+      />
       <label htmlFor="edit-update-comment">{tr('bug.updateComment')}</label>
       <input id="edit-update-comment" name="comment" type="text" />
       <label htmlFor="edit-milestone">{tr('bug.targetMilestone')}</label>
-      <select id="edit-milestone" name="targetMilestoneId" value={milestoneId} onChange={(e) => setMilestoneId(e.target.value)}>
+      <select
+        id="edit-milestone"
+        name="targetMilestoneId"
+        value={milestoneId}
+        onChange={(e) => setMilestoneId(e.target.value)}
+      >
         <option value="">{tr('bug.noMilestone')}</option>
-        {product?.milestones.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        {product?.milestones.map((m) => (
+          <option key={m.id} value={m.id}>
+            {m.name}
+          </option>
+        ))}
       </select>
       <label htmlFor="edit-assignee">{tr('bug.assignee')}</label>
-      <input id="edit-assignee" name="assigneeEmail" type="email" defaultValue={bug.assigneeEmail ?? ''} />
+      <input
+        id="edit-assignee"
+        name="assigneeEmail"
+        type="email"
+        defaultValue={bug.assigneeEmail ?? ''}
+      />
       <label htmlFor="edit-qa">{tr('bug.qaContact')}</label>
-      <input id="edit-qa" name="qaContactEmail" type="email" defaultValue={bug.qaContactEmail ?? ''} />
+      <input
+        id="edit-qa"
+        name="qaContactEmail"
+        type="email"
+        defaultValue={bug.qaContactEmail ?? ''}
+      />
       <label htmlFor="edit-whiteboard">{tr('bug.whiteboard')}</label>
       <input id="edit-whiteboard" name="whiteboard" defaultValue={bug.whiteboard ?? ''} />
       <CustomFieldInputs fields={fields} values={bug.customFields} locale={locale} />

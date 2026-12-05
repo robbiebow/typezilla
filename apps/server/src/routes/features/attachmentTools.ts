@@ -1,15 +1,18 @@
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { interdiffPatches, PatchBudgetError, renderPatchHtml, type InterdiffResult } from '@typezilla/shared/patch';
+import {
+  interdiffPatches,
+  PatchBudgetError,
+  renderPatchHtml,
+  type InterdiffResult,
+} from '@typezilla/shared/patch';
 import { CodedHttpError, NotFoundError, UnauthorizedError } from '../../errors';
 import { resolveUser } from '../../middleware/auth';
 import { isInsider, canViewBug } from '../../repositories/permissionRepository';
 import { getAttachment, listAttachments } from '../../repositories/attachmentRepository';
 import type { AuthUser } from '../../repositories/authRepository';
-import {
-  getSystemParameterValuesFresh,
-} from '../../repositories/systemParameterRepository';
+import { getSystemParameterValuesFresh } from '../../repositories/systemParameterRepository';
 import {
   buildAppBaseRedirect,
   buildAttachmentBaseRedirect,
@@ -42,7 +45,11 @@ const idParams = z.object({ id: z.coerce.number().int() });
  */
 async function baseConfig(): Promise<AttachmentBaseConfig> {
   const values = await getSystemParameterValuesFresh(['attachment_base', 'urlbase', 'sslbase']);
-  return { attachmentBase: values.attachment_base, urlbase: values.urlbase, sslbase: values.sslbase };
+  return {
+    attachmentBase: values.attachment_base,
+    urlbase: values.urlbase,
+    sslbase: values.sslbase,
+  };
 }
 
 /**
@@ -60,7 +67,10 @@ async function maxAttachmentBytes(): Promise<number> {
  * Resolves the viewer of a content request: authenticated callers anywhere;
  * anonymous callers only on the attachment base host. Everyone else gets 401.
  */
-async function authorizeContentViewer(request: FastifyRequest, config: AttachmentBaseConfig): Promise<AuthUser | null> {
+async function authorizeContentViewer(
+  request: FastifyRequest,
+  config: AttachmentBaseConfig,
+): Promise<AuthUser | null> {
   const user = request.user ?? (await resolveUser(request));
   if (user === null) {
     if (isAttachmentBaseHost(config, request.host)) return null;
@@ -90,8 +100,16 @@ const flagOn = (value: string | undefined) => value === '1' || value === 'true';
 const flagOff = (value: string | undefined) => value === '0' || value === 'false';
 
 function attachmentMeta(row: {
-  id: number; bugId: number; authorEmail: string; filename: string; description: string;
-  mimeType: string; size: number; isObsolete: boolean; isPrivate: boolean; isPatch: boolean;
+  id: number;
+  bugId: number;
+  authorEmail: string;
+  filename: string;
+  description: string;
+  mimeType: string;
+  size: number;
+  isObsolete: boolean;
+  isPrivate: boolean;
+  isPatch: boolean;
   createdAt: Date;
 }) {
   return {
@@ -138,7 +156,11 @@ const attachmentToolsRoutes: FastifyPluginAsync = async (fastify) => {
       const content = Buffer.from(attachment.content);
       const maxBytes = await maxAttachmentBytes();
       if (content.byteLength > maxBytes) {
-        throw new CodedHttpError(413, 'attachment_too_large', `attachment exceeds the limit of ${maxBytes} bytes`);
+        throw new CodedHttpError(
+          413,
+          'attachment_too_large',
+          `attachment exceeds the limit of ${maxBytes} bytes`,
+        );
       }
       const query = request.query as { format?: string; collapsed?: string; headers?: string };
       const isRaw = (query.format ?? 'html') === 'raw';
@@ -152,7 +174,11 @@ const attachmentToolsRoutes: FastifyPluginAsync = async (fastify) => {
 
       const text = decodeUtf8(content, 'attachment');
       if (text.split('\n').length > MAX_PATCH_LINES) {
-        throw new CodedHttpError(413, 'patch_too_large', `patch exceeds the limit of ${MAX_PATCH_LINES} lines`);
+        throw new CodedHttpError(
+          413,
+          'patch_too_large',
+          `patch exceeds the limit of ${MAX_PATCH_LINES} lines`,
+        );
       }
       let rendered;
       try {
@@ -162,9 +188,16 @@ const attachmentToolsRoutes: FastifyPluginAsync = async (fastify) => {
           collapsed: flagOn(query.collapsed),
         });
       } catch (error) {
-        throw new CodedHttpError(400, 'attachment_invalid_patch', error instanceof Error ? error.message : 'invalid patch');
+        throw new CodedHttpError(
+          400,
+          'attachment_invalid_patch',
+          error instanceof Error ? error.message : 'invalid patch',
+        );
       }
-      return reply.header('content-type', 'text/html; charset=utf-8').headers(rendered.headers).send(rendered.html);
+      return reply
+        .header('content-type', 'text/html; charset=utf-8')
+        .headers(rendered.headers)
+        .send(rendered.html);
     },
   );
 
@@ -174,12 +207,24 @@ const attachmentToolsRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const config = await baseConfig();
       const viewer = await authorizeContentViewer(request, config);
-      const query = request.query as { oldid?: string; newid?: string; format?: string; collapsed?: string; headers?: string };
+      const query = request.query as {
+        oldid?: string;
+        newid?: string;
+        format?: string;
+        collapsed?: string;
+        headers?: string;
+      };
       if (
-        typeof query.oldid !== 'string' || typeof query.newid !== 'string' ||
-        !/^\d+$/.test(query.oldid) || !/^\d+$/.test(query.newid)
+        typeof query.oldid !== 'string' ||
+        typeof query.newid !== 'string' ||
+        !/^\d+$/.test(query.oldid) ||
+        !/^\d+$/.test(query.newid)
       ) {
-        throw new CodedHttpError(400, 'attachment_id_not_integer', 'oldid and newid must be positive integers');
+        throw new CodedHttpError(
+          400,
+          'attachment_id_not_integer',
+          'oldid and newid must be positive integers',
+        );
       }
       // Authorization of both attachments happens before any cross-bug or
       // content validation, so a hidden or private attachment never reveals
@@ -189,7 +234,11 @@ const attachmentToolsRoutes: FastifyPluginAsync = async (fastify) => {
       await assertAttachmentVisible(oldAttachment, viewer);
       await assertAttachmentVisible(newAttachment, viewer);
       if (oldAttachment.bugId !== newAttachment.bugId) {
-        throw new CodedHttpError(400, 'attachment_bug_id_mismatch', 'old and new attachments must belong to the same bug');
+        throw new CodedHttpError(
+          400,
+          'attachment_bug_id_mismatch',
+          'old and new attachments must belong to the same bug',
+        );
       }
       if (!oldAttachment.isPatch || !newAttachment.isPatch) {
         throw new CodedHttpError(400, 'attachment_not_a_patch', 'both attachments must be patches');
@@ -206,7 +255,10 @@ const attachmentToolsRoutes: FastifyPluginAsync = async (fastify) => {
       const newText = decodeUtf8(Buffer.from(newAttachment.content), 'new attachment');
       let result: InterdiffResult;
       try {
-        result = interdiffPatches(oldText, newText, { maxLines: MAX_PATCH_LINES, maxOutputBytes: maxBytes });
+        result = interdiffPatches(oldText, newText, {
+          maxLines: MAX_PATCH_LINES,
+          maxOutputBytes: maxBytes,
+        });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         if (error instanceof PatchBudgetError) {
@@ -225,7 +277,10 @@ const attachmentToolsRoutes: FastifyPluginAsync = async (fastify) => {
         headers: !flagOff(query.headers),
         collapsed: flagOn(query.collapsed),
       });
-      return reply.header('content-type', 'text/html; charset=utf-8').headers(rendered.headers).send(rendered.html);
+      return reply
+        .header('content-type', 'text/html; charset=utf-8')
+        .headers(rendered.headers)
+        .send(rendered.html);
     },
   );
 
@@ -251,7 +306,10 @@ const attachmentToolsRoutes: FastifyPluginAsync = async (fastify) => {
       return {
         attachment: attachmentMeta(attachment),
         patchText: attachment.isPatch ? attachment.content.toString('utf8') : null,
-        otherPatches: siblings.map((row, index) => ({ ...attachmentMeta(row), selected: index === 0 })),
+        otherPatches: siblings.map((row, index) => ({
+          ...attachmentMeta(row),
+          selected: index === 0,
+        })),
       };
     },
   );

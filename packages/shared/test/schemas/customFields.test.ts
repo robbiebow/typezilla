@@ -68,7 +68,9 @@ describe('customFieldInputSchema', () => {
   });
 
   it('rejects a missing type', () => {
-    expect(customFieldInputSchema.safeParse({ name: 'cf_team', label: 'Team' }).success).toBe(false);
+    expect(customFieldInputSchema.safeParse({ name: 'cf_team', label: 'Team' }).success).toBe(
+      false,
+    );
   });
 
   it.each(['SELECT', 'MULTI_SELECT'])('rejects %s without options', (type) => {
@@ -80,21 +82,35 @@ describe('customFieldInputSchema', () => {
   });
 
   it('rejects an empty options array on a SELECT field', () => {
-    expect(customFieldInputSchema.safeParse({ ...base, type: 'SELECT', options: [] }).success).toBe(false);
+    expect(customFieldInputSchema.safeParse({ ...base, type: 'SELECT', options: [] }).success).toBe(
+      false,
+    );
   });
 
   it('rejects an option with an empty value', () => {
-    const r = customFieldInputSchema.safeParse({ ...base, type: 'SELECT', options: [{ value: '' }] });
+    const r = customFieldInputSchema.safeParse({
+      ...base,
+      type: 'SELECT',
+      options: [{ value: '' }],
+    });
     expect(r.success).toBe(false);
   });
 
   it('rejects an option value longer than 100 chars', () => {
-    const r = customFieldInputSchema.safeParse({ ...base, type: 'SELECT', options: [{ value: 'x'.repeat(101) }] });
+    const r = customFieldInputSchema.safeParse({
+      ...base,
+      type: 'SELECT',
+      options: [{ value: 'x'.repeat(101) }],
+    });
     expect(r.success).toBe(false);
   });
 
   it('rejects a non-integer option sortkey', () => {
-    const r = customFieldInputSchema.safeParse({ ...base, type: 'SELECT', options: [{ value: 'A', sortkey: 1.5 }] });
+    const r = customFieldInputSchema.safeParse({
+      ...base,
+      type: 'SELECT',
+      options: [{ value: 'A', sortkey: 1.5 }],
+    });
     expect(r.success).toBe(false);
   });
 
@@ -107,19 +123,27 @@ describe('customFieldInputSchema', () => {
   });
 
   it('accepts a 100-char label', () => {
-    expect(customFieldInputSchema.safeParse({ ...base, label: 'x'.repeat(100) }).success).toBe(true);
+    expect(customFieldInputSchema.safeParse({ ...base, label: 'x'.repeat(100) }).success).toBe(
+      true,
+    );
   });
 
   it('rejects a 101-char label', () => {
-    expect(customFieldInputSchema.safeParse({ ...base, label: 'x'.repeat(101) }).success).toBe(false);
+    expect(customFieldInputSchema.safeParse({ ...base, label: 'x'.repeat(101) }).success).toBe(
+      false,
+    );
   });
 
   it('accepts a 255-char description', () => {
-    expect(customFieldInputSchema.safeParse({ ...base, description: 'x'.repeat(255) }).success).toBe(true);
+    expect(
+      customFieldInputSchema.safeParse({ ...base, description: 'x'.repeat(255) }).success,
+    ).toBe(true);
   });
 
   it('rejects a 256-char description', () => {
-    expect(customFieldInputSchema.safeParse({ ...base, description: 'x'.repeat(256) }).success).toBe(false);
+    expect(
+      customFieldInputSchema.safeParse({ ...base, description: 'x'.repeat(256) }).success,
+    ).toBe(false);
   });
 
   it('rejects an invalid name', () => {

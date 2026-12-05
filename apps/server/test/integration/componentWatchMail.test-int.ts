@@ -50,10 +50,18 @@ async function seed(): Promise<Seed> {
   return { tax, bug };
 }
 
-const recipients = () => getSentMails().map((m) => String(m.to)).sort();
+const recipients = () =>
+  getSentMails()
+    .map((m) => String(m.to))
+    .sort();
 
 const summaryChange = () => [
-  { field: 'summary', oldValue: 'old', newValue: 'new', createdAt: new Date(Date.UTC(2026, 0, 2, 10)) },
+  {
+    field: 'summary',
+    oldValue: 'old',
+    newValue: 'new',
+    createdAt: new Date(Date.UTC(2026, 0, 2, 10)),
+  },
 ];
 
 beforeEach(async () => {

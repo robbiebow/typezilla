@@ -1,9 +1,4 @@
-import {
-  login,
-  logout,
-  registerUser,
-  resolveSessionUser,
-} from '../../repositories/authRepository';
+import { login, logout, registerUser, resolveSessionUser } from '../../repositories/authRepository';
 import type { AuthProvider } from '../index';
 
 /**

@@ -70,15 +70,16 @@ async function setup() {
   const high = await insertBug(t, { summary: `${m} high` });
   const mid = await insertBug(t, { summary: `${m} mid` });
   await setVotes(none.id, []);
-  await setVotes(high.id, [['a@x.io', 3], ['b@x.io', 2]]);
+  await setVotes(high.id, [
+    ['a@x.io', 3],
+    ['b@x.io', 2],
+  ]);
   await setVotes(mid.id, [['a@x.io', 3]]);
   return { m, t, bugs: { high, mid, none } };
 }
 
 const chart = (field: string, operator: string, value?: string): string =>
-  encodeURIComponent(
-    JSON.stringify([[{ field, operator, value }]] as unknown as BooleanChart),
-  );
+  encodeURIComponent(JSON.stringify([[{ field, operator, value }]] as unknown as BooleanChart));
 
 describe('GET /rest/bug votes column', () => {
   it('returns votes totals for columns=id,votes', async () => {
@@ -125,9 +126,14 @@ describe('GET /rest/bug votes column', () => {
     const res = await app.inject({ method: 'GET', url: `/rest/bug?quicksearch=${m}`, headers });
 
     expect(res.statusCode).toBe(200);
-    expect(Object.keys(res.json().data[0]).sort()).toEqual(
-      ['assignee', 'id', 'priority', 'product', 'status', 'summary'],
-    );
+    expect(Object.keys(res.json().data[0]).sort()).toEqual([
+      'assignee',
+      'id',
+      'priority',
+      'product',
+      'status',
+      'summary',
+    ]);
   });
 });
 
@@ -205,49 +211,70 @@ describe('chart schema validation', () => {
   // M5 follow-up: the 400 envelope carries the FIRST schema issue's message, so
   // callers can tell exactly what was wrong with their votes condition.
   const invalidVotesCharts: [string, string, string][] = [
-    ['a malformed numeric value', chart('votes', 'equals', 'abc'), 'votes requires a canonical integer value'],
-    ['an out-of-range numeric value', chart('votes', 'greaterThan', '2147483648'), 'votes value must fit in a signed 32-bit integer'],
-    ['an invalid votes operator', chart('votes', 'contains', '1'), 'votes supports only numeric and empty operators'],
+    [
+      'a malformed numeric value',
+      chart('votes', 'equals', 'abc'),
+      'votes requires a canonical integer value',
+    ],
+    [
+      'an out-of-range numeric value',
+      chart('votes', 'greaterThan', '2147483648'),
+      'votes value must fit in a signed 32-bit integer',
+    ],
+    [
+      'an invalid votes operator',
+      chart('votes', 'contains', '1'),
+      'votes supports only numeric and empty operators',
+    ],
   ];
 
-  it.each(invalidVotesCharts)('rejects %s in the bug list with a 400 envelope naming the problem', async (_label, invalidChart, message) => {
-    const { headers } = await authed();
+  it.each(invalidVotesCharts)(
+    'rejects %s in the bug list with a 400 envelope naming the problem',
+    async (_label, invalidChart, message) => {
+      const { headers } = await authed();
 
-    const res = await app.inject({
-      method: 'GET',
-      url: `/rest/bug?chart=${invalidChart}`,
-      headers,
-    });
+      const res = await app.inject({
+        method: 'GET',
+        url: `/rest/bug?chart=${invalidChart}`,
+        headers,
+      });
 
-    expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({ error: true, code: 400, message });
-  });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: true, code: 400, message });
+    },
+  );
 
-  it.each(invalidVotesCharts)('rejects %s in reports with a 400 envelope naming the problem', async (_label, invalidChart, message) => {
-    const { headers } = await authed();
+  it.each(invalidVotesCharts)(
+    'rejects %s in reports with a 400 envelope naming the problem',
+    async (_label, invalidChart, message) => {
+      const { headers } = await authed();
 
-    const res = await app.inject({
-      method: 'GET',
-      url: `/rest/report?groupBy=status&chart=${invalidChart}`,
-      headers,
-    });
+      const res = await app.inject({
+        method: 'GET',
+        url: `/rest/report?groupBy=status&chart=${invalidChart}`,
+        headers,
+      });
 
-    expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({ error: true, code: 400, message });
-  });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: true, code: 400, message });
+    },
+  );
 
-  it.each(invalidVotesCharts)('rejects %s in the CSV export with a 400 envelope naming the problem', async (_label, invalidChart, message) => {
-    const { headers } = await authed();
+  it.each(invalidVotesCharts)(
+    'rejects %s in the CSV export with a 400 envelope naming the problem',
+    async (_label, invalidChart, message) => {
+      const { headers } = await authed();
 
-    const res = await app.inject({
-      method: 'GET',
-      url: `/rest/bug.csv?columns=id&chart=${invalidChart}`,
-      headers,
-    });
+      const res = await app.inject({
+        method: 'GET',
+        url: `/rest/bug.csv?columns=id&chart=${invalidChart}`,
+        headers,
+      });
 
-    expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual({ error: true, code: 400, message });
-  });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: true, code: 400, message });
+    },
+  );
 
   it('keeps the malformed-JSON chart message for a chart that is not JSON at all', async () => {
     const { headers } = await authed();

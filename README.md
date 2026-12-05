@@ -69,13 +69,13 @@ corepack pnpm --filter @typezilla/web dev
 
 ### Local services and host ports
 
-| Service | Address |
-|---|---|
-| Web UI | http://localhost:3100 |
-| API | http://localhost:3000 |
-| MySQL | localhost:3307 |
-| Mailpit UI | http://localhost:8026 |
-| Mailpit SMTP | localhost:1026 |
+| Service      | Address               |
+| ------------ | --------------------- |
+| Web UI       | http://localhost:3100 |
+| API          | http://localhost:3000 |
+| MySQL        | localhost:3307        |
+| Mailpit UI   | http://localhost:8026 |
+| Mailpit SMTP | localhost:1026        |
 
 MySQL is published on 3307 and Mailpit on 1026/8026 rather than the upstream
 defaults (3306, 1025 and 8025) because those host ports are commonly claimed by
@@ -164,16 +164,16 @@ pnpm --filter @typezilla/server import --source mysql://user:pass@host/bugzilla 
 
 Flags:
 
-| Flag | Meaning |
-|---|---|
-| `--source <url>` | Required. Connection URL of the Bugzilla database. |
-| `--dry-run` | Runs the preflight checks and counts rows. Writes nothing. |
-| `--report <path>` | Writes the report as JSON, also for a dry run that finds blockers. |
-| `--source-charset <utf8mb4\|latin1\|latin1-utf8-bytes>` | How the source text is encoded. Default `utf8mb4`. |
-| `--insider-group <name>` | Bugzilla group that becomes the Typezilla `insider` group. Default `insidergroup`. |
-| `--allow-unmapped-bug-groups` | Deprecated no-op, accepted for compatibility: `bug_group_map` rows now import as per-bug groups. |
-| `--batch-size <n>` | Bugs per transaction. Default 500. |
-| `--max-attachment-mb <n>` | Largest expected attachment, checked against `max_allowed_packet`. Default 64. |
+| Flag                                                    | Meaning                                                                                          |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `--source <url>`                                        | Required. Connection URL of the Bugzilla database.                                               |
+| `--dry-run`                                             | Runs the preflight checks and counts rows. Writes nothing.                                       |
+| `--report <path>`                                       | Writes the report as JSON, also for a dry run that finds blockers.                               |
+| `--source-charset <utf8mb4\|latin1\|latin1-utf8-bytes>` | How the source text is encoded. Default `utf8mb4`.                                               |
+| `--insider-group <name>`                                | Bugzilla group that becomes the Typezilla `insider` group. Default `insidergroup`.               |
+| `--allow-unmapped-bug-groups`                           | Deprecated no-op, accepted for compatibility: `bug_group_map` rows now import as per-bug groups. |
+| `--batch-size <n>`                                      | Bugs per transaction. Default 500.                                                               |
+| `--max-attachment-mb <n>`                               | Largest expected attachment, checked against `max_allowed_packet`. Default 64.                   |
 
 The import is idempotent: ids are preserved and a second run skips what's already imported. A run that fails part way can be run again. M4 sources also import series/categories/samples and legacy subscriptions, setting definitions/legal values/profile settings, group-shared named queries and `bug_user_last_visit`. Series CGI queries are converted to executable quicksearch; unsupported forms are skipped with `SERIES_QUERY_UNCONVERTED`. Legacy file-mined old charts are not migrated.
 
@@ -232,41 +232,41 @@ are dropped with warnings. Bug activity is not part of the 5.2 XML format.
 
 ### Exit codes
 
-| Exit code | Meaning |
-|---|---|
-| 0 | The import (or dry run) succeeded. |
-| 1 | Invalid arguments, a failed preflight, or an error during the import. |
-| 2 | A dry run found blockers. See `preflight.failures` in the report. |
+| Exit code | Meaning                                                               |
+| --------- | --------------------------------------------------------------------- |
+| 0         | The import (or dry run) succeeded.                                    |
+| 1         | Invalid arguments, a failed preflight, or an error during the import. |
+| 2         | A dry run found blockers. See `preflight.failures` in the report.     |
 
 ## Key features
 
-| Feature | Notes |
-|---|---|
-| Bug lifecycle | Data-driven status/resolution state machine with `validateTransition` and `validateResolution` pure functions |
-| Comments & markdown | Per-bug threads via `GET/POST /rest/bug/:id/comment` (edit `PUT /rest/bug/:id/comment/:commentId`); Markdown comments render as sanitized HTML, plain ones as escaped text; comments can be private and carry work time |
-| Time tracking | Estimated and remaining time on the bug; actual time is the summed comment work time; `/reports?mode=time` groups time totals by field |
-| Dependencies | Blocks / depends-on edges with a dependency tree at `/bugs/[id]/tree` (`GET /rest/bug/:id/dependencytree`, `GET /rest/bug/:id/dependencygraph`) |
-| Flag requests | Pending flag requests at `/requests` (`GET /rest/request`): requester/requestee (`-` = none) filters with `do_union`, product/component/type filters, and grouping by requester/requestee/category/type. Requestees are mailed when a flag is requested; the requester is mailed when someone else grants or denies it |
-| See Also | Cross-bug and cross-tracker links on `GET/POST/DELETE /rest/bug/:id/see_also` and `see_also` on `PUT /rest/bug/:id`; Bugzilla/Launchpad/Jira/Google/RT/SourceForge URLs are validated and classified, and a local link maintains its reciprocal row |
-| Move, duplicates & mass | Product/component/version moves and "duplicate of" on the bug form; multi-bug mass changes from the `/bugs` list (checkbox selection, token-gated `POST /rest/bug/mass-change`) |
-| Bug templates | Bookmarkable, prefilled new-bug form at `/bugs/new/template` |
-| Permission engine | `canSeeProduct`, `canEnterBug`, `canConfirmBug`, `canEditBug`, `canSeeComment` — pure functions in `packages/shared`, property-tested with fast-check |
-| Authentication | bcrypt passwords, signed session cookies, SHA-256-hashed API keys, single-use activation tokens |
-| Search | Advanced `/search` form and specific-bug lookup, `/rest/search/meta`, quicksearch and boolean charts with status shorthands, inclusive comparisons, De Morgan negation, dates, regexp, relation fields and field-specific history operators |
-| Bug list feeds | Atom, iCalendar and RDF outputs at `/rest/buglist/{atom,ics,rdf}` (and `/api/buglist/*` for the web), sharing the JSON list's query, saved searches and per-bug visibility |
-| Saved searches | Persist and re-run boolean chart queries; global or group-only sharing with inherited membership and deduplicated footer results |
-| CSV export | `GET /rest/bug.csv` with injection-safe escaping and a 10,000-row cap |
-| Reports | Grouped counts, 1D/2D/3D cross-tabs with CSV/SVG/PNG, most-frequently-reported duplicates and weekly seven-day summaries at `/reports*` |
-| Charts & series | Series/categories, immutable samples, per-user subscriptions and `/charts`; an administrator explicitly runs `POST /rest/collectstats` to collect a date (no implicit scheduler) |
-| Bug list outputs | Persistent column chooser and multi-sort, Atom/iCal/RDF feeds, bounded long HTML and time-summary output with explicit truncation |
-| Personal pages | `/my/bugs`, `/my/votes`, `/my/requests`, full profile settings and per-user `last_visit` tracking |
-| Whining | Scheduled result mails over saved searches, with per-user opt-out |
-| Attachments | Stored as bytes in MySQL; metadata-only list endpoint; obsolete marking |
-| Patches & interdiff | `/attachments/[id]` shows the raw patch text, the bug's other revisions, and marks the immediately-older one; `GET /rest/attachment/:id/diff` and `GET /rest/attachment/interdiff` |
-| Flags | Requestable and non-requestable flag types with multiplicable option |
-| Notifications | Bugzilla role×event bugmail with legacy opt-outs, X-Bugzilla/thread headers, HTML/text, recipient locale/timezone, user and component watches, and durable opt-in digests (`bugmail_delivery`) |
-| Email-in | Authorized bug creation/update through `/rest/email/in` and CLI, byte-exact attachments, actor-scoped Message-ID dedup and post-commit bugmail |
-| REST API | Bugzilla-style error envelope `{ error, code, message }`, pagination, rate limiting, OpenAPI spec via `@fastify/swagger` |
+| Feature                 | Notes                                                                                                                                                                                                                                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bug lifecycle           | Data-driven status/resolution state machine with `validateTransition` and `validateResolution` pure functions                                                                                                                                                                                                          |
+| Comments & markdown     | Per-bug threads via `GET/POST /rest/bug/:id/comment` (edit `PUT /rest/bug/:id/comment/:commentId`); Markdown comments render as sanitized HTML, plain ones as escaped text; comments can be private and carry work time                                                                                                |
+| Time tracking           | Estimated and remaining time on the bug; actual time is the summed comment work time; `/reports?mode=time` groups time totals by field                                                                                                                                                                                 |
+| Dependencies            | Blocks / depends-on edges with a dependency tree at `/bugs/[id]/tree` (`GET /rest/bug/:id/dependencytree`, `GET /rest/bug/:id/dependencygraph`)                                                                                                                                                                        |
+| Flag requests           | Pending flag requests at `/requests` (`GET /rest/request`): requester/requestee (`-` = none) filters with `do_union`, product/component/type filters, and grouping by requester/requestee/category/type. Requestees are mailed when a flag is requested; the requester is mailed when someone else grants or denies it |
+| See Also                | Cross-bug and cross-tracker links on `GET/POST/DELETE /rest/bug/:id/see_also` and `see_also` on `PUT /rest/bug/:id`; Bugzilla/Launchpad/Jira/Google/RT/SourceForge URLs are validated and classified, and a local link maintains its reciprocal row                                                                    |
+| Move, duplicates & mass | Product/component/version moves and "duplicate of" on the bug form; multi-bug mass changes from the `/bugs` list (checkbox selection, token-gated `POST /rest/bug/mass-change`)                                                                                                                                        |
+| Bug templates           | Bookmarkable, prefilled new-bug form at `/bugs/new/template`                                                                                                                                                                                                                                                           |
+| Permission engine       | `canSeeProduct`, `canEnterBug`, `canConfirmBug`, `canEditBug`, `canSeeComment` — pure functions in `packages/shared`, property-tested with fast-check                                                                                                                                                                  |
+| Authentication          | bcrypt passwords, signed session cookies, SHA-256-hashed API keys, single-use activation tokens                                                                                                                                                                                                                        |
+| Search                  | Advanced `/search` form and specific-bug lookup, `/rest/search/meta`, quicksearch and boolean charts with status shorthands, inclusive comparisons, De Morgan negation, dates, regexp, relation fields and field-specific history operators                                                                            |
+| Bug list feeds          | Atom, iCalendar and RDF outputs at `/rest/buglist/{atom,ics,rdf}` (and `/api/buglist/*` for the web), sharing the JSON list's query, saved searches and per-bug visibility                                                                                                                                             |
+| Saved searches          | Persist and re-run boolean chart queries; global or group-only sharing with inherited membership and deduplicated footer results                                                                                                                                                                                       |
+| CSV export              | `GET /rest/bug.csv` with injection-safe escaping and a 10,000-row cap                                                                                                                                                                                                                                                  |
+| Reports                 | Grouped counts, 1D/2D/3D cross-tabs with CSV/SVG/PNG, most-frequently-reported duplicates and weekly seven-day summaries at `/reports*`                                                                                                                                                                                |
+| Charts & series         | Series/categories, immutable samples, per-user subscriptions and `/charts`; an administrator explicitly runs `POST /rest/collectstats` to collect a date (no implicit scheduler)                                                                                                                                       |
+| Bug list outputs        | Persistent column chooser and multi-sort, Atom/iCal/RDF feeds, bounded long HTML and time-summary output with explicit truncation                                                                                                                                                                                      |
+| Personal pages          | `/my/bugs`, `/my/votes`, `/my/requests`, full profile settings and per-user `last_visit` tracking                                                                                                                                                                                                                      |
+| Whining                 | Scheduled result mails over saved searches, with per-user opt-out                                                                                                                                                                                                                                                      |
+| Attachments             | Stored as bytes in MySQL; metadata-only list endpoint; obsolete marking                                                                                                                                                                                                                                                |
+| Patches & interdiff     | `/attachments/[id]` shows the raw patch text, the bug's other revisions, and marks the immediately-older one; `GET /rest/attachment/:id/diff` and `GET /rest/attachment/interdiff`                                                                                                                                     |
+| Flags                   | Requestable and non-requestable flag types with multiplicable option                                                                                                                                                                                                                                                   |
+| Notifications           | Bugzilla role×event bugmail with legacy opt-outs, X-Bugzilla/thread headers, HTML/text, recipient locale/timezone, user and component watches, and durable opt-in digests (`bugmail_delivery`)                                                                                                                         |
+| Email-in                | Authorized bug creation/update through `/rest/email/in` and CLI, byte-exact attachments, actor-scoped Message-ID dedup and post-commit bugmail                                                                                                                                                                         |
+| REST API                | Bugzilla-style error envelope `{ error, code, message }`, pagination, rate limiting, OpenAPI spec via `@fastify/swagger`                                                                                                                                                                                               |
 
 ## Security and visibility
 
@@ -274,7 +274,7 @@ are dropped with warnings. Bug activity is not part of the 5.2 XML format.
 
 A bug can be restricted to one or more **bug groups** (`BugGroup`, imported from
 Bugzilla's `bug_group_map`). A user sees a group-restricted bug only when product
-group controls let them see the product **and** they belong to *every* mandatory
+group controls let them see the product **and** they belong to _every_ mandatory
 bug group. Two per-bug overrides can let others through: the reporter when the
 bug's `reporter_accessible` flag is set, and users on the CC list when
 `cclist_accessible` is set. Visibility is enforced consistently across search,

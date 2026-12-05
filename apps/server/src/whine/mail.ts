@@ -39,9 +39,17 @@ export interface BuildWhineMailInput {
 
 export function buildWhineMail(input: BuildWhineMailInput): { subject: string; text: string } {
   const { extraSections = [], optOutUrl, locale = 'en' } = input;
-  const webUrl = (input.webUrl ?? process.env.WEB_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
+  const webUrl = (input.webUrl ?? process.env.WEB_URL ?? 'http://localhost:3000').replace(
+    /\/+$/,
+    '',
+  );
   const sections: WhineSection[] = [
-    { searchId: input.searchId, searchName: input.searchName, total: input.total, rows: input.rows },
+    {
+      searchId: input.searchId,
+      searchName: input.searchName,
+      total: input.total,
+      rows: input.rows,
+    },
     ...extraSections,
   ];
   const total = sections.reduce((sum, s) => sum + s.total, 0);

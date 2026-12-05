@@ -26,7 +26,11 @@ interface DuplicateReport {
   total: number;
 }
 
-export default async function DuplicatesReportPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function DuplicatesReportPage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
   const t = await getT();
   const locale = await getLocale();
   const changedsince = (await firstParam(searchParams, 'changedsince')) ?? '7';
@@ -67,7 +71,9 @@ export default async function DuplicatesReportPage({ searchParams }: { searchPar
             <option value="id">{t('duplicates.sortId')}</option>
           </select>
         </label>
-        <label>{t('duplicates.product')} <input name="product" defaultValue={product ?? ''} /></label>
+        <label>
+          {t('duplicates.product')} <input name="product" defaultValue={product ?? ''} />
+        </label>
         <label>
           <input type="checkbox" name="openonly" value="1" defaultChecked={openonly} />{' '}
           {t('duplicates.openOnly')}
@@ -92,10 +98,17 @@ export default async function DuplicatesReportPage({ searchParams }: { searchPar
           <tbody>
             {report.data.map((row) => (
               <tr key={row.bugId}>
-                <td><a href={`/bugs/${row.bugId}`}>#{row.bugId}</a></td>
+                <td>
+                  <a href={`/bugs/${row.bugId}`}>#{row.bugId}</a>
+                </td>
                 <td>{row.summary}</td>
-                <td>{row.status}{row.resolution ? ` / ${row.resolution}` : ''}</td>
-                <td>{row.product}: {row.component}</td>
+                <td>
+                  {row.status}
+                  {row.resolution ? ` / ${row.resolution}` : ''}
+                </td>
+                <td>
+                  {row.product}: {row.component}
+                </td>
                 <td>{row.count}</td>
                 <td>{row.delta}</td>
               </tr>

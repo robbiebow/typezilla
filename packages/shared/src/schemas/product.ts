@@ -8,9 +8,13 @@ export const votePolicySchema = z
     votesToConfirm: z.number().int().min(0).max(INT32_MAX).optional(),
   })
   .strict()
-  .refine(({ votesPerUser, votesToConfirm }) => votesPerUser !== undefined || votesToConfirm !== undefined, {
-    message: 'at least one vote policy field is required',
-  });
+  .refine(
+    ({ votesPerUser, votesToConfirm }) =>
+      votesPerUser !== undefined || votesToConfirm !== undefined,
+    {
+      message: 'at least one vote policy field is required',
+    },
+  );
 
 export const createProductSchema = z
   .object({ name: z.string().min(1) })

@@ -31,8 +31,9 @@ const NOTE_COUNT = 100;
 /** Recorded budget: ~10x the measured ~46 ms, tight enough to catch a missing index. */
 const BUDGET_MS = 500;
 
-const chart = (field: string, operator: string, value?: string) =>
-  [[{ field, operator, value } as never]];
+const chart = (field: string, operator: string, value?: string) => [
+  [{ field, operator, value } as never],
+];
 
 type ExplainRow = { key: string | null; type: string };
 
@@ -47,7 +48,10 @@ describe('task 16: custom field search performance', () => {
     const user = await createUser();
     const t = await createTaxonomy();
     const team = await createCustomField({
-      name: 'cf_p_team', label: 'Team', type: 'SELECT', options: [{ value: 'A' }, { value: 'B' }],
+      name: 'cf_p_team',
+      label: 'Team',
+      type: 'SELECT',
+      options: [{ value: 'A' }, { value: 'B' }],
     });
     const flag = await createCustomField({ name: 'cf_p_flag', label: 'Flag', type: 'BOOLEAN' });
     const note = await createCustomField({ name: 'cf_p_note', label: 'Note', type: 'TEXT' });
@@ -63,9 +67,9 @@ describe('task 16: custom field search performance', () => {
         reporterEmail: 'r@x.io',
       })),
     });
-    const bugIds = (await prisma.bug.findMany({ select: { id: true }, orderBy: { id: 'asc' } })).map(
-      (b) => b.id,
-    );
+    const bugIds = (
+      await prisma.bug.findMany({ select: { id: true }, orderBy: { id: 'asc' } })
+    ).map((b) => b.id);
     await prisma.bugCustomValue.createMany({
       data: bugIds.map((bugId) => ({ bugId, fieldId: team.id, optionId: optionA })),
     });
@@ -73,7 +77,9 @@ describe('task 16: custom field search performance', () => {
       data: bugIds.map((bugId) => ({ bugId, fieldId: flag.id, value: '1' })),
     });
     await prisma.bugCustomValue.createMany({
-      data: bugIds.slice(0, NOTE_COUNT).map((bugId) => ({ bugId, fieldId: note.id, valueText: 'has note' })),
+      data: bugIds
+        .slice(0, NOTE_COUNT)
+        .map((bugId) => ({ bugId, fieldId: note.id, valueText: 'has note' })),
     });
 
     let start = Date.now();
@@ -93,10 +99,14 @@ describe('task 16: custom field search performance', () => {
     // EXPLAIN (FORMAT=TRADITIONAL: MySQL 9.7's default tree format has no `key` column) shows
     // the per-field lookups use the composite (fieldId-leading) indexes.
     expectCompositeIndex(
-      await prisma.$queryRaw<ExplainRow[]>`EXPLAIN FORMAT=TRADITIONAL SELECT id FROM BugCustomValue WHERE fieldId = ${team.id} AND optionId = ${optionA}`,
+      await prisma.$queryRaw<
+        ExplainRow[]
+      >`EXPLAIN FORMAT=TRADITIONAL SELECT id FROM BugCustomValue WHERE fieldId = ${team.id} AND optionId = ${optionA}`,
     );
     expectCompositeIndex(
-      await prisma.$queryRaw<ExplainRow[]>`EXPLAIN FORMAT=TRADITIONAL SELECT id FROM BugCustomValue WHERE fieldId = ${note.id}`,
+      await prisma.$queryRaw<
+        ExplainRow[]
+      >`EXPLAIN FORMAT=TRADITIONAL SELECT id FROM BugCustomValue WHERE fieldId = ${note.id}`,
     );
   });
 });

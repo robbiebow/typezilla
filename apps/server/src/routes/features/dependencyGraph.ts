@@ -32,7 +32,9 @@ export function buildDependencyGraphDot(tree: DependencyTree): string {
   const walk = (node: DependencyTreeNode, direction: 'dependsOn' | 'blocked'): void => {
     unique.add(node.id);
     for (const child of node.children) {
-      edges.add(direction === 'dependsOn' ? `${node.id} -> ${child.id};` : `${child.id} -> ${node.id};`);
+      edges.add(
+        direction === 'dependsOn' ? `${node.id} -> ${child.id};` : `${child.id} -> ${node.id};`,
+      );
       walk(child, direction);
     }
   };
@@ -47,11 +49,16 @@ export function buildDependencyGraphDot(tree: DependencyTree): string {
 /** Runs `dot` (no shell) with `source` on stdin; resolves with stdout or rejects on failure/timeout. */
 function runDot(dotPath: string, args: string[], source: string): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const child = spawn(dotPath, args, { stdio: ['pipe', 'pipe', 'ignore'], timeout: RENDER_TIMEOUT_MS });
+    const child = spawn(dotPath, args, {
+      stdio: ['pipe', 'pipe', 'ignore'],
+      timeout: RENDER_TIMEOUT_MS,
+    });
     const out: Buffer[] = [];
     child.stdout.on('data', (chunk: Buffer) => out.push(chunk));
     child.on('error', reject);
-    child.on('close', (code) => (code === 0 ? resolve(Buffer.concat(out)) : reject(new Error(`dot exited with ${code}`))));
+    child.on('close', (code) =>
+      code === 0 ? resolve(Buffer.concat(out)) : reject(new Error(`dot exited with ${code}`)),
+    );
     child.stdin.on('error', () => undefined);
     child.stdin.end(source);
   });
@@ -69,11 +76,13 @@ const dependencyGraphRoutes: FastifyPluginAsync = async (app) => {
     const { id } = idParams.parse(request.params);
     const query = request.query as { maxdepth?: string; hide_resolved?: string; format?: string };
     const format = query.format === undefined ? 'png' : query.format;
-    if (!IMAGE_FORMATS.has(format)) throw new ValidationError('unsupported dependency graph format');
+    if (!IMAGE_FORMATS.has(format))
+      throw new ValidationError('unsupported dependency graph format');
 
     const user = await resolveUser(request);
     const dotPath = (await getSystemParameterValue('webdotbase')).trim();
-    if (!isAbsolute(dotPath)) throw new NotFoundError('dependency graph rendering is not configured');
+    if (!isAbsolute(dotPath))
+      throw new NotFoundError('dependency graph rendering is not configured');
 
     const tree = await getDependencyTree(id, {
       ...parseTreeControls(query),
@@ -84,7 +93,9 @@ const dependencyGraphRoutes: FastifyPluginAsync = async (app) => {
     const source = buildDependencyGraphDot(tree);
 
     const fontFile = (await getSystemParameterValue('font_file')).trim();
-    const fontArgs = fontFile ? [`-Nfontname=${fontFile}`, `-Efontname=${fontFile}`, `-Gfontname=${fontFile}`] : [];
+    const fontArgs = fontFile
+      ? [`-Nfontname=${fontFile}`, `-Efontname=${fontFile}`, `-Gfontname=${fontFile}`]
+      : [];
     const image = await runDot(dotPath, [`-T${format}`, ...fontArgs], source);
     return reply.type(format === 'svg' ? 'image/svg+xml' : 'image/png').send(image);
   });

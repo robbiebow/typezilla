@@ -33,24 +33,28 @@ const base = {
   keywords: '',
 };
 
-afterEach(() => { vi.clearAllMocks(); });
+afterEach(() => {
+  vi.clearAllMocks();
+});
 
 describe('createBugAction guided entry', () => {
   it('submits the guided format and its section values in one create request', async () => {
-    await createBugAction(form({
-      ...base,
-      format: 'guided',
-      stepsToReproduce: 'Press Save',
-      actualResults: 'Nothing happens',
-      expectedResults: 'The bug saves',
-      additionalInformation: 'Linux',
-      hardware: 'PC',
-      os: 'Linux',
-      commentIsPrivate: 'on',
-      cc: 'one@example.com, two@example.com',
-      dependsOn: '3 4',
-      blocks: '5',
-    }));
+    await createBugAction(
+      form({
+        ...base,
+        format: 'guided',
+        stepsToReproduce: 'Press Save',
+        actualResults: 'Nothing happens',
+        expectedResults: 'The bug saves',
+        additionalInformation: 'Linux',
+        hardware: 'PC',
+        os: 'Linux',
+        commentIsPrivate: 'on',
+        cc: 'one@example.com, two@example.com',
+        dependsOn: '3 4',
+        blocks: '5',
+      }),
+    );
 
     expect(apiAuthed).toHaveBeenCalledWith('/rest/bug', {
       method: 'POST',
@@ -73,17 +77,19 @@ describe('createBugAction guided entry', () => {
 
 describe('createBugAction bookmarkable templates', () => {
   it('redirects maketemplate to a canonical bookmark without creating a bug or leaking tokens', async () => {
-    await createBugAction(form({
-      ...base,
-      summary: 'Bookmark summary',
-      description: 'Prefilled description',
-      format: 'guided',
-      stepsToReproduce: 'Reopen the bookmark',
-      maketemplate: 'Make template',
-      token: 'do-not-leak',
-      updateToken: 'do-not-leak-either',
-      submit: 'Create bug',
-    }));
+    await createBugAction(
+      form({
+        ...base,
+        summary: 'Bookmark summary',
+        description: 'Prefilled description',
+        format: 'guided',
+        stepsToReproduce: 'Reopen the bookmark',
+        maketemplate: 'Make template',
+        token: 'do-not-leak',
+        updateToken: 'do-not-leak-either',
+        submit: 'Create bug',
+      }),
+    );
 
     expect(apiAuthed).not.toHaveBeenCalled();
     expect(redirect).toHaveBeenCalledTimes(1);

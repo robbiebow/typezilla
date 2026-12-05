@@ -1,6 +1,6 @@
-import type { Prisma } from "../generated/prisma/client";
-import type { prisma } from "../db";
-import { currentActor, currentRequestId } from "../middleware/actorContext";
+import type { Prisma } from '../generated/prisma/client';
+import type { prisma } from '../db';
+import { currentActor, currentRequestId } from '../middleware/actorContext';
 
 /** Stringifies an activity value; dates use ISO format, null/undefined stay null. */
 function activityValue(value: unknown): string | null {
@@ -49,7 +49,7 @@ export type ActivityChange = {
  * history through this helper, inside the mutation's transaction.
  */
 export async function recordActivity(
-  tx: Pick<typeof prisma, "bugActivity">,
+  tx: Pick<typeof prisma, 'bugActivity'>,
   bugId: number,
   actorEmail: string,
   field: string,

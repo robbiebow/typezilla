@@ -23,19 +23,32 @@ export async function createSavedSearch(
 
 export async function getSavedSearch(id: number, requestingUserId: number) {
   const search = await prisma.savedSearch.findUnique({ where: { id } });
-  if (!search || (search.userId !== requestingUserId && !search.isShared && !(await isGroupSharedToUser(id, requestingUserId, search.userId))))
+  if (
+    !search ||
+    (search.userId !== requestingUserId &&
+      !search.isShared &&
+      !(await isGroupSharedToUser(id, requestingUserId, search.userId)))
+  )
     throw new NotFoundError('saved search not found');
   return search;
 }
 
 /** True when at least one of the search's group shares is visible to the user. */
-async function isGroupSharedToUser(searchId: number, userId: number, ownerId?: number): Promise<boolean> {
-  const owner = ownerId === undefined
-    ? await prisma.savedSearch.findUnique({ where: { id: searchId }, select: { userId: true } })
-    : { userId: ownerId };
+async function isGroupSharedToUser(
+  searchId: number,
+  userId: number,
+  ownerId?: number,
+): Promise<boolean> {
+  const owner =
+    ownerId === undefined
+      ? await prisma.savedSearch.findUnique({ where: { id: searchId }, select: { userId: true } })
+      : { userId: ownerId };
   if (!owner) return false;
   const [shares, groupIds, ownerGroupIds] = await Promise.all([
-    prisma.savedSearchShare.findMany({ where: { savedSearchId: searchId }, select: { groupId: true } }),
+    prisma.savedSearchShare.findMany({
+      where: { savedSearchId: searchId },
+      select: { groupId: true },
+    }),
     getUserGroupIds(userId),
     getUserGroupIds(owner.userId),
   ]);
@@ -47,7 +60,11 @@ async function isGroupSharedToUser(searchId: number, userId: number, ownerId?: n
  * Shares a saved search with a group. Owner only, and the owner must belong to
  * the target group; the share is idempotent.
  */
-export async function shareSavedSearchWithGroup(searchId: number, userId: number, groupId: number): Promise<void> {
+export async function shareSavedSearchWithGroup(
+  searchId: number,
+  userId: number,
+  groupId: number,
+): Promise<void> {
   const search = await prisma.savedSearch.findUnique({ where: { id: searchId } });
   if (!search) throw new NotFoundError('saved search not found');
   if (search.userId !== userId) throw new ForbiddenError('only the owner may share a saved search');
@@ -61,10 +78,15 @@ export async function shareSavedSearchWithGroup(searchId: number, userId: number
 }
 
 /** Removes a group share. Owner only; removing a non-existent share is a no-op. */
-export async function unshareSavedSearchFromGroup(searchId: number, userId: number, groupId: number): Promise<void> {
+export async function unshareSavedSearchFromGroup(
+  searchId: number,
+  userId: number,
+  groupId: number,
+): Promise<void> {
   const search = await prisma.savedSearch.findUnique({ where: { id: searchId } });
   if (!search) throw new NotFoundError('saved search not found');
-  if (search.userId !== userId) throw new ForbiddenError('only the owner may change saved search sharing');
+  if (search.userId !== userId)
+    throw new ForbiddenError('only the owner may change saved search sharing');
   await prisma.savedSearchShare.deleteMany({ where: { savedSearchId: searchId, groupId } });
 }
 
@@ -91,9 +113,14 @@ export async function listSavedSearches(userId: number) {
     },
     orderBy: { id: 'asc' },
   });
-  const visible = await Promise.all(searches.map(async (search) =>
-    search.userId === userId || search.isShared || await isGroupSharedToUser(search.id, userId, search.userId),
-  ));
+  const visible = await Promise.all(
+    searches.map(
+      async (search) =>
+        search.userId === userId ||
+        search.isShared ||
+        (await isGroupSharedToUser(search.id, userId, search.userId)),
+    ),
+  );
   return searches.filter((_, index) => visible[index]);
 }
 

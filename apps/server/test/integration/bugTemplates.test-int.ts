@@ -14,8 +14,12 @@ import {
 } from '../helpers/fixtures';
 
 let app: ReturnType<typeof buildApp>;
-beforeEach(() => { app = buildApp(); });
-afterEach(async () => { await app.close(); });
+beforeEach(() => {
+  app = buildApp();
+});
+afterEach(async () => {
+  await app.close();
+});
 
 async function actor(email = 'clone@x.io') {
   const user = await createUser({ email });
@@ -43,18 +47,30 @@ describe('visibility-safe clone drafts', () => {
     const editors = await createGroupRow('editbugs');
     await addToGroup(who.user.id, editors.id);
     const t = await createTaxonomy('clone-source');
-    const source = await insertBug(t, { summary: 'source summary', severity: 'critical', priority: 'P1' });
+    const source = await insertBug(t, {
+      summary: 'source summary',
+      severity: 'critical',
+      priority: 'P1',
+    });
     await prisma.bug.update({
       where: { id: source.id },
       data: {
-        hardware: 'PC', os: 'Linux', whiteboard: 'clone-whiteboard', deadline: new Date('2030-04-05T00:00:00.000Z'), estimatedTime: '3.50',
+        hardware: 'PC',
+        os: 'Linux',
+        whiteboard: 'clone-whiteboard',
+        deadline: new Date('2030-04-05T00:00:00.000Z'),
+        estimatedTime: '3.50',
       },
     });
-    await prisma.bugComment.create({ data: { bugId: source.id, authorEmail: who.user.email, text: 'first comment to clone' } });
+    await prisma.bugComment.create({
+      data: { bugId: source.id, authorEmail: who.user.email, text: 'first comment to clone' },
+    });
     const keyword = await prisma.keyword.create({ data: { name: 'clone-keyword' } });
     await prisma.bugKeyword.create({ data: { bugId: source.id, keywordId: keyword.id } });
     await prisma.bugCc.create({ data: { bugId: source.id, email: 'direct-cc@x.io' } });
-    await prisma.componentCc.create({ data: { componentId: t.component.id, email: 'role-cc@x.io' } });
+    await prisma.componentCc.create({
+      data: { componentId: t.component.id, email: 'role-cc@x.io' },
+    });
     const dependency = await insertBug(t, { summary: 'visible dependency' });
     const blocked = await insertBug(t, { summary: 'visible blocked bug' });
     const hiddenTaxonomy = await createTaxonomy('clone-hidden');
@@ -68,11 +84,21 @@ describe('visibility-safe clone drafts', () => {
         { blockerId: hidden.id, blocksId: source.id },
       ],
     });
-    const field = await prisma.customField.create({ data: { name: 'cf_clone', label: 'Clone value', type: 'TEXT' } });
-    await prisma.customFieldProduct.create({ data: { fieldId: field.id, productId: t.product.id } });
-    await prisma.bugCustomValue.create({ data: { bugId: source.id, fieldId: field.id, value: 'copied custom value' } });
+    const field = await prisma.customField.create({
+      data: { name: 'cf_clone', label: 'Clone value', type: 'TEXT' },
+    });
+    await prisma.customFieldProduct.create({
+      data: { fieldId: field.id, productId: t.product.id },
+    });
+    await prisma.bugCustomValue.create({
+      data: { bugId: source.id, fieldId: field.id, value: 'copied custom value' },
+    });
 
-    const res = await app.inject({ method: 'GET', url: `/rest/bug/${source.id}/clone`, headers: who.headers });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/rest/bug/${source.id}/clone`,
+      headers: who.headers,
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.json().clonedBugId).toBe(source.id);
@@ -105,11 +131,25 @@ describe('visibility-safe clone drafts', () => {
     const sourceTaxonomy = await createTaxonomy('clone-private-source');
     const target = await createTaxonomy('clone-target');
     const source = await insertBug(sourceTaxonomy);
-    await prisma.bug.update({ where: { id: source.id }, data: { estimatedTime: '8.00', remainingTime: '4.00' } });
-    await prisma.bugComment.create({ data: { bugId: source.id, authorEmail: 'insider@x.io', text: 'PRIVATE FIRST COMMENT', isPrivate: true } });
+    await prisma.bug.update({
+      where: { id: source.id },
+      data: { estimatedTime: '8.00', remainingTime: '4.00' },
+    });
+    await prisma.bugComment.create({
+      data: {
+        bugId: source.id,
+        authorEmail: 'insider@x.io',
+        text: 'PRIVATE FIRST COMMENT',
+        isPrivate: true,
+      },
+    });
     await setSystemParameter('timetrackinggroup', 'clone-timers');
 
-    const res = await app.inject({ method: 'GET', url: `/rest/bug/${source.id}/clone?productId=${target.product.id}`, headers: who.headers });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/rest/bug/${source.id}/clone?productId=${target.product.id}`,
+      headers: who.headers,
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.json().draft.productId).toBe(target.product.id);
@@ -127,9 +167,16 @@ describe('visibility-safe clone drafts', () => {
     const who = await actor('clone-default@x.io');
     const t = await createTaxonomy('clone-default-time');
     const source = await insertBug(t, { summary: 'source with default times' });
-    await prisma.bug.update({ where: { id: source.id }, data: { estimatedTime: '3.50', remainingTime: '2.00' } });
+    await prisma.bug.update({
+      where: { id: source.id },
+      data: { estimatedTime: '3.50', remainingTime: '2.00' },
+    });
 
-    const res = await app.inject({ method: 'GET', url: `/rest/bug/${source.id}/clone`, headers: who.headers });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/rest/bug/${source.id}/clone`,
+      headers: who.headers,
+    });
 
     expect(res.statusCode).toBe(200);
     const draft = res.json().draft;
@@ -139,7 +186,9 @@ describe('visibility-safe clone drafts', () => {
 
     // The redacted draft is directly creatable: no 403 from time input.
     const created = await app.inject({
-      method: 'POST', url: '/rest/bug', headers: who.headers,
+      method: 'POST',
+      url: '/rest/bug',
+      headers: who.headers,
       payload: { ...draft, reporterEmail: who.user.email },
     });
     expect(created.statusCode).toBe(201);
@@ -156,8 +205,16 @@ describe('visibility-safe clone drafts', () => {
     const entry = await createGroupRow('clone-entry');
     await setControl(restrictedTarget.product.id, entry.id, { entry: true });
 
-    const hiddenRes = await app.inject({ method: 'GET', url: `/rest/bug/${source.id}/clone`, headers: who.headers });
-    const targetRes = await app.inject({ method: 'GET', url: `/rest/bug/${visibleSource.id}/clone?productId=${restrictedTarget.product.id}`, headers: who.headers });
+    const hiddenRes = await app.inject({
+      method: 'GET',
+      url: `/rest/bug/${source.id}/clone`,
+      headers: who.headers,
+    });
+    const targetRes = await app.inject({
+      method: 'GET',
+      url: `/rest/bug/${visibleSource.id}/clone?productId=${restrictedTarget.product.id}`,
+      headers: who.headers,
+    });
 
     expect(hiddenRes.statusCode).toBe(404);
     expect(targetRes.statusCode).toBe(403);
@@ -173,7 +230,9 @@ describe('transactional creation from clone drafts', () => {
     const blocker = await insertBug(t);
 
     const res = await app.inject({
-      method: 'POST', url: '/rest/bug', headers: who.headers,
+      method: 'POST',
+      url: '/rest/bug',
+      headers: who.headers,
       payload: createInput(t, {
         description: `+++ This bug was initially created as a clone of Bug #${blocker.id} +++\n\nprivate clone description`,
         commentIsPrivate: true,
@@ -185,9 +244,16 @@ describe('transactional creation from clone drafts', () => {
 
     expect(res.statusCode).toBe(201);
     const id = res.json().id as number;
-    expect(await prisma.bugCc.findMany({ where: { bugId: id }, select: { email: true } })).toEqual([{ email: 'clone-cc@x.io' }]);
-    expect(await prisma.bugDependency.findMany({ where: { blocksId: id }, select: { blockerId: true } })).toEqual([{ blockerId: blocker.id }]);
-    expect(await prisma.bugComment.findFirstOrThrow({ where: { bugId: id } })).toMatchObject({ text: expect.stringContaining('private clone description'), isPrivate: true });
+    expect(await prisma.bugCc.findMany({ where: { bugId: id }, select: { email: true } })).toEqual([
+      { email: 'clone-cc@x.io' },
+    ]);
+    expect(
+      await prisma.bugDependency.findMany({ where: { blocksId: id }, select: { blockerId: true } }),
+    ).toEqual([{ blockerId: blocker.id }]);
+    expect(await prisma.bugComment.findFirstOrThrow({ where: { bugId: id } })).toMatchObject({
+      text: expect.stringContaining('private clone description'),
+      isPrivate: true,
+    });
   });
 
   it('revalidates related-bug visibility and rolls back the bug, comment, and CC when a dependency is invisible', async () => {
@@ -199,7 +265,9 @@ describe('transactional creation from clone drafts', () => {
     const hidden = await insertBug(hiddenTaxonomy);
 
     const res = await app.inject({
-      method: 'POST', url: '/rest/bug', headers: who.headers,
+      method: 'POST',
+      url: '/rest/bug',
+      headers: who.headers,
       payload: createInput(t, { dependsOn: [hidden.id], cc: ['must-rollback@x.io'] }),
     });
 
@@ -216,7 +284,9 @@ describe('default and guided creation formats', () => {
     const t = await createTaxonomy('guided-create');
 
     const guided = await app.inject({
-      method: 'POST', url: '/rest/bug', headers: who.headers,
+      method: 'POST',
+      url: '/rest/bug',
+      headers: who.headers,
       payload: createInput(t, {
         description: undefined,
         format: 'guided',
@@ -227,14 +297,22 @@ describe('default and guided creation formats', () => {
       }),
     });
     const plain = await app.inject({
-      method: 'POST', url: '/rest/bug', headers: who.headers,
+      method: 'POST',
+      url: '/rest/bug',
+      headers: who.headers,
       payload: createInput(t, { description: '  exact\n<plain> text  ' }),
     });
 
     expect(guided.statusCode).toBe(201);
-    const guidedComment = await prisma.bugComment.findFirstOrThrow({ where: { bugId: guided.json().id } });
-    expect(guidedComment.text).toBe('Steps to reproduce:\nPress Save\n\nActual results:\nNothing happens\n\nExpected results:\nThe bug saves');
-    const plainComment = await prisma.bugComment.findFirstOrThrow({ where: { bugId: plain.json().id } });
+    const guidedComment = await prisma.bugComment.findFirstOrThrow({
+      where: { bugId: guided.json().id },
+    });
+    expect(guidedComment.text).toBe(
+      'Steps to reproduce:\nPress Save\n\nActual results:\nNothing happens\n\nExpected results:\nThe bug saves',
+    );
+    const plainComment = await prisma.bugComment.findFirstOrThrow({
+      where: { bugId: plain.json().id },
+    });
     expect(plainComment.text).toBe('  exact\n<plain> text  ');
   });
 
@@ -244,7 +322,9 @@ describe('default and guided creation formats', () => {
     const t = await createTaxonomy('guided-no');
 
     const res = await app.inject({
-      method: 'POST', url: '/rest/bug', headers: who.headers,
+      method: 'POST',
+      url: '/rest/bug',
+      headers: who.headers,
       payload: createInput(t, {
         description: undefined,
         format: 'guided',
@@ -266,7 +346,9 @@ describe('default and guided creation formats', () => {
     const t = await createTaxonomy('unknown-format');
 
     const res = await app.inject({
-      method: 'POST', url: '/rest/bug', headers: who.headers,
+      method: 'POST',
+      url: '/rest/bug',
+      headers: who.headers,
       payload: createInput(t, { format: 'markdown' }),
     });
 

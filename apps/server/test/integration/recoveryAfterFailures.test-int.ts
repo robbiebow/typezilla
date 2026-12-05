@@ -44,7 +44,10 @@ function totpAt(secret: string, step: number): string {
   const digest = createHmac('sha1', base32Decode(secret)).update(counter).digest();
   const offset = digest[digest.length - 1] & 0xf;
   const binary =
-    ((digest[offset] & 0x7f) << 24) | (digest[offset + 1] << 16) | (digest[offset + 2] << 8) | digest[offset + 3];
+    ((digest[offset] & 0x7f) << 24) |
+    (digest[offset + 1] << 16) |
+    (digest[offset + 2] << 8) |
+    digest[offset + 3];
   return String(binary % 10 ** 6).padStart(6, '0');
 }
 
@@ -71,7 +74,9 @@ const post = (url: string, payload?: object, cookie?: string) =>
   app.inject({ method: 'POST', url, payload, headers: cookie ? { cookie } : {} });
 
 /** Enrolls and activates TOTP for `user`, returning the enrolled secret and recovery codes. */
-async function enrollAndActivate(user: TestUser): Promise<{ secret: string; recoveryCodes: string[] }> {
+async function enrollAndActivate(
+  user: TestUser,
+): Promise<{ secret: string; recoveryCodes: string[] }> {
   const sid = await loginAs(app, user);
   const enroll = await post('/auth/mfa/enroll', undefined, sid);
   expect(enroll.statusCode).toBe(200);

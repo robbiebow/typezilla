@@ -5,7 +5,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const readme = readFileSync(fileURLToPath(new URL('../../../../../README.md', import.meta.url)), 'utf8');
+const readme = readFileSync(
+  fileURLToPath(new URL('../../../../../README.md', import.meta.url)),
+  'utf8',
+);
 
 describe('README custom-fields documentation', () => {
   it('has a Custom fields section', () => {

@@ -54,7 +54,11 @@ describe('GET /rest/buglist/long', () => {
     await prisma.bugComment.createMany({
       data: [
         { bugId: bug.id, authorEmail: 'first@example.com', text: 'First visible comment' },
-        { bugId: bug.id, authorEmail: 'second@example.com', text: 'Visible <b>comment</b> & notes' },
+        {
+          bugId: bug.id,
+          authorEmail: 'second@example.com',
+          text: 'Visible <b>comment</b> & notes',
+        },
       ],
     });
     await prisma.attachment.create({
@@ -79,15 +83,34 @@ describe('GET /rest/buglist/long', () => {
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('text/html');
     expect(res.body).toContain(`Bug ${bug.id}`);
-    expect(res.body).toContain('Long &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; details');
+    expect(res.body).toContain(
+      'Long &lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; &amp; details',
+    );
     for (const visible of [
-      'Plong-complete', 'Complong-complete', 'vlong-complete', 'RESOLVED', 'FIXED',
-      'critical', 'P1', 'LONG-ALIAS', 'arm64', 'OS &lt;One&gt;',
-      'reporter-long@example.com', 'assignee-long@example.com', 'qa-long@example.com',
-      'first@example.com', 'First visible comment',
-      'second@example.com', 'Visible &lt;b&gt;comment&lt;/b&gt; &amp; notes',
-      'trace&lt;&amp;&gt;.txt', 'log &quot;raw&quot; &amp; details',
-      'attachment@example.com', 'text/plain', '29', 'patch', 'obsolete',
+      'Plong-complete',
+      'Complong-complete',
+      'vlong-complete',
+      'RESOLVED',
+      'FIXED',
+      'critical',
+      'P1',
+      'LONG-ALIAS',
+      'arm64',
+      'OS &lt;One&gt;',
+      'reporter-long@example.com',
+      'assignee-long@example.com',
+      'qa-long@example.com',
+      'first@example.com',
+      'First visible comment',
+      'second@example.com',
+      'Visible &lt;b&gt;comment&lt;/b&gt; &amp; notes',
+      'trace&lt;&amp;&gt;.txt',
+      'log &quot;raw&quot; &amp; details',
+      'attachment@example.com',
+      'text/plain',
+      '29',
+      'patch',
+      'obsolete',
     ]) {
       expect(res.body).toContain(visible);
     }
@@ -99,9 +122,14 @@ describe('GET /rest/buglist/long', () => {
   it('applies quicksearch and boolean-chart filters through the normal bug-list query', async () => {
     const t = await createTaxonomy('long-filter');
     const match = await insertBug(t, { summary: 'long filter target', status: 'NEW' });
-    const wrongStatus = await insertBug(t, { summary: 'long filter wrong status', status: 'RESOLVED' });
+    const wrongStatus = await insertBug(t, {
+      summary: 'long filter wrong status',
+      status: 'RESOLVED',
+    });
     await insertBug(t, { summary: 'unrelated bug', status: 'NEW' });
-    const chart = encodeURIComponent(JSON.stringify([[{ field: 'status', operator: 'equals', value: 'NEW' }]]));
+    const chart = encodeURIComponent(
+      JSON.stringify([[{ field: 'status', operator: 'equals', value: 'NEW' }]]),
+    );
 
     const res = await app.inject({
       method: 'GET',
@@ -218,7 +246,12 @@ describe('GET /rest/buglist/long', () => {
     await prisma.bugComment.createMany({
       data: [
         { bugId: bug.id, authorEmail: 'public@example.com', text: 'PUBLIC-COMMENT' },
-        { bugId: bug.id, authorEmail: 'secret@example.com', text: 'PRIVATE-COMMENT-SECRET', isPrivate: true },
+        {
+          bugId: bug.id,
+          authorEmail: 'secret@example.com',
+          text: 'PRIVATE-COMMENT-SECRET',
+          isPrivate: true,
+        },
       ],
     });
     await prisma.attachment.create({
@@ -248,8 +281,11 @@ describe('GET /rest/buglist/long', () => {
     expect(outsiderRes.statusCode).toBe(200);
     expect(outsiderRes.body).toContain('PUBLIC-COMMENT');
     for (const secret of [
-      'PRIVATE-COMMENT-SECRET', 'PRIVATE-ATTACHMENT-SECRET.txt',
-      'PRIVATE-DESCRIPTION-SECRET', 'application/x-secret', 'PRIVATE-ATTACHMENT-BYTES',
+      'PRIVATE-COMMENT-SECRET',
+      'PRIVATE-ATTACHMENT-SECRET.txt',
+      'PRIVATE-DESCRIPTION-SECRET',
+      'application/x-secret',
+      'PRIVATE-ATTACHMENT-BYTES',
     ]) {
       expect(outsiderRes.body).not.toContain(secret);
     }

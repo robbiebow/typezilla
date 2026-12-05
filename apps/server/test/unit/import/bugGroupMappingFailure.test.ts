@@ -50,8 +50,12 @@ function stubContext(maps: Record<string, Map<number, number>>) {
         bugComment: { createMany: async (a: { data: unknown[] }) => record('bugComment', a.data) },
         bugCc: { createMany: async (a: { data: unknown[] }) => record('bugCc', a.data) },
         bugKeyword: { createMany: async (a: { data: unknown[] }) => record('bugKeyword', a.data) },
-        bugActivity: { createMany: async (a: { data: unknown[] }) => record('bugActivity', a.data) },
-        bugCustomValue: { createMany: async (a: { data: unknown[] }) => record('bugCustomValue', a.data) },
+        bugActivity: {
+          createMany: async (a: { data: unknown[] }) => record('bugActivity', a.data),
+        },
+        bugCustomValue: {
+          createMany: async (a: { data: unknown[] }) => record('bugCustomValue', a.data),
+        },
         bugGroup: { createMany: async (a: { data: unknown[] }) => record('bugGroup', a.data) },
         importMap: { createMany: async (a: { data: unknown[] }) => record('importMap', a.data) },
       }),

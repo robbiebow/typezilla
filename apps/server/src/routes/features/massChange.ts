@@ -37,7 +37,10 @@ const massPatchSchema = z
   .object({
     summary: z.string().min(1).optional(),
     status: z.enum(Object.values(BugStatus) as [string, ...string[]]).optional(),
-    resolution: z.enum(Object.values(Resolution) as [string, ...string[]]).nullable().optional(),
+    resolution: z
+      .enum(Object.values(Resolution) as [string, ...string[]])
+      .nullable()
+      .optional(),
     /** Taxonomy move: the effective (product, component, version) tuple. */
     productId: z.number().int().optional(),
     componentId: z.number().int().optional(),

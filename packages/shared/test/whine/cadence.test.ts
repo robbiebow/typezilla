@@ -39,8 +39,9 @@ describe('nextDueAfter — daily', () => {
 
   it('runs 24h after the previous run at the same hour', () => {
     const last = new Date('2026-03-01T09:00:00.000Z');
-    expect(nextDueAfter(last, daily, new Date('2026-03-01T09:05:00.000Z')).toISOString())
-      .toBe('2026-03-02T09:00:00.000Z');
+    expect(nextDueAfter(last, daily, new Date('2026-03-01T09:05:00.000Z')).toISOString()).toBe(
+      '2026-03-02T09:00:00.000Z',
+    );
   });
 
   it('does not run twice in the same period', () => {
@@ -53,24 +54,28 @@ describe('nextDueAfter — daily', () => {
 describe('nextDueAfter — weekly', () => {
   it('with no previous run, is the next matching weekday at hourUtc', () => {
     // 2026-03-02 is a Monday.
-    expect(nextDueAfter(null, weekly(3), new Date('2026-03-02T07:30:00.000Z')).toISOString())
-      .toBe('2026-03-04T09:00:00.000Z');
+    expect(nextDueAfter(null, weekly(3), new Date('2026-03-02T07:30:00.000Z')).toISOString()).toBe(
+      '2026-03-04T09:00:00.000Z',
+    );
   });
 
   it('wraps to the next week when this week’s slot has passed', () => {
-    expect(nextDueAfter(null, weekly(1), new Date('2026-03-02T10:00:00.000Z')).toISOString())
-      .toBe('2026-03-09T09:00:00.000Z');
+    expect(nextDueAfter(null, weekly(1), new Date('2026-03-02T10:00:00.000Z')).toISOString()).toBe(
+      '2026-03-09T09:00:00.000Z',
+    );
   });
 
   it('runs seven days after the previous run', () => {
     const last = new Date('2026-03-04T09:00:00.000Z');
-    expect(nextDueAfter(last, weekly(3), new Date('2026-03-05T12:00:00.000Z')).toISOString())
-      .toBe('2026-03-11T09:00:00.000Z');
+    expect(nextDueAfter(last, weekly(3), new Date('2026-03-05T12:00:00.000Z')).toISOString()).toBe(
+      '2026-03-11T09:00:00.000Z',
+    );
   });
 
   it('throws when dayOfWeek is missing', () => {
-    expect(() => nextDueAfter(null, { cadence: 'weekly', hourUtc: 9 }, new Date('2026-03-02T00:00:00.000Z')))
-      .toThrow(/dayOfWeek/);
+    expect(() =>
+      nextDueAfter(null, { cadence: 'weekly', hourUtc: 9 }, new Date('2026-03-02T00:00:00.000Z')),
+    ).toThrow(/dayOfWeek/);
   });
 });
 

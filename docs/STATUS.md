@@ -8,23 +8,23 @@ Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **do
 
 ## Milestones
 
-| Milestone | Scope | Status | Gate counts (unit / integration / e2e) |
-|---|---|---|---|
-| v1 M0–M14 | Core bug tracker, REST parity, web UI | Done | 342 / 507 / 11 |
-| pv1 M1 | Bugzilla parity fields, audit completeness | Done | (see v1-002, pv1-011 briefs) |
-| pv1 M2 | Bugzilla 5 importer | Done | (see pv1-012 brief) |
-| pv1 M3 | Custom fields | Done | 843 / 1050 / 24 |
-| pv1 M4 | CSV export, reports, whining | Done | 935 / 1147 / 25 |
-| pv1 M5 | Voting | Done | 1015 / 1268 / 39 |
-| pv2 (pv2-018) | Parity gaps: impersonation, XML import/export, localization, LDAP, reassign mail, whine multi-instance, extension hooks, /rest/v1 compat | Done (approved) | 1248 / 1337 / 41 |
-| pv3 M1 | Per-bug groups, account security/recovery, MFA, private attachments, M1 importer | Done (approved) | 1369 / 1551 / 41 |
-| pv3 M2 | Admin configuration, sanity checks, M2 importer, parameter effects | Done (approved) | 1572 / 1875 / 46 |
-| pv3 M3 | Bug features: time tracking, See Also, comments, moves/closes, mass change, dep tree, patch viewer, M3 importer | Done (approved) | 1800 / 2175 / 59 |
-| pv3 M4 | Search, lists, reports, charts, request queue, user pages, importer M4 | Done (approved) | 2012 / 2409 / 75 |
-| pv3 M5 | Mail parity, watching, digests, email-in, whines, importer M5 | Done (approved) | 2359 / 2618 / 77 |
-| pv3 M6 | REST, XML-RPC, JSON-RPC, auth and real-client contracts | Done (approved) | 2372 / 2652 / 77 |
-| pv3 M7 | Importer completeness, full 5.2 DTD XML export, `importxml` | Done (approved) | 2245 / 2635 / 79 |
-| pv3 M8 | Matrix closure, security audit, perf benchmark/fixes, docs, release gate | Done (approved) | 2245 / 2637 / 79 |
+| Milestone     | Scope                                                                                                                                    | Status          | Gate counts (unit / integration / e2e) |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | --------------- | -------------------------------------- |
+| v1 M0–M14     | Core bug tracker, REST parity, web UI                                                                                                    | Done            | 342 / 507 / 11                         |
+| pv1 M1        | Bugzilla parity fields, audit completeness                                                                                               | Done            | (see v1-002, pv1-011 briefs)           |
+| pv1 M2        | Bugzilla 5 importer                                                                                                                      | Done            | (see pv1-012 brief)                    |
+| pv1 M3        | Custom fields                                                                                                                            | Done            | 843 / 1050 / 24                        |
+| pv1 M4        | CSV export, reports, whining                                                                                                             | Done            | 935 / 1147 / 25                        |
+| pv1 M5        | Voting                                                                                                                                   | Done            | 1015 / 1268 / 39                       |
+| pv2 (pv2-018) | Parity gaps: impersonation, XML import/export, localization, LDAP, reassign mail, whine multi-instance, extension hooks, /rest/v1 compat | Done (approved) | 1248 / 1337 / 41                       |
+| pv3 M1        | Per-bug groups, account security/recovery, MFA, private attachments, M1 importer                                                         | Done (approved) | 1369 / 1551 / 41                       |
+| pv3 M2        | Admin configuration, sanity checks, M2 importer, parameter effects                                                                       | Done (approved) | 1572 / 1875 / 46                       |
+| pv3 M3        | Bug features: time tracking, See Also, comments, moves/closes, mass change, dep tree, patch viewer, M3 importer                          | Done (approved) | 1800 / 2175 / 59                       |
+| pv3 M4        | Search, lists, reports, charts, request queue, user pages, importer M4                                                                   | Done (approved) | 2012 / 2409 / 75                       |
+| pv3 M5        | Mail parity, watching, digests, email-in, whines, importer M5                                                                            | Done (approved) | 2359 / 2618 / 77                       |
+| pv3 M6        | REST, XML-RPC, JSON-RPC, auth and real-client contracts                                                                                  | Done (approved) | 2372 / 2652 / 77                       |
+| pv3 M7        | Importer completeness, full 5.2 DTD XML export, `importxml`                                                                              | Done (approved) | 2245 / 2635 / 79                       |
+| pv3 M8        | Matrix closure, security audit, perf benchmark/fixes, docs, release gate                                                                 | Done (approved) | 2245 / 2637 / 79                       |
 
 ## Release state (post-M8 gate, 2026-12-01)
 

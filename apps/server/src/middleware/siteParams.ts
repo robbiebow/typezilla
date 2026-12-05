@@ -33,8 +33,7 @@ declare module 'fastify' {
 /** Paths reachable without logging in even while `requirelogin` is on. */
 const PUBLIC_PREFIXES = ['/health', '/auth/', '/documentation', '/rest/version', '/rest/v1/login'];
 
-const escapeHtml = (text: string) =>
-  text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
 
 const pathOf = (request: FastifyRequest) => request.url.split('?')[0]!;
 
@@ -47,10 +46,13 @@ const EMAIL = /^[^@\s]+@[^@\s]+$/;
 
 /** Replaces every email-address string (except `keep`) by its local part. */
 function maskEmails(value: unknown, keep: string): unknown {
-  if (typeof value === 'string') return EMAIL.test(value) && value !== keep ? value.split('@')[0] : value;
+  if (typeof value === 'string')
+    return EMAIL.test(value) && value !== keep ? value.split('@')[0] : value;
   if (Array.isArray(value)) return value.map((item) => maskEmails(item, keep));
   if (value !== null && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, maskEmails(item, keep)]));
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, maskEmails(item, keep)]),
+    );
   }
   return value;
 }
@@ -77,7 +79,9 @@ export function registerSiteParams(app: FastifyInstance): void {
 
     if (isParamOn(p.ssl_redirect)) {
       const forwarded = request.headers['x-forwarded-proto'];
-      const proto = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim() ?? request.protocol;
+      const proto =
+        (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim() ??
+        request.protocol;
       if (proto === 'http') {
         const base = p.sslbase.trim().replace(/\/+$/, '') || `https://${request.hostname}`;
         return reply.code(301).header('location', `${base}${request.url}`).send();
@@ -85,7 +89,9 @@ export function registerSiteParams(app: FastifyInstance): void {
     }
 
     if (p.shutdownhtml.trim()) {
-      const contact = p.maintainer.trim() ? `<p>Contact: ${escapeHtml(p.maintainer.trim())}</p>` : '';
+      const contact = p.maintainer.trim()
+        ? `<p>Contact: ${escapeHtml(p.maintainer.trim())}</p>`
+        : '';
       return reply.code(503).type('text/html; charset=utf-8').send(`${p.shutdownhtml}${contact}`);
     }
 

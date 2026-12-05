@@ -66,9 +66,7 @@ export function AdvancedSearchForm({
   const addOrCondition = () => {
     setGroups((prev) => {
       const lastIndex = prev.length - 1;
-      return prev.map((group, gi) =>
-        gi === lastIndex ? [...group, { ...EMPTY_ROW }] : group,
-      );
+      return prev.map((group, gi) => (gi === lastIndex ? [...group, { ...EMPTY_ROW }] : group));
     });
     setSavedSearchId('');
   };
@@ -82,7 +80,9 @@ export function AdvancedSearchForm({
     setSavedSearchId(id);
     if (!id) return;
     const search = savedSearches.find((s) => String(s.id) === id);
-    const chart = search?.chart as { field: string; operator: string; value: string }[][] | undefined;
+    const chart = search?.chart as
+      | { field: string; operator: string; value: string }[][]
+      | undefined;
     if (!Array.isArray(chart) || chart.length === 0 || !Array.isArray(chart[0])) return;
     const rows = chart[0].map((c) => ({
       field: c.field,
@@ -129,7 +129,9 @@ export function AdvancedSearchForm({
                 onChange={(e) => updateRow(gi, ri, { field: e.target.value })}
               >
                 {fields.map((field) => (
-                  <option key={field} value={field}>{field}</option>
+                  <option key={field} value={field}>
+                    {field}
+                  </option>
                 ))}
               </select>
             </label>
@@ -140,7 +142,9 @@ export function AdvancedSearchForm({
                 onChange={(e) => updateRow(gi, ri, { operator: e.target.value })}
               >
                 {operators.map((operator) => (
-                  <option key={operator} value={operator}>{operator}</option>
+                  <option key={operator} value={operator}>
+                    {operator}
+                  </option>
                 ))}
               </select>
             </label>
@@ -170,19 +174,22 @@ export function AdvancedSearchForm({
         </label>
         <label>
           {labels.savedSearch}{' '}
-          <select
-            value={savedSearchId}
-            onChange={(e) => selectSavedSearch(e.target.value)}
-          >
-          <option value="">{labels.none}</option>
-          {savedSearches.map((search) => (
-            <option key={search.id} value={search.id}>{search.name}</option>
-          ))}
+          <select value={savedSearchId} onChange={(e) => selectSavedSearch(e.target.value)}>
+            <option value="">{labels.none}</option>
+            {savedSearches.map((search) => (
+              <option key={search.id} value={search.id}>
+                {search.name}
+              </option>
+            ))}
           </select>
         </label>
         <div className="condition-groups">{rows}</div>
-        <button type="button" onClick={addOrCondition}>{labels.addOrCondition}</button>{' '}
-        <button type="button" onClick={addAndGroup}>{labels.addAndGroup}</button>{' '}
+        <button type="button" onClick={addOrCondition}>
+          {labels.addOrCondition}
+        </button>{' '}
+        <button type="button" onClick={addAndGroup}>
+          {labels.addAndGroup}
+        </button>{' '}
         <button type="submit">{labels.search}</button>
       </form>
       <fieldset className="history" aria-label={labels.history}>

@@ -32,7 +32,8 @@ export async function authenticateRadius(
 ): Promise<{ user: { id: number; email: string }; session: { id: string; expiresAt: Date } }> {
   const parsed = loginInput.safeParse(input);
   if (!parsed.success || !config.server) throw new UnauthorizedError(INVALID_CREDENTIALS);
-  if (config.secret === undefined) throw new ValidationError('RADIUS verification requires a shared secret (RADIUS_secret)');
+  if (config.secret === undefined)
+    throw new ValidationError('RADIUS verification requires a shared secret (RADIUS_secret)');
   const nasIp = config.nasIp?.trim();
   if (nasIp && !NAS_IP_RE.test(nasIp)) {
     throw new ValidationError(`invalid RADIUS_NAS_IP: ${config.nasIp}`);

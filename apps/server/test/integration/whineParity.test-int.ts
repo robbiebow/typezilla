@@ -125,9 +125,11 @@ describe('whine recipient-local scheduling', () => {
     expect(getSentMails()).toHaveLength(1);
 
     await runDueWhines(new Date('2026-03-02T17:05:00.000Z')); // 09:05 in Los Angeles.
-    expect(getSentMails().map((mail) => String(mail.to)).sort()).toEqual(
-      [newYork.email, losAngeles.email].sort(),
-    );
+    expect(
+      getSentMails()
+        .map((mail) => String(mail.to))
+        .sort(),
+    ).toEqual([newYork.email, losAngeles.email].sort());
   });
 });
 
@@ -189,7 +191,8 @@ describe('whine group recipients', () => {
     // The whiner is an admin (blessed authorization), not a member of the recipient group,
     // so the group expansion under test is exactly the seeded members.
     const adminGroup =
-      (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
     await addToGroup(whiner.id, adminGroup.id);
     const direct = await createUser({ email: 'Direct@x.io' });
     const groupOnly = await createUser();
@@ -209,15 +212,18 @@ describe('whine group recipients', () => {
 
     await runDueWhines(NOW);
 
-    expect(getSentMails().map((mail) => String(mail.to).toLowerCase()).sort()).toEqual(
-      [direct.email, groupOnly.email].map((email) => email.toLowerCase()).sort(),
-    );
+    expect(
+      getSentMails()
+        .map((mail) => String(mail.to).toLowerCase())
+        .sort(),
+    ).toEqual([direct.email, groupOnly.email].map((email) => email.toLowerCase()).sort());
   });
 
   it('claims the whole group event once across overlapping scheduler instances', async () => {
     const whiner = await createUser();
     const adminGroup =
-      (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
     await addToGroup(whiner.id, adminGroup.id);
     const direct = await createUser();
     const groupOnly = await createUser();

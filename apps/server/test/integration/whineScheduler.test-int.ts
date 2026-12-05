@@ -103,9 +103,7 @@ beforeEach(() => {
 let seedSeq = 0;
 async function seedDueWhine(recipientCount = 1, overrides: { hourUtc?: number } = {}) {
   const whiner = await createUser();
-  const recipients = await Promise.all(
-    Array.from({ length: recipientCount }, () => createUser()),
-  );
+  const recipients = await Promise.all(Array.from({ length: recipientCount }, () => createUser()));
   const tax = await createTaxonomy(`w${++seedSeq}`); // unique: one test may seed several whines
   await insertBug(tax, { status: 'NEW', summary: 'Crash on save' });
   const saved = await createSavedSearch(whiner.id, 'New bugs', chart);
@@ -127,9 +125,7 @@ describe('runDueWhines — due schedules (task 15)', () => {
 
     const mails = getSentMails();
     expect(mails).toHaveLength(2);
-    expect(mails.map((m) => String(m.to)).sort()).toEqual(
-      recipients.map((r) => r.email).sort(),
-    );
+    expect(mails.map((m) => String(m.to)).sort()).toEqual(recipients.map((r) => r.email).sort());
     expect(mails[0].subject).toBe('[Whine] New bugs (1 bugs)');
     expect(String(mails[0].text)).toContain('Crash on save');
     expect(String(mails[0].text)).toContain(`/saved-searches/${saved.id}/run`);
@@ -249,7 +245,11 @@ describe('runDueWhines — due schedules (task 15)', () => {
     await insertBug(open, { status: 'NEW', summary: 'visible-to-everyone' });
     await insertBug(hidden, { status: 'NEW', summary: 'visible-only-to-the-secret-group' });
     const saved = await createSavedSearch(owner.id, 'All new', chart, true);
-    await createWhine(whiner.id, { savedSearchId: saved.id, recipients: [recipient.email], cadence: 'daily' });
+    await createWhine(whiner.id, {
+      savedSearchId: saved.id,
+      recipients: [recipient.email],
+      cadence: 'daily',
+    });
     const { runDueWhines } = await load();
 
     await runDueWhines(NOW);
@@ -365,17 +365,21 @@ describe('runDueWhines — imported (event-based) schedules (M5 gate)', () => {
    * Seeds the graph the importer produces: a whine event with one query per search
    * and a schedule with `savedSearchId: null` (the event is its source of searches).
    */
-  async function seedImportedSchedule(opts: {
-    onlyIfResults?: boolean;
-    searchNames?: string[];
-    mailtoUserId?: number;
-    mailtoGroupId?: number;
-  } = {}) {
+  async function seedImportedSchedule(
+    opts: {
+      onlyIfResults?: boolean;
+      searchNames?: string[];
+      mailtoUserId?: number;
+      mailtoGroupId?: number;
+    } = {},
+  ) {
     const whiner = await createUser();
     const tax = await createTaxonomy(`wi${++seedSeq}`);
     await insertBug(tax, { status: 'NEW', summary: 'imported whine bug' });
     const searches = await Promise.all(
-      (opts.searchNames ?? ['Imported search']).map((name) => createSavedSearch(whiner.id, name, chart)),
+      (opts.searchNames ?? ['Imported search']).map((name) =>
+        createSavedSearch(whiner.id, name, chart),
+      ),
     );
     const event = await prisma.whineEvent.create({
       data: {
@@ -417,7 +421,7 @@ describe('runDueWhines — imported (event-based) schedules (M5 gate)', () => {
     expect(String(mails[0].text)).toContain(`/saved-searches/${searches[0].id}/run`);
   });
 
-  it('runs each search as its recipient, never the whiner\'s wider visibility', async () => {
+  it("runs each search as its recipient, never the whiner's wider visibility", async () => {
     // The event owner (whiner) sits in a secret group that sees a second NEW bug;
     // the mailto recipient is outside it. Only the recipient's visibility may shape the mail.
     const ownerGroup = await prisma.group.findUnique({ where: { name: 'whine-imported-secret2' } });
@@ -429,7 +433,10 @@ describe('runDueWhines — imported (event-based) schedules (M5 gate)', () => {
     const hidden = await createTaxonomy('wih');
     await setControl(hidden.product.id, group.id, { memberControl: 'Mandatory' });
     await insertBug(open, { status: 'NEW', summary: 'imported-visible-to-everyone' });
-    await insertBug(hidden, { status: 'NEW', summary: 'imported-visible-only-to-the-secret-group' });
+    await insertBug(hidden, {
+      status: 'NEW',
+      summary: 'imported-visible-only-to-the-secret-group',
+    });
     const search = await createSavedSearch(whiner.id, 'All new', chart, true);
     const event = await prisma.whineEvent.create({
       data: {
@@ -466,7 +473,9 @@ describe('runDueWhines — imported (event-based) schedules (M5 gate)', () => {
     // The event's search matches no bug: a regexp summary filter that nothing in the
     // test satisfies, so the only-if-results policy must suppress the mail.
     const whiner2 = await createUser();
-    const emptyChart: BooleanChart = [[{ field: 'summary', operator: 'regexp', value: 'no-such-bug-in-this-test' }]];
+    const emptyChart: BooleanChart = [
+      [{ field: 'summary', operator: 'regexp', value: 'no-such-bug-in-this-test' }],
+    ];
     const search2 = await createSavedSearch(whiner2.id, 'Imported empty', emptyChart);
     const event2 = await prisma.whineEvent.create({
       data: {
@@ -515,7 +524,10 @@ describe('runDueWhines — imported (event-based) schedules (M5 gate)', () => {
 
   it('skips a disabled or inactive imported mailto user', async () => {
     const disabled = await createUser();
-    await prisma.user.update({ where: { id: disabled.id }, data: { disabledText: 'account disabled' } });
+    await prisma.user.update({
+      where: { id: disabled.id },
+      data: { disabledText: 'account disabled' },
+    });
     const inactive = await createUser({ active: false });
     await seedImportedSchedule({ mailtoUserId: disabled.id });
     await seedImportedSchedule({ mailtoUserId: inactive.id });
@@ -533,7 +545,10 @@ describe('runDueWhines — direct and group recipient filtering (M5 review findi
     const active = await createUser();
     const inactive = await createUser({ active: false });
     const disabled = await createUser();
-    await prisma.user.update({ where: { id: disabled.id }, data: { disabledText: 'account disabled' } });
+    await prisma.user.update({
+      where: { id: disabled.id },
+      data: { disabledText: 'account disabled' },
+    });
 
     const tax = await createTaxonomy(`wd${++seedSeq}`);
     await insertBug(tax, { status: 'NEW', summary: 'direct mail' });
@@ -553,14 +568,18 @@ describe('runDueWhines — direct and group recipient filtering (M5 review findi
     // The whiner is an admin (blessed authorization), so the group may be mailed without membership.
     const whiner = await createUser();
     const adminGroup =
-      (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
     await addToGroup(whiner.id, adminGroup.id);
 
     const group = await createGroupRow('whine-disabled-members');
     const active = await createUser();
     const inactive = await createUser({ active: false });
     const disabled = await createUser();
-    await prisma.user.update({ where: { id: disabled.id }, data: { disabledText: 'account disabled' } });
+    await prisma.user.update({
+      where: { id: disabled.id },
+      data: { disabledText: 'account disabled' },
+    });
     await addToGroup(active.id, group.id);
     await addToGroup(inactive.id, group.id);
     await addToGroup(disabled.id, group.id);
@@ -640,8 +659,10 @@ describe('runDueWhines — stale lock reclaim vs. late release (M4 review findin
 
     blockB.open();
     await tickB;
-    expect(getSentMails().map((m) => String(m.to)).sort()).toEqual(
-      [a.recipients[0].email, b.recipients[0].email].sort(),
-    );
+    expect(
+      getSentMails()
+        .map((m) => String(m.to))
+        .sort(),
+    ).toEqual([a.recipients[0].email, b.recipients[0].email].sort());
   });
 });

@@ -112,17 +112,33 @@ export default async function RequestsPage({ searchParams }: { searchParams: Sea
           {t('requests.type')}{' '}
           <select name="type" defaultValue={type ?? ''}>
             <option value="">{t('requests.allTypes')}</option>
-            {types.map((name) => <option key={name} value={name}>{name}</option>)}
+            {types.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
           </select>
         </label>
-        <label>{t('requests.product')} <input name="product" defaultValue={product ?? ''} /></label>
-        <label>{t('requests.component')} <input name="component" defaultValue={component ?? ''} /></label>
-        <label>{t('requests.requester')} <input name="requester" defaultValue={requester ?? ''} /></label>
         <label>
-          {t('requests.requestee')} <input name="requestee" defaultValue={requestee ?? ''} placeholder={t('requests.requesteeHint')} />
+          {t('requests.product')} <input name="product" defaultValue={product ?? ''} />
         </label>
         <label>
-          <input type="checkbox" name="do_union" value="1" defaultChecked={doUnion} /> {t('requests.union')}
+          {t('requests.component')} <input name="component" defaultValue={component ?? ''} />
+        </label>
+        <label>
+          {t('requests.requester')} <input name="requester" defaultValue={requester ?? ''} />
+        </label>
+        <label>
+          {t('requests.requestee')}{' '}
+          <input
+            name="requestee"
+            defaultValue={requestee ?? ''}
+            placeholder={t('requests.requesteeHint')}
+          />
+        </label>
+        <label>
+          <input type="checkbox" name="do_union" value="1" defaultChecked={doUnion} />{' '}
+          {t('requests.union')}
         </label>
         <button type="submit">{t('requests.filter')}</button>
       </form>
@@ -157,7 +173,9 @@ export default async function RequestsPage({ searchParams }: { searchParams: Sea
                     </td>
                     <td>{row.category}</td>
                     <td>
-                      {row.attachmentId === null ? t('requests.noAttachment') : (
+                      {row.attachmentId === null ? (
+                        t('requests.noAttachment')
+                      ) : (
                         <a href={`/attachments/${row.attachmentId}`}>#{row.attachmentId}</a>
                       )}
                       {row.attachmentSummary ? ` ${row.attachmentSummary}` : ''}

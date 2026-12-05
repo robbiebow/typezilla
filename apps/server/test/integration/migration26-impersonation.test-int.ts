@@ -26,25 +26,40 @@ describe('migration 26 (impersonation, scratch DB)', () => {
   let conn: Connection;
 
   const apply = async (names: string[]) => {
-    for (const d of names) await conn.query(readFileSync(`${MIGRATIONS_DIR}${d}/migration.sql`, 'utf8'));
+    for (const d of names)
+      await conn.query(readFileSync(`${MIGRATIONS_DIR}${d}/migration.sql`, 'utf8'));
   };
 
   beforeEach(async () => {
     const db = await startMysqlOnceForWorker();
-    const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+    const admin = await createConnection({
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+    });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.query(`CREATE DATABASE ${SCRATCH_DB}`);
     await admin.end();
     conn = await createConnection({
-      host: '127.0.0.1', port: db.port, user: db.username, password: '',
-      database: SCRATCH_DB, multipleStatements: true,
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+      database: SCRATCH_DB,
+      multipleStatements: true,
     });
   });
 
   afterEach(async () => {
     await conn.end();
     const db = await startMysqlOnceForWorker();
-    const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+    const admin = await createConnection({
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+    });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.end();
   });
@@ -67,7 +82,10 @@ describe('migration 26 (impersonation, scratch DB)', () => {
     await apply(all.filter((d) => d < FIRST_NEW));
     if (populate) await conn.query(POPULATE);
     const newer = all.filter((d) => d >= FIRST_NEW);
-    expect(newer.length, 'expected a migration directory starting with 20260101000026_').toBeGreaterThan(0);
+    expect(
+      newer.length,
+      'expected a migration directory starting with 20260101000026_',
+    ).toBeGreaterThan(0);
     await apply(newer);
   }
 
@@ -79,7 +97,12 @@ describe('migration 26 (impersonation, scratch DB)', () => {
       [SCRATCH_DB, table],
     );
     return rows as {
-      name: string; type: string; columnType: string; len: number | null; nullable: string; default: unknown;
+      name: string;
+      type: string;
+      columnType: string;
+      len: number | null;
+      nullable: string;
+      default: unknown;
     }[];
   };
 
@@ -96,22 +119,34 @@ describe('migration 26 (impersonation, scratch DB)', () => {
     await migrateAll();
 
     const col = (await columns('Session')).find((c) => c.name === 'impersonatedBy')!;
-    expect([col.type, Number(col.len), col.nullable, col.default]).toEqual(['varchar', 191, 'YES', null]);
+    expect([col.type, Number(col.len), col.nullable, col.default]).toEqual([
+      'varchar',
+      191,
+      'YES',
+      null,
+    ]);
   });
 
   it('adds a nullable impersonatedBy VARCHAR(191) column to BugActivity', async () => {
     await migrateAll();
 
     const col = (await columns('BugActivity')).find((c) => c.name === 'impersonatedBy')!;
-    expect([col.type, Number(col.len), col.nullable, col.default]).toEqual(['varchar', 191, 'YES', null]);
+    expect([col.type, Number(col.len), col.nullable, col.default]).toEqual([
+      'varchar',
+      191,
+      'YES',
+      null,
+    ]);
   });
 
   it('backfills NULL impersonatedBy for existing rows', async () => {
     await migrateAll(true);
 
-    const [sessions] = await conn.query("SELECT impersonatedBy FROM Session WHERE id = 'session-a'");
+    const [sessions] = await conn.query(
+      "SELECT impersonatedBy FROM Session WHERE id = 'session-a'",
+    );
     expect((sessions as { impersonatedBy: unknown }[])[0]!.impersonatedBy).toBeNull();
-    const [acts] = await conn.query("SELECT impersonatedBy FROM BugActivity WHERE bugId = 7");
+    const [acts] = await conn.query('SELECT impersonatedBy FROM BugActivity WHERE bugId = 7');
     expect((acts as { impersonatedBy: unknown }[])[0]!.impersonatedBy).toBeNull();
   });
 
@@ -126,9 +161,13 @@ describe('migration 26 (impersonation, scratch DB)', () => {
        VALUES (7, 'admin@x.io', 'whiteboard', 'note', 'audit-note', 'admin@x.io')`,
     );
 
-    const [sessions] = await conn.query("SELECT impersonatedBy FROM Session WHERE id = 'session-b'");
+    const [sessions] = await conn.query(
+      "SELECT impersonatedBy FROM Session WHERE id = 'session-b'",
+    );
     expect((sessions as { impersonatedBy: string }[])[0]!.impersonatedBy).toBe('admin@x.io');
-    const [acts] = await conn.query("SELECT actorEmail, impersonatedBy FROM BugActivity WHERE newValue = 'audit-note'");
+    const [acts] = await conn.query(
+      "SELECT actorEmail, impersonatedBy FROM BugActivity WHERE newValue = 'audit-note'",
+    );
     expect((acts as { actorEmail: string; impersonatedBy: string }[])[0]).toEqual({
       actorEmail: 'admin@x.io',
       impersonatedBy: 'admin@x.io',

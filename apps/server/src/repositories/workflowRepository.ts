@@ -66,7 +66,9 @@ async function assertNoStrandedBugs(def: ReturnType<typeof workflowDefinitionSch
   }
 }
 
-export async function saveWorkflowDefinition(input: WorkflowDefinition): Promise<WorkflowDefinition> {
+export async function saveWorkflowDefinition(
+  input: WorkflowDefinition,
+): Promise<WorkflowDefinition> {
   const parsed = workflowDefinitionSchema.safeParse(input);
   if (!parsed.success) throw new ValidationError('invalid workflow definition');
   const def = parsed.data;

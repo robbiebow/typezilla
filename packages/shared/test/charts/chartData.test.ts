@@ -30,8 +30,22 @@ describe('buildChartData', () => {
   it('sums multiple series in one line by ISO date and sorts the date axis', () => {
     const input: ChartInput = {
       series: [
-        { id: 1, name: 'Open', points: [{ date: '2026-01-09', value: 4 }, { date: '2026-01-08', value: 2 }] },
-        { id: 2, name: 'Unconfirmed', points: [{ date: '2026-01-08', value: 3 }, { date: '2026-01-09', value: 5 }] },
+        {
+          id: 1,
+          name: 'Open',
+          points: [
+            { date: '2026-01-09', value: 4 },
+            { date: '2026-01-08', value: 2 },
+          ],
+        },
+        {
+          id: 2,
+          name: 'Unconfirmed',
+          points: [
+            { date: '2026-01-08', value: 3 },
+            { date: '2026-01-09', value: 5 },
+          ],
+        },
       ],
       lines: [{ label: 'All open', seriesIds: [1, 2] }],
     };
@@ -55,18 +69,25 @@ describe('buildChartData', () => {
       dates: ['2026-01-08', '2026-01-09'],
       lines: [{ label: 'Combined', values: [2, 7] }],
     });
-    expect(buildChartData({ ...input, lines: [{ label: 'Empty', seriesIds: [] }] }).lines[0].values)
-      .toEqual([null, null]);
+    expect(
+      buildChartData({ ...input, lines: [{ label: 'Empty', seriesIds: [] }] }).lines[0].values,
+    ).toEqual([null, null]);
   });
 
   it('applies inclusive date bounds without inventing intermediate daily samples', () => {
     const result = buildChartData({
-      series: [{ id: 1, name: 'Open', points: [
-        { date: '2026-01-07', value: 1 },
-        { date: '2026-01-08', value: 2 },
-        { date: '2026-01-10', value: 4 },
-        { date: '2026-01-11', value: 8 },
-      ] }],
+      series: [
+        {
+          id: 1,
+          name: 'Open',
+          points: [
+            { date: '2026-01-07', value: 1 },
+            { date: '2026-01-08', value: 2 },
+            { date: '2026-01-10', value: 4 },
+            { date: '2026-01-11', value: 8 },
+          ],
+        },
+      ],
       lines: [{ label: 'Open', seriesIds: [1] }],
       dateFrom: '2026-01-08',
       dateTo: '2026-01-10',

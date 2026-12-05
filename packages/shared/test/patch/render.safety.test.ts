@@ -3,8 +3,11 @@ import { renderPatchHtml } from '@typezilla/shared/patch';
 
 describe('patch HTML rendering safety', () => {
   it('escapes malicious descriptions, paths, revisions, and hunk lines without Markdown', () => {
-    const patch = 'diff --git a/<img>.txt b/<img>.txt\nindex <old>..<new> 100644\n--- a/<img>.txt\n+++ b/<img>.txt\n@@ -1 +1 @@\n-**old**\n+<script>alert("&quot;")</script>\n';
-    const { html } = renderPatchHtml(patch, { description: '<script>alert("description")</script> & more' });
+    const patch =
+      'diff --git a/<img>.txt b/<img>.txt\nindex <old>..<new> 100644\n--- a/<img>.txt\n+++ b/<img>.txt\n@@ -1 +1 @@\n-**old**\n+<script>alert("&quot;")</script>\n';
+    const { html } = renderPatchHtml(patch, {
+      description: '<script>alert("description")</script> & more',
+    });
 
     expect(html).not.toContain('<script>alert');
     expect(html).not.toContain('<img>');
@@ -16,7 +19,9 @@ describe('patch HTML rendering safety', () => {
   });
 
   it('renders interdiff warnings as escaped text', () => {
-    const { html } = renderPatchHtml('', { warnings: ['interdiff1: <files> differ', 'interdiff2: revisions differ'] });
+    const { html } = renderPatchHtml('', {
+      warnings: ['interdiff1: <files> differ', 'interdiff2: revisions differ'],
+    });
 
     expect(html).toContain('interdiff1: &lt;files&gt; differ');
     expect(html).toContain('interdiff2: revisions differ');

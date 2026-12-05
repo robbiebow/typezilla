@@ -66,7 +66,9 @@ vi.mock('../../src/db', () => {
       // Parameter effects (permission checks) fall back to registry defaults.
       systemParameter: { findUnique: vi.fn(async () => null) },
       user: {
-        findUnique: vi.fn(async ({ where }: any) => where.email !== undefined ? find(where.email) : findById(where.id)),
+        findUnique: vi.fn(async ({ where }: any) =>
+          where.email !== undefined ? find(where.email) : findById(where.id),
+        ),
         findFirst: vi.fn(async ({ where }: any) => find(where.email)),
         findMany: vi.fn(async ({ where }: any) =>
           state.users.filter((u) =>
@@ -124,9 +126,21 @@ describe('sendBugMail localization', () => {
     await sendBugMail(5, 'actor@x.io', [change('status', 'NEW', 'CONFIRMED')], 'FIELD_CHANGE');
 
     const expectedSubject = (locale: string) =>
-      stamp('mail.bugmail.subject', { bugId: '5', summary: 'Summary', event: stamp('mail.bugmail.event.FIELD_CHANGE', undefined, locale) }, locale);
+      stamp(
+        'mail.bugmail.subject',
+        {
+          bugId: '5',
+          summary: 'Summary',
+          event: stamp('mail.bugmail.event.FIELD_CHANGE', undefined, locale),
+        },
+        locale,
+      );
     const expectedLine = (locale: string) =>
-      stamp('mail.bugmail.changeLine', { field: 'status', oldValue: 'NEW', newValue: 'CONFIRMED' }, locale);
+      stamp(
+        'mail.bugmail.changeLine',
+        { field: 'status', oldValue: 'NEW', newValue: 'CONFIRMED' },
+        locale,
+      );
 
     expect(mailTo('reporter@x.io')?.subject).toBe(expectedSubject('no'));
     expect(mailTo('reporter@x.io')?.text).toContain(expectedLine('no'));
@@ -140,7 +154,11 @@ describe('sendBugMail localization', () => {
     await sendBugMail(5, 'actor@x.io', [change('resolution', null, 'FIXED')], 'FIELD_CHANGE');
 
     expect(mailTo('reporter@x.io')?.text).toContain(
-      stamp('mail.bugmail.changeLine', { field: 'resolution', oldValue: '', newValue: 'FIXED' }, 'en'),
+      stamp(
+        'mail.bugmail.changeLine',
+        { field: 'resolution', oldValue: '', newValue: 'FIXED' },
+        'en',
+      ),
     );
   });
 
@@ -152,8 +170,12 @@ describe('sendBugMail localization', () => {
 
     await sendBugMail(5, 'actor@x.io', [], 'COMMENT', 'please retest');
 
-    expect(mailTo('reporter@x.io')?.text).toContain(stamp('mail.bugmail.comment', { comment: 'please retest' }, 'no'));
-    expect(mailTo('assignee@x.io')?.text).toContain(stamp('mail.bugmail.comment', { comment: 'please retest' }, 'en'));
+    expect(mailTo('reporter@x.io')?.text).toContain(
+      stamp('mail.bugmail.comment', { comment: 'please retest' }, 'no'),
+    );
+    expect(mailTo('assignee@x.io')?.text).toContain(
+      stamp('mail.bugmail.comment', { comment: 'please retest' }, 'en'),
+    );
   });
 
   it('defaults to en for a recipient with no locale', async () => {
@@ -166,7 +188,11 @@ describe('sendBugMail localization', () => {
     await sendBugMail(5, 'actor@x.io', [change('status', 'NEW', 'CONFIRMED')], 'FIELD_CHANGE');
 
     expect(mailTo('cc@x.io')?.subject).toBe(
-      stamp('mail.bugmail.subject', { bugId: '5', summary: 'Summary', event: stamp('mail.bugmail.event.FIELD_CHANGE') }, 'en'),
+      stamp(
+        'mail.bugmail.subject',
+        { bugId: '5', summary: 'Summary', event: stamp('mail.bugmail.event.FIELD_CHANGE') },
+        'en',
+      ),
     );
   });
 });

@@ -23,7 +23,14 @@ vi.mock('../../src/db', () => {
 
 vi.mock('../../src/repositories/activity', () => ({
   recordActivity: vi.fn(
-    async (_tx: unknown, _bugId: number, _actor: string, field: string, oldValue: unknown, newValue: unknown) => ({
+    async (
+      _tx: unknown,
+      _bugId: number,
+      _actor: string,
+      field: string,
+      oldValue: unknown,
+      newValue: unknown,
+    ) => ({
       field,
       oldValue: oldValue == null ? null : String(oldValue),
       newValue: newValue == null ? null : String(newValue),
@@ -54,11 +61,11 @@ import { updateBug } from '../../src/repositories/bugRepository';
 import { prisma } from '../../src/db';
 import { HookVetoError, hooks, resetHooks } from '../../src/extensions/registry';
 
-const sendBugMail = vi.mocked(
-  (await import('../../src/notifications/bugmail')).sendBugMail,
-);
+const sendBugMail = vi.mocked((await import('../../src/notifications/bugmail')).sendBugMail);
 const tx = (
-  prisma as unknown as { __tx: { bug: { findUnique: any; update: any }; bugActivity: { create: any } } }
+  prisma as unknown as {
+    __tx: { bug: { findUnique: any; update: any }; bugActivity: { create: any } };
+  }
 ).__tx;
 
 const baseCurrent = () => ({
@@ -99,7 +106,10 @@ describe('onBugBeforeUpdate', () => {
       expect.objectContaining({ id: 5, actorEmail: 'actor@x.io', patch: { priority: 'high' } }),
     );
     expect(tx.bug.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 5 }, data: expect.objectContaining({ priority: 'critical' }) }),
+      expect.objectContaining({
+        where: { id: 5 },
+        data: expect.objectContaining({ priority: 'critical' }),
+      }),
     );
   });
 
@@ -109,7 +119,9 @@ describe('onBugBeforeUpdate', () => {
     });
 
     await expect(updateBug(5, { priority: 'high' }, 'actor@x.io')).rejects.toThrow(HookVetoError);
-    await expect(updateBug(5, { priority: 'high' }, 'actor@x.io')).rejects.toThrow('blocked by policy');
+    await expect(updateBug(5, { priority: 'high' }, 'actor@x.io')).rejects.toThrow(
+      'blocked by policy',
+    );
     expect(tx.bug.update).not.toHaveBeenCalled();
   });
 
@@ -169,9 +181,7 @@ describe('onBugAfterUpdate', () => {
     await updateBug(5, {}, 'actor@x.io');
 
     expect(hook).toHaveBeenCalledOnce();
-    expect(hook).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 5, activity: [] }),
-    );
+    expect(hook).toHaveBeenCalledWith(expect.objectContaining({ id: 5, activity: [] }));
     expect(sendBugMail).not.toHaveBeenCalled();
   });
 });

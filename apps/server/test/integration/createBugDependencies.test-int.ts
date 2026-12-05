@@ -51,7 +51,10 @@ async function fixture(suffix: string) {
   return { p1, p2, actor, headers, bugA, bugB };
 }
 
-function createPayload(f: Awaited<ReturnType<typeof fixture>>, extra: Record<string, unknown> = {}) {
+function createPayload(
+  f: Awaited<ReturnType<typeof fixture>>,
+  extra: Record<string, unknown> = {},
+) {
   return {
     summary: `${f.p1.product.name} new bug`,
     productId: f.p1.product.id,
@@ -86,8 +89,16 @@ describe('createBug dependsOn/blocks with related-bug edit permission', () => {
 
     expect(res.statusCode).toBe(201);
     const newId = res.json().id as number;
-    expect(await prisma.bugDependency.findUnique({ where: { blockerId_blocksId: { blockerId: bugA.id, blocksId: newId } } })).not.toBeNull();
-    expect(await prisma.bugDependency.findUnique({ where: { blockerId_blocksId: { blockerId: newId, blocksId: bugB.id } } })).not.toBeNull();
+    expect(
+      await prisma.bugDependency.findUnique({
+        where: { blockerId_blocksId: { blockerId: bugA.id, blocksId: newId } },
+      }),
+    ).not.toBeNull();
+    expect(
+      await prisma.bugDependency.findUnique({
+        where: { blockerId_blocksId: { blockerId: newId, blocksId: bugB.id } },
+      }),
+    ).not.toBeNull();
     // The blocker records `blocks <newId>`; the blocked bug records `dependson <newId>`.
     expect(await activityOf(bugA.id)).toEqual([
       { field: 'blocks', oldValue: null, newValue: String(newId) },
@@ -96,7 +107,11 @@ describe('createBug dependsOn/blocks with related-bug edit permission', () => {
       { field: 'dependson', oldValue: null, newValue: String(newId) },
     ]);
     // Creation is not a field change: the new bug itself gets no dependency rows.
-    expect(await prisma.bugActivity.findMany({ where: { bugId: newId, field: { in: ['blocks', 'dependson'] } } })).toEqual([]);
+    expect(
+      await prisma.bugActivity.findMany({
+        where: { bugId: newId, field: { in: ['blocks', 'dependson'] } },
+      }),
+    ).toEqual([]);
   });
 
   it('dedupes duplicate dependsOn ids: one edge, one activity row, no conflict', async () => {
@@ -119,7 +134,11 @@ describe('createBug dependsOn/blocks with related-bug edit permission', () => {
         where: { OR: [{ blockerId: bugA.id }, { blocksId: bugA.id }] },
       }),
     ).toBe(1);
-    expect(await prisma.bugDependency.findUnique({ where: { blockerId_blocksId: { blockerId: bugA.id, blocksId: newId } } })).not.toBeNull();
+    expect(
+      await prisma.bugDependency.findUnique({
+        where: { blockerId_blocksId: { blockerId: bugA.id, blocksId: newId } },
+      }),
+    ).not.toBeNull();
     expect(await activityOf(bugA.id)).toEqual([
       { field: 'blocks', oldValue: null, newValue: String(newId) },
     ]);
@@ -143,7 +162,11 @@ describe('createBug dependsOn/blocks with related-bug edit permission', () => {
         where: { OR: [{ blockerId: bugB.id }, { blocksId: bugB.id }] },
       }),
     ).toBe(1);
-    expect(await prisma.bugDependency.findUnique({ where: { blockerId_blocksId: { blockerId: newId, blocksId: bugB.id } } })).not.toBeNull();
+    expect(
+      await prisma.bugDependency.findUnique({
+        where: { blockerId_blocksId: { blockerId: newId, blocksId: bugB.id } },
+      }),
+    ).not.toBeNull();
     expect(await activityOf(bugB.id)).toEqual([
       { field: 'dependson', oldValue: null, newValue: String(newId) },
     ]);
@@ -188,7 +211,11 @@ describe('createBug dependsOn/blocks with related-bug edit permission', () => {
     expect(res.json()).toEqual(envelope(403));
     const created = await prisma.bug.findFirst({ where: { summary: createPayload(f).summary } });
     expect(created).toBeNull();
-    expect(await prisma.bugDependency.count({ where: { OR: [{ blockerId: f.bugA.id }, { blocksId: f.bugA.id }] } })).toBe(0);
+    expect(
+      await prisma.bugDependency.count({
+        where: { OR: [{ blockerId: f.bugA.id }, { blocksId: f.bugA.id }] },
+      }),
+    ).toBe(0);
     expect(await activityOf(f.bugA.id)).toEqual([]);
   });
 
@@ -209,7 +236,11 @@ describe('createBug dependsOn/blocks with related-bug edit permission', () => {
     // No bug, no edge to the EDITABLE target either, no activity anywhere.
     const created = await prisma.bug.findFirst({ where: { summary: createPayload(f).summary } });
     expect(created).toBeNull();
-    expect(await prisma.bugDependency.count({ where: { OR: [{ blockerId: editable.id }, { blocksId: editable.id }] } })).toBe(0);
+    expect(
+      await prisma.bugDependency.count({
+        where: { OR: [{ blockerId: editable.id }, { blocksId: editable.id }] },
+      }),
+    ).toBe(0);
     expect(await activityOf(editable.id)).toEqual([]);
     expect(await activityOf(f.bugA.id)).toEqual([]);
   });

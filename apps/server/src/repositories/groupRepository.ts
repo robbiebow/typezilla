@@ -156,10 +156,13 @@ export async function setGroupVisibility(
   if (!(await prisma.group.findUnique({ where: { id: groupId }, select: { id: true } }))) {
     throw new NotFoundError('group not found');
   }
-  if (visibleToGroupId !== null && !(await prisma.group.findUnique({
-    where: { id: visibleToGroupId },
-    select: { id: true },
-  }))) {
+  if (
+    visibleToGroupId !== null &&
+    !(await prisma.group.findUnique({
+      where: { id: visibleToGroupId },
+      select: { id: true },
+    }))
+  ) {
     throw new NotFoundError('visibility group not found');
   }
   return prisma.group.update({
@@ -179,7 +182,10 @@ export async function setGroupVisibility(
  * in the permission closure. Only the incoming parent set changes, so a reachability
  * walk from each new parent is enough.
  */
-async function assertNoInheritanceCycle(groupId: number, memberIds: readonly number[]): Promise<void> {
+async function assertNoInheritanceCycle(
+  groupId: number,
+  memberIds: readonly number[],
+): Promise<void> {
   const edges = await prisma.groupInheritance.findMany({
     select: { groupId: true, memberGroupId: true },
   });
@@ -233,7 +239,8 @@ export async function updateGroup(actorId: number, groupId: number, input: Updat
   }
   const memberIds = memberGroupIds ? [...new Set(memberGroupIds)] : undefined;
   if (memberIds) {
-    if (memberIds.includes(groupId)) throw new ValidationError('a group cannot inherit from itself');
+    if (memberIds.includes(groupId))
+      throw new ValidationError('a group cannot inherit from itself');
     const found = await prisma.group.count({ where: { id: { in: memberIds } } });
     if (found !== memberIds.length) throw new NotFoundError('member group not found');
     await assertNoInheritanceCycle(groupId, memberIds);

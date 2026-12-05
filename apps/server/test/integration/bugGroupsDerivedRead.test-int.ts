@@ -146,7 +146,7 @@ describe('due whine search results — per-bug group visibility', () => {
   const mailsFor = (searchName: string) =>
     getSentMails().filter((m) => String(m.subject).includes(searchName));
 
-  it('a non-member whiner\'s due mail omits the restricted bug\'s id, summary and count', async () => {
+  it("a non-member whiner's due mail omits the restricted bug's id, summary and count", async () => {
     const { openBug, restrictedBug } = await restrictedPairFixture('bg9bw1');
     const outsider = await createUser();
     const searchName = await seedDueWhineOn('bg9bw1', outsider);
@@ -164,7 +164,7 @@ describe('due whine search results — per-bug group visibility', () => {
     expect(String(mails[0].subject)).toBe(`[Whine] ${searchName} (1 bugs)`);
   });
 
-  it('a member whiner\'s due mail includes the restricted bug', async () => {
+  it("a member whiner's due mail includes the restricted bug", async () => {
     const { member, openBug, restrictedBug } = await restrictedPairFixture('bg9bw2');
     const searchName = await seedDueWhineOn('bg9bw2', member);
 
@@ -300,7 +300,9 @@ describe('dependency, duplicate and vote listings — per-bug group visibility',
   it('GET /rest/bug/:id/dependency hides restricted bug ids from a non-member viewer of a visible bug', async () => {
     const { openBug, restrictedBug, member } = await restrictedPairFixture('bg9bd1');
     // The visible bug blocks the restricted bug.
-    await prisma.bugDependency.create({ data: { blockerId: openBug.id, blocksId: restrictedBug.id } });
+    await prisma.bugDependency.create({
+      data: { blockerId: openBug.id, blocksId: restrictedBug.id },
+    });
     const outsider = await createUser();
 
     const outsiderLogin = await loginAs(app, outsider);
@@ -325,7 +327,10 @@ describe('dependency, duplicate and vote listings — per-bug group visibility',
 
   it('GET /rest/bug/:id does not leak a restricted duplicate target id to a non-member', async () => {
     const { openBug, restrictedBug, member } = await restrictedPairFixture('bg9bd2');
-    await prisma.bug.update({ where: { id: openBug.id }, data: { duplicateOfId: restrictedBug.id } });
+    await prisma.bug.update({
+      where: { id: openBug.id },
+      data: { duplicateOfId: restrictedBug.id },
+    });
     const outsider = await createUser();
 
     const outsiderLogin = await loginAs(app, outsider);

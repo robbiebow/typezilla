@@ -12,7 +12,13 @@ import { z } from 'zod';
 import bcrypt from 'bcrypt';
 import { PARAM_NAMES, PARAM_REGISTRY } from '@typezilla/shared';
 import { prisma } from '../../db';
-import { BUGZILLA_REST_DOC, BugzillaWsError, ConflictError, NotFoundError, ValidationError } from '../../errors';
+import {
+  BUGZILLA_REST_DOC,
+  BugzillaWsError,
+  ConflictError,
+  NotFoundError,
+  ValidationError,
+} from '../../errors';
 import { requireAuth } from '../../middleware/auth';
 import { getSystemParameterValues } from '../../repositories/systemParameterRepository';
 import { getVisibleProductIds } from '../../repositories/permissionRepository';
@@ -36,15 +42,33 @@ const parseFieldList = (value: unknown): string[] | undefined => {
 
 /** Hardcoded system bug fields (name → recorded 5.2 shape). Only fields the
  * contract fixtures pin are listed; anything else is a custom field or 404. */
-const SYSTEM_BUG_FIELDS: Record<string, { id: number; name: string; display_name: string; type: number; is_custom: false; is_on_bug_entry: boolean }> = {
-  product: { id: 4, name: 'product', display_name: 'Product', type: 2, is_custom: false, is_on_bug_entry: false },
+const SYSTEM_BUG_FIELDS: Record<
+  string,
+  {
+    id: number;
+    name: string;
+    display_name: string;
+    type: number;
+    is_custom: false;
+    is_on_bug_entry: boolean;
+  }
+> = {
+  product: {
+    id: 4,
+    name: 'product',
+    display_name: 'Product',
+    type: 2,
+    is_custom: false,
+    is_on_bug_entry: false,
+  },
 };
 
 /** Static Bugzilla 5.2 WebService/BugUserLastVisit line-78 failure envelope. */
 const BUG_USER_LAST_VISIT_ERROR_BODY = {
   documentation: 'https://bugzilla.readthedocs.org/en/5.0/api/',
   error: true,
-  message: 'Can\'t locate object method "id" via package "1" (perhaps you forgot to load "1"?) at /var/www/html/Bugzilla/WebService/BugUserLastVisit.pm line 78.\n',
+  message:
+    'Can\'t locate object method "id" via package "1" (perhaps you forgot to load "1"?) at /var/www/html/Bugzilla/WebService/BugUserLastVisit.pm line 78.\n',
   code: 100500,
 };
 
@@ -55,7 +79,9 @@ const compatResourcesRoutes: FastifyPluginAsync = async (app) => {
 
   app.get('/rest/v1/timezone', HIDDEN, async () => ({ timezone: '+0000' }));
 
-  app.get('/rest/v1/extensions', { preHandler: requireAuth, ...HIDDEN }, async () => ({ extensions: {} }));
+  app.get('/rest/v1/extensions', { preHandler: requireAuth, ...HIDDEN }, async () => ({
+    extensions: {},
+  }));
 
   app.get('/rest/v1/time', { preHandler: requireAuth, ...HIDDEN }, async () => {
     const now = new Date().toISOString();
@@ -83,7 +109,10 @@ const compatResourcesRoutes: FastifyPluginAsync = async (app) => {
     const values = await getSystemParameterValues([...PARAM_NAMES]);
     const projected = applyFieldFilters(
       Object.fromEntries(
-        Object.entries(values).map(([name, value]) => [name, isSecret(name) ? MASKED_SECRET : value]),
+        Object.entries(values).map(([name, value]) => [
+          name,
+          isSecret(name) ? MASKED_SECRET : value,
+        ]),
       ),
       parseFieldList(query.include_fields),
       parseFieldList(query.exclude_fields),
@@ -137,38 +166,43 @@ const compatResourcesRoutes: FastifyPluginAsync = async (app) => {
 
   // ── component ──────────────────────────────────────────────────────────────
 
-  app.post<{ Body: { name?: string; product?: string; description?: string; default_assignee?: string; default_cc?: string[]; is_open?: boolean } }>(
-    '/rest/v1/component',
-    { preHandler: requireAuth, ...HIDDEN },
-    async (request, reply) => {
-      await requireAdmin(request.user!.id);
-      const body = request.body ?? {};
-      if (!body.name || !body.product) throw new ValidationError('name and product are required');
-      // `description` is accepted for wire compatibility but Typezilla's
-      // Component model has no description column (documented M6 deviation).
-      const product = await prisma.product.findUnique({ where: { name: body.product } });
-      if (!product) throw new NotFoundError('product not found');
-      try {
-        const component = await createComponent(product.id, {
-          name: body.name,
-          defaultAssignee: body.default_assignee ?? '',
-          ccList: Array.isArray(body.default_cc) ? body.default_cc : [],
-          sortKey: 0,
-          isActive: body.is_open !== false,
-        });
-        return reply.code(201).send({ id: component.id });
-      } catch (err) {
-        if (err instanceof ConflictError) {
-          throw new BugzillaWsError(
-            1200,
-            `The ${product.name} product already has a component named ${body.name}.`,
-            400,
-          );
-        }
-        throw err;
+  app.post<{
+    Body: {
+      name?: string;
+      product?: string;
+      description?: string;
+      default_assignee?: string;
+      default_cc?: string[];
+      is_open?: boolean;
+    };
+  }>('/rest/v1/component', { preHandler: requireAuth, ...HIDDEN }, async (request, reply) => {
+    await requireAdmin(request.user!.id);
+    const body = request.body ?? {};
+    if (!body.name || !body.product) throw new ValidationError('name and product are required');
+    // `description` is accepted for wire compatibility but Typezilla's
+    // Component model has no description column (documented M6 deviation).
+    const product = await prisma.product.findUnique({ where: { name: body.product } });
+    if (!product) throw new NotFoundError('product not found');
+    try {
+      const component = await createComponent(product.id, {
+        name: body.name,
+        defaultAssignee: body.default_assignee ?? '',
+        ccList: Array.isArray(body.default_cc) ? body.default_cc : [],
+        sortKey: 0,
+        isActive: body.is_open !== false,
+      });
+      return reply.code(201).send({ id: component.id });
+    } catch (err) {
+      if (err instanceof ConflictError) {
+        throw new BugzillaWsError(
+          1200,
+          `The ${product.name} product already has a component named ${body.name}.`,
+          400,
+        );
       }
-    },
-  );
+      throw err;
+    }
+  });
 
   // ── product visibility ids ─────────────────────────────────────────────────
 
@@ -182,47 +216,53 @@ const compatResourcesRoutes: FastifyPluginAsync = async (app) => {
     return [...ids].sort((a, b) => ((byId.get(a) ?? '') < (byId.get(b) ?? '') ? -1 : 1));
   };
 
-  app.get('/rest/v1/product_accessible', { preHandler: requireAuth, ...HIDDEN }, async (request) => {
-    return { ids: await visibleIds(request.user!.id) };
-  });
+  app.get(
+    '/rest/v1/product_accessible',
+    { preHandler: requireAuth, ...HIDDEN },
+    async (request) => {
+      return { ids: await visibleIds(request.user!.id) };
+    },
+  );
 
   app.get('/rest/v1/product_enterable', { preHandler: requireAuth, ...HIDDEN }, async (request) => {
     return { ids: await visibleIds(request.user!.id) };
   });
 
-  app.get('/rest/v1/product_selectable', { preHandler: requireAuth, ...HIDDEN }, async (request) => {
-    return { ids: await visibleIds(request.user!.id) };
-  });
+  app.get(
+    '/rest/v1/product_selectable',
+    { preHandler: requireAuth, ...HIDDEN },
+    async (request) => {
+      return { ids: await visibleIds(request.user!.id) };
+    },
+  );
 
   // ── product create / update ────────────────────────────────────────────────
 
-  app.post<{ Body: { name?: string; description?: string; version?: string; has_unconfirmed?: boolean } }>(
-    '/rest/v1/product',
-    { preHandler: requireAuth, ...HIDDEN },
-    async (request, reply) => {
-      await requireAdmin(request.user!.id);
-      const body = request.body ?? {};
-      if (!body.name) throw new ValidationError('name is required');
-      // `description` is accepted for wire compatibility but Product has no
-      // description column (documented M6 deviation).
-      const classification = await prisma.classification.upsert({
-        where: { name: 'Unclassified' },
-        update: {},
-        create: { name: 'Unclassified' },
-      });
-      const product = await prisma.product.create({
-        data: {
-          name: body.name,
-          classificationId: classification.id,
-          allowsUnconfirmed: body.has_unconfirmed ?? true,
-        },
-      });
-      if (body.version) {
-        await prisma.version.create({ data: { productId: product.id, name: body.version } });
-      }
-      return reply.code(201).send({ id: product.id });
-    },
-  );
+  app.post<{
+    Body: { name?: string; description?: string; version?: string; has_unconfirmed?: boolean };
+  }>('/rest/v1/product', { preHandler: requireAuth, ...HIDDEN }, async (request, reply) => {
+    await requireAdmin(request.user!.id);
+    const body = request.body ?? {};
+    if (!body.name) throw new ValidationError('name is required');
+    // `description` is accepted for wire compatibility but Product has no
+    // description column (documented M6 deviation).
+    const classification = await prisma.classification.upsert({
+      where: { name: 'Unclassified' },
+      update: {},
+      create: { name: 'Unclassified' },
+    });
+    const product = await prisma.product.create({
+      data: {
+        name: body.name,
+        classificationId: classification.id,
+        allowsUnconfirmed: body.has_unconfirmed ?? true,
+      },
+    });
+    if (body.version) {
+      await prisma.version.create({ data: { productId: product.id, name: body.version } });
+    }
+    return reply.code(201).send({ id: product.id });
+  });
 
   app.put<{ Params: { idOrName: string }; Body: { is_active?: boolean } }>(
     '/rest/v1/product/:idOrName',
@@ -256,7 +296,13 @@ const compatResourcesRoutes: FastifyPluginAsync = async (app) => {
       if (system) {
         const query = request.query as Record<string, unknown>;
         return {
-          fields: [applyFieldFilters({ ...system }, parseFieldList(query.include_fields), parseFieldList(query.exclude_fields))],
+          fields: [
+            applyFieldFilters(
+              { ...system },
+              parseFieldList(query.include_fields),
+              parseFieldList(query.exclude_fields),
+            ),
+          ],
         };
       }
       const custom = await prisma.customField.findUnique({ where: { name } });
@@ -272,7 +318,13 @@ const compatResourcesRoutes: FastifyPluginAsync = async (app) => {
         is_active: custom.isActive,
       };
       return {
-        fields: [applyFieldFilters(shape, parseFieldList(query.include_fields), parseFieldList(query.exclude_fields))],
+        fields: [
+          applyFieldFilters(
+            shape,
+            parseFieldList(query.include_fields),
+            parseFieldList(query.exclude_fields),
+          ),
+        ],
       };
     },
   );
@@ -300,7 +352,12 @@ const compatResourcesRoutes: FastifyPluginAsync = async (app) => {
 
   // ── group ──────────────────────────────────────────────────────────────────
 
-  const groupShape = (g: { id: number; name: string; description: string | null; userRegexp: string | null }) => ({
+  const groupShape = (g: {
+    id: number;
+    name: string;
+    description: string | null;
+    userRegexp: string | null;
+  }) => ({
     id: g.id,
     name: g.name,
     description: g.description,
@@ -319,28 +376,31 @@ const compatResourcesRoutes: FastifyPluginAsync = async (app) => {
     });
     // Echo in the query's name order.
     const byName = new Map(groups.map((g) => [g.name, g]));
-    return { groups: names.map((n) => byName.get(n)).filter(Boolean).map((g) => groupShape(g!)) };
+    return {
+      groups: names
+        .map((n) => byName.get(n))
+        .filter(Boolean)
+        .map((g) => groupShape(g!)),
+    };
   });
 
-  app.post<{ Body: { name?: string; description?: string; user_regexp?: string; is_active?: boolean } }>(
-    '/rest/v1/group',
-    { preHandler: requireAuth, ...HIDDEN },
-    async (request, reply) => {
-      await requireAdmin(request.user!.id);
-      const body = request.body ?? {};
-      if (!body.name) throw new ValidationError('name is required');
-      // `is_active` is accepted for wire compatibility; Typezilla groups have
-      // no active flag and are always active (documented M6 deviation).
-      const group = await prisma.group.create({
-        data: {
-          name: body.name,
-          description: body.description ?? null,
-          userRegexp: body.user_regexp ?? null,
-        },
-      });
-      return reply.code(201).send({ id: group.id });
-    },
-  );
+  app.post<{
+    Body: { name?: string; description?: string; user_regexp?: string; is_active?: boolean };
+  }>('/rest/v1/group', { preHandler: requireAuth, ...HIDDEN }, async (request, reply) => {
+    await requireAdmin(request.user!.id);
+    const body = request.body ?? {};
+    if (!body.name) throw new ValidationError('name is required');
+    // `is_active` is accepted for wire compatibility; Typezilla groups have
+    // no active flag and are always active (documented M6 deviation).
+    const group = await prisma.group.create({
+      data: {
+        name: body.name,
+        description: body.description ?? null,
+        userRegexp: body.user_regexp ?? null,
+      },
+    });
+    return reply.code(201).send({ id: group.id });
+  });
 
   app.put<{ Params: { nameOrId: string }; Body: { description?: string } }>(
     '/rest/v1/group/:nameOrId',
@@ -371,8 +431,12 @@ const compatResourcesRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       await requireAdmin(request.user!.id);
       const body = request.body ?? {};
-      if (!body.email || !body.password) throw new ValidationError('email and password are required');
-      const passwordHash = await bcrypt.hash(body.password, Number(process.env.BCRYPT_ROUNDS) || 10);
+      if (!body.email || !body.password)
+        throw new ValidationError('email and password are required');
+      const passwordHash = await bcrypt.hash(
+        body.password,
+        Number(process.env.BCRYPT_ROUNDS) || 10,
+      );
       const user = await prisma.user.create({
         data: {
           email: body.email,

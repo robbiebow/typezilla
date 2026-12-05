@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  activateSchema,
-  createApiKeySchema,
-  loginSchema,
-  registerSchema,
-} from '@typezilla/shared';
+import { activateSchema, createApiKeySchema, loginSchema, registerSchema } from '@typezilla/shared';
 
 const valid = { email: 'a@x.io', password: 'password1' };
 

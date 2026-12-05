@@ -35,9 +35,8 @@ vi.mock('../../src/repositories/emailPreferenceRepository', () => ({
       // The repository suppresses a user only when EVERY listed event is
       // disabled (Bugzilla 5.2 wants_mail: any enabled event mails).
       return new Set(
-        userIds.filter(
-          (userId) =>
-            list.every((event) => state.settings[`${userId}:${relationship}:${event}`] === false),
+        userIds.filter((userId) =>
+          list.every((event) => state.settings[`${userId}:${relationship}:${event}`] === false),
         ),
       );
     },
@@ -45,7 +44,8 @@ vi.mock('../../src/repositories/emailPreferenceRepository', () => ({
 }));
 vi.mock('../../src/repositories/systemParameterRepository', () => ({
   getSystemParameter: vi.fn(async (name: string) =>
-    name === 'globalwatchers' ? state.globalWatchers : null),
+    name === 'globalwatchers' ? state.globalWatchers : null,
+  ),
   getSystemParameterValue: vi.fn(async () => null),
 }));
 vi.mock('../../src/db', () => {
@@ -63,7 +63,7 @@ vi.mock('../../src/db', () => {
         findUnique: vi.fn(async ({ where }: any) =>
           where.email !== undefined
             ? find(where.email)
-            : state.users.find((user) => user.id === where.id) ?? null,
+            : (state.users.find((user) => user.id === where.id) ?? null),
         ),
         findMany: vi.fn(async ({ where }: any) =>
           state.users.filter((user) =>
@@ -204,16 +204,17 @@ describe('email_setting preference lookup wiring and recipient identity', () => 
     },
   );
 
-  it.each(
-    events.filter(([eventName]) => ['comment', 'attachment created'].includes(eventName)),
-  )('wires a directly-passed %s event into the preference lookup', async (_eventName, event) => {
-    arrange(REL.ASSIGNEE, event, true);
+  it.each(events.filter(([eventName]) => ['comment', 'attachment created'].includes(eventName)))(
+    'wires a directly-passed %s event into the preference lookup',
+    async (_eventName, event) => {
+      arrange(REL.ASSIGNEE, event, true);
 
-    await sendBugMail(5, addressFor(REL.ASSIGNEE, event), [], event as any);
+      await sendBugMail(5, addressFor(REL.ASSIGNEE, event), [], event as any);
 
-    expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [event], REL.ASSIGNEE);
-    expect(sentTo()).toEqual([recipient]);
-  });
+      expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [event], REL.ASSIGNEE);
+      expect(sentTo()).toEqual([recipient]);
+    },
+  );
 
   it('bypasses the preference lookup for a global watcher', async () => {
     arrange(REL.GLOBAL_WATCHER, EVT.COMMENT, true);
@@ -289,21 +290,26 @@ describe('global email_setting rows', () => {
   it.each([
     ['a field change on an UNCONFIRMED bug with the unconfirmed cell off', false, []],
     ['a field change on an UNCONFIRMED bug with the unconfirmed cell enabled', true, [recipient]],
-  ])(
-    'mails %s',
-    async (_name, unconfirmedEnabled, expected) => {
-      arrange(REL.REPORTER, EVT.OTHER, true);
-      state.bug.status = 'UNCONFIRMED';
-      state.settings = { [`1:${REL.REPORTER}:${EVT.OTHER}`]: true, [`1:${REL.REPORTER}:${EVT.UNCONFIRMED}`]: unconfirmedEnabled };
+  ])('mails %s', async (_name, unconfirmedEnabled, expected) => {
+    arrange(REL.REPORTER, EVT.OTHER, true);
+    state.bug.status = 'UNCONFIRMED';
+    state.settings = {
+      [`1:${REL.REPORTER}:${EVT.OTHER}`]: true,
+      [`1:${REL.REPORTER}:${EVT.UNCONFIRMED}`]: unconfirmedEnabled,
+    };
 
-      await sendBugMail(5, actor, [{ field: 'summary', oldValue: 'a', newValue: 'b' }], 'FIELD_CHANGE');
+    await sendBugMail(
+      5,
+      actor,
+      [{ field: 'summary', oldValue: 'a', newValue: 'b' }],
+      'FIELD_CHANGE',
+    );
 
-      expect(sentTo()).toEqual(expected);
-      // The main event check and the inverse-sense unconfirmed (50) gate.
-      expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [EVT.OTHER], REL.REPORTER);
-      expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [EVT.UNCONFIRMED], REL.REPORTER);
-    },
-  );
+    expect(sentTo()).toEqual(expected);
+    // The main event check and the inverse-sense unconfirmed (50) gate.
+    expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [EVT.OTHER], REL.REPORTER);
+    expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [EVT.UNCONFIRMED], REL.REPORTER);
+  });
 
   it('does not gate a flag notification on the unconfirmed cell (REL_ANY bypasses)', async () => {
     arrange(REL.REPORTER, EVT.OTHER, true);
@@ -343,12 +349,7 @@ describe('recipient identity and field-to-event mapping', () => {
   ])('classifies %s as email event %i', async (field, event) => {
     arrange(REL.REPORTER, event, true);
 
-    await sendBugMail(
-      5,
-      actor,
-      [{ field, oldValue: 'old', newValue: 'new' }],
-      'FIELD_CHANGE',
-    );
+    await sendBugMail(5, actor, [{ field, oldValue: 'old', newValue: 'new' }], 'FIELD_CHANGE');
 
     expect(getPreferencesForUsers).toHaveBeenCalledWith([1], [event], REL.REPORTER);
   });

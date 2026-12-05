@@ -39,7 +39,12 @@ import {
 } from '../../src/params/registry';
 
 /** The 103 upstream Bugzilla names from docs/parity/bugzilla-5.2-params.md plus 2 Typezilla extensions. */
-const EXPECTED: ReadonlyArray<{ name: string; panel: string; type: string; default: string | boolean }> = [
+const EXPECTED: ReadonlyArray<{
+  name: string;
+  panel: string;
+  type: string;
+  default: string | boolean;
+}> = [
   // Core (sortkey 100)
   { name: 'urlbase', panel: 'Core', type: 't', default: '' },
   { name: 'ssl_redirect', panel: 'Core', type: 'b', default: false },
@@ -66,7 +71,12 @@ const EXPECTED: ReadonlyArray<{ name: string; panel: string; type: string; defau
   { name: 'rememberlogin', panel: 'Auth', type: 's', default: 'on' },
   { name: 'requirelogin', panel: 'Auth', type: 'b', default: false },
   { name: 'webservice_email_filter', panel: 'Auth', type: 'b', default: false },
-  { name: 'emailregexp', panel: 'Auth', type: 't', default: "^[\\w\\.\\+\\-=']+@[\\w\\.\\-]+\\.[\\w\\-]+$" },
+  {
+    name: 'emailregexp',
+    panel: 'Auth',
+    type: 't',
+    default: "^[\\w\\.\\+\\-=']+@[\\w\\.\\-]+\\.[\\w\\-]+$",
+  },
   {
     name: 'emailregexpdesc',
     panel: 'Auth',
@@ -97,8 +107,18 @@ const EXPECTED: ReadonlyArray<{ name: string; panel: string; type: string; defau
   { name: 'useqacontact', panel: 'BugFields', type: 'b', default: false },
   { name: 'usestatuswhiteboard', panel: 'BugFields', type: 'b', default: false },
   { name: 'use_see_also', panel: 'BugFields', type: 'b', default: true },
-  { name: 'defaultpriority', panel: 'BugFields', type: 's', default: '<computed: last legal priority>' },
-  { name: 'defaultseverity', panel: 'BugFields', type: 's', default: '<computed: last legal severity>' },
+  {
+    name: 'defaultpriority',
+    panel: 'BugFields',
+    type: 's',
+    default: '<computed: last legal priority>',
+  },
+  {
+    name: 'defaultseverity',
+    panel: 'BugFields',
+    type: 's',
+    default: '<computed: last legal severity>',
+  },
   { name: 'defaultplatform', panel: 'BugFields', type: 's', default: '' },
   { name: 'defaultopsys', panel: 'BugFields', type: 's', default: '' },
   { name: 'collapsed_comment_tags', panel: 'BugFields', type: 't', default: 'obsolete, spam' },
@@ -149,7 +169,8 @@ const EXPECTED: ReadonlyArray<{ name: string; panel: string; type: string; defau
     name: 'mybugstemplate',
     panel: 'Query',
     type: 't',
-    default: 'buglist.cgi?resolution=---&emailassigned_to1=1&emailreporter1=1&emailtype1=exact&email1=%userid%',
+    default:
+      'buglist.cgi?resolution=---&emailassigned_to1=1&emailreporter1=1&emailtype1=exact&email1=%userid%',
   },
   {
     name: 'defaultquery',
@@ -262,8 +283,14 @@ describe('validateParameterValue — validation per type', () => {
       ok: true,
       value: 'https://bz.example.com/',
     });
-    expect(validateParameterValue('smtp_password', 'hunter2')).toEqual({ ok: true, value: 'hunter2' });
-    expect(validateParameterValue('shutdownhtml', '<p>down</p>')).toEqual({ ok: true, value: '<p>down</p>' });
+    expect(validateParameterValue('smtp_password', 'hunter2')).toEqual({
+      ok: true,
+      value: 'hunter2',
+    });
+    expect(validateParameterValue('shutdownhtml', '<p>down</p>')).toEqual({
+      ok: true,
+      value: '<p>down</p>',
+    });
   });
 
   it('accepts only the Bugzilla 5.2 choices for select (s) params', () => {
@@ -279,8 +306,14 @@ describe('validateParameterValue — validation per type', () => {
       ok: true,
       value: 'letters_numbers_specialchars',
     });
-    expect(validateParameterValue('rememberlogin', 'defaultoff')).toEqual({ ok: true, value: 'defaultoff' });
-    expect(validateParameterValue('mail_delivery_method', 'SMTP')).toEqual({ ok: true, value: 'SMTP' });
+    expect(validateParameterValue('rememberlogin', 'defaultoff')).toEqual({
+      ok: true,
+      value: 'defaultoff',
+    });
+    expect(validateParameterValue('mail_delivery_method', 'SMTP')).toEqual({
+      ok: true,
+      value: 'SMTP',
+    });
     expect(validateParameterValue('quip_list_entry_control', 'moderated')).toEqual({
       ok: true,
       value: 'moderated',
@@ -289,18 +322,27 @@ describe('validateParameterValue — validation per type', () => {
       ok: true,
       value: 'include_subdomains',
     });
-    expect(validateParameterValue('user_info_class', 'Env,CGI')).toEqual({ ok: true, value: 'Env,CGI' });
+    expect(validateParameterValue('user_info_class', 'Env,CGI')).toEqual({
+      ok: true,
+      value: 'Env,CGI',
+    });
     expect(validateParameterValue('utf8', 'utf8mb3')).toEqual({ ok: true, value: 'utf8mb3' });
   });
 
   it('rejects a value outside the choices for select (s) params', () => {
     // Previously accepted (the registry only checked the JS type), and a wrong
     // password_complexity silently falls back to the legacy policy.
-    expect(validateParameterValue('upgrade_notification', 'development_tree')).toMatchObject({ ok: false });
-    expect(validateParameterValue('password_complexity', 'not_a_real_rule')).toMatchObject({ ok: false });
+    expect(validateParameterValue('upgrade_notification', 'development_tree')).toMatchObject({
+      ok: false,
+    });
+    expect(validateParameterValue('password_complexity', 'not_a_real_rule')).toMatchObject({
+      ok: false,
+    });
     expect(validateParameterValue('rememberlogin', 'yes')).toMatchObject({ ok: false });
     expect(validateParameterValue('mail_delivery_method', 'smtp')).toMatchObject({ ok: false });
-    expect(validateParameterValue('quip_list_entry_control', 'open,closed')).toMatchObject({ ok: false });
+    expect(validateParameterValue('quip_list_entry_control', 'open,closed')).toMatchObject({
+      ok: false,
+    });
   });
 
   it('rejects non-string values for text params', () => {
@@ -311,11 +353,17 @@ describe('validateParameterValue — validation per type', () => {
 
   it("accepts a comma-separated string for orderable ('o') params", () => {
     expect(validateParameterValue('user_verify_class', 'DB')).toEqual({ ok: true, value: 'DB' });
-    expect(validateParameterValue('user_verify_class', 'LDAP,DB')).toEqual({ ok: true, value: 'LDAP,DB' });
+    expect(validateParameterValue('user_verify_class', 'LDAP,DB')).toEqual({
+      ok: true,
+      value: 'LDAP,DB',
+    });
   });
 
   it("accepts string arrays for orderable ('o') params, canonically comma-joined", () => {
-    expect(validateParameterValue('user_verify_class', ['LDAP', 'DB'])).toEqual({ ok: true, value: 'LDAP,DB' });
+    expect(validateParameterValue('user_verify_class', ['LDAP', 'DB'])).toEqual({
+      ok: true,
+      value: 'LDAP,DB',
+    });
   });
 
   it('rejects unknown parameter names regardless of value', () => {

@@ -20,7 +20,10 @@ import { loadCli, loadPreflight } from '../../helpers/importRun';
 
 const REPORT = {
   dryRun: false,
-  entities: { bug: { read: 4, written: 3, skipped: 1 }, comment: { read: 6, written: 6, skipped: 0 } },
+  entities: {
+    bug: { read: 4, written: 3, skipped: 1 },
+    comment: { read: 6, written: 6, skipped: 0 },
+  },
   warnings: [{ code: 'CF_FIELD_IGNORED', entity: 'bug', sourceId: 0, message: 'cf_foo ignored' }],
   warningCounts: { CF_FIELD_IGNORED: 1 },
   preflight: { failures: [], warnings: [] },
@@ -50,11 +53,21 @@ const exec = async (argv: string[], runImport: unknown) => {
 
 describe('runCli exit codes', () => {
   it('returns 0 when the import succeeds', async () => {
-    expect((await exec(ARGV, vi.fn(async () => REPORT))).code).toBe(0);
+    expect(
+      (
+        await exec(
+          ARGV,
+          vi.fn(async () => REPORT),
+        )
+      ).code,
+    ).toBe(0);
   });
 
   it('returns 0 for a dry-run without blockers', async () => {
-    const { code } = await exec([...ARGV, '--dry-run'], vi.fn(async () => ({ ...REPORT, dryRun: true })));
+    const { code } = await exec(
+      [...ARGV, '--dry-run'],
+      vi.fn(async () => ({ ...REPORT, dryRun: true })),
+    );
 
     expect(code).toBe(0);
   });
@@ -62,18 +75,35 @@ describe('runCli exit codes', () => {
   it('returns 2 for a dry-run whose preflight finds blockers', async () => {
     const report = { ...REPORT, dryRun: true, preflight: { failures: [BLOCKER], warnings: [] } };
 
-    expect((await exec([...ARGV, '--dry-run'], vi.fn(async () => report))).code).toBe(2);
+    expect(
+      (
+        await exec(
+          [...ARGV, '--dry-run'],
+          vi.fn(async () => report),
+        )
+      ).code,
+    ).toBe(2);
   });
 
   it('returns 1 when runImport rejects with a PreflightError', async () => {
     const { PreflightError } = await loadPreflight();
     const err = new PreflightError({ ok: false, failures: [BLOCKER], warnings: [] });
 
-    expect((await exec(ARGV, vi.fn(async () => Promise.reject(err)))).code).toBe(1);
+    expect(
+      (
+        await exec(
+          ARGV,
+          vi.fn(async () => Promise.reject(err)),
+        )
+      ).code,
+    ).toBe(1);
   });
 
   it('returns 1 when runImport rejects with any other error and prints its message to stderr', async () => {
-    const r = await exec(ARGV, vi.fn(async () => Promise.reject(new Error('db exploded'))));
+    const r = await exec(
+      ARGV,
+      vi.fn(async () => Promise.reject(new Error('db exploded'))),
+    );
 
     expect([r.code, r.err()]).toEqual([1, expect.stringContaining('db exploded')]);
   });
@@ -82,7 +112,11 @@ describe('runCli exit codes', () => {
     const runImport = vi.fn(async () => REPORT);
     const r = await exec([], runImport);
 
-    expect([r.code, runImport.mock.calls.length, r.err()]).toEqual([1, 0, expect.stringContaining('--source')]);
+    expect([r.code, runImport.mock.calls.length, r.err()]).toEqual([
+      1,
+      0,
+      expect.stringContaining('--source'),
+    ]);
   });
 });
 
@@ -92,7 +126,9 @@ describe('runCli wiring', () => {
     await exec([...ARGV, '--batch-size', '7', '--dry-run'], runImport);
 
     expect((runImport.mock.calls[0] as any)[0].options).toMatchObject({
-      source: 'mysql://ro@host/bugzilla', batchSize: 7, dryRun: true,
+      source: 'mysql://ro@host/bugzilla',
+      batchSize: 7,
+      dryRun: true,
     });
   });
 
@@ -100,48 +136,80 @@ describe('runCli wiring', () => {
     const runImport = vi.fn(async () => REPORT);
     const r = await exec(ARGV, runImport);
 
-    expect((runImport.mock.calls[0] as any)[0]).toMatchObject({ source: await r.deps.createSource.mock.results[0]!.value, prisma: r.deps.prisma });
+    expect((runImport.mock.calls[0] as any)[0]).toMatchObject({
+      source: await r.deps.createSource.mock.results[0]!.value,
+      prisma: r.deps.prisma,
+    });
   });
 
   it('closes the source after a successful run', async () => {
-    expect((await exec(ARGV, vi.fn(async () => REPORT))).close).toHaveBeenCalledTimes(1);
+    expect(
+      (
+        await exec(
+          ARGV,
+          vi.fn(async () => REPORT),
+        )
+      ).close,
+    ).toHaveBeenCalledTimes(1);
   });
 
   it('closes the source after a failed run', async () => {
-    expect((await exec(ARGV, vi.fn(async () => Promise.reject(new Error('x'))))).close).toHaveBeenCalledTimes(1);
+    expect(
+      (
+        await exec(
+          ARGV,
+          vi.fn(async () => Promise.reject(new Error('x'))),
+        )
+      ).close,
+    ).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('runCli report output', () => {
   it('prints one table row per entity with read, written and skipped counts', async () => {
-    const { out } = await exec(ARGV, vi.fn(async () => REPORT));
+    const { out } = await exec(
+      ARGV,
+      vi.fn(async () => REPORT),
+    );
 
     expect(out()).toMatch(/bug\s+4\s+3\s+1/);
     expect(out()).toMatch(/comment\s+6\s+6\s+0/);
   });
 
   it('prints column headings for the entity table', async () => {
-    const { out } = await exec(ARGV, vi.fn(async () => REPORT));
+    const { out } = await exec(
+      ARGV,
+      vi.fn(async () => REPORT),
+    );
 
     expect(out()).toMatch(/entity\s+read\s+written\s+skipped/i);
   });
 
   it('prints warning codes with their counts', async () => {
-    const { out } = await exec(ARGV, vi.fn(async () => REPORT));
+    const { out } = await exec(
+      ARGV,
+      vi.fn(async () => REPORT),
+    );
 
     expect(out()).toMatch(/CF_FIELD_IGNORED\s+1/);
   });
 
   it('prints the blockers of a dry-run', async () => {
     const report = { ...REPORT, dryRun: true, preflight: { failures: [BLOCKER], warnings: [] } };
-    const { out } = await exec([...ARGV, '--dry-run'], vi.fn(async () => report));
+    const { out } = await exec(
+      [...ARGV, '--dry-run'],
+      vi.fn(async () => report),
+    );
 
     expect(out()).toContain('UNMAPPED_BUG_GROUPS');
   });
 
   it('writes the report as JSON to the --report path', async () => {
     const path = join(mkdtempSync(join(tmpdir(), 'tz-report-')), 'out.json');
-    await exec([...ARGV, '--report', path], vi.fn(async () => REPORT));
+    await exec(
+      [...ARGV, '--report', path],
+      vi.fn(async () => REPORT),
+    );
 
     expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(REPORT);
   });
@@ -149,7 +217,10 @@ describe('runCli report output', () => {
   it('still writes the --report JSON for a dry-run that exits 2', async () => {
     const path = join(mkdtempSync(join(tmpdir(), 'tz-report-')), 'out.json');
     const report = { ...REPORT, dryRun: true, preflight: { failures: [BLOCKER], warnings: [] } };
-    await exec([...ARGV, '--dry-run', '--report', path], vi.fn(async () => report));
+    await exec(
+      [...ARGV, '--dry-run', '--report', path],
+      vi.fn(async () => report),
+    );
 
     expect(JSON.parse(readFileSync(path, 'utf8')).preflight.failures).toEqual([BLOCKER]);
   });
@@ -221,15 +292,39 @@ describe('runCli --from-xml', () => {
     const source = (runImport.mock.calls[0] as any)[0].source;
     expect(await collect(source, 'bugs')).toEqual([
       {
-        bug_id: 3, assigned_to: 2, bug_status: 'RESOLVED', resolution: 'FIXED', short_desc: 'Third',
-        op_sys: 'Windows', rep_platform: 'Mac', priority: 'P1', bug_severity: 'critical',
-        product_id: 2, component_id: 2, version: '2.0', target_milestone: 'M1', reporter: 2,
-        qa_contact: null, status_whiteboard: null, everconfirmed: 1, deadline: null, alias: null,
-        creation_ts: new Date('2020-06-17T12:00:00.000Z'), delta_ts: new Date('2020-06-18T12:00:00.000Z'),
+        bug_id: 3,
+        assigned_to: 2,
+        bug_status: 'RESOLVED',
+        resolution: 'FIXED',
+        short_desc: 'Third',
+        op_sys: 'Windows',
+        rep_platform: 'Mac',
+        priority: 'P1',
+        bug_severity: 'critical',
+        product_id: 2,
+        component_id: 2,
+        version: '2.0',
+        target_milestone: 'M1',
+        reporter: 2,
+        qa_contact: null,
+        status_whiteboard: null,
+        everconfirmed: 1,
+        deadline: null,
+        alias: null,
+        creation_ts: new Date('2020-06-17T12:00:00.000Z'),
+        delta_ts: new Date('2020-06-18T12:00:00.000Z'),
       },
     ]);
     expect(await collect(source, 'longdescs')).toEqual([
-      { comment_id: 6, bug_id: 3, who: 3, bug_when: new Date('2020-06-17T12:30:00.000Z'), thetext: 'Hi', isprivate: 0, type: 0 },
+      {
+        comment_id: 6,
+        bug_id: 3,
+        who: 3,
+        bug_when: new Date('2020-06-17T12:30:00.000Z'),
+        thetext: 'Hi',
+        isprivate: 0,
+        type: 0,
+      },
     ]);
     expect(await collect(source, 'keywords')).toEqual([{ bug_id: 3, keywordid: 1 }]);
   });
@@ -268,7 +363,10 @@ describe('runCli --from-xml', () => {
 
     expect(await collect(source, 'cc')).toEqual([{ bug_id: 3, who: 5 }]);
     // dependencies table rows carry both sides: the null side of the parse shape is the owning bug.
-    expect(await collect(source, 'dependencies')).toEqual([{ blocked: 3, dependson: 1 }, { blocked: 4, dependson: 3 }]);
+    expect(await collect(source, 'dependencies')).toEqual([
+      { blocked: 3, dependson: 1 },
+      { blocked: 4, dependson: 3 },
+    ]);
     expect(await collect(source, 'attachments')).toHaveLength(1);
     expect(await collect(source, 'flags')).toEqual([
       expect.objectContaining({ id: 7, bug_id: 3, attach_id: 2, requestee_id: 4 }),
@@ -293,7 +391,10 @@ describe('runCli --from-xml', () => {
 
   it('returns 1 and prints the parse issues for malformed XML without calling runImport', async () => {
     const runImport = vi.fn(async () => REPORT);
-    const r = await execXml(['--from-xml', '--source', xmlFile('<bugzilla><bug></bugzilla>')], runImport);
+    const r = await execXml(
+      ['--from-xml', '--source', xmlFile('<bugzilla><bug></bugzilla>')],
+      runImport,
+    );
 
     expect([r.code, runImport.mock.calls.length]).toEqual([1, 0]);
     expect(r.err()).toMatch(/bugzilla|bug/);
@@ -301,7 +402,10 @@ describe('runCli --from-xml', () => {
 
   it('returns 1 with a message when the XML file is missing', async () => {
     const missing = join(tmpdir(), 'no-such-dump.xml');
-    const r = await execXml(['--from-xml', '--source', missing], vi.fn(async () => REPORT));
+    const r = await execXml(
+      ['--from-xml', '--source', missing],
+      vi.fn(async () => REPORT),
+    );
 
     expect(r.code).toBe(1);
     expect(r.err()).toContain(missing);

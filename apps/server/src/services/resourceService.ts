@@ -3,7 +3,13 @@ import { NotFoundError, ValidationError } from '../errors';
 import { listCustomFields } from '../repositories/customFieldRepository';
 import { getSystemParameterValues } from '../repositories/systemParameterRepository';
 import { getVisibleProductIds } from '../repositories/permissionRepository';
-import { applyFieldFilters, toBugzillaField, toBugzillaProduct, wrapFields, wrapUsers } from '../routes/compatAdapters';
+import {
+  applyFieldFilters,
+  toBugzillaField,
+  toBugzillaProduct,
+  wrapFields,
+  wrapUsers,
+} from '../routes/compatAdapters';
 import { BugzillaWsError } from '../errors';
 
 /** Bugzilla's reported server version (the compat layer pins the 5.2 contract). */
@@ -14,7 +20,9 @@ export const BUGZILLA_VERSION = '5.2';
  * is `disabled` (the registry rejects any other suppressor).
  */
 export async function getVersionInfo() {
-  const { upgrade_notification: notification } = await getSystemParameterValues(['upgrade_notification']);
+  const { upgrade_notification: notification } = await getSystemParameterValues([
+    'upgrade_notification',
+  ]);
   return {
     version: BUGZILLA_VERSION,
     ...(notification !== 'disabled' ? { upgrade_notification: notification } : {}),
@@ -43,7 +51,10 @@ function parseNameList(value: unknown): string[] {
 /** Normalizes a REST query value (single or repeated) into a field list. */
 function parseFieldList(value: unknown): string[] | undefined {
   const names = parseNameList(value);
-  const fields = names.flatMap((name) => name.split(',')).map((name) => name.trim()).filter((name) => name !== '');
+  const fields = names
+    .flatMap((name) => name.split(','))
+    .map((name) => name.trim())
+    .filter((name) => name !== '');
   return fields.length > 0 ? fields : undefined;
 }
 
@@ -53,7 +64,12 @@ function parseFieldList(value: unknown): string[] | undefined {
  * `include_fields`/`exclude_fields` projection like the other compat reads.
  */
 /** Full Bugzilla 5.2 user shape: directory fields plus the user's group memberships. */
-async function userShape(user: { id: number; email: string; realName: string | null; isActive: boolean }) {
+async function userShape(user: {
+  id: number;
+  email: string;
+  realName: string | null;
+  isActive: boolean;
+}) {
   const memberships = await prisma.groupMember.findMany({
     where: { userId: user.id },
     include: { group: { select: { id: true, name: true, description: true } } },
@@ -90,9 +106,7 @@ export async function getUsers(query: Record<string, unknown>) {
   const exclude = parseFieldList(query.exclude_fields);
   return {
     users: await Promise.all(
-      users.map(async (user) =>
-        applyFieldFilters(await userShape(user), include, exclude),
-      ),
+      users.map(async (user) => applyFieldFilters(await userShape(user), include, exclude)),
     ),
   };
 }
@@ -121,7 +135,10 @@ const productInclude = {
 
 /** Reshapes a product row into the Bugzilla 5.2 product shape. */
 function toBugzillaProductShape(product: Record<string, unknown>) {
-  return { ...toBugzillaProduct(product), is_active: (product as { isOpen?: boolean }).isOpen === true };
+  return {
+    ...toBugzillaProduct(product),
+    is_active: (product as { isOpen?: boolean }).isOpen === true,
+  };
 }
 
 function parseCriteriaList(query: Record<string, unknown>) {
@@ -167,11 +184,20 @@ export async function listProducts(userId: number, query: Record<string, unknown
   return { products: projected.map((p) => applyFieldFilters(p, include, exclude)) };
 }
 
-export async function getProduct(userId: number, rawId: string, query: Record<string, unknown> = {}) {
+export async function getProduct(
+  userId: number,
+  rawId: string,
+  query: Record<string, unknown> = {},
+) {
   const ids = await getVisibleProductIds(userId);
   const decoded = decodeURIComponent(rawId);
   const products = await prisma.product.findMany({
-    where: { AND: [{ id: { in: ids } }, /^\d+$/.test(decoded) ? { id: Number(decoded) } : { name: decoded }] },
+    where: {
+      AND: [
+        { id: { in: ids } },
+        /^\d+$/.test(decoded) ? { id: Number(decoded) } : { name: decoded },
+      ],
+    },
     include: productInclude,
   });
   if (products.length === 0) throw new NotFoundError('product not found');

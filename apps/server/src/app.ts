@@ -42,7 +42,8 @@ export function buildApp(options: { logStream?: { write(line: string): void } } 
     config === false
       ? options.logStream
         ? {
-            level: process.env.LOG_LEVEL ?? (process.env.NODE_ENV === 'production' ? 'info' : 'debug'),
+            level:
+              process.env.LOG_LEVEL ?? (process.env.NODE_ENV === 'production' ? 'info' : 'debug'),
             stream: options.logStream,
           }
         : false
@@ -65,10 +66,14 @@ export function buildApp(options: { logStream?: { write(line: string): void } } 
     keyGenerator: async (request) => {
       if (request.url === '/health') return `ip:${request.ip}`;
       request.user = (await resolveUser(request)) ?? undefined;
-      return request.user ? `user:${request.user.id}` : `ip:${resolveClientIp(request.ip, firstHeader(request.headers['x-forwarded-for']), (await loadInfraParams(request)).inbound_proxies)}`;
+      return request.user
+        ? `user:${request.user.id}`
+        : `ip:${resolveClientIp(request.ip, firstHeader(request.headers['x-forwarded-for']), (await loadInfraParams(request)).inbound_proxies)}`;
     },
     errorResponseBuilder: (_request, context) =>
-      Object.assign(new Error(`rate limit exceeded, retry in ${context.after}`), { statusCode: 429 }),
+      Object.assign(new Error(`rate limit exceeded, retry in ${context.after}`), {
+        statusCode: 429,
+      }),
   });
   // Registered as an app-level hook so it runs before the auth hook of any child plugin.
   app.addHook('onRequest', async function (request, reply) {

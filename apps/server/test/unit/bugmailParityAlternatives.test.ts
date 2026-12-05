@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sendMail = vi.fn(async (_message: unknown) => ({}));
 const getUserPreference = vi.fn(async (userId: number, name: string) => ({
-  value: state.settings[`${userId}:${name}`] ??
+  value:
+    state.settings[`${userId}:${name}`] ??
     (name === 'email_format' ? 'html' : name === 'timezone' ? 'UTC' : 'en'),
 }));
 const state = vi.hoisted(() => ({
@@ -29,7 +30,8 @@ vi.mock('../../src/repositories/userPreferenceRepository', () => ({
 }));
 vi.mock('../../src/repositories/systemParameterRepository', () => ({
   getSystemParameter: vi.fn(async (name: string) =>
-    name === 'urlbase' ? 'https://bugs.example.test/' : ''),
+    name === 'urlbase' ? 'https://bugs.example.test/' : '',
+  ),
   getSystemParameterValue: vi.fn(async () => null),
 }));
 vi.mock('../../src/db', () => {
@@ -47,7 +49,7 @@ vi.mock('../../src/db', () => {
         findUnique: vi.fn(async ({ where }: any) =>
           where.email !== undefined
             ? find(where.email)
-            : state.users.find((user) => user.id === where.id) ?? null,
+            : (state.users.find((user) => user.id === where.id) ?? null),
         ),
         findMany: vi.fn(async ({ where }: any) =>
           state.users.filter((user) =>
@@ -120,7 +122,9 @@ describe('HTML and plain-text alternatives', () => {
     const message = messageTo('reporter@x.io');
     expect(message.text).toContain(comment);
     expect(message.text).toContain('<b>new</b> & unsafe');
-    expect(message.html).toContain('&lt;script&gt;alert(&quot;comment&quot;)&lt;/script&gt; &amp; comment');
+    expect(message.html).toContain(
+      '&lt;script&gt;alert(&quot;comment&quot;)&lt;/script&gt; &amp; comment',
+    );
     expect(message.html).toContain('&lt;b&gt;new&lt;/b&gt; &amp; unsafe');
     expect(message.html).toContain('&lt;img src=x onerror=alert(1)&gt; &amp; more');
     expect(message.html).not.toContain('<script>');

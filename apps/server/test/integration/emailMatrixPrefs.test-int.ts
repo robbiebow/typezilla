@@ -32,7 +32,10 @@ import {
 } from '@typezilla/shared';
 import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
-import { getPreferencesForUsers, setPreference } from '../../src/repositories/emailPreferenceRepository';
+import {
+  getPreferencesForUsers,
+  setPreference,
+} from '../../src/repositories/emailPreferenceRepository';
 import { createApiKeyFor, createUser } from '../helpers/fixtures';
 
 let app: ReturnType<typeof buildApp>;
@@ -108,14 +111,21 @@ describe('GET /rest/user/email-matrix', () => {
     expect(data['100:101']).toBe(true);
 
     await setPreference(user.id, 'FLAG', false);
-    const reloaded = (await app.inject({ method: 'GET', url: '/rest/user/email-matrix', headers })).json().data;
+    const reloaded = (
+      await app.inject({ method: 'GET', url: '/rest/user/email-matrix', headers })
+    ).json().data;
     expect(reloaded['100:100']).toBe(false);
     expect(reloaded['100:101']).toBe(false);
   });
 
   it('rejects unauthenticated requests', async () => {
-    expect((await app.inject({ method: 'GET', url: '/rest/user/email-matrix' })).statusCode).toBe(401);
-    expect((await app.inject({ method: 'PUT', url: '/rest/user/email-matrix', payload: { cells: {} } })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: '/rest/user/email-matrix' })).statusCode).toBe(
+      401,
+    );
+    expect(
+      (await app.inject({ method: 'PUT', url: '/rest/user/email-matrix', payload: { cells: {} } }))
+        .statusCode,
+    ).toBe(401);
   });
 });
 
@@ -142,11 +152,17 @@ describe('PUT /rest/user/email-matrix', () => {
 
     const rows = await prisma.emailPreference.findMany({ where: { userId: user.id } });
     expect(new Map(rows.map((r) => [r.event, r.enabled]))).toEqual(
-      new Map([['0:2', false], ['2:51', true], ['100:101', false]]),
+      new Map([
+        ['0:2', false],
+        ['2:51', true],
+        ['100:101', false],
+      ]),
     );
 
     // Same effective state on a fresh read...
-    const reloaded = (await app.inject({ method: 'GET', url: '/rest/user/email-matrix', headers })).json().data;
+    const reloaded = (
+      await app.inject({ method: 'GET', url: '/rest/user/email-matrix', headers })
+    ).json().data;
     expect(reloaded['0:2']).toBe(false);
     expect(reloaded['2:51']).toBe(true);
     expect(reloaded['100:101']).toBe(false);
@@ -228,7 +244,11 @@ describe('PUT /rest/user/email-matrix', () => {
       payload: { cells: { '0:2': false } },
     });
 
-    const res = await app.inject({ method: 'GET', url: '/rest/user/email-matrix', headers: second.headers });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/user/email-matrix',
+      headers: second.headers,
+    });
 
     expect(res.json().data['0:2']).toBe(true);
   });

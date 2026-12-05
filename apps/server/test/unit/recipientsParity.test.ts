@@ -10,15 +10,23 @@ const base = {
 
 describe('resolveRecipients parity fields', () => {
   it('includes the bug assigneeEmail', () => {
-    expect(resolveRecipients({ ...base, assigneeEmail: 'assignee@x.io' }, 'a@x.io', [])).toContain('assignee@x.io');
+    expect(resolveRecipients({ ...base, assigneeEmail: 'assignee@x.io' }, 'a@x.io', [])).toContain(
+      'assignee@x.io',
+    );
   });
 
   it('includes the bug qaContactEmail', () => {
-    expect(resolveRecipients({ ...base, qaContactEmail: 'qa@x.io' }, 'a@x.io', [])).toContain('qa@x.io');
+    expect(resolveRecipients({ ...base, qaContactEmail: 'qa@x.io' }, 'a@x.io', [])).toContain(
+      'qa@x.io',
+    );
   });
 
   it('ignores null assignee and QA contact', () => {
-    const out = resolveRecipients({ ...base, assigneeEmail: null, qaContactEmail: null }, 'a@x.io', []);
+    const out = resolveRecipients(
+      { ...base, assigneeEmail: null, qaContactEmail: null },
+      'a@x.io',
+      [],
+    );
     expect(out).toEqual(['rep@x.io', 'own@x.io', 'cc@x.io']);
   });
 
@@ -37,13 +45,18 @@ describe('resolveRecipients parity fields', () => {
 describe('resolveRecipients ordering and case-insensitive dedup', () => {
   it('returns reporter, assignee, CCs, then watchers, in that order', () => {
     expect(resolveRecipients(base, 'a@x.io', ['w@x.io'])).toEqual([
-      'rep@x.io', 'own@x.io', 'cc@x.io', 'w@x.io',
+      'rep@x.io',
+      'own@x.io',
+      'cc@x.io',
+      'w@x.io',
     ]);
   });
 
   it('de-duplicates case-insensitively, keeping the first spelling', () => {
     expect(resolveRecipients(base, 'a@x.io', ['CC@X.IO', 'REP@x.io'])).toEqual([
-      'rep@x.io', 'own@x.io', 'cc@x.io',
+      'rep@x.io',
+      'own@x.io',
+      'cc@x.io',
     ]);
   });
 });

@@ -24,7 +24,16 @@ const load = () => import(/* @vite-ignore */ '../../../../src/import/writers/cus
 
 type Row = Record<string, unknown>;
 
-const FIELDDEF_COLS = ['id', 'name', 'type', 'description', 'sortkey', 'mandatory', 'obsolete', 'custom'];
+const FIELDDEF_COLS = [
+  'id',
+  'name',
+  'type',
+  'description',
+  'sortkey',
+  'mandatory',
+  'obsolete',
+  'custom',
+];
 const CUSTOMFIELDS_COLS = ['id', 'name', 'type', 'description', 'sortkey', 'mandatory'];
 
 interface Stub {
@@ -37,14 +46,18 @@ interface Stub {
 }
 
 const fielddefsCols = () => FIELDDEF_COLS.map((column) => ({ table: 'fielddefs', column }));
-const customfieldsCols = () => CUSTOMFIELDS_COLS.map((column) => ({ table: 'customfields', column }));
+const customfieldsCols = () =>
+  CUSTOMFIELDS_COLS.map((column) => ({ table: 'customfields', column }));
 const bugCol = (column: string) => [{ table: 'bugs', column }];
 
 function stubSource(o: Stub) {
   return {
     async inspectSchema() {
       return {
-        columns: (o.columns ?? [...fielddefsCols(), ...bugCol('cf_x')]).map((c) => ({ ...c, charset: 'utf8mb4' })),
+        columns: (o.columns ?? [...fielddefsCols(), ...bugCol('cf_x')]).map((c) => ({
+          ...c,
+          charset: 'utf8mb4',
+        })),
         maxAllowedPacket: 1 << 24,
       };
     },
@@ -68,7 +81,9 @@ function stubSource(o: Stub) {
 
 const plan = async (o: Stub) => {
   const warnings: ImportWarning[] = [];
-  const result = await (await load()).planCustomFields(stubSource(o) as never, (w) => warnings.push(w));
+  const result = await (await load()).planCustomFields(stubSource(o) as never, (w) =>
+    warnings.push(w),
+  );
   return { ...result, warnings };
 };
 
@@ -78,10 +93,46 @@ describe('definition discovery from fielddefs', () => {
       columns: [...fielddefsCols(), ...bugCol('cf_team'), ...bugCol('cf_old')],
       tables: {
         fielddefs: [
-          { id: 1, name: 'bug_status', type: 0, description: '', sortkey: 0, mandatory: 0, obsolete: 0, custom: 0 },
-          { id: 2, name: 'cf_team', type: 2, description: 'Team', sortkey: 5, mandatory: 1, obsolete: 0, custom: 1 },
-          { id: 3, name: 'cf_old', type: 1, description: null, sortkey: 6, mandatory: 0, obsolete: 1, custom: 1 },
-          { id: 4, name: 'cf_ignored', type: 1, description: '', sortkey: 7, mandatory: 0, obsolete: 0, custom: 0 },
+          {
+            id: 1,
+            name: 'bug_status',
+            type: 0,
+            description: '',
+            sortkey: 0,
+            mandatory: 0,
+            obsolete: 0,
+            custom: 0,
+          },
+          {
+            id: 2,
+            name: 'cf_team',
+            type: 2,
+            description: 'Team',
+            sortkey: 5,
+            mandatory: 1,
+            obsolete: 0,
+            custom: 1,
+          },
+          {
+            id: 3,
+            name: 'cf_old',
+            type: 1,
+            description: null,
+            sortkey: 6,
+            mandatory: 0,
+            obsolete: 1,
+            custom: 1,
+          },
+          {
+            id: 4,
+            name: 'cf_ignored',
+            type: 1,
+            description: '',
+            sortkey: 7,
+            mandatory: 0,
+            obsolete: 0,
+            custom: 0,
+          },
         ],
       },
     });
@@ -89,7 +140,13 @@ describe('definition discovery from fielddefs', () => {
     expect(definitions.map((d) => d.name)).toEqual(['cf_team', 'cf_old']);
     const team = definitions[0]!;
     expect(team).toMatchObject({
-      type: 'SELECT', label: 'Team', description: 'Team', sortkey: 5, isRequired: true, isActive: true, sourceId: 2,
+      type: 'SELECT',
+      label: 'Team',
+      description: 'Team',
+      sortkey: 5,
+      isRequired: true,
+      isActive: true,
+      sourceId: 2,
     });
     const old = definitions[1]!;
     expect(old).toMatchObject({ type: 'TEXT', isRequired: false, isActive: false });
@@ -98,25 +155,45 @@ describe('definition discovery from fielddefs', () => {
   it('falls back to the customfields table only when fielddefs has no custom column', async () => {
     const { definitions } = await plan({
       columns: [
-        { table: 'fielddefs', column: 'id' }, { table: 'fielddefs', column: 'name' },
-        ...customfieldsCols(), ...bugCol('cf_x'),
+        { table: 'fielddefs', column: 'id' },
+        { table: 'fielddefs', column: 'name' },
+        ...customfieldsCols(),
+        ...bugCol('cf_x'),
       ],
       tables: {
         fielddefs: [{ id: 1, name: 'bug_status' }],
-        customfields: [{ id: 1, name: 'cf_x', type: 1, description: 'D', sortkey: 7, mandatory: 1 }],
+        customfields: [
+          { id: 1, name: 'cf_x', type: 1, description: 'D', sortkey: 7, mandatory: 1 },
+        ],
       },
       bugValues: [{ bug_id: 1, cf_x: 'hi' }],
     });
 
     expect(definitions.map((d) => d.name)).toEqual(['cf_x']);
-    expect(definitions[0]).toMatchObject({ type: 'TEXT', label: 'D', sortkey: 7, isRequired: true });
+    expect(definitions[0]).toMatchObject({
+      type: 'TEXT',
+      label: 'D',
+      sortkey: 7,
+      isRequired: true,
+    });
   });
 
   it('prefers fielddefs over the customfields table when both exist', async () => {
     const { definitions } = await plan({
       columns: [...fielddefsCols(), ...customfieldsCols()],
       tables: {
-        fielddefs: [{ id: 1, name: 'cf_a', type: 1, description: '', sortkey: 1, mandatory: 0, obsolete: 0, custom: 1 }],
+        fielddefs: [
+          {
+            id: 1,
+            name: 'cf_a',
+            type: 1,
+            description: '',
+            sortkey: 1,
+            mandatory: 0,
+            obsolete: 0,
+            custom: 1,
+          },
+        ],
         customfields: [{ id: 9, name: 'cf_b', type: 1, description: '', sortkey: 2, mandatory: 0 }],
       },
     });
@@ -131,15 +208,39 @@ describe('multi-select without a bugs column', () => {
     const { definitions, values } = await plan({
       columns: [...fielddefsCols()],
       tables: {
-        fielddefs: [{ id: 3, name: 'cf_multi', type: 3, description: null, sortkey: 3, mandatory: 0, obsolete: 0, custom: 1 }],
+        fielddefs: [
+          {
+            id: 3,
+            name: 'cf_multi',
+            type: 3,
+            description: null,
+            sortkey: 3,
+            mandatory: 0,
+            obsolete: 0,
+            custom: 1,
+          },
+        ],
       },
       bugValues: [{ bug_id: 1 }, { bug_id: 2 }],
-      valueTables: { cf_multi: [{ id: 1, value: 'X', sortkey: 1 }, { id: 2, value: 'Y', sortkey: 2 }] },
-      valueMaps: { cf_multi: [{ bug_id: 1, value_id: 2 }, { bug_id: 1, value_id: 1 }] },
+      valueTables: {
+        cf_multi: [
+          { id: 1, value: 'X', sortkey: 1 },
+          { id: 2, value: 'Y', sortkey: 2 },
+        ],
+      },
+      valueMaps: {
+        cf_multi: [
+          { bug_id: 1, value_id: 2 },
+          { bug_id: 1, value_id: 1 },
+        ],
+      },
     });
 
     expect(definitions.map((d) => [d.name, d.type])).toEqual([['cf_multi', 'MULTI_SELECT']]);
-    expect(definitions[0]!.options.map((o) => [o.value, o.sortkey])).toEqual([['X', 1], ['Y', 2]]);
+    expect(definitions[0]!.options.map((o) => [o.value, o.sortkey])).toEqual([
+      ['X', 1],
+      ['Y', 2],
+    ]);
     expect(values).toEqual([
       { bugId: 1, field: 'cf_multi', value: 'Y' },
       { bugId: 1, field: 'cf_multi', value: 'X' },
@@ -150,7 +251,18 @@ describe('multi-select without a bugs column', () => {
     const { definitions, values, warnings } = await plan({
       columns: [...fielddefsCols()],
       tables: {
-        fielddefs: [{ id: 3, name: 'cf_multi', type: 3, description: null, sortkey: 3, mandatory: 0, obsolete: 0, custom: 1 }],
+        fielddefs: [
+          {
+            id: 3,
+            name: 'cf_multi',
+            type: 3,
+            description: null,
+            sortkey: 3,
+            mandatory: 0,
+            obsolete: 0,
+            custom: 1,
+          },
+        ],
       },
       bugValues: [{ bug_id: 1 }],
     });
@@ -166,10 +278,30 @@ describe('value resolution', () => {
     const { definitions, values, warnings } = await plan({
       columns: [...fielddefsCols(), ...bugCol('cf_sel')],
       tables: {
-        fielddefs: [{ id: 2, name: 'cf_sel', type: 2, description: null, sortkey: 1, mandatory: 0, obsolete: 0, custom: 1 }],
+        fielddefs: [
+          {
+            id: 2,
+            name: 'cf_sel',
+            type: 2,
+            description: null,
+            sortkey: 1,
+            mandatory: 0,
+            obsolete: 0,
+            custom: 1,
+          },
+        ],
       },
-      bugValues: [{ bug_id: 1, cf_sel: 'B' }, { bug_id: 2, cf_sel: '1' }, { bug_id: 3, cf_sel: 'a' }],
-      valueTables: { cf_sel: [{ id: 1, value: 'A', sortkey: 1 }, { id: 2, value: 'B', sortkey: 2 }] },
+      bugValues: [
+        { bug_id: 1, cf_sel: 'B' },
+        { bug_id: 2, cf_sel: '1' },
+        { bug_id: 3, cf_sel: 'a' },
+      ],
+      valueTables: {
+        cf_sel: [
+          { id: 1, value: 'A', sortkey: 1 },
+          { id: 2, value: 'B', sortkey: 2 },
+        ],
+      },
     });
 
     // '1' is NOT resolved to value-table id 1 ('A'); 'a' does not match 'A' (case-sensitive).
@@ -178,7 +310,12 @@ describe('value resolution', () => {
       { bugId: 2, field: 'cf_sel', value: '1' },
       { bugId: 3, field: 'cf_sel', value: 'a' },
     ]);
-    expect(definitions[0]!.options.map((o) => [o.value, o.sortkey])).toEqual([['A', 1], ['B', 2], ['1', 3], ['a', 4]]);
+    expect(definitions[0]!.options.map((o) => [o.value, o.sortkey])).toEqual([
+      ['A', 1],
+      ['B', 2],
+      ['1', 3],
+      ['a', 4],
+    ]);
     expect(warnings.filter((w) => w.code === 'CF_OPTION_ADDED').length).toBe(2);
   });
 
@@ -187,8 +324,26 @@ describe('value resolution', () => {
       columns: [...fielddefsCols(), ...bugCol('cf_sel'), ...bugCol('cf_text')],
       tables: {
         fielddefs: [
-          { id: 2, name: 'cf_sel', type: 2, description: null, sortkey: 1, mandatory: 0, obsolete: 0, custom: 1 },
-          { id: 1, name: 'cf_text', type: 1, description: null, sortkey: 2, mandatory: 0, obsolete: 0, custom: 1 },
+          {
+            id: 2,
+            name: 'cf_sel',
+            type: 2,
+            description: null,
+            sortkey: 1,
+            mandatory: 0,
+            obsolete: 0,
+            custom: 1,
+          },
+          {
+            id: 1,
+            name: 'cf_text',
+            type: 1,
+            description: null,
+            sortkey: 2,
+            mandatory: 0,
+            obsolete: 0,
+            custom: 1,
+          },
         ],
       },
       bugValues: [{ bug_id: 1, cf_sel: '---', cf_text: '---' }],
@@ -196,7 +351,9 @@ describe('value resolution', () => {
     });
 
     expect(values).toEqual([]);
-    expect(definitions.find((d) => d.name === 'cf_sel')!.options.map((o) => o.value)).toEqual(['A']);
+    expect(definitions.find((d) => d.name === 'cf_sel')!.options.map((o) => o.value)).toEqual([
+      'A',
+    ]);
     expect(warnings).toEqual([]);
   });
 });
@@ -209,7 +366,18 @@ describe('DATE values are formatted as literal UTC, independent of the host time
     const stub: Stub = {
       columns: [...fielddefsCols(), ...bugCol('cf_date')],
       tables: {
-        fielddefs: [{ id: 7, name: 'cf_date', type: 10, description: null, sortkey: 1, mandatory: 0, obsolete: 0, custom: 1 }],
+        fielddefs: [
+          {
+            id: 7,
+            name: 'cf_date',
+            type: 10,
+            description: null,
+            sortkey: 1,
+            mandatory: 0,
+            obsolete: 0,
+            custom: 1,
+          },
+        ],
       },
       bugValues: [{ bug_id: 1, cf_date: new Date('2020-06-20T00:00:00.000Z') }],
     };
@@ -252,7 +420,11 @@ describe('writeCustomFields', () => {
         },
       },
       importMap: {
-        create: async ({ data }: { data: { entity: string; sourceId: number; targetId: number } }) => {
+        create: async ({
+          data,
+        }: {
+          data: { entity: string; sourceId: number; targetId: number };
+        }) => {
           maps.push(data);
           return data;
         },
@@ -270,8 +442,15 @@ describe('writeCustomFields', () => {
   }
 
   const plan = (over: Partial<CustomFieldPlan>): CustomFieldPlan => ({
-    name: 'cf_a', type: 'TEXT', label: 'cf_a', description: null, sortkey: 0,
-    isRequired: false, isActive: true, sourceId: 1, options: [],
+    name: 'cf_a',
+    type: 'TEXT',
+    label: 'cf_a',
+    description: null,
+    sortkey: 0,
+    isRequired: false,
+    isActive: true,
+    sourceId: 1,
+    options: [],
     ...over,
   });
 

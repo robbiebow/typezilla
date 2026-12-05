@@ -24,7 +24,15 @@ const PRIORITIES = ['P1', 'P2', 'P3', 'P4', 'P5'] as const;
  * single server-side transaction; on success the page reloads in place so the
  * buglist query state (q/sort/dir/offset) is preserved.
  */
-export function MassChangeTable({ bugs, votesSortHref, locale }: { bugs: BugRow[]; votesSortHref: string; locale: Locale }) {
+export function MassChangeTable({
+  bugs,
+  votesSortHref,
+  locale,
+}: {
+  bugs: BugRow[];
+  votesSortHref: string;
+  locale: Locale;
+}) {
   const tr = (key: string, params?: Record<string, string | number>) => t(key, params, locale);
   const router = useRouter();
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
@@ -130,7 +138,9 @@ export function MassChangeTable({ bugs, votesSortHref, locale }: { bugs: BugRow[
             <th>{tr('bugs.list.status')}</th>
             <th>{tr('bugs.list.priority')}</th>
             <th>{tr('bugs.list.assignee')}</th>
-            <th><Link href={votesSortHref}>{tr('bugs.list.votes')}</Link></th>
+            <th>
+              <Link href={votesSortHref}>{tr('bugs.list.votes')}</Link>
+            </th>
             <th>{tr('bugs.list.estimatedTime')}</th>
             <th>{tr('bugs.list.remainingTime')}</th>
             <th>{tr('bugs.list.actualTime')}</th>
@@ -147,7 +157,9 @@ export function MassChangeTable({ bugs, votesSortHref, locale }: { bugs: BugRow[
                   onChange={(e) => toggle(bug.id, e.target.checked)}
                 />
               </td>
-              <td><Link href={`/bugs/${bug.id}`}>{bug.id}</Link></td>
+              <td>
+                <Link href={`/bugs/${bug.id}`}>{bug.id}</Link>
+              </td>
               <td>{bug.summary}</td>
               <td>{bug.status}</td>
               <td>{bug.priority}</td>
@@ -164,11 +176,17 @@ export function MassChangeTable({ bugs, votesSortHref, locale }: { bugs: BugRow[
         <label htmlFor="mass-priority">{tr('bugs.list.priority')}</label>
         <select id="mass-priority" value={priority} onChange={(e) => setPriority(e.target.value)}>
           <option value="">{tr('bugs.list.massPriorityUnchanged')}</option>
-          {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
+          {PRIORITIES.map((p) => (
+            <option key={p} value={p}>
+              {p}
+            </option>
+          ))}
         </select>
         <label htmlFor="mass-comment">{tr('bugs.list.massComment')}</label>
         <input id="mass-comment" value={comment} onChange={(e) => setComment(e.target.value)} />
-        <button type="button" onClick={submit} disabled={busy}>{tr('bugs.list.massSubmit')}</button>
+        <button type="button" onClick={submit} disabled={busy}>
+          {tr('bugs.list.massSubmit')}
+        </button>
         {error && <p className="error">{error}</p>}
       </div>
     </>

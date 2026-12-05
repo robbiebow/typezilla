@@ -31,7 +31,9 @@ function mockGetPreferences(preferences = defaultPreferences) {
     if (path === '/rest/user/buglist-preferences') {
       return { ok: true, body: preferences } as Awaited<ReturnType<typeof apiAuthed>>;
     }
-    return { ok: true, body: { data: [], total: 0, limit: 50 } } as Awaited<ReturnType<typeof apiAuthed>>;
+    return { ok: true, body: { data: [], total: 0, limit: 50 } } as Awaited<
+      ReturnType<typeof apiAuthed>
+    >;
   });
 }
 
@@ -59,7 +61,11 @@ describe('/bugs column chooser', () => {
     expect(select).toBeDefined();
     for (const column of COLUMNS) expect(select).toContain(`value="${column}"`);
     for (const column of DEFAULT_BUGLIST_COLUMNS) {
-      expect(select).toMatch(new RegExp(`<option[^>]*selected[^>]*value="${column}"|<option[^>]*value="${column}"[^>]*selected`));
+      expect(select).toMatch(
+        new RegExp(
+          `<option[^>]*selected[^>]*value="${column}"|<option[^>]*value="${column}"[^>]*selected`,
+        ),
+      );
     }
     expect(listQuery().get('columns')).toBe(DEFAULT_BUGLIST_COLUMNS.join(','));
   });
@@ -69,8 +75,12 @@ describe('/bugs column chooser', () => {
 
     expect(listQuery().get('columns')).toBe('id,severity,summary');
     const select = html.match(/<select[^>]*name="columns"[^>]*>[\s\S]*?<\/select>/)?.[0] ?? '';
-    expect(select).toMatch(/<option[^>]*selected[^>]*value="severity"|<option[^>]*value="severity"[^>]*selected/);
-    expect(select).not.toMatch(/<option[^>]*selected[^>]*value="priority"|<option[^>]*value="priority"[^>]*selected/);
+    expect(select).toMatch(
+      /<option[^>]*selected[^>]*value="severity"|<option[^>]*value="severity"[^>]*selected/,
+    );
+    expect(select).not.toMatch(
+      /<option[^>]*selected[^>]*value="priority"|<option[^>]*value="priority"[^>]*selected/,
+    );
   });
 
   it('ignores invalid URL columns and safely falls back to the saved selection', async () => {
@@ -114,9 +124,13 @@ describe('/bugs persistent multi-column sorting', () => {
         } as Awaited<ReturnType<typeof apiAuthed>>;
       }
       if (path.includes('sort=estimatedTime')) {
-        return { ok: false, status: 403, body: { message: 'forbidden' } } as Awaited<ReturnType<typeof apiAuthed>>;
+        return { ok: false, status: 403, body: { message: 'forbidden' } } as Awaited<
+          ReturnType<typeof apiAuthed>
+        >;
       }
-      return { ok: true, body: { data: [], total: 0, limit: 50 } } as Awaited<ReturnType<typeof apiAuthed>>;
+      return { ok: true, body: { data: [], total: 0, limit: 50 } } as Awaited<
+        ReturnType<typeof apiAuthed>
+      >;
     });
 
     const html = await renderPage();
@@ -148,7 +162,9 @@ describe('/bugs persistent multi-column sorting', () => {
           },
         } as Awaited<ReturnType<typeof apiAuthed>>;
       }
-      return { ok: true, body: { data: [], total: 100, limit: 50 } } as Awaited<ReturnType<typeof apiAuthed>>;
+      return { ok: true, body: { data: [], total: 100, limit: 50 } } as Awaited<
+        ReturnType<typeof apiAuthed>
+      >;
     });
 
     const html = await renderPage({ q: 'crash', limit: '50', offset: '0' });

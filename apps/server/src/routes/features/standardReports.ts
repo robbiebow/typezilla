@@ -14,7 +14,10 @@ const duplicatesQuery = z.object({
 const weeklyQuery = z.object({
   productId: z.coerce.number().int().min(0).optional(),
   weeks: z.coerce.number().int().min(1).max(52).optional(),
-  end: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'end must be ISO YYYY-MM-DD').optional(),
+  end: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'end must be ISO YYYY-MM-DD')
+    .optional(),
 });
 
 /**

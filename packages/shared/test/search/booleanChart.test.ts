@@ -31,9 +31,21 @@ describe('booleanChartSchema', () => {
   // M5 review follow-up: each invalid votes condition yields exactly ONE issue
   // with a specific message, so first-issue extraction downstream is deterministic.
   it.each([
-    ['an invalid votes operator', { field: 'votes', operator: 'contains', value: '1' }, 'votes supports only numeric and empty operators'],
-    ['a malformed numeric value', { field: 'votes', operator: 'equals', value: 'abc' }, 'votes requires a canonical integer value'],
-    ['an out-of-range numeric value', { field: 'votes', operator: 'greaterThan', value: '2147483648' }, 'votes value must fit in a signed 32-bit integer'],
+    [
+      'an invalid votes operator',
+      { field: 'votes', operator: 'contains', value: '1' },
+      'votes supports only numeric and empty operators',
+    ],
+    [
+      'a malformed numeric value',
+      { field: 'votes', operator: 'equals', value: 'abc' },
+      'votes requires a canonical integer value',
+    ],
+    [
+      'an out-of-range numeric value',
+      { field: 'votes', operator: 'greaterThan', value: '2147483648' },
+      'votes value must fit in a signed 32-bit integer',
+    ],
   ] as [string, Record<string, unknown>, string][])(
     'rejects %s on votes with exactly one issue carrying its specific message',
     (_label, condition, message) => {
@@ -140,8 +152,9 @@ describe('booleanChartSchema', () => {
   });
 });
 
-const one = (field: string, operator: string, value = ''): BooleanChart =>
-  [[{ field, operator, value } as never]];
+const one = (field: string, operator: string, value = ''): BooleanChart => [
+  [{ field, operator, value } as never],
+];
 /** Unwraps the single condition from a one-group, one-condition chart. */
 const single = (field: string, operator: string, value = '') =>
   compileChart(one(field, operator, value)).where;

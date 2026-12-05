@@ -53,15 +53,15 @@ Managed as a pnpm workspace monorepo.
 
 ### Technology choices
 
-| Concern | Choice | Rejected alternatives |
-|---|---|---|
-| Runtime | Node.js 22 LTS + Fastify, modular services | NestJS (DI ceremony outweighs benefit at this domain size); Express (too little structure) |
-| Database | MySQL 8.x (InnoDB, `utf8mb4`) + Prisma ORM + migrations | Drizzle (migrations less mature at planning time); TypeORM (weaker type safety) |
-| Validation | Zod, shared between server and web forms | — |
-| Auth | Cookie sessions (bcrypt password hashing) + API keys (hashed at rest) | JWT (revocation story worse for long-lived sessions) |
-| Search | MySQL FULLTEXT indexes (`MATCH … AGAINST` on summary/comments) + query-builder AST for advanced search | Elasticsearch/OpenSearch (extra infrastructure for v1) |
-| Email | nodemailer, pluggable transport (fake transport in dev/test) | — |
-| Web UI | Next.js App Router | SPA (loses SSR forms); HTMX (smaller ecosystem) |
+| Concern    | Choice                                                                                                 | Rejected alternatives                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| Runtime    | Node.js 22 LTS + Fastify, modular services                                                             | NestJS (DI ceremony outweighs benefit at this domain size); Express (too little structure) |
+| Database   | MySQL 8.x (InnoDB, `utf8mb4`) + Prisma ORM + migrations                                                | Drizzle (migrations less mature at planning time); TypeORM (weaker type safety)            |
+| Validation | Zod, shared between server and web forms                                                               | —                                                                                          |
+| Auth       | Cookie sessions (bcrypt password hashing) + API keys (hashed at rest)                                  | JWT (revocation story worse for long-lived sessions)                                       |
+| Search     | MySQL FULLTEXT indexes (`MATCH … AGAINST` on summary/comments) + query-builder AST for advanced search | Elasticsearch/OpenSearch (extra infrastructure for v1)                                     |
+| Email      | nodemailer, pluggable transport (fake transport in dev/test)                                           | —                                                                                          |
+| Web UI     | Next.js App Router                                                                                     | SPA (loses SSR forms); HTMX (smaller ecosystem)                                            |
 
 ### Core domain model (Prisma entities)
 
@@ -90,13 +90,13 @@ Bugzilla's state machine, encoded as data and validated as pure functions:
 
 ## Test strategy
 
-| Level | Tool | Scope |
-|---|---|---|
-| Unit | Vitest | Workflow transitions, permission matrix, search grammar AST, time/date handling, email preference filtering |
-| Property-based | fast-check | Permission matrix combinations; query AST round-trips |
-| Integration | Vitest + real MySQL (per-test transaction rollback) | API endpoints, repositories, migrations |
-| E2E | Playwright | Critical journeys: register → file bug → comment → resolve; admin creates product; search |
-| Contract | OpenAPI schema diff | API surface changes are explicit |
+| Level          | Tool                                                | Scope                                                                                                       |
+| -------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Unit           | Vitest                                              | Workflow transitions, permission matrix, search grammar AST, time/date handling, email preference filtering |
+| Property-based | fast-check                                          | Permission matrix combinations; query AST round-trips                                                       |
+| Integration    | Vitest + real MySQL (per-test transaction rollback) | API endpoints, repositories, migrations                                                                     |
+| E2E            | Playwright                                          | Critical journeys: register → file bug → comment → resolve; admin creates product; search                   |
+| Contract       | OpenAPI schema diff                                 | API surface changes are explicit                                                                            |
 
 Commands: `pnpm test` (unit), `pnpm test:integration`, `pnpm test:e2e`, `pnpm dev` (docker-compose up). CI (GitHub Actions) runs lint, typecheck, unit, integration (MySQL service container), and e2e on every PR.
 
@@ -104,26 +104,30 @@ TDD rule at milestone level: every task starts with a failing test; each milesto
 
 ## Milestones and tasks
 
-Tasks are phrased *Test: <behavior> → Implement: <change>*. Early milestones are fully decomposed; later tasks are coarser and expanded by the `planner` agent at milestone entry. Each milestone ends green.
+Tasks are phrased _Test: <behavior> → Implement: <change>_. Early milestones are fully decomposed; later tasks are coarser and expanded by the `planner` agent at milestone entry. Each milestone ends green.
 
 ### M0 — Foundation
+
 1. Test: CI workflow runs `pnpm test` on a clean checkout → Implement: monorepo scaffolding, pnpm workspaces, Vitest config, one smoke test
 2. Test: docker-compose boots MySQL and server reaches `/health` → Implement: Fastify app shell, health endpoint, Dockerfiles
 3. Test: Prisma migration applies to empty database → Implement: Prisma setup, initial migration baseline
 
 ### M1 — Core data model
+
 1. Test: seed script creates classification/product/component/version → Implement: Prisma entities for product taxonomy + seed
 2. Test: bug create validates required product/component/version → Implement: `Bug` entity + creation validation
 3. Test: comment thread ordering is stable and paginated → Implement: `BugComment` entity + repository
 4. Test: every field change writes a `BugActivity` row (who/when/old/new) → Implement: audit interceptor in the bug repository
 
 ### M2 — Identity and sessions
+
 1. Test: register with valid email creates inactive-then-activated user → Implement: registration endpoint + activation token
 2. Test: login with correct password sets signed session cookie; wrong password rejected with generic error → Implement: bcrypt + session store
 3. Test: API key authenticates REST calls; stored hashed; revocable → Implement: API key issuance and middleware
 4. Test: group membership grants and revocations audit to `ProfileActivity` → Implement: group management endpoints
 
 ### M3 — Permission engine (gate milestone)
+
 1. Test: permission matrix cases (member/other control × group membership → see/enter/edit outcomes) → Implement: pure permission functions in `packages/shared`
 2. Test: property-based — no combination of group controls lets an unauthorized user see a restricted bug → Implement: matrix invariants
 3. Test: bug list and bug view filter by product visibility per requesting user → Implement: visibility filters in queries
@@ -131,6 +135,7 @@ Tasks are phrased *Test: <behavior> → Implement: <change>*. Early milestones a
 5. Test: `editbugs` requirement enforced on bug edit per product → Implement: edit guards
 
 ### M4 — Bug lifecycle
+
 1. Test: valid status transitions accepted; invalid ones rejected with the allowed set → Implement: workflow state machine (data-driven)
 2. Test: resolution required iff resolved family; duplicate link required iff `DUPLICATE` → Implement: resolution rules
 3. Test: reopen clears resolution and notifies → Implement: reopen path
@@ -139,42 +144,47 @@ Tasks are phrased *Test: <behavior> → Implement: <change>*. Early milestones a
 6. Test: full journey e2e — file, comment, resolve as duplicate, reopen → Implement: journey wiring (Playwright)
 
 ### M5 — Attachments and flags
+
 1. Test: attachment upload (multipart) stores content, serves back with correct type; obsolete marking works → Implement: attachments
 2. Test: flag set/clear/requested transitions per flag type permissions (requestee must be grantee of request group) → Implement: flags
 3. Test: flag type admin: multiplicable, requestable, product targeting → Implement: flag type CRUD
 
 ### M6 — Search and lists
+
 1. Test: quicksearch parses tokens to summary/comment/product constraints → Implement: quicksearch parser
 2. Test: boolean chart queries (AND of OR groups, any/all/none fields) translate to correct SQL → Implement: query AST → Prisma translation
 3. Test: saved searches run identically after save; shareable → Implement: saved searches
 4. Test: bug list column customization and CSV export round-trip → Implement: list rendering + export
 
 ### M7 — Notifications
+
 1. Test: bug change emits correct bugmail to reporter/assignee/cc/watchers with correct diff block → Implement: bugmail composer + dispatch
 2. Test: email preferences (per-event opt-out, own-bug suppression) filter recipients → Implement: preference filtering
 3. Test: watching a user receives their bugmail → Implement: watch list
 
 ### M8 — REST API hardening
+
 1. Test: all list endpoints paginate; `?limit/offset` validated → Implement: pagination middleware
 2. Test: every error returns Bugzilla-style envelope `{ error: true, code, message }` with documented codes → Implement: error handler
 3. Test: OpenAPI schema matches actual routes (schema diff test) → Implement: schema generation from Zod
 4. Test: rate limiting returns 429 after threshold per key/IP → Implement: rate limiter
 
 ### M9 — Web UI
+
 1. Test (e2e): login, file bug, view bug, comment → Implement: auth pages, bug entry form (shared Zod validation), bug view
 2. Test (e2e): search with filters, navigate list, save search → Implement: search UI + lists
 3. Test (e2e): admin creates product with group controls; permission effect visible to non-admin → Implement: admin screens
 
 ## Risks
 
-| Risk | Mitigation |
-|---|---|
+| Risk                                                          | Mitigation                                                                                                                           |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Permission model fidelity (the classic rebuild failure point) | Pure functions, table-driven tests, property-based invariants, dedicated `reviewer` pass on M3 before any dependent milestone starts |
-| Advanced search complexity (boolean charts) | Staged: structured filters first, grammar second; AST round-trip property tests |
-| Schema churn in early milestones | Every migration is a TDD task; integration tests run against migrated schema, never `db push` |
-| UI scope creep (Bugzilla has hundreds of screens) | API-first; UI is the last milestone, scoped to named screens only; new screens require a plan revision |
-| Session/auth split across web and server | Web talks to the API exclusively through a typed client with shared Zod schemas — no duplicate auth logic |
-| Orchestration cost over a long project | One milestone at a time via `/implement`; milestone gate = suite green + demo + reviewer pass |
+| Advanced search complexity (boolean charts)                   | Staged: structured filters first, grammar second; AST round-trip property tests                                                      |
+| Schema churn in early milestones                              | Every migration is a TDD task; integration tests run against migrated schema, never `db push`                                        |
+| UI scope creep (Bugzilla has hundreds of screens)             | API-first; UI is the last milestone, scoped to named screens only; new screens require a plan revision                               |
+| Session/auth split across web and server                      | Web talks to the API exclusively through a typed client with shared Zod schemas — no duplicate auth logic                            |
+| Orchestration cost over a long project                        | One milestone at a time via `/implement`; milestone gate = suite green + demo + reviewer pass                                        |
 
 ## Open questions
 

@@ -73,7 +73,9 @@ async function createSeries(
   overrides: Record<string, unknown> = {},
 ): Promise<{ id: number; [key: string]: unknown }> {
   const res = await app.inject({
-    method: 'POST', url: '/rest/series', headers: auth.headers,
+    method: 'POST',
+    url: '/rest/series',
+    headers: auth.headers,
     payload: {
       name: `Open ${auth.user.id}`,
       category: 'Triage',
@@ -89,15 +91,21 @@ async function createSeries(
 
 async function collect(admin: Auth, date: string) {
   const res = await app.inject({
-    method: 'POST', url: '/rest/collectstats', headers: admin.headers, payload: { date },
+    method: 'POST',
+    url: '/rest/collectstats',
+    headers: admin.headers,
+    payload: { date },
   });
   expect(res.statusCode, res.body).toBe(200);
   return res;
 }
 
-const chartData = (auth: Auth, query: string) => app.inject({
-  method: 'GET', url: `/rest/chart/data?${query}`, headers: auth.headers,
-});
+const chartData = (auth: Auth, query: string) =>
+  app.inject({
+    method: 'GET',
+    url: `/rest/chart/data?${query}`,
+    headers: auth.headers,
+  });
 
 describe('series and category CRUD', () => {
   it('requires authentication and creates, lists, updates and deletes an owned series and orphan categories', async () => {
@@ -105,8 +113,13 @@ describe('series and category CRUD', () => {
     const auth = await authed(['editbugs']);
     const series = await createSeries(auth);
     expect(series).toMatchObject({
-      name: `Open ${auth.user.id}`, category: 'Triage', subcategory: 'Status',
-      frequency: 7, ownerId: auth.user.id, isPublic: false, subscribed: false,
+      name: `Open ${auth.user.id}`,
+      category: 'Triage',
+      subcategory: 'Status',
+      frequency: 7,
+      ownerId: auth.user.id,
+      isPublic: false,
+      subscribed: false,
     });
 
     const listed = await app.inject({ method: 'GET', url: '/rest/series', headers: auth.headers });
@@ -114,21 +127,49 @@ describe('series and category CRUD', () => {
     expect(listed.json()).toMatchObject({ total: 1, data: [{ id: series.id }] });
 
     const updated = await app.inject({
-      method: 'PATCH', url: `/rest/series/${series.id}`, headers: auth.headers,
+      method: 'PATCH',
+      url: `/rest/series/${series.id}`,
+      headers: auth.headers,
       payload: { name: 'Renamed open bugs', frequency: 14 },
     });
     expect(updated.statusCode).toBe(200);
-    expect(updated.json()).toMatchObject({ id: series.id, name: 'Renamed open bugs', frequency: 14 });
+    expect(updated.json()).toMatchObject({
+      id: series.id,
+      name: 'Renamed open bugs',
+      frequency: 14,
+    });
 
-    const categories = await app.inject({ method: 'GET', url: '/rest/series/categories', headers: auth.headers });
+    const categories = await app.inject({
+      method: 'GET',
+      url: '/rest/series/categories',
+      headers: auth.headers,
+    });
     expect(categories.statusCode).toBe(200);
     expect(categories.json().data).toEqual([
-      expect.objectContaining({ name: 'Triage', subcategories: [expect.objectContaining({ name: 'Status' })] }),
+      expect.objectContaining({
+        name: 'Triage',
+        subcategories: [expect.objectContaining({ name: 'Status' })],
+      }),
     ]);
 
-    expect((await app.inject({ method: 'DELETE', url: `/rest/series/${series.id}`, headers: auth.headers })).statusCode).toBe(204);
-    expect((await app.inject({ method: 'GET', url: `/rest/series/${series.id}`, headers: auth.headers })).statusCode).toBe(404);
-    const remaining = await app.inject({ method: 'GET', url: '/rest/series/categories', headers: auth.headers });
+    expect(
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: `/rest/series/${series.id}`,
+          headers: auth.headers,
+        })
+      ).statusCode,
+    ).toBe(204);
+    expect(
+      (await app.inject({ method: 'GET', url: `/rest/series/${series.id}`, headers: auth.headers }))
+        .statusCode,
+    ).toBe(404);
+    const remaining = await app.inject({
+      method: 'GET',
+      url: '/rest/series/categories',
+      headers: auth.headers,
+    });
     expect(remaining.json()).toEqual({ data: [] });
   });
 
@@ -138,12 +179,20 @@ describe('series and category CRUD', () => {
     const second = await createSeries(auth, { name: 'Second' });
 
     await app.inject({ method: 'DELETE', url: `/rest/series/${first.id}`, headers: auth.headers });
-    const categories = await app.inject({ method: 'GET', url: '/rest/series/categories', headers: auth.headers });
+    const categories = await app.inject({
+      method: 'GET',
+      url: '/rest/series/categories',
+      headers: auth.headers,
+    });
     expect(categories.json().data).toHaveLength(1);
     expect(categories.json().data[0].name).toBe('Triage');
 
     await app.inject({ method: 'DELETE', url: `/rest/series/${second.id}`, headers: auth.headers });
-    const empty = await app.inject({ method: 'GET', url: '/rest/series/categories', headers: auth.headers });
+    const empty = await app.inject({
+      method: 'GET',
+      url: '/rest/series/categories',
+      headers: auth.headers,
+    });
     expect(empty.json().data).toEqual([]);
   });
 
@@ -157,7 +206,12 @@ describe('series and category CRUD', () => {
       { name: 'N', category: 'C', subcategory: 'S', quicksearch: 'q', frequency: 6 },
       { name: 'N', category: 'C', subcategory: 'S', quicksearch: 'q', frequency: -1 },
     ]) {
-      const res = await app.inject({ method: 'POST', url: '/rest/series', headers: auth.headers, payload });
+      const res = await app.inject({
+        method: 'POST',
+        url: '/rest/series',
+        headers: auth.headers,
+        payload,
+      });
       expect(res.statusCode).toBe(400);
       expect(res.json()).toEqual({ error: true, code: 400, message: expect.any(String) });
     }
@@ -171,7 +225,9 @@ describe('series and category CRUD', () => {
   it('allows editbugs members to create series but requires admin for public series and sub-weekly cadence', async () => {
     const plain = await authed();
     const denied = await app.inject({
-      method: 'POST', url: '/rest/series', headers: plain.headers,
+      method: 'POST',
+      url: '/rest/series',
+      headers: plain.headers,
       payload: { name: 'N', category: 'C', subcategory: 'S', quicksearch: 'q', frequency: 7 },
     });
     expect(denied.statusCode).toBe(403);
@@ -181,7 +237,11 @@ describe('series and category CRUD', () => {
     expect(attemptedPublic.isPublic).toBe(false);
 
     const admin = await authed(['admin']);
-    const dailyPublic = await createSeries(admin, { name: 'Daily public', public: true, frequency: 1 });
+    const dailyPublic = await createSeries(admin, {
+      name: 'Daily public',
+      public: true,
+      frequency: 1,
+    });
     expect(dailyPublic).toMatchObject({ isPublic: true, frequency: 1 });
   });
 });
@@ -195,17 +255,23 @@ describe('series ownership and visibility', () => {
 
     for (const method of ['GET', 'PATCH', 'DELETE'] as const) {
       const res = await app.inject({
-        method, url: `/rest/series/${series.id}`, headers: other.headers,
+        method,
+        url: `/rest/series/${series.id}`,
+        headers: other.headers,
         ...(method === 'PATCH' ? { payload: { name: 'Stolen' } } : {}),
       });
       expect(res.statusCode).toBe(404);
       expect(res.body).not.toContain('Owner secret series');
     }
-    expect((await app.inject({ method: 'GET', url: '/rest/series', headers: other.headers })).body)
-      .not.toContain('Owner secret series');
+    expect(
+      (await app.inject({ method: 'GET', url: '/rest/series', headers: other.headers })).body,
+    ).not.toContain('Owner secret series');
 
     const administered = await app.inject({
-      method: 'PATCH', url: `/rest/series/${series.id}`, headers: admin.headers, payload: { name: 'Admin rename' },
+      method: 'PATCH',
+      url: `/rest/series/${series.id}`,
+      headers: admin.headers,
+      payload: { name: 'Admin rename' },
     });
     expect(administered.statusCode).toBe(200);
     expect(administered.json().name).toBe('Admin rename');
@@ -215,11 +281,21 @@ describe('series ownership and visibility', () => {
     const owner = await authed(['editbugs']);
     const series = await createSeries(owner);
     const res = await app.inject({
-      method: 'PATCH', url: `/rest/series/${series.id}`, headers: owner.headers,
+      method: 'PATCH',
+      url: `/rest/series/${series.id}`,
+      headers: owner.headers,
       payload: { frequency: 1 },
     });
     expect(res.statusCode).toBe(403);
-    expect((await app.inject({ method: 'GET', url: `/rest/series/${series.id}`, headers: owner.headers })).json().frequency).toBe(7);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/rest/series/${series.id}`,
+          headers: owner.headers,
+        })
+      ).json().frequency,
+    ).toBe(7);
   });
 
   it('exposes public series for charting without transferring ownership', async () => {
@@ -227,17 +303,30 @@ describe('series ownership and visibility', () => {
     const viewer = await authed(['editbugs']);
     const series = await createSeries(owner, { name: 'Public status', public: true });
 
-    const res = await app.inject({ method: 'GET', url: `/rest/series/${series.id}`, headers: viewer.headers });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/rest/series/${series.id}`,
+      headers: viewer.headers,
+    });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ id: series.id, ownerId: owner.user.id });
-    expect((await app.inject({ method: 'DELETE', url: `/rest/series/${series.id}`, headers: viewer.headers })).statusCode)
-      .toBe(403);
+    expect(
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: `/rest/series/${series.id}`,
+          headers: viewer.headers,
+        })
+      ).statusCode,
+    ).toBe(403);
   });
 });
 
 describe('restricted series categories (imported category_group_map)', () => {
   async function restrictCategory(categoryName: string, groupId: number) {
-    const category = await prisma.seriesCategory.findUniqueOrThrow({ where: { name: categoryName } });
+    const category = await prisma.seriesCategory.findUniqueOrThrow({
+      where: { name: categoryName },
+    });
     await prisma.categoryGroupMap.create({ data: { categoryId: category.id, groupId } });
   }
 
@@ -247,23 +336,42 @@ describe('restricted series categories (imported category_group_map)', () => {
     const outsider = await authed();
     const group = await createGroupRow(`restrict-${owner.user.id}`);
     await addToGroup(member.user.id, group.id);
-    const pub = await createSeries(owner, { name: 'Restricted public', category: 'RestrictedCat', public: true });
-    const priv = await createSeries(owner, { name: 'Restricted private', category: 'RestrictedCat' });
+    const pub = await createSeries(owner, {
+      name: 'Restricted public',
+      category: 'RestrictedCat',
+      public: true,
+    });
+    const priv = await createSeries(owner, {
+      name: 'Restricted private',
+      category: 'RestrictedCat',
+    });
     await restrictCategory('RestrictedCat', group.id);
 
-    const outsiderRes = await app.inject({ method: 'GET', url: '/rest/series', headers: outsider.headers });
+    const outsiderRes = await app.inject({
+      method: 'GET',
+      url: '/rest/series',
+      headers: outsider.headers,
+    });
     expect(outsiderRes.body).not.toContain('Restricted public');
     expect(outsiderRes.body).not.toContain('Restricted private');
     expect(outsiderRes.body).not.toContain(`chart-${owner.user.id}`);
 
     // 5.2 rule: the mapped groups gate the category's PUBLIC series; a private
     // series stays owner-only, even for a member of every mapped group.
-    const memberRes = await app.inject({ method: 'GET', url: '/rest/series', headers: member.headers });
+    const memberRes = await app.inject({
+      method: 'GET',
+      url: '/rest/series',
+      headers: member.headers,
+    });
     const memberIds = memberRes.json().data.map((s: { id: number }) => s.id);
     expect(memberIds).toEqual(expect.arrayContaining([pub.id]));
     expect(memberIds).not.toContain(priv.id);
 
-    const ownerRes = await app.inject({ method: 'GET', url: '/rest/series', headers: owner.headers });
+    const ownerRes = await app.inject({
+      method: 'GET',
+      url: '/rest/series',
+      headers: owner.headers,
+    });
     const ownerIds = ownerRes.json().data.map((s: { id: number }) => s.id);
     expect(ownerIds).toEqual(expect.arrayContaining([pub.id, priv.id]));
   });
@@ -286,12 +394,18 @@ describe('restricted series categories (imported category_group_map)', () => {
 
     const memberRes = await list(member.headers);
     expect(memberRes.json().data).toEqual([
-      expect.objectContaining({ name: catName, subcategories: [expect.objectContaining({ name: 'Status' })] }),
+      expect.objectContaining({
+        name: catName,
+        subcategories: [expect.objectContaining({ name: 'Status' })],
+      }),
     ]);
 
     const ownerRes = await list(owner.headers);
     expect(ownerRes.json().data).toEqual([
-      expect.objectContaining({ name: catName, subcategories: [expect.objectContaining({ name: 'Status' })] }),
+      expect.objectContaining({
+        name: catName,
+        subcategories: [expect.objectContaining({ name: 'Status' })],
+      }),
     ]);
   });
 
@@ -305,25 +419,67 @@ describe('restricted series categories (imported category_group_map)', () => {
     await addToGroup(bothGroups.user.id, groupA.id);
     await addToGroup(bothGroups.user.id, groupB.id);
     const catName = `TwoGroups${owner.user.id}`;
-    const pub = await createSeries(owner, { name: 'Two groups public', category: catName, public: true });
+    const pub = await createSeries(owner, {
+      name: 'Two groups public',
+      category: catName,
+      public: true,
+    });
     await restrictCategory(catName, groupA.id);
     const category = await prisma.seriesCategory.findUniqueOrThrow({ where: { name: catName } });
     await prisma.categoryGroupMap.create({ data: { categoryId: category.id, groupId: groupB.id } });
 
     // One of the two mapped groups is not enough: no list entry, no read, no category.
-    const oneRes = await app.inject({ method: 'GET', url: '/rest/series', headers: oneGroup.headers });
+    const oneRes = await app.inject({
+      method: 'GET',
+      url: '/rest/series',
+      headers: oneGroup.headers,
+    });
     expect(oneRes.body).not.toContain('Two groups public');
-    expect((await app.inject({ method: 'GET', url: `/rest/series/${pub.id}`, headers: oneGroup.headers })).statusCode).toBe(404);
-    expect((await app.inject({ method: 'GET', url: '/rest/series/categories', headers: oneGroup.headers })).body)
-      .not.toContain(catName);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/rest/series/${pub.id}`,
+          headers: oneGroup.headers,
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/rest/series/categories',
+          headers: oneGroup.headers,
+        })
+      ).body,
+    ).not.toContain(catName);
 
     // Belonging to every mapped group is enough for the public series.
-    const bothRes = await app.inject({ method: 'GET', url: '/rest/series', headers: bothGroups.headers });
+    const bothRes = await app.inject({
+      method: 'GET',
+      url: '/rest/series',
+      headers: bothGroups.headers,
+    });
     const bothIds = bothRes.json().data.map((s: { id: number }) => s.id);
     expect(bothIds).toEqual(expect.arrayContaining([pub.id]));
-    expect((await app.inject({ method: 'GET', url: `/rest/series/${pub.id}`, headers: bothGroups.headers })).statusCode).toBe(200);
-    expect((await app.inject({ method: 'GET', url: '/rest/series/categories', headers: bothGroups.headers })).body)
-      .toContain(catName);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/rest/series/${pub.id}`,
+          headers: bothGroups.headers,
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: '/rest/series/categories',
+          headers: bothGroups.headers,
+        })
+      ).body,
+    ).toContain(catName);
   });
 
   it('never shows a restricted-category private series to a viewer in every mapped group', async () => {
@@ -341,11 +497,24 @@ describe('restricted series categories (imported category_group_map)', () => {
 
     // 5.2: a non-owner reads only public series, even in a fully matched
     // restricted category; the owner still sees their own.
-    const res = await app.inject({ method: 'GET', url: '/rest/series', headers: fullMember.headers });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/series',
+      headers: fullMember.headers,
+    });
     expect(res.body).not.toContain('Two groups private');
-    expect((await app.inject({ method: 'GET', url: `/rest/series/${priv.id}`, headers: fullMember.headers })).statusCode).toBe(404);
-    expect((await app.inject({ method: 'GET', url: '/rest/series', headers: owner.headers })).body)
-      .toContain('Two groups private');
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/rest/series/${priv.id}`,
+          headers: fullMember.headers,
+        })
+      ).statusCode,
+    ).toBe(404);
+    expect(
+      (await app.inject({ method: 'GET', url: '/rest/series', headers: owner.headers })).body,
+    ).toContain('Two groups private');
   });
 
   it('refuses a subscription from a viewer in only one of two mapped groups and allows one in every group', async () => {
@@ -358,16 +527,28 @@ describe('restricted series categories (imported category_group_map)', () => {
     await addToGroup(bothGroups.user.id, groupA.id);
     await addToGroup(bothGroups.user.id, groupB.id);
     const catName = `TwoSub${owner.user.id}`;
-    const pub = await createSeries(owner, { name: 'Two groups sub', category: catName, public: true });
+    const pub = await createSeries(owner, {
+      name: 'Two groups sub',
+      category: catName,
+      public: true,
+    });
     await restrictCategory(catName, groupA.id);
     const category = await prisma.seriesCategory.findUniqueOrThrow({ where: { name: catName } });
     await prisma.categoryGroupMap.create({ data: { categoryId: category.id, groupId: groupB.id } });
 
-    const denied = await app.inject({ method: 'POST', url: `/rest/series/${pub.id}/subscription`, headers: oneGroup.headers });
+    const denied = await app.inject({
+      method: 'POST',
+      url: `/rest/series/${pub.id}/subscription`,
+      headers: oneGroup.headers,
+    });
     expect(denied.statusCode).toBe(404);
     expect(denied.json()).toEqual({ error: true, code: 404, message: expect.any(String) });
 
-    const allowed = await app.inject({ method: 'POST', url: `/rest/series/${pub.id}/subscription`, headers: bothGroups.headers });
+    const allowed = await app.inject({
+      method: 'POST',
+      url: `/rest/series/${pub.id}/subscription`,
+      headers: bothGroups.headers,
+    });
     expect(allowed.statusCode).toBe(201);
   });
 
@@ -379,15 +560,47 @@ describe('restricted series categories (imported category_group_map)', () => {
     const group = await createGroupRow(`restrictpub-${owner.user.id}`);
     await addToGroup(member.user.id, group.id);
     const catName = `PubSec${owner.user.id}`;
-    const series = await createSeries(owner, { name: 'Public restricted', category: catName, public: true });
+    const series = await createSeries(owner, {
+      name: 'Public restricted',
+      category: catName,
+      public: true,
+    });
     await restrictCategory(catName, group.id);
 
-    const outsiderRes = await app.inject({ method: 'GET', url: `/rest/series/${series.id}`, headers: outsider.headers });
+    const outsiderRes = await app.inject({
+      method: 'GET',
+      url: `/rest/series/${series.id}`,
+      headers: outsider.headers,
+    });
     expect(outsiderRes.statusCode).toBe(404);
     expect(outsiderRes.body).not.toContain('Public restricted');
-    expect((await app.inject({ method: 'GET', url: `/rest/series/${series.id}`, headers: member.headers })).statusCode).toBe(200);
-    expect((await app.inject({ method: 'GET', url: `/rest/series/${series.id}`, headers: owner.headers })).statusCode).toBe(200);
-    expect((await app.inject({ method: 'GET', url: `/rest/series/${series.id}`, headers: admin.headers })).statusCode).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/rest/series/${series.id}`,
+          headers: member.headers,
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/rest/series/${series.id}`,
+          headers: owner.headers,
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/rest/series/${series.id}`,
+          headers: admin.headers,
+        })
+      ).statusCode,
+    ).toBe(200);
   });
 });
 
@@ -397,7 +610,10 @@ describe('public series scope safety', () => {
     const viewer = await authed(['editbugs']);
     const hidden = await createTaxonomy(`pubhid${owner.user.id}`);
     const group = await createGroupRow(`pub-secret-${owner.user.id}`);
-    await setControl(hidden.product.id, group.id, { memberControl: 'Mandatory', otherControl: 'Mandatory' });
+    await setControl(hidden.product.id, group.id, {
+      memberControl: 'Mandatory',
+      otherControl: 'Mandatory',
+    });
     await addToGroup(owner.user.id, group.id);
     const query = `chart-${owner.user.id}`;
     await insertBug(hidden, { summary: query });
@@ -444,7 +660,8 @@ describe('explicit old/new collectstats and chart data', () => {
     await collect(admin, nextDueDay);
     const nextDay = await chartData(owner, `line=${series.id}&label=Open`);
     expect(nextDay.json()).toEqual({
-      dates: [dueDay, nextDueDay], lines: [{ label: 'Open', values: [3, 3] }],
+      dates: [dueDay, nextDueDay],
+      lines: [{ label: 'Open', values: [3, 3] }],
     });
   });
 
@@ -479,7 +696,10 @@ describe('explicit old/new collectstats and chart data', () => {
     await collect(admin, secondDue);
 
     const expectedDates = [...new Set([firstDue, secondDue])].sort();
-    const res = await chartData(owner, `line=${first.id},${second.id}&label=Combined&dateFrom=${expectedDates[0]}&dateTo=${expectedDates[expectedDates.length - 1]}`);
+    const res = await chartData(
+      owner,
+      `line=${first.id},${second.id}&label=Combined&dateFrom=${expectedDates[0]}&dateTo=${expectedDates[expectedDates.length - 1]}`,
+    );
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
       dates: expectedDates,
@@ -501,7 +721,10 @@ describe('explicit old/new collectstats and chart data', () => {
     const visible = await createTaxonomy(`visible${owner.user.id}`);
     const hidden = await createTaxonomy(`hidden${owner.user.id}`);
     const group = await createGroupRow(`chart-secret-${owner.user.id}`);
-    await setControl(hidden.product.id, group.id, { memberControl: 'Mandatory', otherControl: 'Mandatory' });
+    await setControl(hidden.product.id, group.id, {
+      memberControl: 'Mandatory',
+      otherControl: 'Mandatory',
+    });
     const query = `chart-${owner.user.id}`;
     await insertBug(visible, { summary: query });
     await insertBug(hidden, { summary: query });
@@ -514,13 +737,17 @@ describe('explicit old/new collectstats and chart data', () => {
     const chart = await chartData(owner, `line=${series.id}&label=Visible only`);
     expect(chart.json().lines[0].values).toEqual([1]);
     const oldAll = await app.inject({
-      method: 'GET', url: '/rest/chart/old?productId=0&datasets=UNCONFIRMED', headers: owner.headers,
+      method: 'GET',
+      url: '/rest/chart/old?productId=0&datasets=UNCONFIRMED',
+      headers: owner.headers,
     });
     expect(oldAll.statusCode).toBe(200);
     expect(oldAll.json().datasets[0].points).toEqual([{ date: dueDay, value: 1 }]);
     expect(oldAll.body).not.toContain(hidden.product.name);
     const oldHidden = await app.inject({
-      method: 'GET', url: `/rest/chart/old?productId=${hidden.product.id}&datasets=UNCONFIRMED`, headers: owner.headers,
+      method: 'GET',
+      url: `/rest/chart/old?productId=${hidden.product.id}&datasets=UNCONFIRMED`,
+      headers: owner.headers,
     });
     expect(oldHidden.statusCode).toBe(404);
     expect(oldHidden.body).not.toContain(hidden.product.name);
@@ -551,7 +778,9 @@ describe('collection hardening', () => {
     const dueDay = new Date(Date.UTC(2026, 0, 8 + offset)).toISOString().slice(0, 10);
 
     await collect(admin, dueDay);
-    expect((await chartData(owner, `line=${series.id}&label=Open`)).json().lines[0].values).toEqual([1]);
+    expect((await chartData(owner, `line=${series.id}&label=Open`)).json().lines[0].values).toEqual(
+      [1],
+    );
 
     await prisma.bug.delete({ where: { id: bug.id } });
     await collect(admin, dueDay);
@@ -561,7 +790,9 @@ describe('collection hardening', () => {
 
     // Stale old-chart snapshots for the same product/date must not linger either.
     const weekly = await app.inject({
-      method: 'GET', url: `/rest/report/weekly?weeks=1&end=${dueDay}`, headers: owner.headers,
+      method: 'GET',
+      url: `/rest/report/weekly?weeks=1&end=${dueDay}`,
+      headers: owner.headers,
     });
     expect(weekly.statusCode).toBe(200);
     expect(weekly.json().data).toEqual([]);
@@ -577,15 +808,21 @@ describe('collection hardening', () => {
     const validRow = await prisma.series.findUnique({ where: { id: valid.id } });
     const bad = await prisma.series.create({
       data: {
-        name: 'Bad', categoryId: validRow!.categoryId, subcategory: 'S',
-        quicksearch: 'chart-bad-marker-xyz', frequency: 7, ownerId: owner.user.id, isPublic: false,
+        name: 'Bad',
+        categoryId: validRow!.categoryId,
+        subcategory: 'S',
+        quicksearch: 'chart-bad-marker-xyz',
+        frequency: 7,
+        ownerId: owner.user.id,
+        isPublic: false,
       },
     });
     // Make exactly this series fail during collection (its query references the
     // marker quicksearch); everything else stays unmocked.
     const realCount = prisma.bug.count.bind(prisma.bug);
     vi.spyOn(prisma.bug, 'count').mockImplementation(async (args: any) => {
-      if (JSON.stringify(args).includes('chart-bad-marker-xyz')) throw new Error('simulated collection failure');
+      if (JSON.stringify(args).includes('chart-bad-marker-xyz'))
+        throw new Error('simulated collection failure');
       return realCount(args);
     });
     const epochDay = Date.UTC(2026, 0, 8) / 86_400_000;
@@ -597,14 +834,26 @@ describe('collection hardening', () => {
     const badDue = dueFor(bad.id);
 
     const res = await app.inject({
-      method: 'POST', url: '/rest/collectstats', headers: admin.headers, payload: { date: badDue },
+      method: 'POST',
+      url: '/rest/collectstats',
+      headers: admin.headers,
+      payload: { date: badDue },
     });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.errors).toEqual([expect.objectContaining({ seriesId: bad.id, message: expect.any(String) })]);
+    expect(body.errors).toEqual([
+      expect.objectContaining({ seriesId: bad.id, message: expect.any(String) }),
+    ]);
 
-    await app.inject({ method: 'POST', url: '/rest/collectstats', headers: admin.headers, payload: { date: validDue } });
-    expect((await chartData(owner, `line=${valid.id}&label=Open`)).json().lines[0].values).toEqual([1]);
+    await app.inject({
+      method: 'POST',
+      url: '/rest/collectstats',
+      headers: admin.headers,
+      payload: { date: validDue },
+    });
+    expect((await chartData(owner, `line=${valid.id}&label=Open`)).json().lines[0].values).toEqual([
+      1,
+    ]);
   });
 
   it('serializes concurrent collection for a date into a single run', async () => {
@@ -618,8 +867,18 @@ describe('collection hardening', () => {
     const dueDay = new Date(Date.UTC(2026, 0, 8 + offset)).toISOString().slice(0, 10);
 
     const [r1, r2] = await Promise.all([
-      app.inject({ method: 'POST', url: '/rest/collectstats', headers: admin.headers, payload: { date: dueDay } }),
-      app.inject({ method: 'POST', url: '/rest/collectstats', headers: admin.headers, payload: { date: dueDay } }),
+      app.inject({
+        method: 'POST',
+        url: '/rest/collectstats',
+        headers: admin.headers,
+        payload: { date: dueDay },
+      }),
+      app.inject({
+        method: 'POST',
+        url: '/rest/collectstats',
+        headers: admin.headers,
+        payload: { date: dueDay },
+      }),
     ]);
     expect(r1.statusCode).toBe(200);
     expect(r2.statusCode).toBe(200);
@@ -633,7 +892,10 @@ describe('collection hardening', () => {
     const admin = await authed(['admin']);
     const series = await createSeries(owner);
     const badCollect = await app.inject({
-      method: 'POST', url: '/rest/collectstats', headers: admin.headers, payload: { date: '2026-02-30' },
+      method: 'POST',
+      url: '/rest/collectstats',
+      headers: admin.headers,
+      payload: { date: '2026-02-30' },
     });
     expect(badCollect.statusCode).toBe(400);
     for (const query of [
@@ -655,13 +917,21 @@ describe('collection hardening', () => {
       { ...base, name: long, quicksearch: 'q' },
       { ...base, name: 'N', quicksearch: long },
     ]) {
-      const res = await app.inject({ method: 'POST', url: '/rest/series', headers: owner.headers, payload });
+      const res = await app.inject({
+        method: 'POST',
+        url: '/rest/series',
+        headers: owner.headers,
+        payload,
+      });
       expect(res.statusCode).toBe(400);
       expect(res.json()).toEqual({ error: true, code: 400, message: expect.any(String) });
     }
     const series = await createSeries(owner);
     const res = await app.inject({
-      method: 'PATCH', url: `/rest/series/${series.id}`, headers: owner.headers, payload: { name: long },
+      method: 'PATCH',
+      url: `/rest/series/${series.id}`,
+      headers: owner.headers,
+      payload: { name: long },
     });
     expect(res.statusCode).toBe(400);
   });
@@ -671,7 +941,9 @@ describe('collection hardening', () => {
     const inA = await createSeries(owner, { name: 'In A', category: 'CatA' });
     const inB = await createSeries(owner, { name: 'In B', category: 'CatB' });
     await prisma.series.delete({ where: { id: inB.id } });
-    expect((await prisma.seriesCategory.findUnique({ where: { name: 'CatB' } })) === null).toBe(false);
+    expect((await prisma.seriesCategory.findUnique({ where: { name: 'CatB' } })) === null).toBe(
+      false,
+    );
     await app.inject({ method: 'DELETE', url: `/rest/series/${inA.id}`, headers: owner.headers });
     expect(await prisma.seriesCategory.findUnique({ where: { name: 'CatA' } })).toBeNull();
     expect(await prisma.seriesCategory.findUnique({ where: { name: 'CatB' } })).not.toBeNull();
@@ -698,15 +970,55 @@ describe('per-user chart subscriptions', () => {
     const viewer = await authed(['editbugs']);
     const series = await createSeries(owner, { public: true });
 
-    const first = await app.inject({ method: 'POST', url: `/rest/series/${series.id}/subscription`, headers: viewer.headers });
+    const first = await app.inject({
+      method: 'POST',
+      url: `/rest/series/${series.id}/subscription`,
+      headers: viewer.headers,
+    });
     expect(first.statusCode).toBe(201);
-    const duplicate = await app.inject({ method: 'POST', url: `/rest/series/${series.id}/subscription`, headers: viewer.headers });
+    const duplicate = await app.inject({
+      method: 'POST',
+      url: `/rest/series/${series.id}/subscription`,
+      headers: viewer.headers,
+    });
     expect(duplicate.statusCode).toBe(200);
-    expect((await app.inject({ method: 'GET', url: `/rest/series/${series.id}`, headers: viewer.headers })).json().subscribed).toBe(true);
-    expect((await app.inject({ method: 'GET', url: `/rest/series/${series.id}`, headers: owner.headers })).json().subscribed).toBe(false);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/rest/series/${series.id}`,
+          headers: viewer.headers,
+        })
+      ).json().subscribed,
+    ).toBe(true);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/rest/series/${series.id}`,
+          headers: owner.headers,
+        })
+      ).json().subscribed,
+    ).toBe(false);
 
-    expect((await app.inject({ method: 'DELETE', url: `/rest/series/${series.id}/subscription`, headers: viewer.headers })).statusCode).toBe(204);
-    expect((await app.inject({ method: 'GET', url: `/rest/series/${series.id}`, headers: viewer.headers })).json().subscribed).toBe(false);
+    expect(
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: `/rest/series/${series.id}/subscription`,
+          headers: viewer.headers,
+        })
+      ).statusCode,
+    ).toBe(204);
+    expect(
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/rest/series/${series.id}`,
+          headers: viewer.headers,
+        })
+      ).json().subscribed,
+    ).toBe(false);
   });
 
   it('does not allow subscribing to private or nonexistent series and returns 404 for an absent subscription', async () => {
@@ -714,11 +1026,23 @@ describe('per-user chart subscriptions', () => {
     const viewer = await authed(['editbugs']);
     const series = await createSeries(owner);
     for (const id of [series.id, 999999]) {
-      const res = await app.inject({ method: 'POST', url: `/rest/series/${id}/subscription`, headers: viewer.headers });
+      const res = await app.inject({
+        method: 'POST',
+        url: `/rest/series/${id}/subscription`,
+        headers: viewer.headers,
+      });
       expect(res.statusCode).toBe(404);
       expect(res.json()).toEqual({ error: true, code: 404, message: expect.any(String) });
     }
-    expect((await app.inject({ method: 'DELETE', url: `/rest/series/${series.id}/subscription`, headers: owner.headers })).statusCode).toBe(404);
+    expect(
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: `/rest/series/${series.id}/subscription`,
+          headers: owner.headers,
+        })
+      ).statusCode,
+    ).toBe(404);
   });
 });
 
@@ -730,7 +1054,12 @@ describe('charts migration', () => {
         AND TABLE_NAME IN ('SeriesCategory', 'Series', 'SeriesData', 'OldChartData', 'SeriesSubscription', 'CategoryGroupMap')
     `;
     expect(rows.map((row) => row.tableName).sort()).toEqual([
-      'CategoryGroupMap', 'OldChartData', 'Series', 'SeriesCategory', 'SeriesData', 'SeriesSubscription',
+      'CategoryGroupMap',
+      'OldChartData',
+      'Series',
+      'SeriesCategory',
+      'SeriesData',
+      'SeriesSubscription',
     ]);
   });
 });
@@ -749,10 +1078,7 @@ describe('collection hardening — DB per-date lock', () => {
     // Direct concurrent calls that bypass any in-process bookkeeping.
     const { collectStats } = await import('../../src/charts/collectstats');
 
-    const [r1, r2] = await Promise.all([
-      collectStats(dueDay),
-      collectStats(dueDay),
-    ]);
+    const [r1, r2] = await Promise.all([collectStats(dueDay), collectStats(dueDay)]);
     expect(r1.errors).toEqual([]);
     expect(r2.errors).toEqual([]);
 
@@ -771,9 +1097,9 @@ describe('collection lock release regression', () => {
     const mysql = await import('mysql2/promise');
     const conn = await mysql.createConnection(process.env.DATABASE_URL!);
     try {
-      const [rows] = await conn.query<RowDataPacket[]>(
-        'SELECT IS_FREE_LOCK(?) AS free', [`typezilla:collectstats:${date}`],
-      );
+      const [rows] = await conn.query<RowDataPacket[]>('SELECT IS_FREE_LOCK(?) AS free', [
+        `typezilla:collectstats:${date}`,
+      ]);
       return Number(rows[0]?.free) === 1;
     } finally {
       await conn.end();
@@ -807,7 +1133,9 @@ describe('collection lock release regression', () => {
     expect(await lockFree(dueDay)).toBe(true);
     const r = await collectStats(dueDay);
     expect(r.errors).toEqual([]);
-    expect((await chartData(owner, `line=${series.id}&label=Open`)).json().lines[0].values).toEqual([1]);
+    expect((await chartData(owner, `line=${series.id}&label=Open`)).json().lines[0].values).toEqual(
+      [1],
+    );
     expect(await lockFree(dueDay)).toBe(true);
   }, 60_000);
 
@@ -826,24 +1154,26 @@ describe('collection lock release regression', () => {
     const mysql = await import('mysql2/promise');
     const holder = await mysql.createConnection(process.env.DATABASE_URL!);
     try {
-      const [rows] = await holder.query<RowDataPacket[]>(
-        'SELECT GET_LOCK(?, 30) AS r', [`typezilla:collectstats:${dueDay}`],
-      );
+      const [rows] = await holder.query<RowDataPacket[]>('SELECT GET_LOCK(?, 30) AS r', [
+        `typezilla:collectstats:${dueDay}`,
+      ]);
       expect(Number(rows[0]?.r)).toBe(1);
 
       const { collectStats } = await import('../../src/charts/collectstats');
       await expect(collectStats(dueDay)).rejects.toThrow();
       // External holder still owns the lock.
-      const [still] = await holder.query<RowDataPacket[]>(
-        'SELECT IS_USED_LOCK(?) AS r', [`typezilla:collectstats:${dueDay}`],
-      );
+      const [still] = await holder.query<RowDataPacket[]>('SELECT IS_USED_LOCK(?) AS r', [
+        `typezilla:collectstats:${dueDay}`,
+      ]);
       expect(Number(still[0]?.r)).not.toBe(0);
 
       await holder.query('SELECT RELEASE_LOCK(?)', [`typezilla:collectstats:${dueDay}`]);
 
       const r = await collectStats(dueDay);
       expect(r.errors).toEqual([]);
-      expect((await chartData(owner, `line=${series.id}&label=Open`)).json().lines[0].values).toEqual([1]);
+      expect(
+        (await chartData(owner, `line=${series.id}&label=Open`)).json().lines[0].values,
+      ).toEqual([1]);
     } finally {
       await holder.end();
     }
@@ -910,7 +1240,9 @@ describe('chart input validation', () => {
     const owner = await authed(['editbugs']);
     const datasets = Array.from({ length: 21 }, (_, i) => `UNCONFIRMED${i}`).join(',');
     const res = await app.inject({
-      method: 'GET', url: `/rest/chart/old?productId=0&datasets=${datasets}`, headers: owner.headers,
+      method: 'GET',
+      url: `/rest/chart/old?productId=0&datasets=${datasets}`,
+      headers: owner.headers,
     });
     expect(res.statusCode).toBe(400);
   });

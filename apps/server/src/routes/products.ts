@@ -31,7 +31,11 @@ export async function productRoutes(app: FastifyInstance) {
     const ids = await getVisibleProductIds(request.user!.id);
     const data = await prisma.product.findMany({
       where: { id: { in: ids } },
-      include: { components: { orderBy: { id: 'asc' }, include: { ccs: { orderBy: { email: 'asc' } } } }, versions: { orderBy: { id: 'asc' } }, milestones: { orderBy: { id: 'asc' } } },
+      include: {
+        components: { orderBy: { id: 'asc' }, include: { ccs: { orderBy: { email: 'asc' } } } },
+        versions: { orderBy: { id: 'asc' } },
+        milestones: { orderBy: { id: 'asc' } },
+      },
       orderBy: { id: 'asc' },
     });
     const withClassification = await paramFlag('useclassification');
@@ -81,11 +85,20 @@ export async function productRoutes(app: FastifyInstance) {
       await requireAdmin(request.user!.id);
       const productId = parseId(request.params.id);
       const data = productSettingsSchema.parse(request.body);
-      if (!(await prisma.product.findUnique({ where: { id: productId } }))) throw new NotFoundError('product not found');
-      if (data.classificationId !== undefined && !(await prisma.classification.findUnique({ where: { id: data.classificationId } }))) {
+      if (!(await prisma.product.findUnique({ where: { id: productId } })))
+        throw new NotFoundError('product not found');
+      if (
+        data.classificationId !== undefined &&
+        !(await prisma.classification.findUnique({ where: { id: data.classificationId } }))
+      ) {
         throw new ValidationError('classification not found');
       }
-      if (data.defaultMilestone && !(await prisma.milestone.findUnique({ where: { productId_name: { productId, name: data.defaultMilestone } } }))) {
+      if (
+        data.defaultMilestone &&
+        !(await prisma.milestone.findUnique({
+          where: { productId_name: { productId, name: data.defaultMilestone } },
+        }))
+      ) {
         throw new ValidationError('default milestone does not belong to the product');
       }
       return prisma.product.update({ where: { id: productId }, data });
@@ -95,7 +108,8 @@ export async function productRoutes(app: FastifyInstance) {
   app.get<{ Params: { id: string } }>('/rest/product/:id/group', HIDDEN, async (request) => {
     await requireAdmin(request.user!.id);
     const productId = parseId(request.params.id);
-    if (!(await prisma.product.findUnique({ where: { id: productId } }))) throw new NotFoundError('product not found');
+    if (!(await prisma.product.findUnique({ where: { id: productId } })))
+      throw new NotFoundError('product not found');
     const groups = await prisma.group.findMany({
       include: { productControls: { where: { productId } } },
       orderBy: { id: 'asc' },
@@ -115,17 +129,23 @@ export async function productRoutes(app: FastifyInstance) {
     return { data, total: data.length };
   });
 
-  app.put<{ Params: { id: string; groupId: string } }>('/rest/product/:id/group/:groupId', HIDDEN, async (request) => {
-    await requireAdmin(request.user!.id);
-    const productId = parseId(request.params.id);
-    const groupId = parseId(request.params.groupId);
-    const data = productGroupControlSchema.parse(request.body);
-    if (!(await prisma.product.findUnique({ where: { id: productId } }))) throw new NotFoundError('product not found');
-    if (!(await prisma.group.findUnique({ where: { id: groupId } }))) throw new NotFoundError('group not found');
-    return prisma.productGroupControl.upsert({
-      where: { productId_groupId: { productId, groupId } },
-      update: data,
-      create: { productId, groupId, ...data },
-    });
-  });
+  app.put<{ Params: { id: string; groupId: string } }>(
+    '/rest/product/:id/group/:groupId',
+    HIDDEN,
+    async (request) => {
+      await requireAdmin(request.user!.id);
+      const productId = parseId(request.params.id);
+      const groupId = parseId(request.params.groupId);
+      const data = productGroupControlSchema.parse(request.body);
+      if (!(await prisma.product.findUnique({ where: { id: productId } })))
+        throw new NotFoundError('product not found');
+      if (!(await prisma.group.findUnique({ where: { id: groupId } })))
+        throw new NotFoundError('group not found');
+      return prisma.productGroupControl.upsert({
+        where: { productId_groupId: { productId, groupId } },
+        update: data,
+        create: { productId, groupId, ...data },
+      });
+    },
+  );
 }

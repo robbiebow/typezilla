@@ -1,5 +1,11 @@
 import { mapUser, type ProfileRow } from '../transform/user';
-import { flattenGroups, mapGroup, type GroupGroupRow, type GroupRow, type UserGroupRow } from '../transform/groups';
+import {
+  flattenGroups,
+  mapGroup,
+  type GroupGroupRow,
+  type GroupRow,
+  type UserGroupRow,
+} from '../transform/groups';
 import { loadMap, lookupMap, recordMap, type WriterContext } from './context';
 
 export interface UsersInput {
@@ -16,7 +22,8 @@ export async function writeUsersAndGroups(ctx: WriterContext, input: UsersInput)
   const { prisma, report } = ctx;
   const warn = report.warn.bind(report);
 
-  for (const name of CORE_GROUPS) await prisma.group.upsert({ where: { name }, update: {}, create: { name } });
+  for (const name of CORE_GROUPS)
+    await prisma.group.upsert({ where: { name }, update: {}, create: { name } });
 
   for (const row of input.groups) {
     if ((await lookupMap(prisma, 'group', row.id)) !== null) {
@@ -42,8 +49,11 @@ export async function writeUsersAndGroups(ctx: WriterContext, input: UsersInput)
       existing ??
       (await prisma.user.create({
         data: {
-          email: u.email, passwordHash: u.passwordHash, isActive: u.isActive,
-          realName: u.realName, disabledText: u.disabledText,
+          email: u.email,
+          passwordHash: u.passwordHash,
+          isActive: u.isActive,
+          realName: u.realName,
+          disabledText: u.disabledText,
         },
       }));
     await recordMap(prisma, 'user', profile.userid, user.id);

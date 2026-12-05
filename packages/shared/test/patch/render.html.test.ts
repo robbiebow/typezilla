@@ -13,7 +13,8 @@ describe('patch HTML rendering', () => {
     expect(result.html).toContain('@@ -1 +1 @@');
     expect(result.html).toContain('new');
     expect(result.headers).toMatchObject({
-      'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+      'content-security-policy':
+        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
       'x-content-type-options': 'nosniff',
     });
   });

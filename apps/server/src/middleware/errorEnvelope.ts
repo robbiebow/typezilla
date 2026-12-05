@@ -28,7 +28,8 @@ export function toStatus(error: HttpError): number {
   if (error instanceof UnauthorizedError) return 401;
   if (error instanceof ForbiddenError) return 403;
   if (error instanceof WorkflowError || error instanceof ConflictError) return 409;
-  if (error instanceof ValidationError || error instanceof WatchError || error.name === 'ZodError') return 400;
+  if (error instanceof ValidationError || error instanceof WatchError || error.name === 'ZodError')
+    return 400;
   const status = error.statusCode;
   if (status !== undefined && status >= 400 && status < 500) return status;
   return 500;
@@ -39,18 +40,24 @@ export function registerErrorEnvelope(app: FastifyInstance): void {
   app.setErrorHandler(async (error: HttpError, request, reply) => {
     const status = toStatus(error);
     if (status === 500) {
-      request.log.error({
-        err: error,
-        method: request.method,
-        url: request.url,
-        statusCode: 500,
-      }, 'internal server error');
+      request.log.error(
+        {
+          err: error,
+          method: request.method,
+          url: request.url,
+          statusCode: 500,
+        },
+        'internal server error',
+      );
     } else {
-      request.log.info({
-        method: request.method,
-        url: request.url,
-        statusCode: status,
-      }, error.message);
+      request.log.info(
+        {
+          method: request.method,
+          url: request.url,
+          statusCode: status,
+        },
+        error.message,
+      );
     }
     // Bugzilla WebService errors carry their WS code plus the fixed REST doc
     // URL (pinned by the contract fixtures).
@@ -70,7 +77,8 @@ export function registerErrorEnvelope(app: FastifyInstance): void {
     if (request.user && (await showsDebug(request.user.id))) {
       Object.assign(body, { debug: { name: error.name, stack: error.stack } });
     }
-    if (error instanceof MfaRequiredError) Object.assign(body, { mfaRequired: true, ...error.extras });
+    if (error instanceof MfaRequiredError)
+      Object.assign(body, { mfaRequired: true, ...error.extras });
     // Mid-air collisions carry the current version and the intervening public
     // history so the client can rebase its in-flight edit.
     if (error instanceof MidairCollisionError) Object.assign(body, error.extras);

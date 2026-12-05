@@ -19,11 +19,17 @@ function fixtureDbName(): string {
 }
 
 /** Creates the fixture scratch database from schema.sql and data.sql on the shared test server. */
-export async function loadBugzillaFixture(): Promise<{ config: ConnectionOptions; drop: () => Promise<void> }> {
+export async function loadBugzillaFixture(): Promise<{
+  config: ConnectionOptions;
+  drop: () => Promise<void>;
+}> {
   const db = await startMysqlOnceForWorker();
   const name = fixtureDbName();
   const base = { host: '127.0.0.1', port: db.port, user: db.username, password: '' };
-  const withAdmin = async (fn: (c: Awaited<ReturnType<typeof createConnection>>) => Promise<void>, database?: string) => {
+  const withAdmin = async (
+    fn: (c: Awaited<ReturnType<typeof createConnection>>) => Promise<void>,
+    database?: string,
+  ) => {
     const c = await createConnection({ ...base, database, multipleStatements: true });
     try {
       await fn(c);

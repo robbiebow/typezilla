@@ -25,7 +25,9 @@ const ownSearch = async (userId: number) => createSavedSearch(userId, 'n', chart
 
 async function adminUser() {
   const admin = await createUser();
-  const group = (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+  const group =
+    (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+    (await createGroupRow('admin'));
   await addToGroup(admin.id, group.id);
   return admin;
 }
@@ -85,7 +87,9 @@ describe('createWhine — recipient group authorization (repository)', () => {
   it('allows a blessed holder of the recipient group', async () => {
     const whiner = await createUser();
     const group = await createGroupRow('whine-bless-holder');
-    await prisma.groupMember.create({ data: { userId: whiner.id, groupId: group.id, isBless: true } });
+    await prisma.groupMember.create({
+      data: { userId: whiner.id, groupId: group.id, isBless: true },
+    });
     const saved = await ownSearch(whiner.id);
 
     const whine = await createWhine(whiner.id, {

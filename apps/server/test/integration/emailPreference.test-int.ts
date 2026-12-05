@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
-import { getPreferences, getPreferencesForUsers, setPreference } from '../../src/repositories/emailPreferenceRepository';
+import {
+  getPreferences,
+  getPreferencesForUsers,
+  setPreference,
+} from '../../src/repositories/emailPreferenceRepository';
 import { createUser } from '../helpers/fixtures';
 
 describe('emailPreferenceRepository', () => {

@@ -3,7 +3,11 @@
  * comment's raw text quoted line by line (`> ` prefix, blank lines preserved
  * as `> `). An empty comment quotes as a single empty quote line.
  */
-export function quoteCommentReply(authorEmail: string, commentNumber: number, rawText: string): string {
+export function quoteCommentReply(
+  authorEmail: string,
+  commentNumber: number,
+  rawText: string,
+): string {
   const lines = rawText === '' ? [''] : rawText.split('\n');
   const quoted = lines.map((line) => `> ${line}`).join('\n');
   return `(In reply to ${authorEmail} from comment #${commentNumber})\n${quoted}`;

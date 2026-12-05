@@ -62,7 +62,11 @@ describe('addSeeAlsoAction', () => {
   });
 
   it('returns the server message without redirecting when the feature is disabled', async () => {
-    apiAuthed.mockResolvedValueOnce({ ok: false, status: 400, body: { message: 'see also is disabled' } });
+    apiAuthed.mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      body: { message: 'see also is disabled' },
+    });
 
     const result = await addSeeAlsoAction(7, form('https://example.com/issue/1'));
 

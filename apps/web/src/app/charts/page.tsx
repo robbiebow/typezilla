@@ -17,8 +17,14 @@ interface Series {
   isPublic: boolean;
 }
 
-interface ChartLine { label: string; values: (number | null)[] }
-interface ChartData { dates: string[]; lines: ChartLine[] }
+interface ChartLine {
+  label: string;
+  values: (number | null)[];
+}
+interface ChartData {
+  dates: string[];
+  lines: ChartLine[];
+}
 
 export default async function ChartsPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();

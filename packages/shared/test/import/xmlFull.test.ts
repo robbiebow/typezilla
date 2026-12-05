@@ -14,7 +14,9 @@ const parseBugzillaDtdXml = (
 ).parseBugzillaDtdXml;
 
 function parse(xml: string): BugzillaDtdDocument {
-  expect(parseBugzillaDtdXml, 'parseBugzillaDtdXml must be exported from import/xml').toBeTypeOf('function');
+  expect(parseBugzillaDtdXml, 'parseBugzillaDtdXml must be exported from import/xml').toBeTypeOf(
+    'function',
+  );
   return parseBugzillaDtdXml!(xml);
 }
 
@@ -450,7 +452,9 @@ describe('parseBugzillaDtdXml', () => {
   });
 
   it('throws ZodError identifying an unknown nested element', () => {
-    const issues = getZodIssues(exportDocument(FULL_BUG.replace('</short_desc>', '</short_desc><wibble>bad</wibble>')));
+    const issues = getZodIssues(
+      exportDocument(FULL_BUG.replace('</short_desc>', '</short_desc><wibble>bad</wibble>')),
+    );
 
     expect(issues.some((issue) => issue.path.includes('wibble'))).toBe(true);
   });

@@ -30,25 +30,40 @@ describe('migration 30 (whine claim/completion, scratch DB)', () => {
   let conn: Connection;
 
   const apply = async (names: string[]) => {
-    for (const d of names) await conn.query(readFileSync(`${MIGRATIONS_DIR}${d}/migration.sql`, 'utf8'));
+    for (const d of names)
+      await conn.query(readFileSync(`${MIGRATIONS_DIR}${d}/migration.sql`, 'utf8'));
   };
 
   beforeEach(async () => {
     const db = await startMysqlOnceForWorker();
-    const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+    const admin = await createConnection({
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+    });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.query(`CREATE DATABASE ${SCRATCH_DB}`);
     await admin.end();
     conn = await createConnection({
-      host: '127.0.0.1', port: db.port, user: db.username, password: '',
-      database: SCRATCH_DB, multipleStatements: true,
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+      database: SCRATCH_DB,
+      multipleStatements: true,
     });
   });
 
   afterEach(async () => {
     await conn.end();
     const db = await startMysqlOnceForWorker();
-    const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+    const admin = await createConnection({
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+    });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.end();
   });
@@ -68,7 +83,10 @@ describe('migration 30 (whine claim/completion, scratch DB)', () => {
     await apply(all.filter((d) => d < FIRST_NEW));
     if (populate) await conn.query(POPULATE);
     const newer = all.filter((d) => d >= FIRST_NEW);
-    expect(newer.length, 'expected a migration directory starting with 20260101000030_').toBeGreaterThan(0);
+    expect(
+      newer.length,
+      'expected a migration directory starting with 20260101000030_',
+    ).toBeGreaterThan(0);
     await apply(newer);
   }
 
@@ -80,7 +98,12 @@ describe('migration 30 (whine claim/completion, scratch DB)', () => {
       [SCRATCH_DB, table],
     );
     return rows as {
-      name: string; type: string; columnType: string; len: number | null; nullable: string; default: unknown;
+      name: string;
+      type: string;
+      columnType: string;
+      len: number | null;
+      nullable: string;
+      default: unknown;
     }[];
   };
 
@@ -100,7 +123,11 @@ describe('migration 30 (whine claim/completion, scratch DB)', () => {
     await migrateAll();
 
     const claimToken = (await columns('WhineSchedule')).find((c) => c.name === 'claimToken')!;
-    expect([claimToken.type, Number(claimToken.len), claimToken.nullable]).toEqual(['varchar', 64, 'YES']);
+    expect([claimToken.type, Number(claimToken.len), claimToken.nullable]).toEqual([
+      'varchar',
+      64,
+      'YES',
+    ]);
     const completedAt = (await columns('WhineSchedule')).find((c) => c.name === 'completedAt')!;
     expect([completedAt.columnType, completedAt.nullable]).toEqual(['datetime(3)', 'YES']);
   });
@@ -108,7 +135,9 @@ describe('migration 30 (whine claim/completion, scratch DB)', () => {
   it('backfills claimToken and completedAt to NULL on pre-existing schedules', async () => {
     await migrateAll(true);
 
-    const [rows] = await conn.query('SELECT claimToken, completedAt FROM WhineSchedule ORDER BY id');
+    const [rows] = await conn.query(
+      'SELECT claimToken, completedAt FROM WhineSchedule ORDER BY id',
+    );
     for (const r of rows as { claimToken: unknown; completedAt: unknown }[]) {
       expect([r.claimToken, r.completedAt]).toEqual([null, null]);
     }
@@ -117,9 +146,11 @@ describe('migration 30 (whine claim/completion, scratch DB)', () => {
   it('leaves schedules created after the migration claimable and uncompleted by default', async () => {
     await migrateAll(true);
 
-    await conn.query("INSERT INTO WhineSchedule (savedSearchId, createdByUserId, cadence) VALUES (7, 1, 'weekly')");
+    await conn.query(
+      "INSERT INTO WhineSchedule (savedSearchId, createdByUserId, cadence) VALUES (7, 1, 'weekly')",
+    );
     const [rows] = await conn.query(
-      'SELECT claimToken, completedAt FROM WhineSchedule WHERE cadence = \'weekly\'',
+      "SELECT claimToken, completedAt FROM WhineSchedule WHERE cadence = 'weekly'",
     );
     const r = (rows as { claimToken: unknown; completedAt: unknown }[])[0]!;
     expect([r.claimToken, r.completedAt]).toEqual([null, null]);

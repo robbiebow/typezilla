@@ -4,7 +4,10 @@ import { getLocale, getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { ErrorAlert } from '../../ErrorAlert';
 
-interface Keyword { id: number; name: string }
+interface Keyword {
+  id: number;
+  name: string;
+}
 
 export default async function KeywordsPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
@@ -16,7 +19,12 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Sea
     <>
       <h1>{t('admin.keywords.heading')}</h1>
       <table>
-        <thead><tr><th>{t('admin.keywords.id')}</th><th>{t('admin.keywords.name')}</th></tr></thead>
+        <thead>
+          <tr>
+            <th>{t('admin.keywords.id')}</th>
+            <th>{t('admin.keywords.name')}</th>
+          </tr>
+        </thead>
         <tbody>
           {res.body.data.map((k) => (
             <tr key={k.id}>
@@ -29,7 +37,9 @@ export default async function KeywordsPage({ searchParams }: { searchParams: Sea
       <h2>{t('admin.keywords.newHeading')}</h2>
       <ErrorAlert message={error} />
       <form action={createKeywordAction} className="stack">
-        <label>{t('admin.keywords.name')} <input name="name" required /></label>
+        <label>
+          {t('admin.keywords.name')} <input name="name" required />
+        </label>
         <button type="submit">{t('admin.keywords.create')}</button>
       </form>
     </>

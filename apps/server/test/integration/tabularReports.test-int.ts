@@ -68,15 +68,17 @@ describe('GET /rest/report/table dimensional tables', () => {
       page: null,
       total: 3,
       capped: false,
-      pages: [{
-        value: null,
-        rows: ['NEW', 'RESOLVED'],
-        columns: ['Total'],
-        cells: [[2], [1]],
-        rowTotals: [2, 1],
-        columnTotals: [3],
-        total: 3,
-      }],
+      pages: [
+        {
+          value: null,
+          rows: ['NEW', 'RESOLVED'],
+          columns: ['Total'],
+          cells: [[2], [1]],
+          rowTotals: [2, 1],
+          columnTotals: [3],
+          total: 3,
+        },
+      ],
     });
   });
 
@@ -96,15 +98,20 @@ describe('GET /rest/report/table dimensional tables', () => {
       page: null,
       total: 3,
       capped: false,
-      pages: [{
-        value: null,
-        rows: ['NEW', 'RESOLVED'],
-        columns: ['', 'FIXED'],
-        cells: [[2, 0], [0, 1]],
-        rowTotals: [2, 1],
-        columnTotals: [2, 1],
-        total: 3,
-      }],
+      pages: [
+        {
+          value: null,
+          rows: ['NEW', 'RESOLVED'],
+          columns: ['', 'FIXED'],
+          cells: [
+            [2, 0],
+            [0, 1],
+          ],
+          rowTotals: [2, 1],
+          columnTotals: [2, 1],
+          total: 3,
+        },
+      ],
     });
   });
 
@@ -134,7 +141,10 @@ describe('GET /rest/report/table dimensional tables', () => {
           value: 'Ptab3da',
           rows: ['NEW', 'RESOLVED'],
           columns: ['P1', 'P2'],
-          cells: [[1, 1], [1, 0]],
+          cells: [
+            [1, 1],
+            [1, 0],
+          ],
           rowTotals: [2, 1],
           columnTotals: [2, 1],
           total: 3,
@@ -179,7 +189,11 @@ describe('GET /rest/report/table dimensional tables', () => {
       value: null,
       rows: ['Alpha', 'Beta', ''],
       columns: ['NEW', 'RESOLVED'],
-      cells: [[1, 0], [0, 1], [1, 0]],
+      cells: [
+        [1, 0],
+        [0, 1],
+        [1, 0],
+      ],
       rowTotals: [1, 1, 1],
       columnTotals: [2, 1],
       total: 3,
@@ -204,15 +218,17 @@ describe('GET /rest/report/table dimensional tables', () => {
       page: null,
       total: 1,
       capped: false,
-      pages: [{
-        value: null,
-        rows: ['Ptabvisible'],
-        columns: ['NEW'],
-        cells: [[1]],
-        rowTotals: [1],
-        columnTotals: [1],
-        total: 1,
-      }],
+      pages: [
+        {
+          value: null,
+          rows: ['Ptabvisible'],
+          columns: ['NEW'],
+          cells: [[1]],
+          rowTotals: [1],
+          columnTotals: [1],
+          total: 1,
+        },
+      ],
     });
     expect(res.body).not.toContain('Ptabhidden');
     expect(res.body).not.toContain('RESOLVED');
@@ -247,27 +263,30 @@ describe('GET /rest/report/table downloads and plots', () => {
     expect(res.body).toBe('product,Total\r\n"Ptab,csv",1\r\nTotal,1');
   });
 
-  it.each(['bar', 'line', 'pie'])('returns a deterministic %s SVG with the correct content type', async (plot) => {
-    const { headers } = await authed();
-    const t = await createTaxonomy('tabsvg');
-    await insertBug(t, { summary: 'tabsvg needle', status: 'NEW' });
-    await insertBug(t, { summary: 'tabsvg needle', status: 'NEW' });
+  it.each(['bar', 'line', 'pie'])(
+    'returns a deterministic %s SVG with the correct content type',
+    async (plot) => {
+      const { headers } = await authed();
+      const t = await createTaxonomy('tabsvg');
+      await insertBug(t, { summary: 'tabsvg needle', status: 'NEW' });
+      await insertBug(t, { summary: 'tabsvg needle', status: 'NEW' });
 
-    const query = `row=status&quicksearch=tabsvg%20needle&format=svg&plot=${plot}`;
-    const first = await get(query, headers);
-    const second = await get(query, headers);
+      const query = `row=status&quicksearch=tabsvg%20needle&format=svg&plot=${plot}`;
+      const first = await get(query, headers);
+      const second = await get(query, headers);
 
-    expect(first.statusCode).toBe(200);
-    expect(first.headers['content-type']).toBe('image/svg+xml; charset=utf-8');
-    expect(first.headers['content-disposition']).toBe('attachment; filename="report.svg"');
-    expect(first.body).toContain('<svg');
-    expect(first.body).toContain('NEW');
-    // The count must render as text content, not merely as a digit in an SVG
-    // coordinate: a <text> element holding "2" (bar) or the "NEW 2" label
-    // (line/pie).
-    expect(first.body).toMatch(/<text[^>]*>(?:NEW )?2<\/text>/);
-    expect(second.body).toBe(first.body);
-  });
+      expect(first.statusCode).toBe(200);
+      expect(first.headers['content-type']).toBe('image/svg+xml; charset=utf-8');
+      expect(first.headers['content-disposition']).toBe('attachment; filename="report.svg"');
+      expect(first.body).toContain('<svg');
+      expect(first.body).toContain('NEW');
+      // The count must render as text content, not merely as a digit in an SVG
+      // coordinate: a <text> element holding "2" (bar) or the "NEW 2" label
+      // (line/pie).
+      expect(first.body).toMatch(/<text[^>]*>(?:NEW )?2<\/text>/);
+      expect(second.body).toBe(first.body);
+    },
+  );
 
   it('returns a deterministic PNG with the correct content type', async () => {
     const { headers } = await authed();
@@ -285,7 +304,6 @@ describe('GET /rest/report/table downloads and plots', () => {
     expect(second.rawPayload.equals(first.rawPayload)).toBe(true);
   });
 });
-
 
 const cleanupProductIds: number[] = [];
 afterAll(async () => {

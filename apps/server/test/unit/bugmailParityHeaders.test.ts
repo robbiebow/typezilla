@@ -48,7 +48,7 @@ vi.mock('../../src/db', () => {
         findUnique: vi.fn(async ({ where }: any) =>
           where.email !== undefined
             ? find(where.email)
-            : state.users.find((user) => user.id === where.id) ?? null,
+            : (state.users.find((user) => user.id === where.id) ?? null),
         ),
         findMany: vi.fn(async ({ where }: any) =>
           state.users.filter((user) =>
@@ -120,24 +120,28 @@ describe('X-Bugzilla headers', () => {
     );
 
     const message = messageTo('assignee@x.io');
-    expect(Object.fromEntries([
-      'X-Bugzilla-Classification',
-      'X-Bugzilla-Product',
-      'X-Bugzilla-Component',
-      'X-Bugzilla-Version',
-      'X-Bugzilla-Keywords',
-      'X-Bugzilla-Severity',
-      'X-Bugzilla-ID',
-      'X-Bugzilla-Who',
-      'X-Bugzilla-Status',
-      'X-Bugzilla-Resolution',
-      'X-Bugzilla-Priority',
-      'X-Bugzilla-Assigned-To',
-      'X-Bugzilla-Target-Milestone',
-      'X-Bugzilla-Flags',
-      'X-Bugzilla-URL',
-      'Auto-Submitted',
-    ].map((name) => [name, header(message, name)]))).toEqual({
+    expect(
+      Object.fromEntries(
+        [
+          'X-Bugzilla-Classification',
+          'X-Bugzilla-Product',
+          'X-Bugzilla-Component',
+          'X-Bugzilla-Version',
+          'X-Bugzilla-Keywords',
+          'X-Bugzilla-Severity',
+          'X-Bugzilla-ID',
+          'X-Bugzilla-Who',
+          'X-Bugzilla-Status',
+          'X-Bugzilla-Resolution',
+          'X-Bugzilla-Priority',
+          'X-Bugzilla-Assigned-To',
+          'X-Bugzilla-Target-Milestone',
+          'X-Bugzilla-Flags',
+          'X-Bugzilla-URL',
+          'Auto-Submitted',
+        ].map((name) => [name, header(message, name)]),
+      ),
+    ).toEqual({
       'X-Bugzilla-Classification': 'Class',
       'X-Bugzilla-Product': 'Product',
       'X-Bugzilla-Component': 'Component',

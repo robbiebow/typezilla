@@ -41,7 +41,8 @@ export function canSeeBug(ctx: BugVisibilityContext): boolean {
   const isReporter = ctx.userId !== null && ctx.reporterId === ctx.userId;
   const isCc = ctx.userId !== null && ctx.ccUserIds.includes(ctx.userId);
   // Reporter and CC overrides OR together for a user holding both roles.
-  const overrideAccessible = (isReporter && ctx.reporterAccessible) || (isCc && ctx.cclistAccessible);
+  const overrideAccessible =
+    (isReporter && ctx.reporterAccessible) || (isCc && ctx.cclistAccessible);
   if (isReporter || isCc) {
     return overrideAccessible;
   }

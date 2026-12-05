@@ -101,7 +101,8 @@ async function enableTagging(...members: TestUser[]) {
 /** Creates the `insider` group and adds the given users to it. */
 async function makeInsiders(...users: TestUser[]) {
   const group =
-    (await prisma.group.findUnique({ where: { name: 'insider' } })) ?? (await createGroupRow('insider'));
+    (await prisma.group.findUnique({ where: { name: 'insider' } })) ??
+    (await createGroupRow('insider'));
   for (const user of users) await addToGroup(user.id, group.id);
   return group;
 }
@@ -238,7 +239,9 @@ describe('PUT /rest/v1/bug/comment/:commentId/tags authorization', () => {
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual(envelope(404));
     expect(await tagsFor(comment.id)).toHaveLength(0);
-    expect(await prisma.bugActivity.count({ where: { bugId: bug.id, field: 'comment_tag' } })).toBe(0);
+    expect(await prisma.bugActivity.count({ where: { bugId: bug.id, field: 'comment_tag' } })).toBe(
+      0,
+    );
   });
 
   it('returns 404 instead of letting a non-insider tagger modify a private comment', async () => {
@@ -259,7 +262,9 @@ describe('PUT /rest/v1/bug/comment/:commentId/tags authorization', () => {
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual(envelope(404));
     expect((await tagsFor(comment.id)).map((row) => row.tag)).toEqual(['keep']);
-    expect(await prisma.bugActivity.count({ where: { bugId: bug.id, field: 'comment_tag' } })).toBe(0);
+    expect(await prisma.bugActivity.count({ where: { bugId: bug.id, field: 'comment_tag' } })).toBe(
+      0,
+    );
   });
 
   it('lets an authorized tagger add and remove tags on a visible comment', async () => {
@@ -389,7 +394,12 @@ describe('history new_since validation', () => {
   it('returns 400 for an invalid new_since', async () => {
     const { headers } = await actor();
     const bug = await makeBug('new-since-bad');
-    await app.inject({ method: 'PUT', url: `/rest/v1/bug/${bug.id}`, headers, payload: { summary: 'marker' } });
+    await app.inject({
+      method: 'PUT',
+      url: `/rest/v1/bug/${bug.id}`,
+      headers,
+      payload: { summary: 'marker' },
+    });
 
     const res = await app.inject({
       method: 'GET',
@@ -404,7 +414,12 @@ describe('history new_since validation', () => {
   it('still filters with a valid new_since', async () => {
     const { headers } = await actor();
     const bug = await makeBug('new-since-ok');
-    await app.inject({ method: 'PUT', url: `/rest/v1/bug/${bug.id}`, headers, payload: { summary: 'marker' } });
+    await app.inject({
+      method: 'PUT',
+      url: `/rest/v1/bug/${bug.id}`,
+      headers,
+      payload: { summary: 'marker' },
+    });
 
     const res = await app.inject({
       method: 'GET',

@@ -58,11 +58,21 @@ function flag(
   attachmentId?: number,
 ) {
   return prisma.flag.create({
-    data: { bugId, attachmentId: attachmentId ?? null, flagTypeId, status, setterEmail, requesteeEmail },
+    data: {
+      bugId,
+      attachmentId: attachmentId ?? null,
+      flagTypeId,
+      status,
+      setterEmail,
+      requesteeEmail,
+    },
   });
 }
 
-async function makeAttachment(bugId: number, over: { isPrivate?: boolean; authorEmail?: string } = {}) {
+async function makeAttachment(
+  bugId: number,
+  over: { isPrivate?: boolean; authorEmail?: string } = {},
+) {
   return prisma.attachment.create({
     data: {
       bugId,
@@ -228,7 +238,9 @@ describe('request queue — visibility', () => {
     const byAuthor = await listRequests({ id: author.id, email: author.email }, {});
     expect(byAuthor.requests.map((r) => r.attachmentId)).toEqual([attachment.id]);
 
-    const insiderGroup = (await prisma.group.findUnique({ where: { name: 'insider' } })) ?? (await createGroupRow('insider'));
+    const insiderGroup =
+      (await prisma.group.findUnique({ where: { name: 'insider' } })) ??
+      (await createGroupRow('insider'));
     await addToGroup(viewer.id, insiderGroup.id);
     const insider = await listRequests({ id: viewer.id, email: viewer.email }, {});
     expect(insider.requests.map((r) => r.attachmentId)).toEqual([attachment.id]);
@@ -268,7 +280,11 @@ describe('GET /rest/request', () => {
     const { key } = await createApiKeyFor(user);
     const headers = { authorization: `ApiKey ${key}` };
 
-    expect((await app.inject({ method: 'GET', url: '/rest/request?status=x', headers })).statusCode).toBe(400);
-    expect((await app.inject({ method: 'GET', url: '/rest/request?group=x', headers })).statusCode).toBe(400);
+    expect(
+      (await app.inject({ method: 'GET', url: '/rest/request?status=x', headers })).statusCode,
+    ).toBe(400);
+    expect(
+      (await app.inject({ method: 'GET', url: '/rest/request?group=x', headers })).statusCode,
+    ).toBe(400);
   });
 });

@@ -84,8 +84,16 @@ const SETTINGS = {
   },
   timezone: { defaultValue: 'local', legalValues: ['local'], savedValue: 'UTC' },
   quicksearch_fulltext: { defaultValue: 'on', legalValues: ['on', 'off'], savedValue: 'off' },
-  email_format: { defaultValue: 'html', legalValues: ['html', 'text_only'], savedValue: 'text_only' },
-  bugmail_delivery: { defaultValue: 'immediate', legalValues: ['immediate', 'digest'], savedValue: 'digest' },
+  email_format: {
+    defaultValue: 'html',
+    legalValues: ['html', 'text_only'],
+    savedValue: 'text_only',
+  },
+  bugmail_delivery: {
+    defaultValue: 'immediate',
+    legalValues: ['immediate', 'digest'],
+    savedValue: 'digest',
+  },
   requestee_cc: { defaultValue: 'on', legalValues: ['on', 'off'], savedValue: 'off' },
   bugmail_new_prefix: { defaultValue: 'on', legalValues: ['on', 'off'], savedValue: 'off' },
   possible_duplicates: { defaultValue: 'on', legalValues: ['on', 'off'], savedValue: 'off' },
@@ -116,8 +124,12 @@ describe('GET /rest/user/bugs', () => {
         qa: { qaContactEmail: user.email },
         cc: {},
       } as const;
-      const matching = await insertBug(taxonomy, { summary: `matching ${role}`, ...overrides[role] });
-      if (role === 'cc') await prisma.bugCc.create({ data: { bugId: matching.id, email: user.email } });
+      const matching = await insertBug(taxonomy, {
+        summary: `matching ${role}`,
+        ...overrides[role],
+      });
+      if (role === 'cc')
+        await prisma.bugCc.create({ data: { bugId: matching.id, email: user.email } });
       await insertBug(taxonomy, { summary: `not matching ${role}` });
 
       const res = await app.inject({ method: 'GET', url: `/rest/user/bugs?role=${role}`, headers });
@@ -196,7 +208,11 @@ describe('GET /rest/user/votes', () => {
     await prisma.bugVote.create({ data: { bugId: visible.id, email: user.email, count: 1 } });
     await prisma.bugVote.create({ data: { bugId: hidden.id, email: user.email, count: 1 } });
 
-    const res = await app.inject({ method: 'GET', url: '/rest/user/votes?limit=1&offset=0', headers });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/user/votes?limit=1&offset=0',
+      headers,
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ total: 1, limit: 1, offset: 0 });
@@ -245,7 +261,11 @@ describe('GET /rest/user/requests', () => {
   it('filters requests made by the caller without returning other users requests', async () => {
     const { headers, requested } = await requestFixture();
 
-    const res = await app.inject({ method: 'GET', url: '/rest/user/requests?role=requester', headers });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/user/requests?role=requester',
+      headers,
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ total: 1, limit: 50, offset: 0 });
@@ -255,7 +275,11 @@ describe('GET /rest/user/requests', () => {
   it('filters requests assigned to the caller for review', async () => {
     const { headers, received } = await requestFixture();
 
-    const res = await app.inject({ method: 'GET', url: '/rest/user/requests?role=requestee', headers });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/user/requests?role=requestee',
+      headers,
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.json().data.map((request: { id: number }) => request.id)).toEqual([received.id]);
@@ -313,40 +337,54 @@ describe('Bugzilla 5.2 user settings', () => {
     }
   });
 
-  it.each(Object.keys(SETTINGS) as SettingName[])('persists a legal %s value across app reloads', async (name) => {
-    const { headers } = await authed();
-    const value = SETTINGS[name].savedValue;
+  it.each(Object.keys(SETTINGS) as SettingName[])(
+    'persists a legal %s value across app reloads',
+    async (name) => {
+      const { headers } = await authed();
+      const value = SETTINGS[name].savedValue;
 
-    const saved = await app.inject({
-      method: 'PUT',
-      url: `/rest/setting/${name}/value`,
-      headers,
-      payload: { value },
-    });
+      const saved = await app.inject({
+        method: 'PUT',
+        url: `/rest/setting/${name}/value`,
+        headers,
+        payload: { value },
+      });
 
-    expect(saved.statusCode).toBe(200);
-    expect(saved.json().data).toMatchObject({ name, value, isDefault: value === (SETTINGS[name].defaultValue as string) });
-    await app.close();
-    app = buildApp();
-    const reloaded = await app.inject({ method: 'GET', url: `/rest/setting/${name}/value`, headers });
-    expect(reloaded.statusCode).toBe(200);
-    expect(reloaded.json().data).toMatchObject({ name, value });
-  });
+      expect(saved.statusCode).toBe(200);
+      expect(saved.json().data).toMatchObject({
+        name,
+        value,
+        isDefault: value === (SETTINGS[name].defaultValue as string),
+      });
+      await app.close();
+      app = buildApp();
+      const reloaded = await app.inject({
+        method: 'GET',
+        url: `/rest/setting/${name}/value`,
+        headers,
+      });
+      expect(reloaded.statusCode).toBe(200);
+      expect(reloaded.json().data).toMatchObject({ name, value });
+    },
+  );
 
-  it.each(Object.keys(SETTINGS) as SettingName[])('rejects an illegal %s value without replacing the saved value', async (name) => {
-    const { headers } = await authed();
+  it.each(Object.keys(SETTINGS) as SettingName[])(
+    'rejects an illegal %s value without replacing the saved value',
+    async (name) => {
+      const { headers } = await authed();
 
-    const invalid = await app.inject({
-      method: 'PUT',
-      url: `/rest/setting/${name}/value`,
-      headers,
-      payload: { value: 'not-a-legal-setting-value' },
-    });
+      const invalid = await app.inject({
+        method: 'PUT',
+        url: `/rest/setting/${name}/value`,
+        headers,
+        payload: { value: 'not-a-legal-setting-value' },
+      });
 
-    expect(invalid.statusCode).toBe(400);
-    expect(invalid.json()).toEqual(envelope(400));
-    expect(await prisma.userSettingPreference.count({ where: { name } })).toBe(0);
-  });
+      expect(invalid.statusCode).toBe(400);
+      expect(invalid.json()).toEqual(envelope(400));
+      expect(await prisma.userSettingPreference.count({ where: { name } })).toBe(0);
+    },
+  );
 
   it('resets a saved preference to the default and removes its per-user override', async () => {
     const { user, headers } = await authed();
@@ -354,23 +392,36 @@ describe('Bugzilla 5.2 user settings', () => {
       data: { userId: user.id, name: 'display_quips', value: 'off' },
     });
 
-    const res = await app.inject({ method: 'DELETE', url: '/rest/setting/display_quips/value', headers });
+    const res = await app.inject({
+      method: 'DELETE',
+      url: '/rest/setting/display_quips/value',
+      headers,
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.json().data).toMatchObject({ value: 'on', defaultValue: 'on', isDefault: true });
-    expect(await prisma.userSettingPreference.count({
-      where: { userId: user.id, name: 'display_quips' },
-    })).toBe(0);
-
+    expect(
+      await prisma.userSettingPreference.count({
+        where: { userId: user.id, name: 'display_quips' },
+      }),
+    ).toBe(0);
   });
 
   it('distinguishes unknown setting reads, writes and resets from a known setting', async () => {
     const { headers } = await authed();
 
-    const known = await app.inject({ method: 'GET', url: '/rest/setting/display_quips/value', headers });
+    const known = await app.inject({
+      method: 'GET',
+      url: '/rest/setting/display_quips/value',
+      headers,
+    });
     expect(known.statusCode).toBe(200);
     for (const method of ['GET', 'PUT', 'DELETE'] as const) {
-      const unknown = await app.inject({ method, url: '/rest/setting/not_a_setting/value', headers });
+      const unknown = await app.inject({
+        method,
+        url: '/rest/setting/not_a_setting/value',
+        headers,
+      });
       expect(unknown.statusCode).toBe(404);
       expect(unknown.json()).toEqual(envelope(404));
     }
@@ -379,7 +430,8 @@ describe('Bugzilla 5.2 user settings', () => {
   it('rejects an illegal admin default without replacing the existing default', async () => {
     const user = await createUser();
     const adminGroup =
-      (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
     await addToGroup(user.id, adminGroup.id);
     const { key } = await createApiKeyFor(user);
     const headers = { authorization: `ApiKey ${key}` };
@@ -393,9 +445,13 @@ describe('Bugzilla 5.2 user settings', () => {
 
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual(envelope(400));
-    expect((await prisma.settingDefinition.findUniqueOrThrow({
-      where: { name: 'display_quips' },
-    })).defaultValue).toBe('on');
+    expect(
+      (
+        await prisma.settingDefinition.findUniqueOrThrow({
+          where: { name: 'display_quips' },
+        })
+      ).defaultValue,
+    ).toBe('on');
   });
 
   it('keeps preference values isolated between users', async () => {
@@ -408,7 +464,11 @@ describe('Bugzilla 5.2 user settings', () => {
       payload: { value: 'off' },
     });
 
-    const res = await app.inject({ method: 'GET', url: '/rest/setting/display_quips/value', headers: second.headers });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/setting/display_quips/value',
+      headers: second.headers,
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.json().data).toMatchObject({ value: 'on', isDefault: true });
@@ -419,9 +479,16 @@ describe('Bugzilla 5.2 user settings', () => {
     await prisma.userSettingPreference.create({
       data: { userId: user.id, name: 'display_quips', value: 'off' },
     });
-    await prisma.settingDefinition.update({ where: { name: 'display_quips' }, data: { isActive: false } });
+    await prisma.settingDefinition.update({
+      where: { name: 'display_quips' },
+      data: { isActive: false },
+    });
 
-    const read = await app.inject({ method: 'GET', url: '/rest/setting/display_quips/value', headers });
+    const read = await app.inject({
+      method: 'GET',
+      url: '/rest/setting/display_quips/value',
+      headers,
+    });
     const write = await app.inject({
       method: 'PUT',
       url: '/rest/setting/display_quips/value',
@@ -432,12 +499,14 @@ describe('Bugzilla 5.2 user settings', () => {
     expect(read.statusCode).toBe(200);
     expect(read.json().data).toMatchObject({ value: 'on', isActive: false, isDefault: true });
     expect(write.statusCode).toBe(403);
-    expect((await prisma.userSettingPreference.findUniqueOrThrow({
-      where: { userId_name: { userId: user.id, name: 'display_quips' } },
-    })).value).toBe('off');
+    expect(
+      (
+        await prisma.userSettingPreference.findUniqueOrThrow({
+          where: { userId_name: { userId: user.id, name: 'display_quips' } },
+        })
+      ).value,
+    ).toBe('off');
   });
-
-
 });
 
 describe('lang legal values', () => {
@@ -461,9 +530,13 @@ describe('lang legal values', () => {
     });
     expect(no.statusCode).toBe(200);
     expect(no.json().data).toMatchObject({ name: 'lang', value: 'no' });
-    expect((await prisma.userSettingPreference.findUniqueOrThrow({
-      where: { userId_name: { userId: user.id, name: 'lang' } },
-    })).value).toBe('no');
+    expect(
+      (
+        await prisma.userSettingPreference.findUniqueOrThrow({
+          where: { userId_name: { userId: user.id, name: 'lang' } },
+        })
+      ).value,
+    ).toBe('no');
   });
 });
 
@@ -490,15 +563,23 @@ describe('bulk settings save', () => {
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual(envelope(400));
     // Nothing saved: the valid earlier values must be unchanged.
-    expect((await prisma.userSettingPreference.findUnique({
-      where: { userId_name: { userId: user.id, name: 'display_quips' } },
-    }))?.value).toBe('off');
-    expect(await prisma.userSettingPreference.findUnique({
-      where: { userId_name: { userId: user.id, name: 'email_format' } },
-    })).toBeNull();
-    expect(await prisma.userSettingPreference.findUnique({
-      where: { userId_name: { userId: user.id, name: 'lang' } },
-    })).toBeNull();
+    expect(
+      (
+        await prisma.userSettingPreference.findUnique({
+          where: { userId_name: { userId: user.id, name: 'display_quips' } },
+        })
+      )?.value,
+    ).toBe('off');
+    expect(
+      await prisma.userSettingPreference.findUnique({
+        where: { userId_name: { userId: user.id, name: 'email_format' } },
+      }),
+    ).toBeNull();
+    expect(
+      await prisma.userSettingPreference.findUnique({
+        where: { userId_name: { userId: user.id, name: 'lang' } },
+      }),
+    ).toBeNull();
   });
 
   it('saves all valid values in one transaction', async () => {
@@ -523,9 +604,18 @@ describe('missing definition behavior', () => {
     const { headers } = await authed();
     await prisma.settingDefinition.delete({ where: { name: 'display_quips' } });
 
-    const get = await app.inject({ method: 'GET', url: '/rest/setting/display_quips/value', headers });
+    const get = await app.inject({
+      method: 'GET',
+      url: '/rest/setting/display_quips/value',
+      headers,
+    });
     expect(get.statusCode).toBe(200);
-    expect(get.json().data).toMatchObject({ name: 'display_quips', value: 'on', isActive: true, isDefault: true });
+    expect(get.json().data).toMatchObject({
+      name: 'display_quips',
+      value: 'on',
+      isActive: true,
+      isDefault: true,
+    });
 
     const list = await app.inject({ method: 'GET', url: '/rest/setting/preferences', headers });
     expect(list.statusCode).toBe(200);
@@ -537,7 +627,11 @@ describe('missing definition behavior', () => {
 describe('list limit cap', () => {
   it('rejects limit > 200 on the user lists', async () => {
     const { headers } = await authed();
-    for (const url of ['/rest/user/bugs?limit=201', '/rest/user/votes?limit=201', '/rest/user/requests?limit=201']) {
+    for (const url of [
+      '/rest/user/bugs?limit=201',
+      '/rest/user/votes?limit=201',
+      '/rest/user/requests?limit=201',
+    ]) {
       const res = await app.inject({ method: 'GET', url, headers });
       expect(res.statusCode, url).toBe(400);
     }

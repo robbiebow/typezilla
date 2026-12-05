@@ -47,7 +47,10 @@ export function flattenGroups(
       seen.add(g);
       stack.push(...(edges.get(g) ?? []));
     }
-    result.set(user, [...seen].sort((a, b) => a - b));
+    result.set(
+      user,
+      [...seen].sort((a, b) => a - b),
+    );
   }
   return result;
 }
@@ -56,7 +59,9 @@ export function flattenGroups(
  * group_group_map -> GroupInheritance pairs (SOURCE ids): membership grants (grant_type 0) only,
  * without the self-edges Bugzilla seeds for system groups.
  */
-export function mapGroupInheritance(rows: GroupGroupRow[]): { groupId: number; memberGroupId: number }[] {
+export function mapGroupInheritance(
+  rows: GroupGroupRow[],
+): { groupId: number; memberGroupId: number }[] {
   return rows
     .filter((r) => r.grant_type === 0 && r.member_id !== r.grantor_id)
     .map((r) => ({ groupId: r.grantor_id, memberGroupId: r.member_id }));
@@ -68,9 +73,7 @@ export interface BugGroupMapRow {
 }
 
 /** bug_group_map rows -> BugGroup (bugId, groupId); the source group id is remapped by the writer. */
-export function mapBugGroupMap(
-  rows: BugGroupMapRow[],
-): { bugId: number; groupId: number }[] {
+export function mapBugGroupMap(rows: BugGroupMapRow[]): { bugId: number; groupId: number }[] {
   return rows.map((r) => ({ bugId: r.bug_id, groupId: r.group_id }));
 }
 
@@ -99,6 +102,10 @@ const CONTROL_VALUES = ['NA', 'Shown', 'Open', 'Mandatory'] as const;
 export function mapControlValue(value: number, ctx: Ctx, warn?: Warn): string {
   const mapped = CONTROL_VALUES[value];
   if (mapped) return mapped;
-  warn?.({ code: 'CONTROL_VALUE_UNKNOWN', ...ctx, message: `Unknown control value ${value}; using Open` });
+  warn?.({
+    code: 'CONTROL_VALUE_UNKNOWN',
+    ...ctx,
+    message: `Unknown control value ${value}; using Open`,
+  });
   return 'Open';
 }

@@ -49,7 +49,8 @@ afterEach(async () => {
 });
 
 /** A public attachment authored by `authorEmail`, inserted directly. */
-function insertAttachment(bugId: number, authorEmail: string, description = 'original') {  return prisma.attachment.create({
+function insertAttachment(bugId: number, authorEmail: string, description = 'original') {
+  return prisma.attachment.create({
     data: {
       bugId,
       authorEmail,
@@ -79,31 +80,31 @@ function changeStateDuringAttachmentUpdate(change: () => Promise<unknown>): () =
     fn: (tx: unknown) => Promise<unknown>,
   ) => Promise<unknown>;
   let changes = 0;
-  const spy = vi.spyOn(prisma, '$transaction').mockImplementation(
-    ((fn: (tx: unknown) => Promise<unknown>) =>
-      original((tx) =>
-        fn(
-          new Proxy(tx as object, {
-            get: (target, prop) => {
-              if (prop !== 'attachment') return (target as Record<string, unknown>)[prop as string];
-              const delegate = (target as Record<string, Record<string, unknown>>).attachment;
-              return new Proxy(delegate, {
-                get: (d, method) => {
-                  if (method === 'findUnique' && changes === 0) {
-                    return async (...args: unknown[]) => {
-                      changes += 1;
-                      await change();
-                      return (d as Record<string, (...a: unknown[]) => unknown>).findUnique(...args);
-                    };
-                  }
-                  return d[method as string];
-                },
-              });
-            },
-          }),
-        ),
-      )) as never,
-  );
+  const spy = vi.spyOn(prisma, '$transaction').mockImplementation(((
+    fn: (tx: unknown) => Promise<unknown>,
+  ) =>
+    original((tx) =>
+      fn(
+        new Proxy(tx as object, {
+          get: (target, prop) => {
+            if (prop !== 'attachment') return (target as Record<string, unknown>)[prop as string];
+            const delegate = (target as Record<string, Record<string, unknown>>).attachment;
+            return new Proxy(delegate, {
+              get: (d, method) => {
+                if (method === 'findUnique' && changes === 0) {
+                  return async (...args: unknown[]) => {
+                    changes += 1;
+                    await change();
+                    return (d as Record<string, (...a: unknown[]) => unknown>).findUnique(...args);
+                  };
+                }
+                return d[method as string];
+              },
+            });
+          },
+        }),
+      ),
+    )) as never);
   spies.push(spy);
   return () => changes;
 }
@@ -170,7 +171,8 @@ describe('attachment PATCH vs concurrent visibility/private-state changes', () =
   });
 
   it('does not apply an edit authorized before the bug became invisible to the editor', async () => {
-    const { bug, attachment, group, cookie } = await editorAuthoredAttachmentOnOthersBug('race-tx2');
+    const { bug, attachment, group, cookie } =
+      await editorAuthoredAttachmentOnOthersBug('race-tx2');
 
     // Concurrently restrict the bug to a group the editor is not in: the
     // editor loses bug visibility while their PATCH is in flight.

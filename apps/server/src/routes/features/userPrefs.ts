@@ -1,7 +1,10 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../../middleware/auth';
-import { getMatrixPreference, saveMatrixPreference } from '../../repositories/emailPreferenceRepository';
+import {
+  getMatrixPreference,
+  saveMatrixPreference,
+} from '../../repositories/emailPreferenceRepository';
 import {
   assertKnownSetting,
   getUserPreference,
@@ -76,9 +79,13 @@ const userPrefsRoutes: FastifyPluginAsync = async (app) => {
     return { data: await setUserPreference(request.user!.id, request.params.name, value) };
   });
 
-  app.delete<{ Params: { name: string } }>('/rest/setting/:name/value', HIDDEN, async (request) => ({
-    data: await resetUserPreference(request.user!.id, request.params.name),
-  }));
+  app.delete<{ Params: { name: string } }>(
+    '/rest/setting/:name/value',
+    HIDDEN,
+    async (request) => ({
+      data: await resetUserPreference(request.user!.id, request.params.name),
+    }),
+  );
 
   app.get('/rest/user/email-matrix', HIDDEN, async (request) => ({
     data: await getMatrixPreference(request.user!.id),

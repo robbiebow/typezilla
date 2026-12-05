@@ -179,7 +179,11 @@ describe('email-in bugmail: creation', () => {
         `@version = ${tax.version.name}`,
       ],
       body: 'Only one copy.',
-      attachment: { filename: 'once.bin', contentType: 'application/octet-stream', content: BINARY },
+      attachment: {
+        filename: 'once.bin',
+        contentType: 'application/octet-stream',
+        content: BINARY,
+      },
     });
 
     const first = await postEmail(raw, headers);
@@ -225,7 +229,10 @@ describe('email-in bugmail: updates', () => {
     const oldOwner = await createUser({ email: 'mbe4-old@x.io' });
     const newOwner = await createUser({ email: 'mbe4-new@x.io' });
     const cc = await createUser({ email: 'mbe4-cc@x.io' });
-    const bug = await insertBug(tax, { reporterEmail: reporter.email, assigneeEmail: oldOwner.email });
+    const bug = await insertBug(tax, {
+      reporterEmail: reporter.email,
+      assigneeEmail: oldOwner.email,
+    });
     await prisma.bugCc.create({ data: { bugId: bug.id, email: cc.email } });
     const { user: actor, headers } = await apiUser('mbe4-actor@x.io');
     const watcher = await createUser({ email: 'mbe4-watcher@x.io' });
@@ -293,7 +300,11 @@ describe('email-in bugmail: updates', () => {
       subject: `[Bug ${bug.id}] attach`,
       messageId: 'mbe6-attach@example.com',
       body: 'Body comment.',
-      attachment: { filename: 'file.bin', contentType: 'application/octet-stream', content: BINARY },
+      attachment: {
+        filename: 'file.bin',
+        contentType: 'application/octet-stream',
+        content: BINARY,
+      },
     });
 
     const res = await postEmail(raw, headers);
@@ -308,7 +319,9 @@ describe('email-in bugmail: updates', () => {
     const commentMail = toCc.find((m) => String(m.subject).endsWith('(comment)'));
     expect(commentMail).toBeDefined();
     expect(String(commentMail!.text)).toContain('Body comment.');
-    const attachmentMail = toCc.find((m) => String(headersOf(m)['X-Bugzilla-Changed-Fields']) === 'attachment');
+    const attachmentMail = toCc.find(
+      (m) => String(headersOf(m)['X-Bugzilla-Changed-Fields']) === 'attachment',
+    );
     expect(attachmentMail).toBeDefined();
   });
 
@@ -350,7 +363,9 @@ describe('email-in bugmail: updates', () => {
     expect(res.statusCode).toBe(403);
     expect(res.json()).toEqual(envelope(403));
     expect(getSentMails()).toEqual([]);
-    expect((await prisma.bug.findUniqueOrThrow({ where: { id: bug.id } })).status).toBe('UNCONFIRMED');
+    expect((await prisma.bug.findUniqueOrThrow({ where: { id: bug.id } })).status).toBe(
+      'UNCONFIRMED',
+    );
     expect(await prisma.bugComment.count()).toBe(0);
   });
 });
@@ -368,7 +383,10 @@ describe('email-in bugmail: preferences and visibility', () => {
     const cc = await createUser({ email: 'mbe9-cc2@x.io' });
     const bug = await insertBug(tax);
     await prisma.bugCc.createMany({
-      data: [{ bugId: bug.id, email: optout.email }, { bugId: bug.id, email: cc.email }],
+      data: [
+        { bugId: bug.id, email: optout.email },
+        { bugId: bug.id, email: cc.email },
+      ],
     });
     const { user: actor, headers } = await apiUser('mbe9-actor@x.io');
     const raw = mail({
@@ -447,7 +465,10 @@ describe('email-in bugmail: preferences and visibility', () => {
     const member = await createUser({ email: 'mbe12-member@x.io' });
     const outsider = await createUser({ email: 'mbe12-outsider@x.io' });
     await prisma.bugCc.createMany({
-      data: [{ bugId: bug.id, email: member.email }, { bugId: bug.id, email: outsider.email }],
+      data: [
+        { bugId: bug.id, email: member.email },
+        { bugId: bug.id, email: outsider.email },
+      ],
     });
     const { user: actor, headers } = await apiUser('mbe12-actor@x.io');
     await prisma.groupMember.create({ data: { userId: actor.id, groupId: secret.id } });

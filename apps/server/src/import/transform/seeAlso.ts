@@ -22,7 +22,9 @@ export function mapSeeAlso(rows: SeeAlsoRow[], warn?: Warn): MappedSeeAlso[] {
   for (const r of rows) {
     if (typeof r.value !== 'string' || r.value.trim() === '') {
       warn?.({
-        code: 'SEE_ALSO_EMPTY', entity: 'seeAlso', sourceId: r.bug_id,
+        code: 'SEE_ALSO_EMPTY',
+        entity: 'seeAlso',
+        sourceId: r.bug_id,
         message: `see-also for bug ${r.bug_id} is empty; not imported`,
       });
       continue;

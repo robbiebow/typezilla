@@ -71,7 +71,11 @@ const post = (url: string, payload?: object, cookie?: string) =>
 /** Requests and confirms an email change for `user` via the public routes. */
 async function changeEmail(user: { email: string; password: string }, to: string) {
   const cookie = await loginAs(app, user);
-  const request = await post('/auth/email/change', { password: user.password, newEmail: to }, cookie);
+  const request = await post(
+    '/auth/email/change',
+    { password: user.password, newEmail: to },
+    cookie,
+  );
   expect(request.statusCode).toBe(202);
   const mail = getSentMails().find((m) => String(m.to) === to);
   const token = `${mail?.text ?? ''}${mail?.html ?? ''}`.match(HEX64)?.[0];
@@ -143,10 +147,24 @@ describe('email change — impersonation trails and CC merge', () => {
     const bug = await insertBug(taxonomy, { reporterEmail: OLD });
     // Two audit rows: one impersonated by the migrating admin, one by someone else.
     await prisma.bugActivity.create({
-      data: { bugId: bug.id, actorEmail: 'admin@x.io', field: 'status', oldValue: null, newValue: 'NEW', impersonatedBy: OLD },
+      data: {
+        bugId: bug.id,
+        actorEmail: 'admin@x.io',
+        field: 'status',
+        oldValue: null,
+        newValue: 'NEW',
+        impersonatedBy: OLD,
+      },
     });
     await prisma.bugActivity.create({
-      data: { bugId: bug.id, actorEmail: 'other-admin@x.io', field: 'status', oldValue: null, newValue: 'CONFIRMED', impersonatedBy: 'someone-else@x.io' },
+      data: {
+        bugId: bug.id,
+        actorEmail: 'other-admin@x.io',
+        field: 'status',
+        oldValue: null,
+        newValue: 'CONFIRMED',
+        impersonatedBy: 'someone-else@x.io',
+      },
     });
 
     const res = await changeEmail(user, NEW);
@@ -165,17 +183,31 @@ describe('email change — impersonation trails and CC merge', () => {
     const other = await createUser();
     // The migrating admin impersonated `other`; a second, unrelated session stays as-is.
     await prisma.session.create({
-      data: { id: 'race-sess-1', userId: other.id, expiresAt: new Date(T0 + 60_000), impersonatedBy: OLD },
+      data: {
+        id: 'race-sess-1',
+        userId: other.id,
+        expiresAt: new Date(T0 + 60_000),
+        impersonatedBy: OLD,
+      },
     });
     await prisma.session.create({
-      data: { id: 'race-sess-2', userId: user.id, expiresAt: new Date(T0 + 60_000), impersonatedBy: 'someone-else@x.io' },
+      data: {
+        id: 'race-sess-2',
+        userId: user.id,
+        expiresAt: new Date(T0 + 60_000),
+        impersonatedBy: 'someone-else@x.io',
+      },
     });
 
     const res = await changeEmail(user, NEW);
     expect(res.statusCode).toBe(200);
 
-    expect((await prisma.session.findUniqueOrThrow({ where: { id: 'race-sess-1' } })).impersonatedBy).toBe(NEW);
-    expect((await prisma.session.findUniqueOrThrow({ where: { id: 'race-sess-2' } })).impersonatedBy).toBe('someone-else@x.io');
+    expect(
+      (await prisma.session.findUniqueOrThrow({ where: { id: 'race-sess-1' } })).impersonatedBy,
+    ).toBe(NEW);
+    expect(
+      (await prisma.session.findUniqueOrThrow({ where: { id: 'race-sess-2' } })).impersonatedBy,
+    ).toBe('someone-else@x.io');
     expect(await prisma.session.count({ where: { impersonatedBy: OLD } })).toBe(0);
   });
 

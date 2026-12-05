@@ -51,9 +51,7 @@ const ctx = (over: Partial<BugVisibilityContext> = {}): BugVisibilityContext => 
   ...over,
 });
 
-const control = (
-  over: Partial<ProductGroupControlRecord> = {},
-): ProductGroupControlRecord => ({
+const control = (over: Partial<ProductGroupControlRecord> = {}): ProductGroupControlRecord => ({
   groupId: 100,
   memberControl: 'NA',
   otherControl: 'NA',
@@ -207,59 +205,53 @@ describe('canSeeBug: reporter and CC overrides', () => {
 
   it('the reporter does not get the CC override and a CC user does not get the reporter override', () => {
     fc.assert(
-      fc.property(
-        groupsAndOutsideUser(1, 3),
-        ([bugGroups, userId]) => {
-          const base = { bugGroupIds: bugGroups, userGroupIds: missingLastGroup(bugGroups) };
-          // Reporter with only the cc flag set: no access.
-          expect(
-            canSeeBug(
-              ctx({
-                ...base,
-                userId,
-                reporterId: userId,
-                reporterAccessible: false,
-                cclistAccessible: true,
-              }),
-            ),
-          ).toBe(false);
-          // CC user with only the reporter flag set: no access.
-          expect(
-            canSeeBug(
-              ctx({
-                ...base,
-                userId,
-                ccUserIds: [userId],
-                reporterAccessible: true,
-                cclistAccessible: false,
-              }),
-            ),
-          ).toBe(false);
-        },
-      ),
+      fc.property(groupsAndOutsideUser(1, 3), ([bugGroups, userId]) => {
+        const base = { bugGroupIds: bugGroups, userGroupIds: missingLastGroup(bugGroups) };
+        // Reporter with only the cc flag set: no access.
+        expect(
+          canSeeBug(
+            ctx({
+              ...base,
+              userId,
+              reporterId: userId,
+              reporterAccessible: false,
+              cclistAccessible: true,
+            }),
+          ),
+        ).toBe(false);
+        // CC user with only the reporter flag set: no access.
+        expect(
+          canSeeBug(
+            ctx({
+              ...base,
+              userId,
+              ccUserIds: [userId],
+              reporterAccessible: true,
+              cclistAccessible: false,
+            }),
+          ),
+        ).toBe(false);
+      }),
     );
   });
 
   it('another user is not covered by the reporter or CC override', () => {
     fc.assert(
-      fc.property(
-        groupsAndOutsideUser(1, 3),
-        ([bugGroups, userId]) => {
-          expect(
-            canSeeBug(
-              ctx({
-                userId,
-                bugGroupIds: bugGroups,
-                userGroupIds: [],
-                reporterId: userId + 5000,
-                ccUserIds: [userId + 5001],
-                reporterAccessible: true,
-                cclistAccessible: true,
-              }),
-            ),
-          ).toBe(false);
-        },
-      ),
+      fc.property(groupsAndOutsideUser(1, 3), ([bugGroups, userId]) => {
+        expect(
+          canSeeBug(
+            ctx({
+              userId,
+              bugGroupIds: bugGroups,
+              userGroupIds: [],
+              reporterId: userId + 5000,
+              ccUserIds: [userId + 5001],
+              reporterAccessible: true,
+              cclistAccessible: true,
+            }),
+          ),
+        ).toBe(false);
+      }),
     );
   });
 });
@@ -349,28 +341,32 @@ describe('canSeeBug: product group controls', () => {
       fc.property(
         distinctIds(1, 3).chain((bugGroups) =>
           fc
-            .array(fc.integer({ min: 1, max: 1000 }).filter((id) => !bugGroups.includes(id)), {
-              minLength: 0,
-              maxLength: 3,
-            })
+            .array(
+              fc.integer({ min: 1, max: 1000 }).filter((id) => !bugGroups.includes(id)),
+              {
+                minLength: 0,
+                maxLength: 3,
+              },
+            )
             .map((ids) => [bugGroups, [...new Set(ids)]] as const),
         ),
         ([bugGroups, userGroupIds]) => {
-        expect(
-          canSeeBug(
-            ctx({
-              userId: 42,
-              userGroupIds,
-              bugGroupIds: bugGroups,
-              productControls: [
-                control({ groupId: bugGroups[0], memberControl: 'Open', otherControl: 'Open' }),
-              ],
-              reporterAccessible: false,
-              cclistAccessible: false,
-            }),
-          ),
-        ).toBe(false);
-      }),
+          expect(
+            canSeeBug(
+              ctx({
+                userId: 42,
+                userGroupIds,
+                bugGroupIds: bugGroups,
+                productControls: [
+                  control({ groupId: bugGroups[0], memberControl: 'Open', otherControl: 'Open' }),
+                ],
+                reporterAccessible: false,
+                cclistAccessible: false,
+              }),
+            ),
+          ).toBe(false);
+        },
+      ),
     );
   });
 });

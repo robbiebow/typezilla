@@ -29,7 +29,12 @@ const requestRoutes: FastifyPluginAsync = async (app) => {
       ...query,
       doUnion: query.do_union === '1',
     });
-    return { data: queue.requests, group: queue.group, total: queue.requests.length, types: queue.types };
+    return {
+      data: queue.requests,
+      group: queue.group,
+      total: queue.requests.length,
+      types: queue.types,
+    };
   });
 };
 

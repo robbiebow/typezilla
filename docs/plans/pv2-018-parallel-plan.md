@@ -34,7 +34,7 @@
 ### Wave 1 (parallel — all red tests + recon; no two tasks touch the same file)
 
 1. [agent:tester] **Impersonation API — red**
-   - Task: Write failing tests: `POST /auth/impersonate` (admin-only; non-admin 403 envelope) creates an impersonation session recording the *actor* user and the *target* user, and `GET /auth/me` reports `impersonatedBy`. Include a test that mutations during impersonation write `BugActivity.actorEmail` as the actor, labelled as impersonating. Run `corepack pnpm vitest run apps/server/test/unit/impersonation.test.ts`; tests must fail because the behavior is missing. Follow existing unit-test style: mock `../../src/db` prisma, use `buildApp()` + `app.inject` (see `apps/server/test/unit/auth.login.test.ts`).
+   - Task: Write failing tests: `POST /auth/impersonate` (admin-only; non-admin 403 envelope) creates an impersonation session recording the _actor_ user and the _target_ user, and `GET /auth/me` reports `impersonatedBy`. Include a test that mutations during impersonation write `BugActivity.actorEmail` as the actor, labelled as impersonating. Run `corepack pnpm vitest run apps/server/test/unit/impersonation.test.ts`; tests must fail because the behavior is missing. Follow existing unit-test style: mock `../../src/db` prisma, use `buildApp()` + `app.inject` (see `apps/server/test/unit/auth.login.test.ts`).
    - Files (new): `apps/server/test/unit/impersonation.test.ts`. If an integration test is warranted: `apps/server/test/integration/impersonation.test-int.ts`.
 
 2. [agent:tester] **Old-assignee mail on reassignment — red**
@@ -108,7 +108,7 @@
     - Files (new): web test file(s) under `apps/web` following the existing web test pattern.
 
 18. [agent:tester] **Localize mail + extension hooks — red** (needs scout report from task 8)
-    - Task: (a) Failing tests: bugmail and whine subjects/bodies go through `t()` with the *recipient's* locale. (b) Failing tests `apps/server/test/unit/hooks.test.ts` for a hooks registry (seams per the task-8 recon shortlist — e.g. `onBugBeforeUpdate`, `onBugAfterUpdate`, `onMailBeforeSend`) that can veto (throw a typed error) or mutate the payload.
+    - Task: (a) Failing tests: bugmail and whine subjects/bodies go through `t()` with the _recipient's_ locale. (b) Failing tests `apps/server/test/unit/hooks.test.ts` for a hooks registry (seams per the task-8 recon shortlist — e.g. `onBugBeforeUpdate`, `onBugAfterUpdate`, `onMailBeforeSend`) that can veto (throw a typed error) or mutate the payload.
     - Files (new): `apps/server/test/unit/hooks.test.ts`, mail-localization test file.
 
 19. [agent:builder] **Auth provider seam — green** (task 6's implementation, moved after task 9)

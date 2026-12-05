@@ -68,7 +68,10 @@ export const seeAlsoListSchema = z.object({
  * `customFields` is optional here: rows carry flat `cf_*` column keys instead.
  */
 export const bugRowSchema = z
-  .object({ id: z.number().int(), customFields: z.record(z.string(), z.unknown()).nullable().optional() })
+  .object({
+    id: z.number().int(),
+    customFields: z.record(z.string(), z.unknown()).nullable().optional(),
+  })
   .passthrough();
 
 // ── Product ────────────────────────────────────────────────────────────────

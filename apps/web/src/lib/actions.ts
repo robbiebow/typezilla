@@ -15,7 +15,14 @@ import {
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { SeeAlsoUrlError, normalizeSeeAlsoUrl } from '@typezilla/shared/seeAlso';
-import { api, apiAuthed, applicableCustomFields, currentUser, errorMessage, SESSION_COOKIE } from './api';
+import {
+  api,
+  apiAuthed,
+  applicableCustomFields,
+  currentUser,
+  errorMessage,
+  SESSION_COOKIE,
+} from './api';
 import { customFieldsFromForm } from './customFields';
 import { TEMPLATE_FIELDS } from './bugTemplate';
 import { getLocale } from './i18n';
@@ -52,7 +59,10 @@ async function adoptSessionCookie(res: { headers: Headers }): Promise<string | u
 }
 
 export async function loginAction(form: FormData) {
-  const input = loginSchema.safeParse({ email: field(form, 'email'), password: field(form, 'password') });
+  const input = loginSchema.safeParse({
+    email: field(form, 'email'),
+    password: field(form, 'password'),
+  });
   if (!input.success) fail('/login', 'error.invalidCredentials');
   const res = await api('/auth/login', { method: 'POST', json: input.data });
   // MFA-required logins continue on the dedicated two-factor step page.
@@ -86,7 +96,10 @@ export async function mfaEnrollAction(form: FormData) {
 export async function mfaActivateAction(form: FormData) {
   const mfaToken = field(form, 'mfaToken') || undefined;
   const from = field(form, 'from') || undefined;
-  const res = await api('/auth/mfa/activate', { method: 'POST', json: { code: field(form, 'code'), mfaToken } });
+  const res = await api('/auth/mfa/activate', {
+    method: 'POST',
+    json: { code: field(form, 'code'), mfaToken },
+  });
   if (!res.ok) {
     const params = new URLSearchParams({ token: mfaToken ?? '', error: 'login.mfaInvalid' });
     if (from) params.set('from', from);
@@ -99,7 +112,10 @@ export async function mfaActivateAction(form: FormData) {
 /** Completes an MFA login with a TOTP code. */
 export async function mfaVerifyAction(form: FormData) {
   const mfaToken = field(form, 'mfaToken');
-  const res = await api('/auth/mfa/verify', { method: 'POST', json: { mfaToken, code: field(form, 'code') } });
+  const res = await api('/auth/mfa/verify', {
+    method: 'POST',
+    json: { mfaToken, code: field(form, 'code') },
+  });
   if (!res.ok) fail(mfaPath(mfaToken), 'login.mfaInvalid');
   if (!(await adoptSessionCookie(res))) fail(mfaPath(mfaToken), 'login.mfaInvalid');
   redirect('/bugs');
@@ -108,7 +124,10 @@ export async function mfaVerifyAction(form: FormData) {
 /** Completes an MFA login with a single-use recovery code. */
 export async function mfaRecoveryAction(form: FormData) {
   const mfaToken = field(form, 'mfaToken');
-  const res = await api('/auth/mfa/recovery', { method: 'POST', json: { mfaToken, code: field(form, 'code') } });
+  const res = await api('/auth/mfa/recovery', {
+    method: 'POST',
+    json: { mfaToken, code: field(form, 'code') },
+  });
   if (!res.ok) fail(mfaPath(mfaToken), 'login.mfaInvalid');
   if (!(await adoptSessionCookie(res))) fail(mfaPath(mfaToken), 'login.mfaInvalid');
   redirect('/bugs');
@@ -148,7 +167,10 @@ export async function stopImpersonatingAction() {
 }
 
 export async function registerAction(form: FormData) {
-  const input = registerSchema.safeParse({ email: field(form, 'email'), password: field(form, 'password') });
+  const input = registerSchema.safeParse({
+    email: field(form, 'email'),
+    password: field(form, 'password'),
+  });
   if (!input.success) fail('/register', 'error.invalidRegistration');
   const res = await api('/auth/register', { method: 'POST', json: input.data });
   if (!res.ok) {
@@ -189,7 +211,10 @@ export async function createBugAction(form: FormData) {
     versionId: Number(field(form, 'versionId')),
     reporterEmail: user!.email,
     alias: field(form, 'alias').trim() || undefined,
-    keywords: field(form, 'keywords').split(',').map((k) => k.trim()).filter(Boolean),
+    keywords: field(form, 'keywords')
+      .split(',')
+      .map((k) => k.trim())
+      .filter(Boolean),
     customFields: customFieldsFromForm(form, await applicableCustomFields(productId)),
     format,
     ...(format === 'guided'
@@ -203,7 +228,10 @@ export async function createBugAction(form: FormData) {
     hardware: field(form, 'hardware').trim() || undefined,
     os: field(form, 'os').trim() || undefined,
     commentIsPrivate: form.get('commentIsPrivate') === 'on',
-    cc: field(form, 'cc').split(',').map((e) => e.trim()).filter(Boolean),
+    cc: field(form, 'cc')
+      .split(',')
+      .map((e) => e.trim())
+      .filter(Boolean),
     dependsOn: intList(field(form, 'dependsOn')),
     blocks: intList(field(form, 'blocks')),
   });
@@ -220,7 +248,10 @@ export async function addCommentAction(bugId: number, form: FormData) {
   const text = field(form, 'text').trim();
   if (!text) fail(`/bugs/${bugId}`, 'error.commentEmpty');
   const workTime = timeField(form, 'workTime');
-  const res = await apiAuthed(`/rest/bug/${bugId}/comment`, { method: 'POST', json: { text, ...(workTime !== undefined ? { workTime } : {}) } });
+  const res = await apiAuthed(`/rest/bug/${bugId}/comment`, {
+    method: 'POST',
+    json: { text, ...(workTime !== undefined ? { workTime } : {}) },
+  });
   if (!res.ok) {
     const locale = await getLocale();
     fail(`/bugs/${bugId}`, errorMessage(res, locale));
@@ -268,7 +299,10 @@ export async function saveGroupControlAction(productId: number, groupId: number,
 export async function addDependencyAction(bugId: number, form: FormData) {
   const blockerId = Number(field(form, 'blockerId'));
   if (!blockerId || isNaN(blockerId)) fail(`/bugs/${bugId}`, 'error.invalidBugId');
-  const res = await apiAuthed(`/rest/bug/${bugId}/dependency`, { method: 'POST', json: { blockerId } });
+  const res = await apiAuthed(`/rest/bug/${bugId}/dependency`, {
+    method: 'POST',
+    json: { blockerId },
+  });
   if (!res.ok) {
     const locale = await getLocale();
     fail(`/bugs/${bugId}`, errorMessage(res, locale));
@@ -315,7 +349,10 @@ export async function addSeeAlsoAction(bugId: number, form: FormData): Promise<{
     if (err instanceof SeeAlsoUrlError) return { error: err.message };
     throw err;
   }
-  const res = await apiAuthed(`/rest/bug/${bugId}/see_also`, { method: 'POST', json: { url: rawUrl } });
+  const res = await apiAuthed(`/rest/bug/${bugId}/see_also`, {
+    method: 'POST',
+    json: { url: rawUrl },
+  });
   if (!res.ok) return { error: errorMessage(res, locale) };
   redirect(`/bugs/${bugId}`);
 }
@@ -434,7 +471,10 @@ export async function createSavedSearchAction(form: FormData) {
   } catch {
     fail('/saved-searches', 'error.invalidSavedSearch');
   }
-  const res = await apiAuthed('/rest/saved-search', { method: 'POST', json: { name, chart, isShared } });
+  const res = await apiAuthed('/rest/saved-search', {
+    method: 'POST',
+    json: { name, chart, isShared },
+  });
   if (!res.ok) {
     const locale = await getLocale();
     fail('/saved-searches', errorMessage(res, locale));
@@ -485,7 +525,10 @@ export async function editCommentAction(bugId: number, commentId: number, form: 
 
 /** Full-replacement tag editor: the comma-separated list replaces the comment's tags. */
 export async function tagCommentAction(bugId: number, commentId: number, form: FormData) {
-  const tags = field(form, 'tags').split(',').map((tag) => tag.trim()).filter(Boolean);
+  const tags = field(form, 'tags')
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter(Boolean);
   const res = await apiAuthed(`/rest/bug/${bugId}/comment/${commentId}`, {
     method: 'PUT',
     json: { tags },
@@ -524,8 +567,15 @@ export async function updateFlagTypeAction(form: FormData) {
   redirect('/admin/flag-types');
 }
 
-export async function toggleObsoleteAction(bugId: number, attachmentId: number, isObsolete: boolean) {
-  const res = await apiAuthed(`/rest/attachment/${attachmentId}`, { method: 'PUT', json: { isObsolete } });
+export async function toggleObsoleteAction(
+  bugId: number,
+  attachmentId: number,
+  isObsolete: boolean,
+) {
+  const res = await apiAuthed(`/rest/attachment/${attachmentId}`, {
+    method: 'PUT',
+    json: { isObsolete },
+  });
   if (!res.ok) {
     const locale = await getLocale();
     fail(`/bugs/${bugId}`, errorMessage(res, locale));
@@ -560,7 +610,9 @@ export async function updateBugAction(bug: EditBugSnapshot, form: FormData) {
     qaContactEmail: field(form, 'qaContactEmail').trim() || null,
     whiteboard: field(form, 'whiteboard') || null,
     targetMilestoneId: milestone ? Number(milestone) : null,
-    customFields: customFieldsFromForm(form, await applicableCustomFields(productId), { mode: 'update' }),
+    customFields: customFieldsFromForm(form, await applicableCustomFields(productId), {
+      mode: 'update',
+    }),
     ...(estimatedTime !== undefined ? { estimatedTime } : {}),
     ...(remainingTime !== undefined ? { remainingTime } : {}),
   };
@@ -712,7 +764,12 @@ export async function setParamAction(form: FormData) {
 }
 
 /** Sends an admin CRUD request and returns to `back`, surfacing API errors. */
-async function adminCrud(back: string, path: string, method: 'POST' | 'PUT' | 'DELETE', json?: unknown) {
+async function adminCrud(
+  back: string,
+  path: string,
+  method: 'POST' | 'PUT' | 'DELETE',
+  json?: unknown,
+) {
   const res = await apiAuthed(path, { method, json });
   if (!res.ok) {
     const locale = await getLocale();
@@ -738,13 +795,19 @@ export async function createComponentAction(productId: number, form: FormData) {
     name: field(form, 'name'),
     defaultAssignee: field(form, 'defaultAssignee'),
     defaultQaContact: field(form, 'defaultQaContact') || null,
-    ccList: field(form, 'ccList').split(/[\s,]+/).filter(Boolean),
+    ccList: field(form, 'ccList')
+      .split(/[\s,]+/)
+      .filter(Boolean),
     sortKey: optionalNumber(form, 'sortKey'),
     isActive: true,
   });
 }
 
-export async function createProductChildAction(productId: number, kind: 'version' | 'milestone', form: FormData) {
+export async function createProductChildAction(
+  productId: number,
+  kind: 'version' | 'milestone',
+  form: FormData,
+) {
   await adminCrud(`/admin/products/${productId}`, `/rest/product/${productId}/${kind}`, 'POST', {
     name: field(form, 'name'),
     sortKey: optionalNumber(form, 'sortKey'),

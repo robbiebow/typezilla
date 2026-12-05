@@ -104,7 +104,12 @@ export async function listPersonalVotes(
   const rows: PersonalVoteRow[] = [];
   for (const vote of votes) {
     if (!(await canViewBugRow(vote.bug, viewer))) continue;
-    rows.push({ bugId: vote.bugId, bugSummary: vote.bug.summary, status: vote.bug.status, count: vote.count });
+    rows.push({
+      bugId: vote.bugId,
+      bugSummary: vote.bug.summary,
+      status: vote.bug.status,
+      count: vote.count,
+    });
   }
   return { data: rows.slice(offset, offset + limit), total: rows.length, limit, offset };
 }

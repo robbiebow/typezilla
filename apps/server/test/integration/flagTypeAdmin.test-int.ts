@@ -76,7 +76,8 @@ async function authed(admin: boolean) {
   const user = await createUser();
   if (admin) {
     const group =
-      (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
     await addToGroup(user.id, group.id);
   }
   const { key } = await createApiKeyFor(user);
@@ -157,7 +158,9 @@ describe('updateFlagType (task 28)', () => {
     const type = await makeType();
     await updateFlagType(type.id, { grantGroupId: group.id });
 
-    expect(await updateFlagType(type.id, { grantGroupId: null })).toMatchObject({ grantGroupId: null });
+    expect(await updateFlagType(type.id, { grantGroupId: null })).toMatchObject({
+      grantGroupId: null,
+    });
   });
 
   it('throws NotFoundError for an unknown id', async () => {
@@ -205,9 +208,9 @@ describe('grant group (task 28)', () => {
     await updateFlagType(type.id, { grantGroupId: null });
     const bug = await insertBug(await createTaxonomy());
 
-    expect(
-      await prisma.groupMember.count({ where: { groupId: grantGroup.id } }),
-    ).toBeGreaterThan(0); // group still exists, just unlinked
+    expect(await prisma.groupMember.count({ where: { groupId: grantGroup.id } })).toBeGreaterThan(
+      0,
+    ); // group still exists, just unlinked
     const flag = await setFlag(bug.id, null, type.id, '+', outsider.email);
 
     expect(flag.status).toBe('+');
@@ -318,7 +321,9 @@ describe('inclusion and exclusion (task 28)', () => {
 
     const version = await anyVersion(product.id);
     const inBug = await insertBug(bugTax(product, inComp, version));
-    await expect(setFlag(inBug.id, null, type.id, '+', 's@x.io')).resolves.toMatchObject({ status: '+' });
+    await expect(setFlag(inBug.id, null, type.id, '+', 's@x.io')).resolves.toMatchObject({
+      status: '+',
+    });
 
     const outBug = await insertBug(bugTax(product, outComp, version));
     await expect(setFlag(outBug.id, null, type.id, '+', 's@x.io')).rejects.toBeInstanceOf(
@@ -334,7 +339,9 @@ describe('inclusion and exclusion (task 28)', () => {
     await addFlagExclusion(type.id, `${taxonomy.product.name}/${otherComp.name}`);
 
     const good = await insertBug(taxonomy);
-    await expect(setFlag(good.id, null, type.id, '+', 's@x.io')).resolves.toMatchObject({ status: '+' });
+    await expect(setFlag(good.id, null, type.id, '+', 's@x.io')).resolves.toMatchObject({
+      status: '+',
+    });
 
     const bad = await insertBug(bugTax(taxonomy.product, otherComp, taxonomy.version));
     await expect(setFlag(bad.id, null, type.id, '+', 's@x.io')).rejects.toBeInstanceOf(
@@ -374,7 +381,9 @@ describe('inclusion and exclusion (task 28)', () => {
     await removeFlagInclusion(type.id, tax.product.name);
 
     const bug = await insertBug(elsewhere);
-    await expect(setFlag(bug.id, null, type.id, '+', 's@x.io')).resolves.toMatchObject({ status: '+' });
+    await expect(setFlag(bug.id, null, type.id, '+', 's@x.io')).resolves.toMatchObject({
+      status: '+',
+    });
   });
 
   it('accepts the previously excluded target after removeFlagExclusion', async () => {
@@ -382,11 +391,15 @@ describe('inclusion and exclusion (task 28)', () => {
     const type = await makeType();
     await addFlagExclusion(type.id, tax.product.name);
     const bug = await insertBug(tax);
-    await expect(setFlag(bug.id, null, type.id, '+', 's@x.io')).rejects.toBeInstanceOf(ValidationError);
+    await expect(setFlag(bug.id, null, type.id, '+', 's@x.io')).rejects.toBeInstanceOf(
+      ValidationError,
+    );
 
     await removeFlagExclusion(type.id, tax.product.name);
 
-    await expect(setFlag(bug.id, null, type.id, '+', 's@x.io')).resolves.toMatchObject({ status: '+' });
+    await expect(setFlag(bug.id, null, type.id, '+', 's@x.io')).resolves.toMatchObject({
+      status: '+',
+    });
   });
 
   it('throws ConflictError for a duplicate inclusion target', async () => {

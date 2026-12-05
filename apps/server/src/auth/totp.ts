@@ -9,7 +9,9 @@ const DRIFT_STEPS = 1;
 function base32Encode(bytes: Buffer): string {
   let bits = '';
   for (const byte of bytes) bits += byte.toString(2).padStart(8, '0');
-  const chars = (bits.match(/.{1,5}/g) ?? []).map((chunk) => B32_ALPHABET[Number.parseInt(chunk.padEnd(5, '0'), 2)]);
+  const chars = (bits.match(/.{1,5}/g) ?? []).map(
+    (chunk) => B32_ALPHABET[Number.parseInt(chunk.padEnd(5, '0'), 2)],
+  );
   return chars.join('');
 }
 
@@ -32,7 +34,10 @@ function totpAt(secret: string, step: number): string {
   const digest = createHmac('sha1', base32Decode(secret)).update(counter).digest();
   const offset = digest[digest.length - 1] & 0xf;
   const binary =
-    ((digest[offset] & 0x7f) << 24) | (digest[offset + 1] << 16) | (digest[offset + 2] << 8) | digest[offset + 3];
+    ((digest[offset] & 0x7f) << 24) |
+    (digest[offset + 1] << 16) |
+    (digest[offset + 2] << 8) |
+    digest[offset + 3];
   return String(binary % 10 ** CODE_DIGITS).padStart(CODE_DIGITS, '0');
 }
 
@@ -44,7 +49,13 @@ export async function generateTotpSecret(): Promise<string> {
 /** otpauth:// URL (RFC 6238 companion format) so authenticator apps can enroll by link/QR. */
 export function otpauthUrl(secret: string, account: string, issuer = 'Typezilla'): string {
   const label = encodeURIComponent(issuer === '' ? account : `${issuer}:${account}`);
-  const params = new URLSearchParams({ secret, issuer, algorithm: 'SHA1', digits: String(CODE_DIGITS), period: '30' });
+  const params = new URLSearchParams({
+    secret,
+    issuer,
+    algorithm: 'SHA1',
+    digits: String(CODE_DIGITS),
+    period: '30',
+  });
   return `otpauth://totp/${label}?${params.toString()}`;
 }
 
@@ -53,7 +64,11 @@ export function otpauthUrl(secret: string, account: string, issuer = 'Typezilla'
  * accepting codes from the previous/next step (±1 step clock-skew tolerance).
  * Returns the matched timestep (needed for replay protection) or null.
  */
-export async function verifyTotpStep(secret: string, code: string, now = Date.now()): Promise<number | null> {
+export async function verifyTotpStep(
+  secret: string,
+  code: string,
+  now = Date.now(),
+): Promise<number | null> {
   if (typeof code !== 'string' || !/^\d{6}$/.test(code)) return null;
   const step = Math.floor(now / STEP_MS);
   for (const candidate of [step - DRIFT_STEPS, step, step + DRIFT_STEPS]) {

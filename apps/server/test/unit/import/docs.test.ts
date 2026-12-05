@@ -4,7 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const README = fileURLToPath(new URL('../../../../../README.md', import.meta.url));
-const FIXTURE_README = fileURLToPath(new URL('../../fixtures/bugzilla5/README.md', import.meta.url));
+const FIXTURE_README = fileURLToPath(
+  new URL('../../fixtures/bugzilla5/README.md', import.meta.url),
+);
 
 const section = (): string => {
   const text = readFileSync(README, 'utf8');

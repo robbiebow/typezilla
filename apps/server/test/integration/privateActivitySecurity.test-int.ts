@@ -140,11 +140,7 @@ describe('XML export: private attachment activity', () => {
       insider.email,
       file('hush-secret.bin', { isPrivate: true }),
     );
-    const publicId = await createAttachment(
-      bug.id,
-      insider.email,
-      file('pub-note.txt'),
-    );
+    const publicId = await createAttachment(bug.id, insider.email, file('pub-note.txt'));
     return { bug, insider, outsider, privateId, publicId };
   }
 

@@ -24,17 +24,17 @@ Fix the harness defects found in the review, move spend from OpenRouter onto the
 
 ## Decisions (from the clarifying questions)
 
-| # | Decision |
-|---|---|
-| Q1 | Treat Neuralwatt as prepaid. Keep MiMo as builder, on flex. Watch `kwh_remaining`, and set an overage cap. |
-| Q2 | Raise the 8,192 output-token fallback in `neuralwatt-models.ts` after probing the real limit with one cheap request. |
-| Q3 | Sonnet 5.5 reviews each wave. Opus 5.5 reviews the milestone gate. |
-| Q4 | Use `github.com/robbiebow/typezilla`. Rename `master` to `main`, merge the remote's `LICENSE` commit (unrelated histories, no rewrite, no force push), then push. |
-| Q5 | Parallelize the integration suite with one database per worker, as well as silencing logs. |
-| Q6 | Delete `/implement`. Use `orchestrate` and `/tdd`. |
-| Q7 | Rename `@typezilla/*` to `@typezilla/*` now, before wave C resumes. Prefix plan files `v1-` (001–010) and `pv1-` (011–014). |
-| Q8 | Replace the Google Doc link with an inline summary of the style rules, for the user to edit. |
-| Q9 | Order: harness, cost configuration, M4 wave C, hygiene. |
+| #   | Decision                                                                                                                                                          |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Q1  | Treat Neuralwatt as prepaid. Keep MiMo as builder, on flex. Watch `kwh_remaining`, and set an overage cap.                                                        |
+| Q2  | Raise the 8,192 output-token fallback in `neuralwatt-models.ts` after probing the real limit with one cheap request.                                              |
+| Q3  | Sonnet 5.5 reviews each wave. Opus 5.5 reviews the milestone gate.                                                                                                |
+| Q4  | Use `github.com/robbiebow/typezilla`. Rename `master` to `main`, merge the remote's `LICENSE` commit (unrelated histories, no rewrite, no force push), then push. |
+| Q5  | Parallelize the integration suite with one database per worker, as well as silencing logs.                                                                        |
+| Q6  | Delete `/implement`. Use `orchestrate` and `/tdd`.                                                                                                                |
+| Q7  | Rename `@typezilla/*` to `@typezilla/*` now, before wave C resumes. Prefix plan files `v1-` (001–010) and `pv1-` (011–014).                                       |
+| Q8  | Replace the Google Doc link with an inline summary of the style rules, for the user to edit.                                                                      |
+| Q9  | Order: harness, cost configuration, M4 wave C, hygiene.                                                                                                           |
 
 ## Scope
 
@@ -60,15 +60,15 @@ The extensions have no test harness, so each fix is verified by a direct check r
 
 1. Agent pins:
 
-   | Agent | Now | Change to |
-   |---|---|---|
-   | `scout` | `neuralwatt/deepseek-v4.1-flash` | `neuralwatt/deepseek-v4.1-flash-flex` |
-   | `planner` | `neuralwatt/mimo-v2.6-pro-flex` | unchanged |
-   | `tester` | `neuralwatt/glm-5.3-flex` | unchanged, once Phase 1 removes the truncation |
-   | `builder` | `neuralwatt/mimo-v2.6-pro` | `neuralwatt/mimo-v2.6-pro-flex` |
-   | `refiner` | `neuralwatt/glm-5.3-flex` | unchanged |
-   | `reviewer` | `anthropic/claude-opus-5.5` | `openrouter/anthropic/claude-sonnet-5.5` (wave reviews) |
-   | `gatekeeper` (new) | none | `openrouter/anthropic/claude-opus-5.5` (milestone gates; same prompt as `reviewer` plus a whole-milestone checklist) |
+   | Agent              | Now                              | Change to                                                                                                            |
+   | ------------------ | -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+   | `scout`            | `neuralwatt/deepseek-v4.1-flash` | `neuralwatt/deepseek-v4.1-flash-flex`                                                                                |
+   | `planner`          | `neuralwatt/mimo-v2.6-pro-flex`  | unchanged                                                                                                            |
+   | `tester`           | `neuralwatt/glm-5.3-flex`        | unchanged, once Phase 1 removes the truncation                                                                       |
+   | `builder`          | `neuralwatt/mimo-v2.6-pro`       | `neuralwatt/mimo-v2.6-pro-flex`                                                                                      |
+   | `refiner`          | `neuralwatt/glm-5.3-flex`        | unchanged                                                                                                            |
+   | `reviewer`         | `anthropic/claude-opus-5.5`      | `openrouter/anthropic/claude-sonnet-5.5` (wave reviews)                                                              |
+   | `gatekeeper` (new) | none                             | `openrouter/anthropic/claude-opus-5.5` (milestone gates; same prompt as `reviewer` plus a whole-milestone checklist) |
 
 2. `skills/orchestrate/SKILL.md` working rules:
    - Start a fresh orchestrator session for each wave. The brief and `docs/STATUS.md` carry the state.
@@ -123,25 +123,25 @@ Risks: tests that assume fixed ids across files, the migration tests' dependence
 
 After M4 closes, rerun the session-log analysis and compare against M1–M3:
 
-| Measure | Before | Target |
-|---|---|---|
-| OpenRouter subagent spend | $14.50 in the Nov 7 session (roughly M2 through M4 wave B) | under $5 for a comparable span |
-| Orchestrator session cost | $28 (Oct 23, Sonnet 4.6); $4.36 (Nov 7, GLM flex) | under $1 per wave session |
-| Subagent runs ending in `length` | 12 of 24 on GLM | 0 |
-| Neuralwatt allowance used per period | 17% at day 19 | 60–90% |
-| Integration suite | 872 s | under 300 s |
+| Measure                              | Before                                                     | Target                         |
+| ------------------------------------ | ---------------------------------------------------------- | ------------------------------ |
+| OpenRouter subagent spend            | $14.50 in the Nov 7 session (roughly M2 through M4 wave B) | under $5 for a comparable span |
+| Orchestrator session cost            | $28 (Oct 23, Sonnet 4.6); $4.36 (Nov 7, GLM flex)          | under $1 per wave session      |
+| Subagent runs ending in `length`     | 12 of 24 on GLM                                            | 0                              |
+| Neuralwatt allowance used per period | 17% at day 19                                              | 60–90%                         |
+| Integration suite                    | 872 s                                                      | under 300 s                    |
 
 Then decide: keep MiMo as builder or not (turns and rework per task), and whether wave reviews can move to a Neuralwatt model.
 
 ### Phase 5 results (2026-11-11, M4 wave C and gates)
 
-| Measure | Before | Result |
-|---|---|---|
-| OpenRouter subagent spend for a comparable span | $14.50 (M2–M4B) | $1.32 (Sonnet wave review $0.13 + two Opus gatekeeper runs $1.19) |
-| Orchestrator session cost | $28 (Oct 23, Sonnet 4.6) | $4.56 (this session, fable-5.2 — includes planning, all phases, and gates); a Neuralwatt-model wave session runs $1–4 |
-| Subagent runs ending in `length` | 12 of 24 on GLM | 0 across ~15 runs today |
-| Neuralwatt allowance used | 17% at day 19 | 22% at day 19 (0.525 kWh of 2.353) — low because reviews/gates were deliberately on OpenRouter per Q3a |
-| Integration suite | 872 s | ~620 s (pv1-016; floor is the migration-replay tests) |
+| Measure                                         | Before                   | Result                                                                                                                |
+| ----------------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| OpenRouter subagent spend for a comparable span | $14.50 (M2–M4B)          | $1.32 (Sonnet wave review $0.13 + two Opus gatekeeper runs $1.19)                                                     |
+| Orchestrator session cost                       | $28 (Oct 23, Sonnet 4.6) | $4.56 (this session, fable-5.2 — includes planning, all phases, and gates); a Neuralwatt-model wave session runs $1–4 |
+| Subagent runs ending in `length`                | 12 of 24 on GLM          | 0 across ~15 runs today                                                                                               |
+| Neuralwatt allowance used                       | 17% at day 19            | 22% at day 19 (0.525 kWh of 2.353) — low because reviews/gates were deliberately on OpenRouter per Q3a                |
+| Integration suite                               | 872 s                    | ~620 s (pv1-016; floor is the migration-replay tests)                                                                 |
 
 Verdict on the MiMo builder: kept. On flex it cost $0.11–0.14 per run at list price (vs $0.24–0.63 on standard tier previously), produced correct red-first work, and stopped properly on rule violations twice. The turn counts (114 per run vs 10 for Sonnet 5.5) don't matter under the energy-billed allowance. The wave review on Sonnet 5.5 cost $0.13 with caching — cheap enough to keep per wave; the Opus gatekeeper (2 runs, $1.19) earned its price by catching two uncovered critical defects.
 

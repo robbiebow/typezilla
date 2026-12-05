@@ -31,7 +31,16 @@ import * as net from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { inject } from 'vitest';
-import { afterEach, beforeEach, beforeAll, describe, expect, it, vi, type MockInstance } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
 import { buildApp } from '../../../src/app';
 import { prisma } from '../../../src/db';
 import { clearSentMails, getSentMails } from '../../../src/notifications/transport';
@@ -42,12 +51,7 @@ import * as ldapClient from '../../../src/auth/ldapClient';
 import { runDueWhines } from '../../../src/whine/scheduler';
 import { resolveWorkerId } from '../../helpers/db';
 import { runPrisma } from '../../helpers/mysqlServer';
-import {
-  createTaxonomy,
-  createUser,
-  insertBug,
-  loginAs,
-} from '../../helpers/fixtures';
+import { createTaxonomy, createUser, insertBug, loginAs } from '../../helpers/fixtures';
 
 /** Every parameter this file touches (incl. fixture params); cleaned up in afterEach. */
 const PARAMS = [
@@ -178,7 +182,10 @@ function startUnixConnectionCounter(): Promise<{
   close: () => Promise<void>;
 }> {
   return new Promise((resolve) => {
-    const socketPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tz-shadow-')), 'shadow.sock');
+    const socketPath = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), 'tz-shadow-')),
+      'shadow.sock',
+    );
     let connections = 0;
     let onFirst: (() => void) | undefined;
     const firstConnection = new Promise<void>((r) => (onFirst = r));
@@ -434,7 +441,9 @@ function radiusAccept(request: Buffer, secret: Buffer): Buffer {
   const requestAuth = request.subarray(4, 20);
   const packet = Buffer.concat([code, requestAuth]);
   packet.writeUInt16BE(packet.length, 2);
-  const authenticator = createHash('md5').update(Buffer.concat([packet, secret])).digest();
+  const authenticator = createHash('md5')
+    .update(Buffer.concat([packet, secret]))
+    .digest();
   authenticator.copy(packet, 4);
   return packet;
 }
@@ -459,8 +468,7 @@ async function startRadiusServer(serverSecret: string): Promise<{
   return {
     port: socket.address().port,
     requests: () => [...requests],
-    close: () =>
-      new Promise<void>((r) => socket.close(() => r())),
+    close: () => new Promise<void>((r) => socket.close(() => r())),
   };
 }
 
@@ -594,7 +602,9 @@ describe('parameter effects: LDAP (provider configured from system parameters)',
       await set('LDAPserver', 'ldap://param-directory.example.com:3890');
       const res = await login('ldapparam-user@x.io');
       expect(res.statusCode).toBe(200);
-      expect(bindSpy.mock.calls.some((c) => c[0] === 'ldap://param-directory.example.com:3890')).toBe(true);
+      expect(
+        bindSpy.mock.calls.some((c) => c[0] === 'ldap://param-directory.example.com:3890'),
+      ).toBe(true);
     });
   });
 
@@ -646,29 +656,33 @@ describe('parameter effects: LDAP (provider configured from system parameters)',
       await set('LDAPbinddn', 'cn=service,ou=apps,dc=example,dc=org');
       const res = await login('ldapparam-user@x.io');
       expect(res.statusCode).toBe(200);
-      expect(bindSpy.mock.calls.some((c) => c[1] === 'cn=service,ou=apps,dc=example,dc=org')).toBe(true);
+      expect(bindSpy.mock.calls.some((c) => c[1] === 'cn=service,ou=apps,dc=example,dc=org')).toBe(
+        true,
+      );
     });
   });
 
   describe('LDAPBaseDN', () => {
     it('searches for the user entry under the configured base DN', async () => {
       bindSpy.mockResolvedValue(undefined);
-      const search = vi.spyOn(ldapClient, 'search').mockResolvedValue([
-        { mail: 'ldapparam-user@x.io', memberOf: [] },
-      ]);
+      const search = vi
+        .spyOn(ldapClient, 'search')
+        .mockResolvedValue([{ mail: 'ldapparam-user@x.io', memberOf: [] }]);
       await set('LDAPBaseDN', 'ou=accounts,dc=example,dc=org');
       const res = await login('ldapparam-user@x.io');
       expect(res.statusCode).toBe(200);
-      expect(search.mock.calls.some((c) => c[1].endsWith('ou=accounts,dc=example,dc=org'))).toBe(true);
+      expect(search.mock.calls.some((c) => c[1].endsWith('ou=accounts,dc=example,dc=org'))).toBe(
+        true,
+      );
     });
   });
 
   describe('LDAPuidattribute', () => {
     it('locates the user entry with the configured uid attribute in the bind DN', async () => {
       bindSpy.mockResolvedValue(undefined);
-      const search = vi.spyOn(ldapClient, 'search').mockResolvedValue([
-        { mail: 'ldapparam-user@x.io', memberOf: [] },
-      ]);
+      const search = vi
+        .spyOn(ldapClient, 'search')
+        .mockResolvedValue([{ mail: 'ldapparam-user@x.io', memberOf: [] }]);
       await set('LDAPuidattribute', 'cn');
       const res = await login('ldapparam-user@x.io');
       expect(res.statusCode).toBe(200);
@@ -679,9 +693,9 @@ describe('parameter effects: LDAP (provider configured from system parameters)',
   describe('LDAPmailattribute', () => {
     it('reads the account email from the configured mail attribute', async () => {
       bindSpy.mockResolvedValue(undefined);
-      const search = vi.spyOn(ldapClient, 'search').mockResolvedValue([
-        { emailAlias: 'ldapparam-user@x.io', memberOf: [] },
-      ]);
+      const search = vi
+        .spyOn(ldapClient, 'search')
+        .mockResolvedValue([{ emailAlias: 'ldapparam-user@x.io', memberOf: [] }]);
       await set('LDAPmailattribute', 'emailAlias');
       const res = await login('ldapparam-user@x.io');
       expect(res.statusCode).toBe(200);
@@ -699,7 +713,9 @@ describe('parameter effects: LDAP (provider configured from system parameters)',
       const person = await login('filter-user@x.io');
       expect(person.statusCode).toBe(200);
 
-      search.mockResolvedValue([{ mail: 'filter-user@x.io', memberOf: [], objectClass: 'machine' }]);
+      search.mockResolvedValue([
+        { mail: 'filter-user@x.io', memberOf: [], objectClass: 'machine' },
+      ]);
       const machine = await login('filter-user@x.io');
       expect(machine.statusCode).toBe(401);
     });
@@ -852,7 +868,9 @@ describe('parameter effects: MTA', () => {
         const commands = server.commands();
         expect(commands.some((c) => c.toUpperCase().startsWith('MAIL FROM:'))).toBe(true);
         expect(
-          commands.some((c) => c.toUpperCase().startsWith('RCPT TO:') && c.includes('smtpserver-reporter@x.io')),
+          commands.some(
+            (c) => c.toUpperCase().startsWith('RCPT TO:') && c.includes('smtpserver-reporter@x.io'),
+          ),
         ).toBe(true);
       } finally {
         await server.close();
@@ -1098,7 +1116,10 @@ describe('parameter effects: Query', () => {
       }
 
       // The same surfaces keep working when a criterion is supplied.
-      for (const url of ['/rest/v1/bug?quicksearch=nocriteria', '/rest/bug.csv?quicksearch=nocriteria']) {
+      for (const url of [
+        '/rest/v1/bug?quicksearch=nocriteria',
+        '/rest/bug.csv?quicksearch=nocriteria',
+      ]) {
         const res = await app.inject({ method: 'GET', url, headers: { cookie } });
         expect(res.statusCode, url).toBe(200);
       }
@@ -1199,10 +1220,11 @@ describe('parameter effects: ShadowDB', () => {
         SHADOW_IDS.classification,
         `shadowparam-c-${resolveWorkerId()}`,
       ]);
-      await shadow.query(
-        'INSERT INTO `Product` (id, name, classificationId) VALUES (?, ?, ?)',
-        [SHADOW_IDS.product, `shadowparam-p-${resolveWorkerId()}`, SHADOW_IDS.classification],
-      );
+      await shadow.query('INSERT INTO `Product` (id, name, classificationId) VALUES (?, ?, ?)', [
+        SHADOW_IDS.product,
+        `shadowparam-p-${resolveWorkerId()}`,
+        SHADOW_IDS.classification,
+      ]);
       await shadow.query(
         'INSERT INTO `Component` (id, name, productId, defaultAssignee) VALUES (?, ?, ?, ?)',
         [SHADOW_IDS.component, 'shadowparam-c', SHADOW_IDS.product, 'shadow-assignee@x.io'],
@@ -1324,9 +1346,7 @@ describe('parameter effects: Memcached', () => {
         const cookie = await loginAs(app, user);
         await app.inject({ method: 'GET', url: '/rest/bug', headers: { cookie } });
         expect(await waitFor(() => server.commands().length > 0)).toBe(true);
-        expect(
-          server.commands().some((c) => /^(get|set|add|gat|delete) /i.test(c)),
-        ).toBe(true);
+        expect(server.commands().some((c) => /^(get|set|add|gat|delete) /i.test(c))).toBe(true);
       } finally {
         await server.close();
       }

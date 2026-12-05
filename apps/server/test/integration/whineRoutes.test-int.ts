@@ -43,7 +43,11 @@ const post = (headers: Record<string, string>, body: object) =>
 
 async function makeWhine(user: { id: number; email: string }, headers: Record<string, string>) {
   const saved = await createSavedSearch(user.id, 'n', chart);
-  const res = await post(headers, { savedSearchId: saved.id, recipients: [user.email], cadence: 'daily' });
+  const res = await post(headers, {
+    savedSearchId: saved.id,
+    recipients: [user.email],
+    cadence: 'daily',
+  });
   expect(res.statusCode, `POST /rest/whine fixture failed: ${res.body}`).toBe(201);
   return res.json() as { id: number };
 }
@@ -59,7 +63,9 @@ describe('GET /rest/whine', () => {
     const { user, headers } = await authed();
     const saved = await createSavedSearch(user.id, 'n', chart);
     const created = await post(headers, {
-      savedSearchId: saved.id, recipients: [user.email], cadence: 'daily',
+      savedSearchId: saved.id,
+      recipients: [user.email],
+      cadence: 'daily',
     });
 
     const res = await app.inject({ method: 'GET', url: '/rest/whine', headers });
@@ -71,9 +77,14 @@ describe('GET /rest/whine', () => {
 
 describe('POST /rest/whine', () => {
   it('returns 401 with the envelope without credentials and creates nothing', async () => {
-    const res = await post({}, {
-      savedSearchId: 1, recipients: ['a@x.io'], cadence: 'daily',
-    });
+    const res = await post(
+      {},
+      {
+        savedSearchId: 1,
+        recipients: ['a@x.io'],
+        cadence: 'daily',
+      },
+    );
 
     expect(res.statusCode).toBe(401);
     expect(res.json()).toEqual(envelope(401));
@@ -85,7 +96,11 @@ describe('POST /rest/whine', () => {
     const saved = await createSavedSearch(user.id, 'n', chart);
 
     const res = await post(headers, {
-      savedSearchId: saved.id, recipients: [user.email], cadence: 'weekly', dayOfWeek: 3, hourUtc: 14,
+      savedSearchId: saved.id,
+      recipients: [user.email],
+      cadence: 'weekly',
+      dayOfWeek: 3,
+      hourUtc: 14,
     });
 
     expect(res.statusCode).toBe(201);
@@ -106,7 +121,11 @@ describe('POST /rest/whine', () => {
     const owner = await createUser();
     const saved = await createSavedSearch(owner.id, 'private', chart);
 
-    const res = await post(headers, { savedSearchId: saved.id, recipients: [user.email], cadence: 'daily' });
+    const res = await post(headers, {
+      savedSearchId: saved.id,
+      recipients: [user.email],
+      cadence: 'daily',
+    });
 
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual(envelope(404));
@@ -119,7 +138,9 @@ describe('POST /rest/whine', () => {
     const saved = await createSavedSearch(user.id, 'n', chart);
 
     const res = await post(headers, {
-      savedSearchId: saved.id, recipients: ['nobody@nowhere.io'], cadence: 'daily',
+      savedSearchId: saved.id,
+      recipients: ['nobody@nowhere.io'],
+      cadence: 'daily',
     });
 
     expect(res.statusCode).toBe(400);
@@ -142,7 +163,11 @@ describe('POST /rest/whine', () => {
     const { user, headers } = await authed();
     const saved = await createSavedSearch(user.id, 'n', chart);
 
-    const res = await post(headers, { savedSearchId: saved.id, recipients: [user.email], cadence: 'weekly' });
+    const res = await post(headers, {
+      savedSearchId: saved.id,
+      recipients: [user.email],
+      cadence: 'weekly',
+    });
 
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual(envelope(400));
@@ -154,7 +179,10 @@ describe('POST /rest/whine', () => {
 
     for (const dayOfWeek of [0, 8]) {
       const res = await post(headers, {
-        savedSearchId: saved.id, recipients: [user.email], cadence: 'weekly', dayOfWeek,
+        savedSearchId: saved.id,
+        recipients: [user.email],
+        cadence: 'weekly',
+        dayOfWeek,
       });
 
       expect(res.statusCode, `dayOfWeek ${dayOfWeek}`).toBe(400);
@@ -192,7 +220,9 @@ describe('DELETE /rest/whine/:id', () => {
     const other = await authed();
 
     const res = await app.inject({
-      method: 'DELETE', url: `/rest/whine/${whine.id}`, headers: other.headers,
+      method: 'DELETE',
+      url: `/rest/whine/${whine.id}`,
+      headers: other.headers,
     });
 
     expect(res.statusCode).toBe(403);
@@ -203,12 +233,16 @@ describe('DELETE /rest/whine/:id', () => {
     const { user, headers } = await authed();
     const whine = await makeWhine(user, headers);
     const admin = await createUser();
-    const group = (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+    const group =
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
     await addToGroup(admin.id, group.id);
     const { key } = await createApiKeyFor(admin);
 
     const res = await app.inject({
-      method: 'DELETE', url: `/rest/whine/${whine.id}`, headers: { authorization: `ApiKey ${key}` },
+      method: 'DELETE',
+      url: `/rest/whine/${whine.id}`,
+      headers: { authorization: `ApiKey ${key}` },
     });
 
     expect(res.statusCode).toBe(204);
@@ -222,14 +256,26 @@ describe('OpenAPI document (whine routes)', () => {
     const doc = spec.json();
     expect(doc.paths['/rest/whine']?.get, '/rest/whine get documented').toBeDefined();
     expect(doc.paths['/rest/whine']?.post, '/rest/whine post documented').toBeDefined();
-    expect(doc.paths['/rest/whine/{id}']?.delete, '/rest/whine/:id delete documented').toBeDefined();
+    expect(
+      doc.paths['/rest/whine/{id}']?.delete,
+      '/rest/whine/:id delete documented',
+    ).toBeDefined();
   });
 
   it('documents the whine response schema (whineSchema)', async () => {
     const spec = await app.inject({ method: 'GET', url: '/documentation/json' });
     const doc = spec.json();
-    const schema = doc.paths['/rest/whine']?.post?.responses?.['201']?.content?.['application/json']?.schema;
-    for (const prop of ['id', 'savedSearchId', 'createdByUserId', 'cadence', 'hourUtc', 'isActive', 'recipients']) {
+    const schema =
+      doc.paths['/rest/whine']?.post?.responses?.['201']?.content?.['application/json']?.schema;
+    for (const prop of [
+      'id',
+      'savedSearchId',
+      'createdByUserId',
+      'cadence',
+      'hourUtc',
+      'isActive',
+      'recipients',
+    ]) {
       expect(schema?.properties?.[prop], `whineSchema: ${prop}`).toBeDefined();
     }
   });
@@ -248,7 +294,10 @@ describe("NOTIFICATION_EVENTS gains 'WHINE'", () => {
     const { headers } = await authed();
 
     const put = await app.inject({
-      method: 'PUT', url: '/rest/user/preferences', headers, payload: { event: 'WHINE', enabled: false },
+      method: 'PUT',
+      url: '/rest/user/preferences',
+      headers,
+      payload: { event: 'WHINE', enabled: false },
     });
     expect(put.statusCode).toBe(200);
     expect(put.json().WHINE).toBe(false);

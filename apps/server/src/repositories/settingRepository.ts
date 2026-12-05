@@ -18,7 +18,11 @@ export async function setSettingDefault(name: string, defaultValue: string) {
   await getSetting(name);
   // Catalog-known settings reject illegal defaults instead of silently storing them.
   assertCatalogValue(name, defaultValue);
-  return prisma.settingDefinition.update({ where: { name }, data: { defaultValue }, select: SELECT });
+  return prisma.settingDefinition.update({
+    where: { name },
+    data: { defaultValue },
+    select: SELECT,
+  });
 }
 
 /** The user's stored preference, else the definition's default. */

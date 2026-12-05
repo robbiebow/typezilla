@@ -1,21 +1,21 @@
 export const BugStatus = {
-  UNCONFIRMED: "UNCONFIRMED",
-  CONFIRMED: "CONFIRMED",
-  IN_PROGRESS: "IN_PROGRESS",
-  RESOLVED: "RESOLVED",
-  VERIFIED: "VERIFIED",
-  REOPENED: "REOPENED",
-  CLOSED: "CLOSED",
+  UNCONFIRMED: 'UNCONFIRMED',
+  CONFIRMED: 'CONFIRMED',
+  IN_PROGRESS: 'IN_PROGRESS',
+  RESOLVED: 'RESOLVED',
+  VERIFIED: 'VERIFIED',
+  REOPENED: 'REOPENED',
+  CLOSED: 'CLOSED',
 } as const;
 export type BugStatus = (typeof BugStatus)[keyof typeof BugStatus];
 
 export const Resolution = {
-  FIXED: "FIXED",
-  INVALID: "INVALID",
-  WONTFIX: "WONTFIX",
-  DUPLICATE: "DUPLICATE",
-  WORKSFORME: "WORKSFORME",
-  MOVED: "MOVED",
+  FIXED: 'FIXED',
+  INVALID: 'INVALID',
+  WONTFIX: 'WONTFIX',
+  DUPLICATE: 'DUPLICATE',
+  WORKSFORME: 'WORKSFORME',
+  MOVED: 'MOVED',
 } as const;
 export type Resolution = (typeof Resolution)[keyof typeof Resolution];
 
@@ -34,27 +34,16 @@ export const TRANSITIONS: Record<BugStatus, BugStatus[]> = {
 };
 
 /** Statuses that require a resolution. */
-export const RESOLVED_STATUSES: readonly BugStatus[] = [
-  S.RESOLVED,
-  S.VERIFIED,
-  S.CLOSED,
-];
+export const RESOLVED_STATUSES: readonly BugStatus[] = [S.RESOLVED, S.VERIFIED, S.CLOSED];
 
-const REOPEN_TARGETS: readonly BugStatus[] = [
-  S.REOPENED,
-  S.CONFIRMED,
-  S.UNCONFIRMED,
-];
+const REOPEN_TARGETS: readonly BugStatus[] = [S.REOPENED, S.CONFIRMED, S.UNCONFIRMED];
 
 /** True when moving from a resolved status back to an open one, which clears the resolution. */
 export function isReopen(from: BugStatus, to: BugStatus): boolean {
   return RESOLVED_STATUSES.includes(from) && REOPEN_TARGETS.includes(to);
 }
 
-export function validateTransition(
-  from: BugStatus,
-  to: BugStatus,
-): ValidationResult {
+export function validateTransition(from: BugStatus, to: BugStatus): ValidationResult {
   if (TRANSITIONS[from]?.includes(to)) return { ok: true };
   return { ok: false, message: `invalid status transition: ${from} -> ${to}` };
 }
@@ -78,13 +67,13 @@ export function validateResolution(
   if (resolution === Resolution.DUPLICATE && !hasDup) {
     return {
       ok: false,
-      message: "resolution DUPLICATE requires duplicateOfId",
+      message: 'resolution DUPLICATE requires duplicateOfId',
     };
   }
   if (resolution !== Resolution.DUPLICATE && hasDup) {
     return {
       ok: false,
-      message: "duplicateOfId is only allowed with resolution DUPLICATE",
+      message: 'duplicateOfId is only allowed with resolution DUPLICATE',
     };
   }
   return { ok: true };

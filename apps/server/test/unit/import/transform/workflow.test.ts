@@ -38,23 +38,29 @@ describe('mapStatus', () => {
 });
 
 describe('mapResolution', () => {
-  it.each(Object.values(Resolution))('keeps the known resolution %s unchanged without a warning', (r) => {
-    const { warnings, warn } = collectWarnings();
+  it.each(Object.values(Resolution))(
+    'keeps the known resolution %s unchanged without a warning',
+    (r) => {
+      const { warnings, warn } = collectWarnings();
 
-    expect(mapResolution(r, ctx, warn)).toBe(r);
-    expect(warnings).toEqual([]);
-  });
+      expect(mapResolution(r, ctx, warn)).toBe(r);
+      expect(warnings).toEqual([]);
+    },
+  );
 
-  it.each(['LATER', 'REMIND', 'CUSTOMRES'])('maps %s to WONTFIX with RESOLUTION_MAPPED carrying the original', (r) => {
-    const { warnings, warn } = collectWarnings();
+  it.each(['LATER', 'REMIND', 'CUSTOMRES'])(
+    'maps %s to WONTFIX with RESOLUTION_MAPPED carrying the original',
+    (r) => {
+      const { warnings, warn } = collectWarnings();
 
-    const out = mapResolution(r, ctx, warn);
+      const out = mapResolution(r, ctx, warn);
 
-    expect(out).toBe('WONTFIX');
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatchObject({ code: 'RESOLUTION_MAPPED', entity: 'bug', sourceId: 7 });
-    expect(warnings[0].message).toContain(r);
-  });
+      expect(out).toBe('WONTFIX');
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toMatchObject({ code: 'RESOLUTION_MAPPED', entity: 'bug', sourceId: 7 });
+      expect(warnings[0].message).toContain(r);
+    },
+  );
 
   it.each(['', null, undefined])('maps the empty resolution %j to null without a warning', (r) => {
     const { warnings, warn } = collectWarnings();

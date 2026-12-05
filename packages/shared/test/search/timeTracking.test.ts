@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { booleanChartSchema, CHART_FIELDS, compileChart, type BooleanChart } from '@typezilla/shared';
+import {
+  booleanChartSchema,
+  CHART_FIELDS,
+  compileChart,
+  type BooleanChart,
+} from '@typezilla/shared';
 
 const TIME_FIELDS = ['estimatedTime', 'remainingTime', 'actualTime'] as const;
 

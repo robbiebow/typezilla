@@ -31,7 +31,13 @@ vi.mock('../../src/db', () => ({
 import { prisma } from '../../src/db';
 
 const AUTH_PROVIDER_ENV = 'AUTH_PROVIDER';
-const LDAP_ENV = ['LDAP_URL', 'LDAP_BIND_DN_TEMPLATE', 'LDAP_EMAIL_ATTRIBUTE', 'LDAP_GROUP_ATTRIBUTE', 'LDAP_ROLE_MAP'];
+const LDAP_ENV = [
+  'LDAP_URL',
+  'LDAP_BIND_DN_TEMPLATE',
+  'LDAP_EMAIL_ATTRIBUTE',
+  'LDAP_GROUP_ATTRIBUTE',
+  'LDAP_ROLE_MAP',
+];
 
 let previousProvider: string | undefined;
 let previousLdapEnv: Record<string, string | undefined> = {};

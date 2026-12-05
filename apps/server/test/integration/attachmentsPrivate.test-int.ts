@@ -229,16 +229,18 @@ describe('attachment description', () => {
     };
     expect(typeof updateAttachment).toBe('function');
 
-    const updated = await (updateAttachment as (
-      id: number,
-      editorId: number,
-      patch: { description: string },
-    ) => Promise<{ description: string }>)(id, author.id, { description: 'second take' });
+    const updated = await (
+      updateAttachment as (
+        id: number,
+        editorId: number,
+        patch: { description: string },
+      ) => Promise<{ description: string }>
+    )(id, author.id, { description: 'second take' });
 
     expect(updated.description).toBe('second take');
-    expect(
-      (await prisma.attachment.findUniqueOrThrow({ where: { id } })).description,
-    ).toBe('second take');
+    expect((await prisma.attachment.findUniqueOrThrow({ where: { id } })).description).toBe(
+      'second take',
+    );
   });
 
   it('maps the description through mapAttachment (import-facing serializer)', () => {
@@ -312,8 +314,14 @@ describe('attachment isPatch', () => {
       isprivate: 0,
     };
 
-    const patch = mapAttachment({ ...base, ispatch: 1 } as Parameters<typeof mapAttachment>[0], lookups);
-    const notPatch = mapAttachment({ ...base, ispatch: 0 } as Parameters<typeof mapAttachment>[0], lookups);
+    const patch = mapAttachment(
+      { ...base, ispatch: 1 } as Parameters<typeof mapAttachment>[0],
+      lookups,
+    );
+    const notPatch = mapAttachment(
+      { ...base, ispatch: 0 } as Parameters<typeof mapAttachment>[0],
+      lookups,
+    );
 
     expect(patch.isPatch).toBe(true);
     expect(notPatch.isPatch).toBe(false);

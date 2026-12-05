@@ -55,13 +55,18 @@ function stripInvalidControls(value: string, { keepText = false } = {}): string 
 
 function escapeXml(value: string): string {
   return stripInvalidControls(value, { keepText: true })
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 }
 
 function escapeXmlAttribute(value: string): string {
   return stripInvalidControls(value)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
 }
 
 /** RFC-4180 serialization of the table (one block per page, blank line between). */
@@ -116,7 +121,13 @@ function aggregateRows(table: TabularTable): { labels: string[]; values: number[
 
 const SVG_W = CHART_W;
 
-function pieSlicePath(cx: number, cy: number, r: number, startAngle: number, endAngle: number): string {
+function pieSlicePath(
+  cx: number,
+  cy: number,
+  r: number,
+  startAngle: number,
+  endAngle: number,
+): string {
   if (endAngle - startAngle >= Math.PI * 2 - 1e-9) {
     // Full circle: two half arcs (a single degenerate arc with identical
     // endpoints renders nothing).
@@ -128,23 +139,24 @@ function pieSlicePath(cx: number, cy: number, r: number, startAngle: number, end
   return `M ${cx} ${cy} L ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)} Z`;
 }
 
-export function renderTabularSVG(
-  table: TabularTable,
-  options: { plot: TabularPlot },
-): string {
+export function renderTabularSVG(table: TabularTable, options: { plot: TabularPlot }): string {
   const { labels, values } = aggregateRows(table);
   const height = chartHeight(labels.length);
   const max = Math.max(1, ...values);
   const palette = ['#2563eb', '#059669', '#d97706', '#dc2626', '#7c3aed', '#0891b2'];
   let marks = '';
   if (options.plot === 'bar') {
-    marks = values.map((v, i) => {
-      const width = Math.round((v / max) * 420);
-      const y = 40 + i * 40;
-      return `<text x="20" y="${y + 17}" font-size="13" fill="#111">${escapeXml(String(labels[i] ?? ''))}</text>` +
-        `<rect x="180" y="${y}" width="${width}" height="24" fill="${palette[i % palette.length]}"/>` +
-        `<text x="${180 + width + 8}" y="${y + 17}" font-size="13" fill="#111">${v}</text>`;
-    }).join('');
+    marks = values
+      .map((v, i) => {
+        const width = Math.round((v / max) * 420);
+        const y = 40 + i * 40;
+        return (
+          `<text x="20" y="${y + 17}" font-size="13" fill="#111">${escapeXml(String(labels[i] ?? ''))}</text>` +
+          `<rect x="180" y="${y}" width="${width}" height="24" fill="${palette[i % palette.length]}"/>` +
+          `<text x="${180 + width + 8}" y="${y + 17}" font-size="13" fill="#111">${v}</text>`
+        );
+      })
+      .join('');
   } else if (options.plot === 'line') {
     const plotW = 420;
     const plotH = height - 120;
@@ -157,29 +169,43 @@ export function renderTabularSVG(
       label: labels[i] ?? '',
       value: v,
     }));
-    marks = `<polyline fill="none" stroke="#2563eb" stroke-width="2" points="${points
-      .map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`)
-      .join(' ')}"/>` + points.map((p) => {
-      return `<circle cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" r="4" fill="#2563eb"/>` +
-        `<text x="${(p.x - 14).toFixed(2)}" y="${(p.y - 10).toFixed(2)}" font-size="12" fill="#111">${escapeXml(p.label)} ${p.value}</text>`;
-    }).join('');
+    marks =
+      `<polyline fill="none" stroke="#2563eb" stroke-width="2" points="${points
+        .map((p) => `${p.x.toFixed(2)},${p.y.toFixed(2)}`)
+        .join(' ')}"/>` +
+      points
+        .map((p) => {
+          return (
+            `<circle cx="${p.x.toFixed(2)}" cy="${p.y.toFixed(2)}" r="4" fill="#2563eb"/>` +
+            `<text x="${(p.x - 14).toFixed(2)}" y="${(p.y - 10).toFixed(2)}" font-size="12" fill="#111">${escapeXml(p.label)} ${p.value}</text>`
+          );
+        })
+        .join('');
   } else {
     const cx = 320;
     const cy = Math.round(height / 2);
     const r = Math.min(130, cy - 40);
     const total = values.reduce((a, b) => a + b, 0) || 1;
     let angle = -Math.PI / 2;
-    marks = values.map((v, i) => {
-      const slice = (v / total) * Math.PI * 2;
-      const path = pieSlicePath(cx, cy, r, angle, angle + slice);
-      angle += slice;
-      return `<path d="${path}" fill="${palette[i % palette.length]}"/>`;
-    }).join('') + values.map((v, i) => {
-      const label = labels[i] ?? '';
-      const y = 30 + i * 26;
-      return `<rect x="30" y="${y - 12}" width="14" height="14" fill="${palette[i % palette.length]}"/>` +
-        `<text x="52" y="${y}" font-size="13" fill="#111">${escapeXml(String(label ?? ''))} ${v}</text>`;
-    }).join('');
+    marks =
+      values
+        .map((v, i) => {
+          const slice = (v / total) * Math.PI * 2;
+          const path = pieSlicePath(cx, cy, r, angle, angle + slice);
+          angle += slice;
+          return `<path d="${path}" fill="${palette[i % palette.length]}"/>`;
+        })
+        .join('') +
+      values
+        .map((v, i) => {
+          const label = labels[i] ?? '';
+          const y = 30 + i * 26;
+          return (
+            `<rect x="30" y="${y - 12}" width="14" height="14" fill="${palette[i % palette.length]}"/>` +
+            `<text x="52" y="${y}" font-size="13" fill="#111">${escapeXml(String(label ?? ''))} ${v}</text>`
+          );
+        })
+        .join('');
   }
   const title = `${table.row}${table.column ? `/${table.column}` : ''}: ${table.total} bugs`;
   return (
@@ -246,12 +272,24 @@ function encodePng(width: number, height: number, rgb: Uint8Array): Uint8Array {
   }
   const idat = deflateSync(raw, { level: 9 });
   const signature = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
-  const out = new Uint8Array(signature.length + pngChunk('IHDR', ihdr).length + pngChunk('IDAT', idat).length + pngChunk('IEND', new Uint8Array(0)).length);
+  const out = new Uint8Array(
+    signature.length +
+      pngChunk('IHDR', ihdr).length +
+      pngChunk('IDAT', idat).length +
+      pngChunk('IEND', new Uint8Array(0)).length,
+  );
   let offset = 0;
-  out.set(signature, offset); offset += signature.length;
-  let chunk = pngChunk('IHDR', ihdr); out.set(chunk, offset); offset += chunk.length;
-  chunk = pngChunk('IDAT', idat); out.set(chunk, offset); offset += chunk.length;
-  chunk = pngChunk('IEND', new Uint8Array(0)); out.set(chunk, offset); offset += chunk.length;
+  out.set(signature, offset);
+  offset += signature.length;
+  let chunk = pngChunk('IHDR', ihdr);
+  out.set(chunk, offset);
+  offset += chunk.length;
+  chunk = pngChunk('IDAT', idat);
+  out.set(chunk, offset);
+  offset += chunk.length;
+  chunk = pngChunk('IEND', new Uint8Array(0));
+  out.set(chunk, offset);
+  offset += chunk.length;
   return out;
 }
 
@@ -274,7 +312,15 @@ function paint(img: Uint8Array, x: number, y: number, color: Rgb, width: number)
   img[index + 2] = color[2];
 }
 
-function fillRect(img: Uint8Array, x: number, y: number, w: number, h: number, color: Rgb, width: number): void {
+function fillRect(
+  img: Uint8Array,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: Rgb,
+  width: number,
+): void {
   for (let dy = 0; dy < h; dy++) {
     for (let dx = 0; dx < w; dx++) {
       paint(img, x + dx, y + dy, color, width);
@@ -282,7 +328,15 @@ function fillRect(img: Uint8Array, x: number, y: number, w: number, h: number, c
   }
 }
 
-function line(img: Uint8Array, x0: number, y0: number, x1: number, y1: number, color: Rgb, width: number): void {
+function line(
+  img: Uint8Array,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  color: Rgb,
+  width: number,
+): void {
   const dx = Math.abs(x1 - x0);
   const dy = Math.abs(y1 - y0);
   const sx = x0 < x1 ? 1 : -1;
@@ -294,12 +348,28 @@ function line(img: Uint8Array, x0: number, y0: number, x1: number, y1: number, c
     fillRect(img, x - 1, y - 1, 3, 3, color, width);
     if (x === x1 && y === y1) break;
     const e2 = 2 * err;
-    if (e2 > -dy) { err -= dy; x += sx; }
-    if (e2 < dx) { err += dx; y += sy; }
+    if (e2 > -dy) {
+      err -= dy;
+      x += sx;
+    }
+    if (e2 < dx) {
+      err += dx;
+      y += sy;
+    }
   }
 }
 
-function fillPieSlice(img: Uint8Array, cx: number, cy: number, r: number, a0: number, a1: number, color: Rgb, width: number, height: number): void {
+function fillPieSlice(
+  img: Uint8Array,
+  cx: number,
+  cy: number,
+  r: number,
+  a0: number,
+  a1: number,
+  color: Rgb,
+  width: number,
+  height: number,
+): void {
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const dx = x - cx;
@@ -313,16 +383,15 @@ function fillPieSlice(img: Uint8Array, cx: number, cy: number, r: number, a0: nu
   }
 }
 
-export function renderTabularPNG(
-  table: TabularTable,
-  options: { plot: TabularPlot },
-): Uint8Array {
+export function renderTabularPNG(table: TabularTable, options: { plot: TabularPlot }): Uint8Array {
   const { labels, values } = aggregateRows(table);
   const height = chartHeight(labels.length);
   const width = 640;
   const img = new Uint8Array(width * height * 3);
   for (let i = 0; i < img.length; i += 3) {
-    img[i] = 255; img[i + 1] = 255; img[i + 2] = 255;
+    img[i] = 255;
+    img[i + 1] = 255;
+    img[i + 2] = 255;
   }
   const max = Math.max(1, ...values);
   if (options.plot === 'bar') {
@@ -341,7 +410,8 @@ export function renderTabularPNG(
       x: Math.round(originX + i * stepX),
       y: Math.round(originY - (v / max) * plotH),
     }));
-    for (let i = 1; i < points.length; i++) line(img, points[i - 1].x, points[i - 1].y, points[i].x, points[i].y, PALETTE[0], width);
+    for (let i = 1; i < points.length; i++)
+      line(img, points[i - 1].x, points[i - 1].y, points[i].x, points[i].y, PALETTE[0], width);
     for (const p of points) fillRect(img, p.x - 3, p.y - 3, 7, 7, PALETTE[0], width);
     void labels;
   } else {
@@ -352,7 +422,17 @@ export function renderTabularPNG(
     let angle = -Math.PI / 2;
     for (let i = 0; i < values.length; i++) {
       const slice = (values[i] / total) * Math.PI * 2;
-      fillPieSlice(img, cx, cy, r, angle, angle + slice, PALETTE[i % PALETTE.length], width, height);
+      fillPieSlice(
+        img,
+        cx,
+        cy,
+        r,
+        angle,
+        angle + slice,
+        PALETTE[i % PALETTE.length],
+        width,
+        height,
+      );
       angle += slice;
     }
   }

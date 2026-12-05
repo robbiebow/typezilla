@@ -18,7 +18,13 @@ function headerValue(request: FastifyRequest, envName: string): string | undefin
   return value?.trim() ? value.trim() : undefined;
 }
 
-const USER_SELECT = { id: true, email: true, realName: true, isActive: true, disabledText: true } as const;
+const USER_SELECT = {
+  id: true,
+  email: true,
+  realName: true,
+  isActive: true,
+  disabledText: true,
+} as const;
 
 /**
  * Environment (trusted front-end) authentication. Active only when the

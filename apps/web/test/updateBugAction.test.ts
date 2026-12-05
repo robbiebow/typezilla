@@ -53,25 +53,33 @@ afterEach(() => {
 });
 
 describe('updateBugAction optimistic concurrency', () => {
-  const versionedBug = { ...bug, deltaTs: '2026-03-01T12:00:00.000Z', updateToken: 'signed-version' };
-  const editForm = () => form({
-    productId: 1,
-    componentId: 10,
-    versionId: 100,
-    assigneeEmail: '',
-    qaContactEmail: '',
-    whiteboard: '',
-    status: 'CONFIRMED',
-    resolution: '',
-    duplicateOfId: '',
-    delta_ts: versionedBug.deltaTs,
-    token: versionedBug.updateToken,
-  });
+  const versionedBug = {
+    ...bug,
+    deltaTs: '2026-03-01T12:00:00.000Z',
+    updateToken: 'signed-version',
+  };
+  const editForm = () =>
+    form({
+      productId: 1,
+      componentId: 10,
+      versionId: 100,
+      assigneeEmail: '',
+      qaContactEmail: '',
+      whiteboard: '',
+      status: 'CONFIRMED',
+      resolution: '',
+      duplicateOfId: '',
+      delta_ts: versionedBug.deltaTs,
+      token: versionedBug.updateToken,
+    });
 
   it('sends the rendered delta_ts and token with the update', async () => {
     await updateBugAction(versionedBug, editForm());
 
-    expect(sentJson()).toMatchObject({ delta_ts: versionedBug.deltaTs, token: versionedBug.updateToken });
+    expect(sentJson()).toMatchObject({
+      delta_ts: versionedBug.deltaTs,
+      token: versionedBug.updateToken,
+    });
   });
 
   it('redirects a mid-air conflict with the submitted delta for the warning', async () => {
@@ -79,7 +87,9 @@ describe('updateBugAction optimistic concurrency', () => {
 
     await updateBugAction(versionedBug, editForm());
 
-    expect(redirect).toHaveBeenCalledWith(`/bugs/42?midair=${encodeURIComponent(versionedBug.deltaTs)}`);
+    expect(redirect).toHaveBeenCalledWith(
+      `/bugs/42?midair=${encodeURIComponent(versionedBug.deltaTs)}`,
+    );
   });
 });
 

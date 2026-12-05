@@ -25,10 +25,19 @@
  * - Existing chart behavior must stay unchanged (existing tests are not modified).
  */
 import { describe, expect, it } from 'vitest';
-import { booleanChartSchema, compileChart, OPERATORS, type BooleanChart } from '../../src/search/booleanChart';
+import {
+  booleanChartSchema,
+  compileChart,
+  OPERATORS,
+  type BooleanChart,
+} from '../../src/search/booleanChart';
 
-const field = (id: number, name: string, type: string, options: { value: string; isActive: boolean }[] = []) =>
-  ({ id, name, type, isRequired: false, isActive: true, productIds: [], options }) as never;
+const field = (
+  id: number,
+  name: string,
+  type: string,
+  options: { value: string; isActive: boolean }[] = [],
+) => ({ id, name, type, isRequired: false, isActive: true, productIds: [], options }) as never;
 
 const customFields = {
   cf_text: field(11, 'cf_text', 'TEXT'),
@@ -44,8 +53,9 @@ const customFields = {
   cf_due: field(15, 'cf_due', 'DATE'),
 };
 
-const one = (field: string, operator: string, value = ''): BooleanChart =>
-  [[{ field, operator, value } as never]];
+const one = (field: string, operator: string, value = ''): BooleanChart => [
+  [{ field, operator, value } as never],
+];
 /** Compiles a one-condition chart with the custom field definitions. */
 const cf = (field: string, operator: string, value = '') =>
   compileChart(one(field, operator, value), { customFields }).where;
@@ -92,7 +102,9 @@ describe('compileChart: cf_* per type', () => {
 
   it('TEXT startsWith compiles to valueText startsWith', () => {
     expect(cf('cf_text', 'startsWith', 'nee')).toEqual({
-      AND: [{ OR: [{ customValues: { some: { fieldId: 11, valueText: { startsWith: 'nee' } } } }] }],
+      AND: [
+        { OR: [{ customValues: { some: { fieldId: 11, valueText: { startsWith: 'nee' } } } }] },
+      ],
     });
   });
 
@@ -131,13 +143,17 @@ describe('compileChart: cf_* per type', () => {
 
   it('DATE lessThan compiles to valueDate lt', () => {
     expect(cf('cf_due', 'lessThan', '2024-06-15')).toEqual({
-      AND: [{ OR: [{ customValues: { some: { fieldId: 15, valueDate: { lt: day('2024-06-15') } } } }] }],
+      AND: [
+        { OR: [{ customValues: { some: { fieldId: 15, valueDate: { lt: day('2024-06-15') } } } }] },
+      ],
     });
   });
 
   it('DATE greaterThan compiles to valueDate gt', () => {
     expect(cf('cf_due', 'greaterThan', '2024-06-15')).toEqual({
-      AND: [{ OR: [{ customValues: { some: { fieldId: 15, valueDate: { gt: day('2024-06-15') } } } }] }],
+      AND: [
+        { OR: [{ customValues: { some: { fieldId: 15, valueDate: { gt: day('2024-06-15') } } } }] },
+      ],
     });
   });
 
@@ -159,10 +175,20 @@ describe('compileChart: cf_* per type', () => {
 
   it('compiles a cf_* and a built-in condition in the same chart', () => {
     const chart: BooleanChart = [
-      [{ field: 'summary', operator: 'contains', value: 'x' } as never, { field: 'cf_team', operator: 'equals', value: 'B' } as never],
+      [
+        { field: 'summary', operator: 'contains', value: 'x' } as never,
+        { field: 'cf_team', operator: 'equals', value: 'B' } as never,
+      ],
     ];
     expect(compileChart(chart, { customFields }).where).toEqual({
-      AND: [{ OR: [{ summary: { contains: 'x' } }, { customValues: { some: { fieldId: 12, option: { value: 'B' } } } }] }],
+      AND: [
+        {
+          OR: [
+            { summary: { contains: 'x' } },
+            { customValues: { some: { fieldId: 12, option: { value: 'B' } } } },
+          ],
+        },
+      ],
     });
   });
 });

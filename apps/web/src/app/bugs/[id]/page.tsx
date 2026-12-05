@@ -10,7 +10,13 @@ import {
   removeDependencyAction,
   toggleObsoleteAction,
 } from '../../../lib/actions';
-import { apiAuthed, applicableCustomFields, currentUser, errorMessage, type Page } from '../../../lib/api';
+import {
+  apiAuthed,
+  applicableCustomFields,
+  currentUser,
+  errorMessage,
+  type Page,
+} from '../../../lib/api';
 import { customFieldDisplay } from '../../../lib/customFields';
 import { getLocale, getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
@@ -57,8 +63,24 @@ interface ProductOption {
   versions: { id: number; name: string }[];
   milestones: { id: number; name: string }[];
 }
-interface CommentRow { id: number; authorEmail: string; text: string; createdAt: string; isMarkdown: boolean; tags?: string[]; collapsed?: boolean; canTag?: boolean }
-interface Attachment { id: number; filename: string; mimeType: string; size: number; authorEmail: string; isObsolete: boolean }
+interface CommentRow {
+  id: number;
+  authorEmail: string;
+  text: string;
+  createdAt: string;
+  isMarkdown: boolean;
+  tags?: string[];
+  collapsed?: boolean;
+  canTag?: boolean;
+}
+interface Attachment {
+  id: number;
+  filename: string;
+  mimeType: string;
+  size: number;
+  authorEmail: string;
+  isObsolete: boolean;
+}
 interface Activity {
   id: number;
   field: string;
@@ -67,7 +89,13 @@ interface Activity {
   actorEmail: string;
   createdAt: string;
 }
-interface Flag { id: number; flagTypeId: number; status: string; setterEmail: string; requesteeEmail: string | null }
+interface Flag {
+  id: number;
+  flagTypeId: number;
+  status: string;
+  setterEmail: string;
+  requesteeEmail: string | null;
+}
 
 export default async function BugPage({
   params,
@@ -84,7 +112,17 @@ export default async function BugPage({
   if (!bugRes.ok) return <p className="error">{errorMessage(bugRes, locale)}</p>;
   const bug = bugRes.body;
   const id = bug.id;
-  const [comments, attachments, flags, depsRes, ccRes, historyRes, productsRes, customFieldDefs, seeAlsoRes] = await Promise.all([
+  const [
+    comments,
+    attachments,
+    flags,
+    depsRes,
+    ccRes,
+    historyRes,
+    productsRes,
+    customFieldDefs,
+    seeAlsoRes,
+  ] = await Promise.all([
     apiAuthed<Page<CommentRow>>(`/rest/bug/${id}/comment`),
     apiAuthed<Page<Attachment>>(`/rest/bug/${id}/attachment`),
     apiAuthed<Page<Flag>>(`/rest/bug/${id}/flag`),
@@ -115,9 +153,10 @@ export default async function BugPage({
   const me = await currentUser();
   // A `?reply=N` link prefills the composer with a Bugzilla-style quoted reply.
   const replyParam = Number(await firstParam(searchParams, 'reply'));
-  const replyComment = Number.isInteger(replyParam) && replyParam >= 1
-    ? comments.body.data?.[replyParam - 1]
-    : undefined;
+  const replyComment =
+    Number.isInteger(replyParam) && replyParam >= 1
+      ? comments.body.data?.[replyParam - 1]
+      : undefined;
   const replyDefault = replyComment
     ? quoteCommentReply(replyComment.authorEmail, replyParam, replyComment.text)
     : '';
@@ -127,23 +166,61 @@ export default async function BugPage({
       <h1>{t('bug.heading', { id: bug.id })}</h1>
       <h2>{bug.summary}</h2>
       <dl>
-        <dt>{t('bug.status')}</dt><dd>{bug.status}{bug.resolution ? ` ${bug.resolution}` : ''}</dd>
-        <dt>{t('bug.votes')}</dt><dd>{bug.votesTotal}</dd>
-        <dt>{t('bug.severity')}</dt><dd>{bug.severity}</dd>
-        <dt>{t('bug.priority')}</dt><dd>{bug.priority}</dd>
-        <dt>{t('bug.reporter')}</dt><dd>{bug.reporterEmail}</dd>
-        {bug.alias && <><dt>{t('bug.alias')}</dt><dd>{bug.alias}</dd></>}
-        {bug.keywords.length > 0 && <><dt>{t('bug.keywords')}</dt><dd>{bug.keywords.join(', ')}</dd></>}
+        <dt>{t('bug.status')}</dt>
+        <dd>
+          {bug.status}
+          {bug.resolution ? ` ${bug.resolution}` : ''}
+        </dd>
+        <dt>{t('bug.votes')}</dt>
+        <dd>{bug.votesTotal}</dd>
+        <dt>{t('bug.severity')}</dt>
+        <dd>{bug.severity}</dd>
+        <dt>{t('bug.priority')}</dt>
+        <dd>{bug.priority}</dd>
+        <dt>{t('bug.reporter')}</dt>
+        <dd>{bug.reporterEmail}</dd>
+        {bug.alias && (
+          <>
+            <dt>{t('bug.alias')}</dt>
+            <dd>{bug.alias}</dd>
+          </>
+        )}
+        {bug.keywords.length > 0 && (
+          <>
+            <dt>{t('bug.keywords')}</dt>
+            <dd>{bug.keywords.join(', ')}</dd>
+          </>
+        )}
         {setCustomFields.map(([name, value]) => (
           <Fragment key={name}>
             <dt>{customFieldLabels[name] ?? name}</dt>
             <dd>{customFieldDisplay(value)}</dd>
           </Fragment>
         ))}
-        {bug.assigneeEmail && <><dt>{t('bug.assignee')}</dt><dd>{bug.assigneeEmail}</dd></>}
-        {bug.qaContactEmail && <><dt>{t('bug.qaContact')}</dt><dd>{bug.qaContactEmail}</dd></>}
-        {bug.whiteboard && <><dt>{t('bug.whiteboard')}</dt><dd>{bug.whiteboard}</dd></>}
-        {milestone && <><dt>{t('bug.targetMilestone')}</dt><dd>{milestone.name}</dd></>}
+        {bug.assigneeEmail && (
+          <>
+            <dt>{t('bug.assignee')}</dt>
+            <dd>{bug.assigneeEmail}</dd>
+          </>
+        )}
+        {bug.qaContactEmail && (
+          <>
+            <dt>{t('bug.qaContact')}</dt>
+            <dd>{bug.qaContactEmail}</dd>
+          </>
+        )}
+        {bug.whiteboard && (
+          <>
+            <dt>{t('bug.whiteboard')}</dt>
+            <dd>{bug.whiteboard}</dd>
+          </>
+        )}
+        {milestone && (
+          <>
+            <dt>{t('bug.targetMilestone')}</dt>
+            <dd>{milestone.name}</dd>
+          </>
+        )}
       </dl>
 
       <h3>{t('bug.voteHeading')}</h3>
@@ -193,9 +270,15 @@ export default async function BugPage({
       <ul>
         {attachments.body.data?.map((a) => (
           <li key={a.id}>
-            <a href={`/api/attachment/${a.id}`}>{a.filename}</a> ({a.mimeType}, {t('bug.attachmentSize', { size: a.size })})
-            <form style={{ display: 'inline' }} action={toggleObsoleteAction.bind(null, bug.id, a.id, !a.isObsolete)}>
-              <button type="submit">{a.isObsolete ? t('bug.restore') : t('bug.markObsolete')}</button>
+            <a href={`/api/attachment/${a.id}`}>{a.filename}</a> ({a.mimeType},{' '}
+            {t('bug.attachmentSize', { size: a.size })})
+            <form
+              style={{ display: 'inline' }}
+              action={toggleObsoleteAction.bind(null, bug.id, a.id, !a.isObsolete)}
+            >
+              <button type="submit">
+                {a.isObsolete ? t('bug.restore') : t('bug.markObsolete')}
+              </button>
             </form>
           </li>
         ))}
@@ -213,7 +296,10 @@ export default async function BugPage({
 
       <h3>{t('bug.addComment')}</h3>
       <form action={addCommentAction.bind(null, bug.id)} className="stack">
-        <label>{t('bug.commentLabel')} <textarea name="text" rows={4} required defaultValue={replyDefault} /></label>
+        <label>
+          {t('bug.commentLabel')}{' '}
+          <textarea name="text" rows={4} required defaultValue={replyDefault} />
+        </label>
         {isTimeMember(bug) && <TimeTrackingWorkInput t={t} />}
         <button type="submit">{t('bug.addComment')}</button>
       </form>
@@ -221,12 +307,16 @@ export default async function BugPage({
       <h2>{t('bug.dependenciesHeading')}</h2>
       <a href={`/bugs/${id}/tree`}>{t('bug.dependencyTree')}</a>
       <dl>
-        <dt>{t('bug.blocks')}</dt><dd>{blocks.join(', ') || t('bug.none')}</dd>
-        <dt>{t('bug.dependsOn')}</dt><dd>{dependsOn.join(', ') || t('bug.none')}</dd>
+        <dt>{t('bug.blocks')}</dt>
+        <dd>{blocks.join(', ') || t('bug.none')}</dd>
+        <dt>{t('bug.dependsOn')}</dt>
+        <dd>{dependsOn.join(', ') || t('bug.none')}</dd>
       </dl>
       <h3>{t('bug.addDependencyHeading')}</h3>
       <form className="stack" action={addDependencyAction.bind(null, bug.id)}>
-        <label>{t('bug.blockerId')} <input name="blockerId" type="number" min="1" required /></label>
+        <label>
+          {t('bug.blockerId')} <input name="blockerId" type="number" min="1" required />
+        </label>
         <button type="submit">{t('bug.add')}</button>
       </form>
       {dependsOn.length > 0 && (
@@ -234,7 +324,10 @@ export default async function BugPage({
           {dependsOn.map((dep) => (
             <li key={dep}>
               {t('bug.depItem', { id: dep })}
-              <form style={{ display: 'inline' }} action={removeDependencyAction.bind(null, bug.id, dep)}>
+              <form
+                style={{ display: 'inline' }}
+                action={removeDependencyAction.bind(null, bug.id, dep)}
+              >
                 <button type="submit">{t('bug.remove')}</button>
               </form>
             </li>
@@ -258,7 +351,9 @@ export default async function BugPage({
         <p>{t('bug.noOneCc')}</p>
       )}
       <form className="stack" action={addCcAction.bind(null, bug.id)}>
-        <label>{t('bug.addCc')} <input name="email" type="email" /></label>
+        <label>
+          {t('bug.addCc')} <input name="email" type="email" />
+        </label>
         <button type="submit">{t('bug.add')}</button>
       </form>
 
@@ -275,7 +370,15 @@ export default async function BugPage({
         <p>{t('bug.noHistory')}</p>
       ) : (
         <table>
-          <thead><tr><th>{t('bug.colField')}</th><th>{t('bug.colFrom')}</th><th>{t('bug.colTo')}</th><th>{t('bug.colBy')}</th><th>{t('bug.colWhen')}</th></tr></thead>
+          <thead>
+            <tr>
+              <th>{t('bug.colField')}</th>
+              <th>{t('bug.colFrom')}</th>
+              <th>{t('bug.colTo')}</th>
+              <th>{t('bug.colBy')}</th>
+              <th>{t('bug.colWhen')}</th>
+            </tr>
+          </thead>
           <tbody>
             {history.map((e) => (
               <tr key={e.id}>

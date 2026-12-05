@@ -50,7 +50,12 @@ export async function applyRegistrationPolicy(
 ): Promise<{ input: unknown; passwordChecked: boolean }> {
   if (typeof input !== 'object' || input === null) return { input, passwordChecked: false };
   const body = { ...(input as Record<string, unknown>) };
-  const p = await getSystemParameterValues(['emailsuffix', 'emailregexp', 'emailregexpdesc', 'createemailregexp']);
+  const p = await getSystemParameterValues([
+    'emailsuffix',
+    'emailregexp',
+    'emailregexpdesc',
+    'createemailregexp',
+  ]);
   if (typeof body.email === 'string') {
     if (p.emailsuffix && !body.email.includes('@')) body.email = `${body.email}${p.emailsuffix}`;
     const email = String(body.email);
@@ -86,11 +91,16 @@ export async function applyRegistrationPolicy(
  * account no longer meets the configured `password_complexity` rule.
  */
 export async function loginPasswordNeedsChange(userId: number, password: string): Promise<boolean> {
-  const { password_check_on_login: check } = await getSystemParameterValues(['password_check_on_login']);
+  const { password_check_on_login: check } = await getSystemParameterValues([
+    'password_check_on_login',
+  ]);
   if (!isParamOn(check)) return false;
   const rule = await configuredComplexity();
   if (!rule) return false;
-  const row = await prisma.user.findUnique({ where: { id: userId }, select: { authProvider: true } });
+  const row = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { authProvider: true },
+  });
   if (row?.authProvider !== 'local') return false;
   return password.length < MIN_PASSWORD_LENGTH || rule(password) !== null;
 }

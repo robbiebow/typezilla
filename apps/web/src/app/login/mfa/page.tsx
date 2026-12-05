@@ -41,7 +41,8 @@ export default async function MfaLoginPage({ searchParams }: { searchParams: Sea
             <input type="hidden" name="mfaToken" value={token} />
             <input type="hidden" name="from" value={from ?? ''} />
             <label>
-              {t('login.mfaCode')} <input name="code" inputMode="numeric" pattern="[0-9]*" required />
+              {t('login.mfaCode')}{' '}
+              <input name="code" inputMode="numeric" pattern="[0-9]*" required />
             </label>
             <button type="submit">{t('login.mfaActivate')}</button>
           </form>
@@ -61,7 +62,8 @@ export default async function MfaLoginPage({ searchParams }: { searchParams: Sea
           <form action={mfaVerifyAction} className="stack">
             <input type="hidden" name="mfaToken" value={token} />
             <label>
-              {t('login.mfaCode')} <input name="code" inputMode="numeric" pattern="[0-9]*" required />
+              {t('login.mfaCode')}{' '}
+              <input name="code" inputMode="numeric" pattern="[0-9]*" required />
             </label>
             <button type="submit">{t('login.mfaSubmit')}</button>
           </form>

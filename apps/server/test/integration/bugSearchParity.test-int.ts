@@ -11,8 +11,9 @@ import { listBugs } from '../../src/repositories/bugRepository';
 import { createTaxonomy, createUser, insertBug } from '../helpers/fixtures';
 
 const ids = (r: { bugs: { id: number }[] }) => r.bugs.map((b) => b.id).sort((a, b) => a - b);
-const chart = (field: string, operator: string, value?: string): BooleanChart =>
-  [[{ field, operator, value } as never]];
+const chart = (field: string, operator: string, value?: string): BooleanChart => [
+  [{ field, operator, value } as never],
+];
 
 async function withKeywords(bugId: number, names: string[]) {
   for (const name of names) {
@@ -73,7 +74,9 @@ describe('listBugs chart: parity scalar fields', () => {
   it('filters by target_milestone name (joined)', async () => {
     const user = await createUser();
     const t = await createTaxonomy('a');
-    const m = await prisma.milestone.create({ data: { name: 'Release-2', productId: t.product.id } });
+    const m = await prisma.milestone.create({
+      data: { name: 'Release-2', productId: t.product.id },
+    });
     const hit = await insertBug(t);
     await insertBug(t);
     await prisma.bug.update({ where: { id: hit.id }, data: { targetMilestoneId: m.id } });
@@ -137,7 +140,10 @@ describe('listBugs chart: parity scalar fields', () => {
     const t = await createTaxonomy('a');
     const withDeadline = await insertBug(t);
     const without = await insertBug(t);
-    await prisma.bug.update({ where: { id: withDeadline.id }, data: { deadline: new Date('2030-01-15') } });
+    await prisma.bug.update({
+      where: { id: withDeadline.id },
+      data: { deadline: new Date('2030-01-15') },
+    });
 
     const r = await listBugs(user.id, { chart: chart('deadline', 'isEmpty') });
 
@@ -230,18 +236,36 @@ describe('listBugs columns: parity fields', () => {
     await prisma.bug.update({
       where: { id: bug.id },
       data: {
-        assigneeEmail: 'dev@x.io', qaContactEmail: 'qa@x.io', alias: 'al', whiteboard: 'wb',
-        targetMilestoneId: m.id, deadline: new Date('2030-01-15'), everconfirmed: true,
+        assigneeEmail: 'dev@x.io',
+        qaContactEmail: 'qa@x.io',
+        alias: 'al',
+        whiteboard: 'wb',
+        targetMilestoneId: m.id,
+        deadline: new Date('2030-01-15'),
+        everconfirmed: true,
       },
     });
-    const columns = ['id', 'assigneeEmail', 'qaContactEmail', 'alias', 'whiteboard', 'targetMilestoneId', 'deadline', 'everconfirmed'];
+    const columns = [
+      'id',
+      'assigneeEmail',
+      'qaContactEmail',
+      'alias',
+      'whiteboard',
+      'targetMilestoneId',
+      'deadline',
+      'everconfirmed',
+    ];
 
     const { bugs } = await listBugs(user.id, { columns });
 
     expect(Object.keys(bugs[0]).sort()).toEqual([...columns].sort());
     expect(bugs[0]).toMatchObject({
-      assigneeEmail: 'dev@x.io', qaContactEmail: 'qa@x.io', alias: 'al', whiteboard: 'wb',
-      targetMilestoneId: m.id, everconfirmed: true,
+      assigneeEmail: 'dev@x.io',
+      qaContactEmail: 'qa@x.io',
+      alias: 'al',
+      whiteboard: 'wb',
+      targetMilestoneId: m.id,
+      everconfirmed: true,
     });
     expect(bugs[0].deadline).toEqual(new Date('2030-01-15'));
   });

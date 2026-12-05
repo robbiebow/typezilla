@@ -39,10 +39,7 @@ const ALL = Object.values(BugStatus);
 /** A tiny valid definition: one start status and a terminal sink. */
 function minimalDefinition() {
   return {
-    statuses: [
-      { value: 'OPEN' },
-      { value: 'DONE', isTerminal: true },
-    ],
+    statuses: [{ value: 'OPEN' }, { value: 'DONE', isTerminal: true }],
     transitions: [{ from: 'OPEN', to: 'DONE' }],
   };
 }
@@ -209,17 +206,12 @@ describe('validateWorkflowDefinition', () => {
     });
     expect(result).toEqual({ ok: true });
   });
-
 });
 
 describe('transitionMatrix', () => {
   it('folds a definition into a from -> sorted-to lookup', () => {
     const def = {
-      statuses: [
-        { value: 'A' },
-        { value: 'B' },
-        { value: 'C', isTerminal: true },
-      ],
+      statuses: [{ value: 'A' }, { value: 'B' }, { value: 'C', isTerminal: true }],
       transitions: [
         { from: 'A', to: 'B' },
         { from: 'A', to: 'C' },

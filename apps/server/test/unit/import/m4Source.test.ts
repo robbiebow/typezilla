@@ -15,7 +15,16 @@ import {
 describe('M4 chart source tables', () => {
   it('declares series, categories, samples, legacy subscriptions and category group maps with exact 5.2-compatible columns', () => {
     expect(SOURCE_COLUMNS).toMatchObject({
-      series: ['series_id', 'creator', 'category', 'subcategory', 'name', 'frequency', 'query', 'is_public'],
+      series: [
+        'series_id',
+        'creator',
+        'category',
+        'subcategory',
+        'name',
+        'frequency',
+        'query',
+        'is_public',
+      ],
       series_categories: ['id', 'name'],
       series_data: ['series_id', 'series_date', 'series_value'],
       series_subscriptions: ['series_id', 'user_id'],
@@ -85,7 +94,12 @@ describe('M4 saved-search metadata source tables', () => {
 
 describe('M4 last-visit source table', () => {
   it('declares the source id, user, bug and timestamp and pages by its primary key', () => {
-    expect(SOURCE_COLUMNS.bug_user_last_visit).toEqual(['id', 'user_id', 'bug_id', 'last_visit_ts']);
+    expect(SOURCE_COLUMNS.bug_user_last_visit).toEqual([
+      'id',
+      'user_id',
+      'bug_id',
+      'last_visit_ts',
+    ]);
     expect(SOURCE_KEYS.bug_user_last_visit).toEqual(['id']);
   });
 

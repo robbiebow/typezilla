@@ -54,7 +54,8 @@ describe('XML-RPC token authentication', () => {
     expect(after).toEqual({
       fault: {
         code: 505,
-        string: 'Logged-out users cannot use the "ids" argument to this function to access any user information.',
+        string:
+          'Logged-out users cannot use the "ids" argument to this function to access any user information.',
       },
     });
   });

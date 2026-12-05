@@ -63,10 +63,27 @@ import {
 
 /** Fixed column vocabulary for the compat bug list (mapped to Bugzilla names). */
 const COMPAT_COLUMNS = [
-  'id', 'summary', 'status', 'priority', 'severity', 'resolution', 'alias', 'whiteboard',
-  'assignee', 'qaContactEmail', 'product', 'component', 'keywords', 'votes',
-  'createdAt', 'updatedAt', 'targetMilestoneId', 'deadline', 'everconfirmed',
-  'estimatedTime', 'remainingTime',
+  'id',
+  'summary',
+  'status',
+  'priority',
+  'severity',
+  'resolution',
+  'alias',
+  'whiteboard',
+  'assignee',
+  'qaContactEmail',
+  'product',
+  'component',
+  'keywords',
+  'votes',
+  'createdAt',
+  'updatedAt',
+  'targetMilestoneId',
+  'deadline',
+  'everconfirmed',
+  'estimatedTime',
+  'remainingTime',
 ];
 
 export type CompatQuery = Record<string, string | undefined>;
@@ -164,9 +181,7 @@ async function bugExtras(bugId: number, viewerId?: number) {
     sumBugCommentWorkTimes([bugId]),
     getDependencies(bugId, viewerId),
     viewerId === undefined ? Promise.resolve(false) : isTimeTrackingMember(viewerId),
-    row.duplicateOfId == null
-      ? Promise.resolve(false)
-      : canViewBug(row.duplicateOfId, viewerId),
+    row.duplicateOfId == null ? Promise.resolve(false) : canViewBug(row.duplicateOfId, viewerId),
   ]);
   return {
     product: row.product.name,
@@ -184,7 +199,9 @@ async function bugExtras(bugId: number, viewerId?: number) {
     depends_on: deps.dependsOn,
     blocks: deps.blocks,
     cc: row.ccs.map((c) => c.email),
-    cc_detail: row.ccs.map((c) => toDetail(c.email)).filter((d): d is NonNullable<typeof d> => d !== undefined),
+    cc_detail: row.ccs
+      .map((c) => toDetail(c.email))
+      .filter((d): d is NonNullable<typeof d> => d !== undefined),
     creator_detail: toDetail(row.reporterEmail),
     assigned_to_detail: toDetail(row.assigneeEmail),
     groups: [] as string[],
@@ -289,7 +306,9 @@ export async function getBug(user: AuthUser, rawId: string, query: CompatQuery) 
 export async function createBug(user: AuthUser, input: Record<string, unknown>) {
   const { patch, names } = fromBugzillaBugInput(input);
   const created = await createBugRecord(
-    { ...patch, ...(await resolveRefs(names)), reporterEmail: user.email } as Parameters<typeof createBugRecord>[0],
+    { ...patch, ...(await resolveRefs(names)), reporterEmail: user.email } as Parameters<
+      typeof createBugRecord
+    >[0],
     user.id,
   );
   return wrapCreate(created.id);
@@ -332,7 +351,12 @@ export async function updateBug(user: AuthUser, rawId: string, input: Record<str
   // the (outside-transaction) diff window cannot leak into the response.
   const requestId = currentRequestId();
   const before = await listActivity(id, user.id);
-  const updated = await updateBugRecord(id, validated as Parameters<typeof updateBugRecord>[1], user.email, user.id);
+  const updated = await updateBugRecord(
+    id,
+    validated as Parameters<typeof updateBugRecord>[1],
+    user.email,
+    user.id,
+  );
   const maxBefore = before.reduce((max, row) => Math.max(max, row.id), 0);
   // Under impersonation, activityEntry stamps the acting admin's email on the
   // written row, not the impersonated user's; match the caller's stamped email.
@@ -375,23 +399,40 @@ export async function addComment(user: AuthUser, rawId: string, input: Record<st
   const id = parseId(rawId);
   await authorizeBug(user, id);
   const text = input.comment ?? input.text;
-  if (typeof text !== 'string' || text.length === 0) throw new ValidationError('comment is required');
+  if (typeof text !== 'string' || text.length === 0)
+    throw new ValidationError('comment is required');
   const isPrivate = input.is_private ?? input.isPrivate ?? false;
   // Bugzilla 5.2 honors is_private only for users who can see private
   // comments; addComment enforces that from the actor id.
-  const created = await addCommentRecord(id, user.email, text, Boolean(isPrivate), undefined, user.id);
+  const created = await addCommentRecord(
+    id,
+    user.email,
+    text,
+    Boolean(isPrivate),
+    undefined,
+    user.id,
+  );
   return wrapCreate(created.id);
 }
 
 /** Bugzilla `Bug.update_comment_tags`: add/remove tags and return the tag list. */
-export async function updateCommentTags(user: AuthUser, rawCommentId: string, input: Record<string, unknown>) {
+export async function updateCommentTags(
+  user: AuthUser,
+  rawCommentId: string,
+  input: Record<string, unknown>,
+) {
   const commentId = parseId(rawCommentId);
   // The caller must be able to see the comment's bug (404, no existence leak
   // for a missing comment — same envelope either way).
-  const comment = await prisma.bugComment.findUnique({ where: { id: commentId }, select: { bugId: true } });
+  const comment = await prisma.bugComment.findUnique({
+    where: { id: commentId },
+    select: { bugId: true },
+  });
   if (!comment) throw new NotFoundError('comment not found');
   await authorizeBug(user, comment.bugId);
-  const add = Array.isArray(input.add) ? input.add.filter((v): v is string => typeof v === 'string') : [];
+  const add = Array.isArray(input.add)
+    ? input.add.filter((v): v is string => typeof v === 'string')
+    : [];
   const remove = Array.isArray(input.remove)
     ? input.remove.filter((v): v is string => typeof v === 'string')
     : [];
@@ -399,7 +440,11 @@ export async function updateCommentTags(user: AuthUser, rawCommentId: string, in
 }
 
 /** Bugzilla `Bug.search_comment_tags`: substring match over all comment tags. */
-export async function searchCommentTags(user: AuthUser, query: string, rawLimit: string | undefined) {
+export async function searchCommentTags(
+  user: AuthUser,
+  query: string,
+  rawLimit: string | undefined,
+) {
   const limit = queryInt(rawLimit, 'limit') ?? 7;
   return searchCommentTagRecords(query, user.id, limit);
 }
@@ -410,15 +455,20 @@ export async function listAttachments(user: AuthUser, rawId: string, query: Comp
   const { include, exclude } = parseFieldFilters(query);
   // A full selection (`_all`/`*`) includes the content bytes like `data` does.
   const wantsData = isFullSelection(include) || include?.includes('data') === true;
-  let list = (await listAttachmentRecords(id, { viewerId: user.id, includeContent: wantsData })).map(
-    (meta) => toBugzillaAttachment(meta),
-  );
-  if (include || exclude) list = list.map((attachment) => applyFieldFilters(attachment, include, exclude));
+  let list = (
+    await listAttachmentRecords(id, { viewerId: user.id, includeContent: wantsData })
+  ).map((meta) => toBugzillaAttachment(meta));
+  if (include || exclude)
+    list = list.map((attachment) => applyFieldFilters(attachment, include, exclude));
   return { attachments: {}, bugs: { [String(id)]: list } };
 }
 
 /** Creates an attachment from Bugzilla's base64 JSON representation. */
-export async function createJsonAttachment(user: AuthUser, rawId: string, input: Record<string, unknown>) {
+export async function createJsonAttachment(
+  user: AuthUser,
+  rawId: string,
+  input: Record<string, unknown>,
+) {
   const id = parseId(rawId);
   await authorizeBug(user, id);
   if (typeof input.data !== 'string') throw new ValidationError('data is required');
@@ -468,7 +518,9 @@ export async function updateAttachment(
   if (attachment.bugId !== id) throw new NotFoundError('attachment not found');
   const obsolete = input.is_obsolete ?? input.isObsolete;
   if (typeof obsolete !== 'boolean') throw new ValidationError('is_obsolete must be a boolean');
-  const meta = obsolete ? await markObsolete(attachmentId, user.id) : await unmarkObsolete(attachmentId, user.id);
+  const meta = obsolete
+    ? await markObsolete(attachmentId, user.id)
+    : await unmarkObsolete(attachmentId, user.id);
   return toBugzillaAttachment(meta);
 }
 
@@ -479,7 +531,8 @@ export async function getAttachment(user: AuthUser, rawAttachmentId: string, que
   // The attachment belongs to a bug the caller must be able to see (404
   // otherwise); a private attachment additionally hides from non-insiders.
   await authorizeBug(user, attachment.bugId);
-  if (attachment.isPrivate && !(await isInsider(user.id))) throw new NotFoundError('attachment not found');
+  if (attachment.isPrivate && !(await isInsider(user.id)))
+    throw new NotFoundError('attachment not found');
   const { include, exclude } = parseFieldFilters(query);
   const out = applyFieldFilters(toBugzillaAttachment(attachment), include, exclude);
   return { bugs: {}, attachments: { [String(aid)]: out } };

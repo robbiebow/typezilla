@@ -30,25 +30,40 @@ describe('migration 25 (voting, scratch DB)', () => {
   let conn: Connection;
 
   const apply = async (names: string[]) => {
-    for (const d of names) await conn.query(readFileSync(`${MIGRATIONS_DIR}${d}/migration.sql`, 'utf8'));
+    for (const d of names)
+      await conn.query(readFileSync(`${MIGRATIONS_DIR}${d}/migration.sql`, 'utf8'));
   };
 
   beforeEach(async () => {
     const db = await startMysqlOnceForWorker();
-    const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+    const admin = await createConnection({
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+    });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.query(`CREATE DATABASE ${SCRATCH_DB}`);
     await admin.end();
     conn = await createConnection({
-      host: '127.0.0.1', port: db.port, user: db.username, password: '',
-      database: SCRATCH_DB, multipleStatements: true,
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+      database: SCRATCH_DB,
+      multipleStatements: true,
     });
   });
 
   afterEach(async () => {
     await conn.end();
     const db = await startMysqlOnceForWorker();
-    const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+    const admin = await createConnection({
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+    });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.end();
   });
@@ -67,7 +82,10 @@ describe('migration 25 (voting, scratch DB)', () => {
     await apply(all.filter((d) => d < FIRST_NEW));
     if (populate) await conn.query(POPULATE);
     const newer = all.filter((d) => d >= FIRST_NEW);
-    expect(newer.length, 'expected a migration directory starting with 20260101000025_').toBeGreaterThan(0);
+    expect(
+      newer.length,
+      'expected a migration directory starting with 20260101000025_',
+    ).toBeGreaterThan(0);
     await apply(newer);
   }
 
@@ -79,7 +97,12 @@ describe('migration 25 (voting, scratch DB)', () => {
       [SCRATCH_DB, table],
     );
     return rows as {
-      name: string; type: string; columnType: string; len: number | null; nullable: string; default: unknown;
+      name: string;
+      type: string;
+      columnType: string;
+      len: number | null;
+      nullable: string;
+      default: unknown;
     }[];
   };
 
@@ -97,7 +120,9 @@ describe('migration 25 (voting, scratch DB)', () => {
     return Object.values(out);
   };
   const hasIndex = (idx: { cols: string[]; unique: boolean }[], cols: string[], unique?: boolean) =>
-    idx.some((i) => i.cols.join(',') === cols.join(',') && (unique === undefined || i.unique === unique));
+    idx.some(
+      (i) => i.cols.join(',') === cols.join(',') && (unique === undefined || i.unique === unique),
+    );
 
   it('applies cleanly on a populated database and keeps existing rows', async () => {
     await migrateAll(true);
@@ -113,7 +138,7 @@ describe('migration 25 (voting, scratch DB)', () => {
       `SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'BugVote'`,
       [SCRATCH_DB],
     );
-    expect((rows as { name: string }[])).toHaveLength(1);
+    expect(rows as { name: string }[]).toHaveLength(1);
   });
 
   it('gives BugVote the columns bugId, email, count with PK (bugId, email)', async () => {
@@ -140,7 +165,9 @@ describe('migration 25 (voting, scratch DB)', () => {
     await migrateAll(true);
     await conn.query("INSERT INTO BugVote (bugId, email) VALUES (7, 'v@x.io')");
 
-    const [rows] = await conn.query("SELECT count FROM BugVote WHERE bugId = 7 AND email = 'v@x.io'");
+    const [rows] = await conn.query(
+      "SELECT count FROM BugVote WHERE bugId = 7 AND email = 'v@x.io'",
+    );
     expect(Number((rows as { count: number }[])[0]!.count)).toBe(1);
   });
 
@@ -148,18 +175,24 @@ describe('migration 25 (voting, scratch DB)', () => {
     await migrateAll(true);
     await conn.query("INSERT INTO BugVote (bugId, email) VALUES (7, 'v@x.io')");
 
-    await expect(conn.query("INSERT INTO BugVote (bugId, email) VALUES (7, 'v@x.io')")).rejects.toThrow(/duplicate/i);
+    await expect(
+      conn.query("INSERT INTO BugVote (bugId, email) VALUES (7, 'v@x.io')"),
+    ).rejects.toThrow(/duplicate/i);
   });
 
   it('rejects a vote for a nonexistent bug (FK)', async () => {
     await migrateAll();
 
-    await expect(conn.query("INSERT INTO BugVote (bugId, email) VALUES (99, 'v@x.io')")).rejects.toThrow();
+    await expect(
+      conn.query("INSERT INTO BugVote (bugId, email) VALUES (99, 'v@x.io')"),
+    ).rejects.toThrow();
   });
 
   it('cascades BugVote rows when the bug is deleted', async () => {
     await migrateAll(true);
-    await conn.query("INSERT INTO BugVote (bugId, email, count) VALUES (7, 'a@x.io', 2), (7, 'b@x.io', 1)");
+    await conn.query(
+      "INSERT INTO BugVote (bugId, email, count) VALUES (7, 'a@x.io', 2), (7, 'b@x.io', 1)",
+    );
 
     await conn.query('DELETE FROM Bug WHERE id = 7');
 
@@ -172,7 +205,11 @@ describe('migration 25 (voting, scratch DB)', () => {
 
     const by = Object.fromEntries((await columns('Product')).map((c) => [c.name, c]));
     for (const name of ['votesPerUser', 'votesToConfirm']) {
-      expect([by[name]!.type, by[name]!.nullable, Number(by[name]!.default)]).toEqual(['int', 'NO', 0]);
+      expect([by[name]!.type, by[name]!.nullable, Number(by[name]!.default)]).toEqual([
+        'int',
+        'NO',
+        0,
+      ]);
     }
   });
 

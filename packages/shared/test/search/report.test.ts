@@ -21,11 +21,7 @@
  *   at most `cap` rows).
  */
 import { describe, expect, it } from 'vitest';
-import {
-  GROUP_BY_FIELDS,
-  groupRows,
-  validateGroupBy,
-} from '../../src/search/report';
+import { GROUP_BY_FIELDS, groupRows, validateGroupBy } from '../../src/search/report';
 import type { FieldDef } from '../../src/schemas/customFields';
 
 const field = (

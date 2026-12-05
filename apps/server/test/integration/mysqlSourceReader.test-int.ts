@@ -52,13 +52,16 @@ describe('MysqlSourceReader paging', () => {
     expect(rows.map((x) => x.userid)).toEqual([1, 2, 3, 4, 5]);
   });
 
-  it.each([1, 2, 5, 6, 500])('reads all rows exactly once with batchSize %i (page boundary)', async (batchSize) => {
-    const r = await openReader();
+  it.each([1, 2, 5, 6, 500])(
+    'reads all rows exactly once with batchSize %i (page boundary)',
+    async (batchSize) => {
+      const r = await openReader();
 
-    const rows = await collect(r.readTable('profiles', { batchSize }));
+      const rows = await collect(r.readTable('profiles', { batchSize }));
 
-    expect(rows.map((x) => x.userid)).toEqual([1, 2, 3, 4, 5]);
-  });
+      expect(rows.map((x) => x.userid)).toEqual([1, 2, 3, 4, 5]);
+    },
+  );
 
   it('yields only the SOURCE_COLUMNS columns of the table', async () => {
     const r = await openReader();
@@ -78,7 +81,9 @@ describe('MysqlSourceReader paging', () => {
     const r = await openReader();
     const sql: string[] = [];
     for (const method of ['query', 'execute'] as const) {
-      const original = r.connection[method].bind(r.connection) as (...a: unknown[]) => Promise<unknown>;
+      const original = r.connection[method].bind(r.connection) as (
+        ...a: unknown[]
+      ) => Promise<unknown>;
       (r.connection as unknown as Record<string, unknown>)[method] = (...args: unknown[]) => {
         const first = args[0];
         sql.push(typeof first === 'string' ? first : String((first as { sql?: string }).sql));
@@ -136,7 +141,9 @@ describe('MysqlSourceReader read-only snapshot', () => {
     const r = await openReader();
 
     await expect(
-      r.connection.query("INSERT INTO profiles (login_name, disabledtext) VALUES ('x@example.com', '')"),
+      r.connection.query(
+        "INSERT INTO profiles (login_name, disabledtext) VALUES ('x@example.com', '')",
+      ),
     ).rejects.toThrow(/read.only/i);
   });
 
@@ -179,14 +186,24 @@ describe('MysqlSourceReader custom-field reads', () => {
     const rows = await r.readBugCustomValues();
 
     expect(rows).toHaveLength(4);
-    expect(Object.keys(rows[0]!).sort()).toEqual(['bug_id', 'cf_bool', 'cf_date', 'cf_foo', 'cf_team', 'cf_text']);
+    expect(Object.keys(rows[0]!).sort()).toEqual([
+      'bug_id',
+      'cf_bool',
+      'cf_date',
+      'cf_foo',
+      'cf_team',
+      'cf_text',
+    ]);
   });
 
   it('readValueMap returns null when the map table does not exist', async () => {
     const r = await openReader();
 
     expect(await r.readValueMap('cf_nope')).toBeNull();
-    expect(await r.readValueMap('cf_multi')).toEqual([{ bug_id: 1, value_id: 1 }, { bug_id: 1, value_id: 2 }]);
+    expect(await r.readValueMap('cf_multi')).toEqual([
+      { bug_id: 1, value_id: 1 },
+      { bug_id: 1, value_id: 2 },
+    ]);
   });
 });
 
@@ -212,7 +229,10 @@ describe('MysqlSourceReader datetime parsing is host-timezone independent', () =
       const underLosAngeles = await readInstants();
 
       expect(underLosAngeles).toEqual(underUtc);
-      expect(underUtc).toEqual({ createdAt: '2020-06-15T12:00:00.000Z', deadline: '2020-06-30T00:00:00.000Z' });
+      expect(underUtc).toEqual({
+        createdAt: '2020-06-15T12:00:00.000Z',
+        deadline: '2020-06-30T00:00:00.000Z',
+      });
     } finally {
       if (saved === undefined) delete process.env.TZ;
       else process.env.TZ = saved;

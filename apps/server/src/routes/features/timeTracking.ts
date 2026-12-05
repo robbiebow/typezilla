@@ -25,7 +25,8 @@ function parseChart(raw: string): BooleanChart {
     throw new ValidationError('chart must be valid JSON');
   }
   const result = booleanChartSchema.safeParse(parsed);
-  if (!result.success) throw new ValidationError(result.error.issues[0]?.message ?? 'invalid chart');
+  if (!result.success)
+    throw new ValidationError(result.error.issues[0]?.message ?? 'invalid chart');
   return result.data;
 }
 
@@ -36,7 +37,9 @@ const timeTrackingRoutes: FastifyPluginAsync = async (fastify) => {
 
   app.get(
     '/rest/report/time',
-    { schema: { tags: ['bugs'], querystring: timeReportQuery, response: { 200: reportTimeSchema } } },
+    {
+      schema: { tags: ['bugs'], querystring: timeReportQuery, response: { 200: reportTimeSchema } },
+    },
     async (request) => {
       const { groupBy, chart, savedSearchId, quicksearch } = request.query;
       return runTimeReport(request.user!.id, {

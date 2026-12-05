@@ -73,7 +73,8 @@ export function radiusAuthenticate(
   const nas = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(options.nasIp ?? '');
   if (nas) {
     const octets = nas.slice(1).map(Number);
-    if (octets.every((o) => o <= 255)) attributes.push(attribute(ATTR_NAS_IP_ADDRESS, Buffer.from(octets)));
+    if (octets.every((o) => o <= 255))
+      attributes.push(attribute(ATTR_NAS_IP_ADDRESS, Buffer.from(octets)));
   }
   const body = Buffer.concat(attributes);
   const header = Buffer.alloc(4);

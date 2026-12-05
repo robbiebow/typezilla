@@ -8,9 +8,14 @@ const r = (x: string | null) => x as Resolution | null;
 
 describe('Resolution enum', () => {
   it('contains exactly the six resolutions from the brief', () => {
-    expect(Object.values(Resolution).sort()).toEqual(
-      ['DUPLICATE', 'FIXED', 'INVALID', 'MOVED', 'WONTFIX', 'WORKSFORME'],
-    );
+    expect(Object.values(Resolution).sort()).toEqual([
+      'DUPLICATE',
+      'FIXED',
+      'INVALID',
+      'MOVED',
+      'WONTFIX',
+      'WORKSFORME',
+    ]);
   });
 });
 

@@ -9,11 +9,19 @@ import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
 import { shadowClientFor } from '../../src/infra/shadowDb';
 import { getTransport, getSentMails } from '../../src/notifications/transport';
-import { getSystemParameterValues, setSystemParameter } from '../../src/repositories/systemParameterRepository';
+import {
+  getSystemParameterValues,
+  setSystemParameter,
+} from '../../src/repositories/systemParameterRepository';
 import { truncateAll } from '../helpers/db';
 import { createTaxonomy, insertBug } from '../helpers/fixtures';
 
-const shadowConfig = { host: '127.0.0.1', port: '3306', socket: '', database: 'state_reset_shadow' };
+const shadowConfig = {
+  host: '127.0.0.1',
+  port: '3306',
+  socket: '',
+  database: 'state_reset_shadow',
+};
 
 let firstShadowClient: unknown;
 
@@ -24,7 +32,7 @@ describe('shared integration reset clears in-process state', () => {
     expect(values.mailfrom).toBe('leaky@example.com');
   });
 
-  it('does not expose the previous test\'s cached parameter after the reset', async () => {
+  it("does not expose the previous test's cached parameter after the reset", async () => {
     const values = await getSystemParameterValues(['mailfrom']);
     // The stored row was truncated; only the registry default remains.
     expect(values.mailfrom).toBe('bugzilla-daemon');

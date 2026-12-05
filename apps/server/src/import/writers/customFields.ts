@@ -93,7 +93,10 @@ function formatDate(raw: unknown): string {
 /** Bugzilla's default-unset marker: a '---' value is never set, so it imports no row and no option. */
 const UNSET = '---';
 
-export async function planCustomFields(source: SourceReader, warn?: Warn): Promise<CustomFieldImport> {
+export async function planCustomFields(
+  source: SourceReader,
+  warn?: Warn,
+): Promise<CustomFieldImport> {
   const empty: CustomFieldImport = { definitions: [], values: [], unimported: [] };
   const schema = await source.inspectSchema();
   const has = (table: string, column?: string): boolean =>
@@ -124,14 +127,17 @@ export async function planCustomFields(source: SourceReader, warn?: Warn): Promi
     });
   };
   if (has('fielddefs', 'custom')) {
-    for await (const row of source.readTable('fielddefs')) if (Number(row.custom ?? 0) === 1) pushMeta(row, row.obsolete);
+    for await (const row of source.readTable('fielddefs'))
+      if (Number(row.custom ?? 0) === 1) pushMeta(row, row.obsolete);
   } else if (has('customfields')) {
     for await (const row of source.readTable('customfields')) pushMeta(row, 0);
   }
 
   const bugRows: SourceRow[] = (await source.readBugCustomValues?.()) ?? [];
   const columnValues = (column: string): unknown[] =>
-    bugRows.map((r) => r[column]).filter((v) => v !== null && v !== undefined && v !== '' && v !== UNSET);
+    bugRows
+      .map((r) => r[column])
+      .filter((v) => v !== null && v !== undefined && v !== '' && v !== UNSET);
   if (cfColumns.length === 0 && metaRows.length === 0) return empty;
 
   const definitions: CustomFieldPlan[] = [];
@@ -248,7 +254,10 @@ export async function planCustomFields(source: SourceReader, warn?: Warn): Promi
  * change, so the name is matched first; only a new name takes an id (freed when the planned one is
  * already mapped to a different definition).
  */
-export async function writeCustomFields(ctx: WriterContext, definitions: CustomFieldPlan[]): Promise<void> {
+export async function writeCustomFields(
+  ctx: WriterContext,
+  definitions: CustomFieldPlan[],
+): Promise<void> {
   const { prisma, report } = ctx;
   // One snapshot of the custom-field mapping serves the whole loop: it is already fully
   // populated when this writer runs (definitions are written after every entity they
@@ -272,7 +281,9 @@ export async function writeCustomFields(ctx: WriterContext, definitions: CustomF
       const target = fieldMap.get(id) ?? null;
       if (target === null)
         report.warn({
-          code: 'ORPHAN_ROW', entity: 'customfield', sourceId: def.sourceId,
+          code: 'ORPHAN_ROW',
+          entity: 'customfield',
+          sourceId: def.sourceId,
           message: `Custom field ${def.name} ${what} ${id} was not imported; stored as null`,
         });
       return target;

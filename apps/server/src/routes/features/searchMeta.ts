@@ -7,11 +7,31 @@ import { listSavedSearches } from '../../repositories/savedSearchRepository';
 import { prisma } from '../../db';
 
 const STANDARD_OPERATORS = [
-  'equals', 'notequals', 'casesubstring', 'substring', 'notsubstring',
-  'regexp', 'notregexp', 'lessthan', 'lessthaneq', 'greaterthan',
-  'greaterthaneq', 'anyexact', 'anywordssubstr', 'allwordssubstr',
-  'nowordssubstr', 'anywords', 'allwords', 'nowords', 'changedbefore',
-  'changedafter', 'changedfrom', 'changedto', 'changedby', 'isempty', 'isnotempty',
+  'equals',
+  'notequals',
+  'casesubstring',
+  'substring',
+  'notsubstring',
+  'regexp',
+  'notregexp',
+  'lessthan',
+  'lessthaneq',
+  'greaterthan',
+  'greaterthaneq',
+  'anyexact',
+  'anywordssubstr',
+  'allwordssubstr',
+  'nowordssubstr',
+  'anywords',
+  'allwords',
+  'nowords',
+  'changedbefore',
+  'changedafter',
+  'changedfrom',
+  'changedto',
+  'changedby',
+  'isempty',
+  'isnotempty',
 ] as const;
 
 /** The complete advanced field set (Bugzilla 5.2 Search.pm vocabulary). */
@@ -92,20 +112,24 @@ const searchMetaRoutes: FastifyPluginAsync = async (app) => {
     ]);
     // Time history is gated on the `timetrackinggroup` group; the group named
     // 'timetrackinggroup' is the canonical alias (fixtures and admin docs use it).
-    const canonicalTimeGroup = await prisma.group.findUnique({ where: { name: 'timetrackinggroup' } });
+    const canonicalTimeGroup = await prisma.group.findUnique({
+      where: { name: 'timetrackinggroup' },
+    });
     const isTimeMember =
       (await isTimeTrackingMember(userId)) ||
       (canonicalTimeGroup !== null && groupIds.includes(canonicalTimeGroup.id));
 
-    const products = (await prisma.product.findMany({
-      where: { id: { in: visibleProductIds } },
-      orderBy: { id: 'asc' },
-      include: {
-        components: { where: { isActive: true }, orderBy: { sortKey: 'asc' } },
-        versions: { where: { isActive: true }, orderBy: { sortKey: 'asc' } },
-        milestones: { where: { isActive: true }, orderBy: { sortKey: 'asc' } },
-      },
-    })).map((product) => ({
+    const products = (
+      await prisma.product.findMany({
+        where: { id: { in: visibleProductIds } },
+        orderBy: { id: 'asc' },
+        include: {
+          components: { where: { isActive: true }, orderBy: { sortKey: 'asc' } },
+          versions: { where: { isActive: true }, orderBy: { sortKey: 'asc' } },
+          milestones: { where: { isActive: true }, orderBy: { sortKey: 'asc' } },
+        },
+      })
+    ).map((product) => ({
       id: product.id,
       name: product.name,
       components: product.components.map((component) => ({

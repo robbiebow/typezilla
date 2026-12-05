@@ -22,7 +22,10 @@ describe('POST /auth/register', () => {
     const res = await post('/auth/register', creds);
 
     expect(res.statusCode).toBe(201);
-    expect(res.json()).toEqual({ userId: expect.any(Number), activationToken: expect.stringMatching(HEX64) });
+    expect(res.json()).toEqual({
+      userId: expect.any(Number),
+      activationToken: expect.stringMatching(HEX64),
+    });
   });
 
   it('creates the inactive user and the activation token rows', async () => {
@@ -165,7 +168,10 @@ describe('POST /auth/login', () => {
 
     const wrongPw = await post('/auth/login', { email: active.email, password: 'wrong-password' });
     const unknown = await post('/auth/login', { email: 'ghost@x.io', password: 'password123' });
-    const notActive = await post('/auth/login', { email: inactive.email, password: inactive.password });
+    const notActive = await post('/auth/login', {
+      email: inactive.email,
+      password: inactive.password,
+    });
 
     for (const res of [wrongPw, unknown, notActive]) {
       expect(res.statusCode).toBe(401);
@@ -260,7 +266,11 @@ describe('POST /auth/api-keys', () => {
     const res = await post('/auth/api-keys', { name: 'ci' }, { cookie });
 
     expect(res.statusCode).toBe(201);
-    expect(res.json()).toEqual({ id: expect.anything(), name: 'ci', key: expect.stringMatching(HEX64) });
+    expect(res.json()).toEqual({
+      id: expect.anything(),
+      name: 'ci',
+      key: expect.stringMatching(HEX64),
+    });
   });
 
   it('stores only a keyHash that differs from the returned key', async () => {

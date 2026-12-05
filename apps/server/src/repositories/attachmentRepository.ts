@@ -1,17 +1,10 @@
-import {
-  createAttachmentSchema,
-  type CreateAttachmentInput,
-} from "@typezilla/shared";
-import { prisma } from "../db";
-import { ForbiddenError, NotFoundError, ValidationError } from "../errors";
-import { sendBugMail } from "../notifications/bugmail";
-import { recordActivity } from "./activity";
-import {
-  canViewBug,
-  isEditbugsMember,
-  isInsider,
-} from "./permissionRepository";
-import { getSystemParameter, getSystemParameterValues } from "./systemParameterRepository";
+import { createAttachmentSchema, type CreateAttachmentInput } from '@typezilla/shared';
+import { prisma } from '../db';
+import { ForbiddenError, NotFoundError, ValidationError } from '../errors';
+import { sendBugMail } from '../notifications/bugmail';
+import { recordActivity } from './activity';
+import { canViewBug, isEditbugsMember, isInsider } from './permissionRepository';
+import { getSystemParameter, getSystemParameterValues } from './systemParameterRepository';
 
 /**
  * Enforces the attachment size parameters: `maxattachmentsize` (KB, uploads
@@ -19,7 +12,7 @@ import { getSystemParameter, getSystemParameterValues } from "./systemParameterR
  * 0 means no local allowance limit).
  */
 async function assertAttachmentSize(bytes: number): Promise<void> {
-  const p = await getSystemParameterValues(["maxattachmentsize", "maxlocalattachment"]);
+  const p = await getSystemParameterValues(['maxattachmentsize', 'maxlocalattachment']);
   const maxKb = Number(p.maxattachmentsize);
   const localKb = Number(p.maxlocalattachment);
   if (Number.isFinite(maxKb) && maxKb > 0 && bytes > maxKb * 1024) {
@@ -42,7 +35,7 @@ export async function createAttachment(
   const { filename, mimeType, content, description, isPrivate, isPatch } =
     createAttachmentSchema.parse(file);
   const bug = await prisma.bug.findUnique({ where: { id: bugId } });
-  if (!bug) throw new NotFoundError("bug not found");
+  if (!bug) throw new NotFoundError('bug not found');
   const buf = Buffer.from(content);
   await assertAttachmentSize(buf.length);
   const row = await prisma.$transaction(async (tx) => {
@@ -63,7 +56,7 @@ export async function createAttachment(
       tx,
       bugId,
       authorEmail,
-      "attachment",
+      'attachment',
       null,
       filename,
       created.id,
@@ -87,11 +80,11 @@ export async function createAttachment(
     bugId,
     authorEmail,
     [
-      { field: "attachment", oldValue: null, newValue: filename, isPrivate },
+      { field: 'attachment', oldValue: null, newValue: filename, isPrivate },
       ...(description
         ? [
             {
-              field: "attachment.description",
+              field: 'attachment.description',
               oldValue: null,
               newValue: description,
               isPrivate,
@@ -99,14 +92,14 @@ export async function createAttachment(
           ]
         : []),
     ],
-    "ATTACHMENT",
+    'ATTACHMENT',
   );
   return row.id;
 }
 
 export async function getAttachment(id: number) {
   const row = await prisma.attachment.findUnique({ where: { id } });
-  if (!row) throw new NotFoundError("attachment not found");
+  if (!row) throw new NotFoundError('attachment not found');
   return row;
 }
 
@@ -120,11 +113,10 @@ export async function listAttachments(
   bugId: number,
   opts: { viewerId?: number; includeContent?: boolean } = {},
 ) {
-  const insider =
-    opts.viewerId === undefined ? false : await isInsider(opts.viewerId);
+  const insider = opts.viewerId === undefined ? false : await isInsider(opts.viewerId);
   return prisma.attachment.findMany({
     where: { bugId, ...(insider ? {} : { isPrivate: false }) },
-    orderBy: [{ isPrivate: "asc" }, { id: "asc" }],
+    orderBy: [{ isPrivate: 'asc' }, { id: 'asc' }],
     ...(opts.includeContent ? {} : { omit: { content: true } }),
   });
 }
@@ -135,24 +127,14 @@ export async function markObsolete(id: number, userId: number) {
     where: { id },
     omit: { content: true },
   });
-  if (!attachment) throw new NotFoundError("attachment not found");
+  if (!attachment) throw new NotFoundError('attachment not found');
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user)
-    throw new ForbiddenError("not allowed to obsolete this attachment");
+  if (!user) throw new ForbiddenError('not allowed to obsolete this attachment');
   await assertAttachmentVisible(attachment, userId);
-  if (
-    user.email !== attachment.authorEmail &&
-    !(await isEditbugsMember(userId))
-  ) {
-    throw new ForbiddenError("not allowed to obsolete this attachment");
+  if (user.email !== attachment.authorEmail && !(await isEditbugsMember(userId))) {
+    throw new ForbiddenError('not allowed to obsolete this attachment');
   }
-  return setObsolete(
-    attachment.id,
-    attachment.bugId,
-    user.email,
-    true,
-    attachment.isPrivate,
-  );
+  return setObsolete(attachment.id, attachment.bugId, user.email, true, attachment.isPrivate);
 }
 
 /** Reverses markObsolete; same permission rule. */
@@ -161,23 +143,14 @@ export async function unmarkObsolete(id: number, userId: number) {
     where: { id },
     omit: { content: true },
   });
-  if (!attachment) throw new NotFoundError("attachment not found");
+  if (!attachment) throw new NotFoundError('attachment not found');
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) throw new ForbiddenError("not allowed to restore this attachment");
+  if (!user) throw new ForbiddenError('not allowed to restore this attachment');
   await assertAttachmentVisible(attachment, userId);
-  if (
-    user.email !== attachment.authorEmail &&
-    !(await isEditbugsMember(userId))
-  ) {
-    throw new ForbiddenError("not allowed to restore this attachment");
+  if (user.email !== attachment.authorEmail && !(await isEditbugsMember(userId))) {
+    throw new ForbiddenError('not allowed to restore this attachment');
   }
-  return setObsolete(
-    attachment.id,
-    attachment.bugId,
-    user.email,
-    false,
-    attachment.isPrivate,
-  );
+  return setObsolete(attachment.id, attachment.bugId, user.email, false, attachment.isPrivate);
 }
 
 /**
@@ -189,9 +162,9 @@ async function assertAttachmentVisible(
   userId: number,
 ) {
   if (!(await canViewBug(attachment.bugId, userId)))
-    throw new NotFoundError("attachment not found");
+    throw new NotFoundError('attachment not found');
   if (attachment.isPrivate && !(await isInsider(userId)))
-    throw new NotFoundError("attachment not found");
+    throw new NotFoundError('attachment not found');
 }
 
 /** Updates isObsolete and records the change in one transaction. */
@@ -212,7 +185,7 @@ function setObsolete(
       tx,
       bugId,
       actorEmail,
-      "attachment.isobsolete",
+      'attachment.isobsolete',
       isObsolete ? 0 : 1,
       isObsolete ? 1 : 0,
       id,
@@ -234,12 +207,12 @@ export interface UpdateAttachmentPatch {
 
 /** History field name for each editable attachment field. */
 const FIELD_NAMES = {
-  description: "attachment.description",
-  mimeType: "attachment.mimetype",
-  filename: "attachment.filename",
-  isObsolete: "attachment.isobsolete",
-  isPrivate: "attachment.isprivate",
-  isPatch: "attachment.ispatch",
+  description: 'attachment.description',
+  mimeType: 'attachment.mimetype',
+  filename: 'attachment.filename',
+  isObsolete: 'attachment.isobsolete',
+  isPrivate: 'attachment.isprivate',
+  isPatch: 'attachment.ispatch',
 } as const;
 
 /**
@@ -259,49 +232,39 @@ export async function authorizeAttachmentEdit(
   patch: UpdateAttachmentPatch,
 ) {
   const current = await prisma.attachment.findUnique({ where: { id } });
-  if (!current) throw new NotFoundError("attachment not found");
+  if (!current) throw new NotFoundError('attachment not found');
   const editor = await prisma.user.findUnique({ where: { id: editorId } });
-  if (!editor) throw new NotFoundError("user not found");
+  if (!editor) throw new NotFoundError('user not found');
   await assertAttachmentVisible(current, editorId);
   const allowed =
     editor.email === current.authorEmail ||
     (await isEditbugsMember(editorId)) ||
     (await isAdminMember(editorId));
-  if (!allowed) throw new ForbiddenError("not allowed to edit this attachment");
+  if (!allowed) throw new ForbiddenError('not allowed to edit this attachment');
   if (
     patch.isPrivate !== undefined &&
     patch.isPrivate !== current.isPrivate &&
     !(await isInsider(editorId))
   ) {
-    throw new ForbiddenError("not allowed to change attachment privacy");
+    throw new ForbiddenError('not allowed to change attachment privacy');
   }
 }
 
-export async function updateAttachment(
-  id: number,
-  editorId: number,
-  patch: UpdateAttachmentPatch,
-) {
+export async function updateAttachment(id: number, editorId: number, patch: UpdateAttachmentPatch) {
   const editor = await prisma.user.findUnique({ where: { id: editorId } });
-  if (!editor) throw new NotFoundError("user not found");
+  if (!editor) throw new NotFoundError('user not found');
   return prisma.$transaction(async (tx) => {
     const current = await tx.attachment.findUnique({ where: { id } });
-    if (!current) throw new NotFoundError("attachment not found");
+    if (!current) throw new NotFoundError('attachment not found');
     // Re-validate against the state read inside this transaction: an edit
     // authorized against stale state must not be applied after a concurrent
     // visibility or privacy change landed between the checks and this update.
     await assertAttachmentVisible(current, editorId);
     const data: Record<string, unknown> = {};
-    for (const key of Object.keys(
-      FIELD_NAMES,
-    ) as (keyof typeof FIELD_NAMES)[]) {
-      if (
-        patch[key] !== undefined &&
-        patch[key] !== (current[key] as unknown)
-      ) {
+    for (const key of Object.keys(FIELD_NAMES) as (keyof typeof FIELD_NAMES)[]) {
+      if (patch[key] !== undefined && patch[key] !== (current[key] as unknown)) {
         data[key] = patch[key];
-        const value = (v: unknown) =>
-          typeof v === "boolean" ? String(Number(v)) : String(v);
+        const value = (v: unknown) => (typeof v === 'boolean' ? String(Number(v)) : String(v));
         await recordActivity(
           tx,
           current.bugId,
@@ -317,10 +280,7 @@ export async function updateAttachment(
     // A privacy flip is retroactive: every historical BugActivity row for
     // this attachment (creation, description, obsolete, ...) follows the
     // attachment's current privacy, in the same transaction as the flip.
-    if (
-      patch.isPrivate !== undefined &&
-      patch.isPrivate !== current.isPrivate
-    ) {
+    if (patch.isPrivate !== undefined && patch.isPrivate !== current.isPrivate) {
       await tx.bugActivity.updateMany({
         where: { attachId: id },
         data: { isPrivate: patch.isPrivate },
@@ -344,7 +304,7 @@ export async function updateAttachment(
 
 async function isAdminMember(userId: number): Promise<boolean> {
   const row = await prisma.groupMember.findFirst({
-    where: { userId, group: { name: "admin" } },
+    where: { userId, group: { name: 'admin' } },
   });
   return row !== null;
 }
@@ -360,26 +320,24 @@ export async function deleteAttachment(id: number, userId: number) {
     where: { id },
     omit: { content: true },
   });
-  if (!attachment) throw new NotFoundError("attachment not found");
+  if (!attachment) throw new NotFoundError('attachment not found');
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  if (!user) throw new NotFoundError("user not found");
+  if (!user) throw new NotFoundError('user not found');
   // Bug visibility first (404, existence not leaked), then the deletion gate.
   await assertAttachmentVisible(attachment, userId);
-  const enabled =
-    (await getSystemParameter("allow_attachment_deletion")) === "1";
-  if (!enabled) throw new ForbiddenError("attachment deletion is disabled");
+  const enabled = (await getSystemParameter('allow_attachment_deletion')) === '1';
+  if (!enabled) throw new ForbiddenError('attachment deletion is disabled');
   const allowed =
     user.email === attachment.authorEmail ||
     (await isEditbugsMember(userId)) ||
     (await isAdminMember(userId));
-  if (!allowed)
-    throw new ForbiddenError("not allowed to delete this attachment");
+  if (!allowed) throw new ForbiddenError('not allowed to delete this attachment');
   await prisma.$transaction(async (tx) => {
     await recordActivity(
       tx,
       attachment.bugId,
       user.email,
-      "attachment",
+      'attachment',
       attachment.filename,
       null,
       id,

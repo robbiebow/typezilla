@@ -86,11 +86,19 @@ function importMapFake(maps: { entity: string; sourceId: number; targetId: numbe
     delegate: {
       findMany: async ({ where }: { where: { entity: string } }) =>
         maps.filter((m) => m.entity === where.entity).map((m) => ({ ...m })),
-      findUnique: async ({ where }: { where: { entity_sourceId: { entity: string; sourceId: number } } }) => {
+      findUnique: async ({
+        where,
+      }: {
+        where: { entity_sourceId: { entity: string; sourceId: number } };
+      }) => {
         const { entity, sourceId } = where.entity_sourceId;
         return maps.find((m) => m.entity === entity && m.sourceId === sourceId) ?? null;
       },
-      create: async ({ data }: { data: { entity: string; sourceId: number; targetId: number } }) => {
+      create: async ({
+        data,
+      }: {
+        data: { entity: string; sourceId: number; targetId: number };
+      }) => {
         created.push(data);
         maps.push(data);
         return data;
@@ -104,14 +112,24 @@ function importMapFake(maps: { entity: string; sourceId: number; targetId: numbe
 describe('mapClassification (Bugzilla 5.2 classifications row)', () => {
   it('maps id, name, description and sortkey', async () => {
     const { mapClassification } = await loadTaxonomyTransform();
-    const mapped = mapClassification({ id: 2, name: 'Fidelity', description: 'Fidelity products', sortkey: 300 });
+    const mapped = mapClassification({
+      id: 2,
+      name: 'Fidelity',
+      description: 'Fidelity products',
+      sortkey: 300,
+    });
 
     expect(mapped).toEqual({ name: 'Fidelity', description: 'Fidelity products', sortkey: 300 });
   });
 
   it('imports a null description as null and keeps the default sortkey of 0', async () => {
     const { mapClassification } = await loadTaxonomyTransform();
-    const mapped = mapClassification({ id: 1, name: 'Unclassified', description: null, sortkey: 0 });
+    const mapped = mapClassification({
+      id: 1,
+      name: 'Unclassified',
+      description: null,
+      sortkey: 0,
+    });
 
     expect(mapped).toEqual({ name: 'Unclassified', description: null, sortkey: 0 });
   });
@@ -139,14 +157,22 @@ describe('writeTaxonomy classification fields', () => {
     };
     const { writeTaxonomy } = await loadTaxonomyWriter();
     const report = new ReportBuilder({ dryRun: false });
-    await writeTaxonomy({ prisma, report } as never, {
-      classifications: [
-        { id: 1, name: 'Fidelity', description: 'Fidelity products', sortkey: 300 },
-        { id: 2, name: 'Other', description: null, sortkey: 0 },
-      ],
-      products: [], components: [], componentCcs: [], versions: [], milestones: [], keywords: [],
-      lookups: { userEmail: () => null },
-    } as never);
+    await writeTaxonomy(
+      { prisma, report } as never,
+      {
+        classifications: [
+          { id: 1, name: 'Fidelity', description: 'Fidelity products', sortkey: 300 },
+          { id: 2, name: 'Other', description: null, sortkey: 0 },
+        ],
+        products: [],
+        components: [],
+        componentCcs: [],
+        versions: [],
+        milestones: [],
+        keywords: [],
+        lookups: { userEmail: () => null },
+      } as never,
+    );
 
     expect(created).toEqual([
       { name: 'Fidelity', description: 'Fidelity products', sortKey: 300 },
@@ -200,7 +226,12 @@ describe('writeGroupInheritance', () => {
         return { count: args.data.length };
       },
     };
-    return { prisma: { importMap: mapFake.delegate, groupInheritance }, created, createManyCalls, mapFake };
+    return {
+      prisma: { importMap: mapFake.delegate, groupInheritance },
+      created,
+      createManyCalls,
+      mapFake,
+    };
   }
 
   const write = async (db: ReturnType<typeof fakeDb>, rows: Record<string, unknown>[]) => {
@@ -274,7 +305,10 @@ describe('mapFlagTarget (flaginclusions/flagexclusions -> target string)', () =>
 describe('writeFlagTargets', () => {
   function fakeDb() {
     const mapFake = importMapFake([{ entity: 'flagtype', sourceId: 1, targetId: 701 }]);
-    const created = { flagInclusion: [] as Record<string, unknown>[], flagExclusion: [] as Record<string, unknown>[] };
+    const created = {
+      flagInclusion: [] as Record<string, unknown>[],
+      flagExclusion: [] as Record<string, unknown>[],
+    };
     const delegate = (list: 'flagInclusion' | 'flagExclusion') => ({
       createMany: async ({ data }: { data: Record<string, unknown>[] }) => {
         created[list].push(...data);

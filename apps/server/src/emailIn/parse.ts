@@ -34,7 +34,7 @@ const LF = 0x0a;
 function headerParam(header: string | undefined, key: string): string | null {
   if (!header) return null;
   const m = new RegExp(`${key}=(?:"([^"]*)"|'([^']*)'|([^\\s;]+))`, 'i').exec(header);
-  return m ? (m[1] ?? m[2] ?? m[3]) ?? null : null;
+  return m ? (m[1] ?? m[2] ?? m[3] ?? null) : null;
 }
 
 /** Byte offset and length of the first `\r\n\r\n` or `\n\n` separator, or null. */
@@ -108,7 +108,8 @@ function utf8RoundsTrip(buf: Buffer): boolean {
 function decodeText(buf: Buffer, contentType: string): string {
   const charset = (headerParam(contentType, 'charset') ?? '').toLowerCase();
   if (charset.startsWith('utf-8')) return buf.toString('utf8');
-  if (charset.startsWith('iso-8859-1') || charset.startsWith('latin')) return buf.toString('latin1');
+  if (charset.startsWith('iso-8859-1') || charset.startsWith('latin'))
+    return buf.toString('latin1');
   return utf8RoundsTrip(buf) ? buf.toString('utf8') : buf.toString('latin1');
 }
 
@@ -175,7 +176,8 @@ function collectParts(
   const partType = headers['content-type'] ?? '';
   const innerBoundary = headerParam(partType, 'boundary');
   if (partType.toLowerCase().startsWith('multipart/') && innerBoundary) {
-    for (const sub of splitMultipartBytes(body, innerBoundary)) collectParts(sub, textRef, attachments);
+    for (const sub of splitMultipartBytes(body, innerBoundary))
+      collectParts(sub, textRef, attachments);
     return;
   }
   const disposition = headers['content-disposition'] ?? '';
@@ -194,7 +196,10 @@ function collectParts(
     });
   } else if (textRef.value === null) {
     const cte = (headers['content-transfer-encoding'] ?? '').trim().toLowerCase();
-    textRef.value = decodeText(cte === 'quoted-printable' ? decodeQuotedPrintable(body) : body, partType);
+    textRef.value = decodeText(
+      cte === 'quoted-printable' ? decodeQuotedPrintable(body) : body,
+      partType,
+    );
     textRef.len = body.length;
   }
 }
@@ -219,7 +224,8 @@ export function parseEmailMessage(raw: Buffer): ParsedEmail {
   const textRef: { value: string | null; len: number } = { value: null, len: 0 };
   const attachments: EmailAttachment[] = [];
   if (contentType.toLowerCase().startsWith('multipart/') && boundary) {
-    for (const part of splitMultipartBytes(body, boundary)) collectParts(part, textRef, attachments);
+    for (const part of splitMultipartBytes(body, boundary))
+      collectParts(part, textRef, attachments);
   } else {
     textRef.value = decodeText(body, contentType);
     textRef.len = body.length;
@@ -245,7 +251,7 @@ export function parseEmailMessage(raw: Buffer): ParsedEmail {
   const fromAngled = /<([^>]+)>/.exec(fromHeader);
 
   return {
-    from: ((fromAngled ? fromAngled[1] : fromHeader).trim().toLowerCase()) || null,
+    from: (fromAngled ? fromAngled[1] : fromHeader).trim().toLowerCase() || null,
     subject,
     messageId: (headers['message-id'] ?? '').replace(/^<|>$/g, '').trim() || null,
     bugId: bugMatch ? Number(bugMatch[1]) : null,

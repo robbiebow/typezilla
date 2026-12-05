@@ -48,15 +48,21 @@ const run = async (ctx = newCtx(), bugs = s.bugs!) => {
 };
 const counts = () =>
   Promise.all([
-    prisma.bug.count(), prisma.bugComment.count(), prisma.bugCc.count(), prisma.bugKeyword.count(),
-    prisma.bugActivity.count(), prisma.importMap.count({ where: { entity: { in: ['bug', 'comment'] } } }),
+    prisma.bug.count(),
+    prisma.bugComment.count(),
+    prisma.bugCc.count(),
+    prisma.bugKeyword.count(),
+    prisma.bugActivity.count(),
+    prisma.importMap.count({ where: { entity: { in: ['bug', 'comment'] } } }),
   ]);
 
 describe('writeBugBatch: bugs (task 23)', () => {
   it('writes every bug with its preserved id', async () => {
     await run();
 
-    expect((await prisma.bug.findMany({ orderBy: { id: 'asc' } })).map((b) => b.id)).toEqual([1, 2, 3, 4]);
+    expect((await prisma.bug.findMany({ orderBy: { id: 'asc' } })).map((b) => b.id)).toEqual([
+      1, 2, 3, 4,
+    ]);
   });
 
   it('returns the written and skipped counts', async () => {
@@ -82,11 +88,23 @@ describe('writeBugBatch: bugs (task 23)', () => {
   it('writes the optional fields of a fully populated bug', async () => {
     await run();
 
-    const bug = await prisma.bug.findUnique({ where: { id: 3 }, include: { targetMilestone: true, version: true } });
+    const bug = await prisma.bug.findUnique({
+      where: { id: 3 },
+      include: { targetMilestone: true, version: true },
+    });
     expect(bug).toMatchObject({
-      status: 'RESOLVED', resolution: 'FIXED', alias: 'bug-three', whiteboard: 'wb', everconfirmed: true,
-      assigneeEmail: 'bob@example.com', qaContactEmail: 'dave@example.com', reporterEmail: 'alice@example.com',
-      hardware: 'Mac', os: 'Windows', severity: 'critical', priority: 'P1',
+      status: 'RESOLVED',
+      resolution: 'FIXED',
+      alias: 'bug-three',
+      whiteboard: 'wb',
+      everconfirmed: true,
+      assigneeEmail: 'bob@example.com',
+      qaContactEmail: 'dave@example.com',
+      reporterEmail: 'alice@example.com',
+      hardware: 'Mac',
+      os: 'Windows',
+      severity: 'critical',
+      priority: 'P1',
     });
     expect(bug!.targetMilestone!.name).toBe('M1');
     expect(bug!.version.name).toBe('2.0');
@@ -97,13 +115,22 @@ describe('writeBugBatch: bugs (task 23)', () => {
     await run();
 
     const bug = await prisma.bug.findUnique({ where: { id: 1 } });
-    expect(bug).toMatchObject({ everconfirmed: false, alias: null, whiteboard: null, deadline: null, targetMilestoneId: null });
+    expect(bug).toMatchObject({
+      everconfirmed: false,
+      alias: null,
+      whiteboard: null,
+      deadline: null,
+      targetMilestoneId: null,
+    });
   });
 
   it('places the bug in the mapped product and component', async () => {
     await run();
 
-    const bug = await prisma.bug.findUnique({ where: { id: 3 }, include: { product: true, component: true } });
+    const bug = await prisma.bug.findUnique({
+      where: { id: 3 },
+      include: { product: true, component: true },
+    });
     expect([bug!.product.name, bug!.component.name]).toEqual(['Gadgets', 'Frame']);
   });
 
@@ -118,8 +145,16 @@ describe('writeBugBatch: bugs (task 23)', () => {
   it('records bugs in ImportMap with source id = target id', async () => {
     await run();
 
-    const rows = await prisma.importMap.findMany({ where: { entity: 'bug' }, orderBy: { sourceId: 'asc' } });
-    expect(rows.map((r) => [r.sourceId, r.targetId])).toEqual([[1, 1], [2, 2], [3, 3], [4, 4]]);
+    const rows = await prisma.importMap.findMany({
+      where: { entity: 'bug' },
+      orderBy: { sourceId: 'asc' },
+    });
+    expect(rows.map((r) => [r.sourceId, r.targetId])).toEqual([
+      [1, 1],
+      [2, 2],
+      [3, 3],
+      [4, 4],
+    ]);
   });
 
   it('reports the written bugs', async () => {
@@ -136,7 +171,14 @@ describe('writeBugBatch: children (task 23)', () => {
     await run();
 
     const comments = await prisma.bugComment.findMany({ orderBy: { id: 'asc' } });
-    expect(comments.map((c) => [c.id, c.bugId])).toEqual([[1, 1], [2, 1], [3, 2], [4, 3], [5, 4], [6, 3]]);
+    expect(comments.map((c) => [c.id, c.bugId])).toEqual([
+      [1, 1],
+      [2, 1],
+      [3, 2],
+      [4, 3],
+      [5, 4],
+      [6, 3],
+    ]);
   });
 
   it('marks only the private source comment as private', async () => {
@@ -175,14 +217,20 @@ describe('writeBugBatch: children (task 23)', () => {
   it('writes BugKeyword rows mapped to the target keywords', async () => {
     await run();
 
-    const rows = await prisma.bugKeyword.findMany({ where: { bugId: 3 }, include: { keyword: true } });
+    const rows = await prisma.bugKeyword.findMany({
+      where: { bugId: 3 },
+      include: { keyword: true },
+    });
     expect(rows.map((r) => r.keyword.name).sort()).toEqual(['crash', 'regression']);
   });
 
   it('writes activity with mapped field names and null for empty values', async () => {
     await run();
 
-    const rows = await prisma.bugActivity.findMany({ where: { bugId: 1 }, orderBy: { createdAt: 'asc' } });
+    const rows = await prisma.bugActivity.findMany({
+      where: { bugId: 1 },
+      orderBy: { createdAt: 'asc' },
+    });
     expect(rows.map((r) => [r.field, r.oldValue, r.newValue, r.actorEmail])).toEqual([
       ['status', 'UNCONFIRMED', 'NEW', 'bob@example.com'],
       ['flag:blocking', null, '+', 'alice@example.com'],
@@ -201,7 +249,9 @@ describe('writeBugBatch: children (task 23)', () => {
   it('carries the attachment id on attachment activity', async () => {
     await run();
 
-    const row = await prisma.bugActivity.findFirst({ where: { bugId: 3, field: 'attachment.isobsolete' } });
+    const row = await prisma.bugActivity.findFirst({
+      where: { bugId: 3, field: 'attachment.isobsolete' },
+    });
     expect(row!.attachId).toBe(2);
   });
 
@@ -228,8 +278,12 @@ describe('writeBugBatch: children (task 23)', () => {
     await run(ctx);
 
     const { entities } = ctx.report.build();
-    expect([entities.comment!.written, entities.cc!.written, entities.bugKeyword!.written, entities.activity!.written])
-      .toEqual([6, 3, 3, 7]);
+    expect([
+      entities.comment!.written,
+      entities.cc!.written,
+      entities.bugKeyword!.written,
+      entities.activity!.written,
+    ]).toEqual([6, 3, 3, 7]);
   });
 });
 
@@ -242,7 +296,9 @@ describe('writeBugBatch: atomicity and idempotence (task 23)', () => {
     const bad = { ...bugRow(3), bug_id: 50, product_id: 999 };
     const { writeBugBatch } = await writer('bugs');
 
-    await expect(writeBugBatch(newCtx(), bugBatch(s, [bugRow(2), bugRow(3), bad]))).rejects.toThrow();
+    await expect(
+      writeBugBatch(newCtx(), bugBatch(s, [bugRow(2), bugRow(3), bad])),
+    ).rejects.toThrow();
 
     expect(await counts()).toEqual(before);
     expect(await prisma.bug.findUnique({ where: { id: 2 } })).toBeNull();
@@ -253,7 +309,10 @@ describe('writeBugBatch: atomicity and idempotence (task 23)', () => {
     const before = await counts();
     const { writeBugBatch } = await writer('bugs');
     const input = bugBatch(s, [bugRow(3), bugRow(4)]);
-    input.activity = [...s.bugs_activity!, { ...s.bugs_activity![0]!, id: 77, bug_id: 4, who: 999 }];
+    input.activity = [
+      ...s.bugs_activity!,
+      { ...s.bugs_activity![0]!, id: 77, bug_id: 4, who: 999 },
+    ];
 
     await expect(writeBugBatch(newCtx(), input)).rejects.toThrow();
 

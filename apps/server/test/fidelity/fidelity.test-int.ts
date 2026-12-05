@@ -121,7 +121,12 @@ beforeEach(async () => {
 afterAll(async () => {
   await source?.end().catch(() => undefined);
   if (config) {
-    const c = await createConnection({ host: '127.0.0.1', port: config.port, user: config.user, password: '' });
+    const c = await createConnection({
+      host: '127.0.0.1',
+      port: config.port,
+      user: config.user,
+      password: '',
+    });
     try {
       await c.query(`DROP DATABASE IF EXISTS ${config.database}`);
     } finally {
@@ -141,7 +146,10 @@ describe('all-feature fidelity: reference dump provenance', () => {
     // seeded multi-select field creates (it holds no rows in this dump), and the
     // bz_schema version row checksetup.pl writes on installation.
     const selectRows = await src<{ value: string }>('SELECT value FROM cf_fidelity_select');
-    expect(selectRows.map((r) => r.value), 'cf_fidelity_select rows').toContain('---');
+    expect(
+      selectRows.map((r) => r.value),
+      'cf_fidelity_select rows',
+    ).toContain('---');
 
     const seededFields = await src<{ name: string; description: string }>(
       "SELECT name, description FROM fielddefs WHERE name LIKE 'cf\\_fidelity%' ORDER BY name",
@@ -161,24 +169,31 @@ describe('all-feature fidelity: reference dump provenance', () => {
     ]);
 
     const multiTable = await src<{ n: string }>(
-      "SELECT TABLE_NAME AS n FROM information_schema.TABLES" +
+      'SELECT TABLE_NAME AS n FROM information_schema.TABLES' +
         " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bug_cf_fidelity_multi'",
     );
-    expect(multiTable.map((r) => r.n), 'bug_cf_fidelity_multi table').toEqual(['bug_cf_fidelity_multi']);
+    expect(
+      multiTable.map((r) => r.n),
+      'bug_cf_fidelity_multi table',
+    ).toEqual(['bug_cf_fidelity_multi']);
 
     const schemaRows = await src<{ version: unknown }>('SELECT version FROM bz_schema');
-    expect(schemaRows.map((r) => Number(r.version)), 'bz_schema version row').toEqual([3]);
+    expect(
+      schemaRows.map((r) => Number(r.version)),
+      'bz_schema version row',
+    ).toEqual([3]);
   });
 });
 
 describe('core entity fidelity (validates the harness: these must pass)', () => {
   it('imports every source bug with id, summary, status and resolution preserved', async () => {
-    const rows = await src<{ bug_id: number; short_desc: string; bug_status: string; resolution: string }>(
-      'SELECT bug_id, short_desc, bug_status, resolution FROM bugs ORDER BY bug_id',
-    );
-    const byId = new Map(
-      (await prisma.bug.findMany()).map((b) => [b.id, b]),
-    );
+    const rows = await src<{
+      bug_id: number;
+      short_desc: string;
+      bug_status: string;
+      resolution: string;
+    }>('SELECT bug_id, short_desc, bug_status, resolution FROM bugs ORDER BY bug_id');
+    const byId = new Map((await prisma.bug.findMany()).map((b) => [b.id, b]));
     const dropped: string[] = [];
     for (const r of rows) {
       const bug = byId.get(r.bug_id);
@@ -211,19 +226,29 @@ describe('core entity fidelity (validates the harness: these must pass)', () => 
   });
 
   it('imports every source comment with id, text and privacy preserved', async () => {
-    const rows = await src<{ comment_id: number }>('SELECT comment_id, thetext, isprivate FROM longdescs');
-    const ids = new Set((await prisma.bugComment.findMany({ select: { id: true } })).map((c) => c.id));
+    const rows = await src<{ comment_id: number }>(
+      'SELECT comment_id, thetext, isprivate FROM longdescs',
+    );
+    const ids = new Set(
+      (await prisma.bugComment.findMany({ select: { id: true } })).map((c) => c.id),
+    );
     const dropped: string[] = [];
     for (const r of rows) if (!ids.has(r.comment_id)) dropped.push(`comment ${r.comment_id}`);
     expect(dropped, `dropped comments: ${dropped.join(', ')}`).toEqual([]);
   });
 
   it('imports every source attachment with id, filename and content preserved', async () => {
-    const rows = await src<{ attach_id: number; filename: string; thedata: Buffer }>('SELECT a.attach_id, a.filename, d.thedata FROM attachments a JOIN attach_data d ON d.id = a.attach_id');
+    const rows = await src<{ attach_id: number; filename: string; thedata: Buffer }>(
+      'SELECT a.attach_id, a.filename, d.thedata FROM attachments a JOIN attach_data d ON d.id = a.attach_id',
+    );
     const dropped: string[] = [];
     for (const r of rows) {
       const a = await prisma.attachment.findUnique({ where: { id: r.attach_id } });
-      if (!a || a.filename !== r.filename || !Buffer.from(a.content).equals(Buffer.from(r.thedata as Buffer)))
+      if (
+        !a ||
+        a.filename !== r.filename ||
+        !Buffer.from(a.content).equals(Buffer.from(r.thedata as Buffer))
+      )
         dropped.push(`attachment ${r.attach_id}`);
     }
     expect(dropped, `dropped attachments: ${dropped.join(', ')}`).toEqual([]);
@@ -232,13 +257,20 @@ describe('core entity fidelity (validates the harness: these must pass)', () => 
   it('imports flags, keywords, CCs, dependencies and duplicates', async () => {
     const dropped: string[] = [];
     const emails = await sourceEmails();
-    for (const r of await src<{ id: number; status: string; bug_id: number }>('SELECT id, status, bug_id FROM flags'))
-      if (!(await prisma.flag.findFirst({ where: { id: r.id, status: r.status, bugId: r.bug_id } })))
+    for (const r of await src<{ id: number; status: string; bug_id: number }>(
+      'SELECT id, status, bug_id FROM flags',
+    ))
+      if (
+        !(await prisma.flag.findFirst({ where: { id: r.id, status: r.status, bugId: r.bug_id } }))
+      )
         dropped.push(`flag ${r.id}`);
     for (const r of await src<{ bug_id: number; name: string }>(
       'SELECT k.bug_id, d.name FROM keywords k JOIN keyworddefs d ON d.id = k.keywordid',
     )) {
-      const bug = await prisma.bug.findUnique({ where: { id: r.bug_id }, include: { keywords: { include: { keyword: true } } } });
+      const bug = await prisma.bug.findUnique({
+        where: { id: r.bug_id },
+        include: { keywords: { include: { keyword: true } } },
+      });
       if (!bug || !bug.keywords.some((bk) => bk.keyword.name === r.name))
         dropped.push(`keyword ${r.name} on bug ${r.bug_id}`);
     }
@@ -247,29 +279,47 @@ describe('core entity fidelity (validates the harness: these must pass)', () => 
       if (!bug || !bug.ccs.some((c) => c.email === emails.get(r.who)))
         dropped.push(`cc on bug ${r.bug_id}`);
     }
-    for (const r of await src<{ blocked: number; dependson: number }>('SELECT blocked, dependson FROM dependencies')) {
-      if (!(await prisma.bugDependency.findFirst({ where: { blockerId: r.dependson, blocksId: r.blocked } })))
+    for (const r of await src<{ blocked: number; dependson: number }>(
+      'SELECT blocked, dependson FROM dependencies',
+    )) {
+      if (
+        !(await prisma.bugDependency.findFirst({
+          where: { blockerId: r.dependson, blocksId: r.blocked },
+        }))
+      )
         dropped.push(`dependency ${r.blocked}<-${r.dependson}`);
     }
-    for (const r of await src<{ dupe_of: number; dupe: number }>('SELECT dupe_of, dupe FROM duplicates')) {
+    for (const r of await src<{ dupe_of: number; dupe: number }>(
+      'SELECT dupe_of, dupe FROM duplicates',
+    )) {
       const bug = await prisma.bug.findUnique({ where: { id: r.dupe } });
       if (!bug || bug.duplicateOfId !== r.dupe_of) dropped.push(`duplicate ${r.dupe}`);
     }
     // Bug group membership (bug_group_map): the grouped bug itself must survive the import.
     for (const r of await src<{ bug_id: number }>('SELECT bug_id FROM bug_group_map'))
-      if (!(await prisma.bug.findUnique({ where: { id: r.bug_id } }))) dropped.push(`bug ${r.bug_id} (grouped)`);
+      if (!(await prisma.bug.findUnique({ where: { id: r.bug_id } })))
+        dropped.push(`bug ${r.bug_id} (grouped)`);
     expect(dropped, `dropped: ${dropped.join(', ')}`).toEqual([]);
   });
 });
 
 describe('5.2 feature-area fidelity (dropped-data detection: red until importer parity)', () => {
   it('imports every bug_see_also row into BugSeeAlso with the URL preserved', async () => {
-    const rows = await src<{ bug_id: number; value: string }>('SELECT bug_id, value FROM bug_see_also');
+    const rows = await src<{ bug_id: number; value: string }>(
+      'SELECT bug_id, value FROM bug_see_also',
+    );
     // Typezilla stores the 5.2 `bug_see_also.value` in `BugSeeAlso.url`.
-    const target = await targetRows<{ bugId: number; url: string }>('BugSeeAlso', 'bugId, url', rows.length);
+    const target = await targetRows<{ bugId: number; url: string }>(
+      'BugSeeAlso',
+      'bugId, url',
+      rows.length,
+    );
     const have = new Set(target.map((t) => `${t.bugId}:${t.url}`));
     const dropped = rows.filter((r) => !have.has(`${r.bug_id}:${r.value}`));
-    expect(dropped.map((r) => `bug ${r.bug_id} see-also ${r.value}`), 'dropped see-also rows').toEqual([]);
+    expect(
+      dropped.map((r) => `bug ${r.bug_id} see-also ${r.value}`),
+      'dropped see-also rows',
+    ).toEqual([]);
   });
 
   it('preserves bugs.estimated_time and bugs.remaining_time as Bug.estimatedTime/remainingTime', async () => {
@@ -279,16 +329,24 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
     const cols = await targetColumns('Bug');
     const missing = ['estimatedTime', 'remainingTime'].filter((c) => !cols.has(c));
     if (missing.length)
-      throw new Error(`DROPPED FIELDS: Bug is missing ${missing.join(', ')}; the source holds time tracking for ${rows.length} bug(s)`);
-    const target = await prisma.$queryRawUnsafe<{ id: number; estimatedTime: unknown; remainingTime: unknown }[]>(
-      'SELECT id, estimatedTime, remainingTime FROM `Bug`',
-    );
+      throw new Error(
+        `DROPPED FIELDS: Bug is missing ${missing.join(', ')}; the source holds time tracking for ${rows.length} bug(s)`,
+      );
+    const target = await prisma.$queryRawUnsafe<
+      { id: number; estimatedTime: unknown; remainingTime: unknown }[]
+    >('SELECT id, estimatedTime, remainingTime FROM `Bug`');
     const byId = new Map(target.map((t) => [t.id, t]));
     const dropped: string[] = [];
     for (const r of rows) {
       const t = byId.get(r.bug_id);
-      if (!t || Number(t.estimatedTime) !== Number(r.estimated_time) || Number(t.remainingTime) !== Number(r.remaining_time))
-        dropped.push(`bug ${r.bug_id} time tracking (est ${r.estimated_time}, rem ${r.remaining_time})`);
+      if (
+        !t ||
+        Number(t.estimatedTime) !== Number(r.estimated_time) ||
+        Number(t.remainingTime) !== Number(r.remaining_time)
+      )
+        dropped.push(
+          `bug ${r.bug_id} time tracking (est ${r.estimated_time}, rem ${r.remaining_time})`,
+        );
     }
     expect(dropped, 'dropped time-tracking fields').toEqual([]);
   });
@@ -299,21 +357,37 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
     );
     const cols = await targetColumns('BugComment');
     if (!cols.has('workTime'))
-      throw new Error(`DROPPED FIELDS: BugComment is missing workTime; the source holds ${rows.length} comment(s) with work time`);
+      throw new Error(
+        `DROPPED FIELDS: BugComment is missing workTime; the source holds ${rows.length} comment(s) with work time`,
+      );
     const target = await prisma.$queryRawUnsafe<{ id: number; workTime: unknown }[]>(
       'SELECT id, workTime FROM `BugComment`',
     );
     const byId = new Map(target.map((t) => [t.id, t]));
-    const dropped = rows.filter((r) => Number(byId.get(r.comment_id)?.workTime) !== Number(r.work_time));
-    expect(dropped.map((r) => `comment ${r.comment_id} work_time ${r.work_time}`), 'dropped work_time').toEqual([]);
+    const dropped = rows.filter(
+      (r) => Number(byId.get(r.comment_id)?.workTime) !== Number(r.work_time),
+    );
+    expect(
+      dropped.map((r) => `comment ${r.comment_id} work_time ${r.work_time}`),
+      'dropped work_time',
+    ).toEqual([]);
   });
 
   it('imports every longdescs_tags row into BugCommentTag', async () => {
-    const rows = await src<{ comment_id: number; tag: string }>('SELECT comment_id, tag FROM longdescs_tags');
-    const target = await targetRows<{ commentId: number; tag: string }>('BugCommentTag', 'commentId, tag', rows.length);
+    const rows = await src<{ comment_id: number; tag: string }>(
+      'SELECT comment_id, tag FROM longdescs_tags',
+    );
+    const target = await targetRows<{ commentId: number; tag: string }>(
+      'BugCommentTag',
+      'commentId, tag',
+      rows.length,
+    );
     const have = new Set(target.map((t) => `${t.commentId}:${t.tag}`));
     const dropped = rows.filter((r) => !have.has(`${r.comment_id}:${r.tag}`));
-    expect(dropped.map((r) => `comment ${r.comment_id} tag ${r.tag}`), 'dropped comment tags').toEqual([]);
+    expect(
+      dropped.map((r) => `comment ${r.comment_id} tag ${r.tag}`),
+      'dropped comment tags',
+    ).toEqual([]);
   });
 
   it('imports every whine schedule with its recipient preserved (WhineSchedule + WhineRecipient)', async () => {
@@ -322,8 +396,9 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
     );
     const emails = await sourceEmails();
     const owners = new Map(
-      (await src<{ id: number; owner_userid: number }>('SELECT id, owner_userid FROM whine_events'))
-        .map((e) => [e.id, e.owner_userid]),
+      (
+        await src<{ id: number; owner_userid: number }>('SELECT id, owner_userid FROM whine_events')
+      ).map((e) => [e.id, e.owner_userid]),
     );
     const schedules = await prisma.whineSchedule.findMany({
       include: { recipients: true, createdBy: true, mailtoUser: true },
@@ -340,17 +415,22 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
           s.createdBy.email === ownerEmail &&
           (s.mailtoUser?.email === recipient || s.recipients.some((x) => x.email === recipient)),
       );
-      if (!match) dropped.push(`whine schedule ${r.id} (owner ${ownerEmail}, recipient ${recipient})`);
+      if (!match)
+        dropped.push(`whine schedule ${r.id} (owner ${ownerEmail}, recipient ${recipient})`);
     }
     expect(dropped, 'dropped whine schedules').toEqual([]);
   });
 
   it('imports every watch row into WatchUser with watcher/watched preserved', async () => {
-    const rows = await src<{ watcher: number; watched: number }>('SELECT watcher, watched FROM watch');
+    const rows = await src<{ watcher: number; watched: number }>(
+      'SELECT watcher, watched FROM watch',
+    );
     const emails = await sourceEmails();
     const target = await prisma.watchUser.findMany({ include: { watcher: true, watched: true } });
     const have = new Set(target.map((t) => `${t.watcher.email}:${t.watched.email}`));
-    const dropped = rows.map((r) => `${emails.get(r.watcher)}:${emails.get(r.watched)}`).filter((p) => !have.has(p));
+    const dropped = rows
+      .map((r) => `${emails.get(r.watcher)}:${emails.get(r.watched)}`)
+      .filter((p) => !have.has(p));
     expect(dropped, 'dropped watch rows').toEqual([]);
   });
 
@@ -361,7 +441,10 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
     const emails = await sourceEmails();
     const dropped: string[] = [];
     for (const r of rows) {
-      const user = await prisma.user.findUnique({ where: { email: emails.get(r.user_id)! }, include: { emailPreferences: true } });
+      const user = await prisma.user.findUnique({
+        where: { email: emails.get(r.user_id)! },
+        include: { emailPreferences: true },
+      });
       // Bugzilla stores only the *enabled* role x event pairs (task 83 spec);
       // absent cells fall back to the runtime defaults.
       const cell = user?.emailPreferences.find((p) => p.event === `${r.relationship}:${r.event}`);
@@ -376,11 +459,15 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
       'SELECT user_id, setting_name, setting_value FROM profile_setting',
     );
     const target = await targetRows<{ userId: number; name: string; value: string }>(
-      'UserSettingPreference', 'userId, name, value', rows.length,
+      'UserSettingPreference',
+      'userId, name, value',
+      rows.length,
     );
     const emails = await sourceEmails();
     const targetEmailsById = new Map((await prisma.user.findMany()).map((u) => [u.id, u.email]));
-    const have = new Set(target.map((t) => `${targetEmailsById.get(t.userId) ?? t.userId}:${t.name}=${t.value}`));
+    const have = new Set(
+      target.map((t) => `${targetEmailsById.get(t.userId) ?? t.userId}:${t.name}=${t.value}`),
+    );
     const dropped = rows
       .map((r) => `${emails.get(r.user_id)}:${r.setting_name}=${r.setting_value}`)
       .filter((p) => !have.has(p));
@@ -389,10 +476,16 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
 
   it('creates a SavedSearchShare for every group-shared named query without global sharing (namedquery_group_map)', async () => {
     const groupNames = new Map(
-      (await src<{ id: number; name: string }>('SELECT id, name FROM `groups`')).map((r) => [r.id, r.name]),
+      (await src<{ id: number; name: string }>('SELECT id, name FROM `groups`')).map((r) => [
+        r.id,
+        r.name,
+      ]),
     );
     const targetGroupIds = new Map(
-      (await prisma.group.findMany({ select: { id: true, name: true } })).map((g) => [g.name, g.id]),
+      (await prisma.group.findMany({ select: { id: true, name: true } })).map((g) => [
+        g.name,
+        g.id,
+      ]),
     );
     const rows = await src<{ namedquery_id: number; group_id: number; name: string }>(
       'SELECT m.namedquery_id, m.group_id, q.name FROM namedquery_group_map m JOIN namedqueries q ON q.id = m.namedquery_id',
@@ -406,21 +499,30 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
         continue;
       }
       const groupId = targetGroupIds.get(groupNames.get(r.group_id) ?? '');
-      const share = groupId !== undefined
-        ? await prisma.savedSearchShare.findUnique({
-            where: { savedSearchId_groupId: { savedSearchId: search.id, groupId } },
-          })
-        : null;
+      const share =
+        groupId !== undefined
+          ? await prisma.savedSearchShare.findUnique({
+              where: { savedSearchId_groupId: { savedSearchId: search.id, groupId } },
+            })
+          : null;
       if (!share) dropped.push(`saved search "${r.name}" shared with group ${r.group_id}`);
     }
     expect(dropped, 'dropped saved-search group shares').toEqual([]);
   });
 
   it('imports every series row into Series', async () => {
-    const rows = await src<{ series_id: number; name: string }>('SELECT series_id, name FROM series');
-    const target = await targetRows<{ id: number; name: string }>('Series', 'id, name', rows.length);
+    const rows = await src<{ series_id: number; name: string }>(
+      'SELECT series_id, name FROM series',
+    );
+    const target = await targetRows<{ id: number; name: string }>(
+      'Series',
+      'id, name',
+      rows.length,
+    );
     const have = new Set(target.map((t) => t.name));
-    const dropped = rows.filter((r) => !have.has(r.name)).map((r) => `series ${r.series_id} "${r.name}"`);
+    const dropped = rows
+      .filter((r) => !have.has(r.name))
+      .map((r) => `series ${r.series_id} "${r.name}"`);
     expect(dropped, 'dropped series').toEqual([]);
   });
 
@@ -429,12 +531,18 @@ describe('5.2 feature-area fidelity (dropped-data detection: red until importer 
       'SELECT user_id, bug_id FROM bug_user_last_visit',
     );
     const target = await targetRows<{ userId: number; bugId: number }>(
-      'BugUserLastVisit', 'userId, bugId', rows.length,
+      'BugUserLastVisit',
+      'userId, bugId',
+      rows.length,
     );
     const emails = await sourceEmails();
     const targetEmailsById = new Map((await prisma.user.findMany()).map((u) => [u.id, u.email]));
-    const have = new Set(target.map((t) => `${targetEmailsById.get(t.userId) ?? t.userId}:${t.bugId}`));
-    const dropped = rows.map((r) => `${emails.get(r.user_id)}:${r.bug_id}`).filter((p) => !have.has(p));
+    const have = new Set(
+      target.map((t) => `${targetEmailsById.get(t.userId) ?? t.userId}:${t.bugId}`),
+    );
+    const dropped = rows
+      .map((r) => `${emails.get(r.user_id)}:${r.bug_id}`)
+      .filter((p) => !have.has(p));
     expect(dropped, 'dropped last-visit rows').toEqual([]);
   });
 });
@@ -448,15 +556,49 @@ describe('all-feature fidelity: dropped-data report', () => {
     const tables = await targetTables();
 
     const areas: [string, () => Promise<number>, string][] = [
-      ['see also', () => src('SELECT COUNT(*) AS c FROM bug_see_also').then((r) => Number((r[0] as { c: number }).c)), 'BugSeeAlso'],
-      ['comment tags', () => src('SELECT COUNT(*) AS c FROM longdescs_tags').then((r) => Number((r[0] as { c: number }).c)), 'BugCommentTag'],
-      ['user settings', () => src('SELECT COUNT(*) AS c FROM profile_setting').then((r) => Number((r[0] as { c: number }).c)), 'UserSettingPreference'],
-      ['series', () => src('SELECT COUNT(*) AS c FROM series').then((r) => Number((r[0] as { c: number }).c)), 'Series'],
-      ['last visit', () => src('SELECT COUNT(*) AS c FROM bug_user_last_visit').then((r) => Number((r[0] as { c: number }).c)), 'BugUserLastVisit'],
+      [
+        'see also',
+        () =>
+          src('SELECT COUNT(*) AS c FROM bug_see_also').then((r) =>
+            Number((r[0] as { c: number }).c),
+          ),
+        'BugSeeAlso',
+      ],
+      [
+        'comment tags',
+        () =>
+          src('SELECT COUNT(*) AS c FROM longdescs_tags').then((r) =>
+            Number((r[0] as { c: number }).c),
+          ),
+        'BugCommentTag',
+      ],
+      [
+        'user settings',
+        () =>
+          src('SELECT COUNT(*) AS c FROM profile_setting').then((r) =>
+            Number((r[0] as { c: number }).c),
+          ),
+        'UserSettingPreference',
+      ],
+      [
+        'series',
+        () =>
+          src('SELECT COUNT(*) AS c FROM series').then((r) => Number((r[0] as { c: number }).c)),
+        'Series',
+      ],
+      [
+        'last visit',
+        () =>
+          src('SELECT COUNT(*) AS c FROM bug_user_last_visit').then((r) =>
+            Number((r[0] as { c: number }).c),
+          ),
+        'BugUserLastVisit',
+      ],
     ];
     for (const [area, count, table] of areas) {
       const n = await count();
-      if (!tables.has(table)) dropped.push(`${area}: target ${table} missing, ${n} source row(s) dropped`);
+      if (!tables.has(table))
+        dropped.push(`${area}: target ${table} missing, ${n} source row(s) dropped`);
     }
     const bugCols = await targetColumns('Bug');
     if (!bugCols.has('estimatedTime') || !bugCols.has('remainingTime'))

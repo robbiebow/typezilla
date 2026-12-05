@@ -10,16 +10,34 @@ const makeLookups = () => ({
   userEmail: (id: number) => users[id] ?? null,
   productId: (src: number) => (src === 10 ? 100 : null),
   componentId: (src: number) => (src === 20 ? 200 : null),
-  versionId: (productId: number, value: string) => (productId === 100 && value === '1.0' ? 300 : null),
-  milestoneId: (productId: number, name: string) => (productId === 100 && name === 'M1' ? 400 : null),
+  versionId: (productId: number, value: string) =>
+    productId === 100 && value === '1.0' ? 300 : null,
+  milestoneId: (productId: number, name: string) =>
+    productId === 100 && name === 'M1' ? 400 : null,
 });
 
 const row = {
-  bug_id: 42, assigned_to: 2, bug_status: 'NEW', resolution: '', short_desc: 'Crash on save',
-  op_sys: 'Linux', rep_platform: 'PC', priority: 'P2', bug_severity: 'major', product_id: 10,
-  component_id: 20, version: '1.0', target_milestone: 'M1', reporter: 1, qa_contact: 3,
-  status_whiteboard: 'wb', everconfirmed: 1, deadline: new Date('2026-03-04T00:00:00Z'), alias: 'crashy',
-  creation_ts: new Date('2020-01-02T03:04:05Z'), delta_ts: new Date('2021-01-02T03:04:05Z'),
+  bug_id: 42,
+  assigned_to: 2,
+  bug_status: 'NEW',
+  resolution: '',
+  short_desc: 'Crash on save',
+  op_sys: 'Linux',
+  rep_platform: 'PC',
+  priority: 'P2',
+  bug_severity: 'major',
+  product_id: 10,
+  component_id: 20,
+  version: '1.0',
+  target_milestone: 'M1',
+  reporter: 1,
+  qa_contact: 3,
+  status_whiteboard: 'wb',
+  everconfirmed: 1,
+  deadline: new Date('2026-03-04T00:00:00Z'),
+  alias: 'crashy',
+  creation_ts: new Date('2020-01-02T03:04:05Z'),
+  delta_ts: new Date('2021-01-02T03:04:05Z'),
 };
 
 describe('mapBug', () => {
@@ -41,7 +59,9 @@ describe('mapBug', () => {
 
   it('resolves reporter, assignee and qa contact userids to folded emails', () => {
     expect(mapBug(row, makeLookups())).toMatchObject({
-      reporterEmail: 'rep@x.com', assigneeEmail: 'assignee@x.com', qaContactEmail: 'qa@x.com',
+      reporterEmail: 'rep@x.com',
+      assigneeEmail: 'assignee@x.com',
+      qaContactEmail: 'qa@x.com',
     });
   });
 
@@ -56,7 +76,11 @@ describe('mapBug', () => {
   it('maps resolution through mapResolution and warns RESOLUTION_MAPPED for LATER', () => {
     const { warnings, warn } = collectWarnings();
 
-    const bug = mapBug({ ...row, bug_status: 'RESOLVED', resolution: 'LATER' }, makeLookups(), warn);
+    const bug = mapBug(
+      { ...row, bug_status: 'RESOLVED', resolution: 'LATER' },
+      makeLookups(),
+      warn,
+    );
 
     expect(bug.resolution).toBe('WONTFIX');
     expect(warnings).toMatchObject([{ code: 'RESOLUTION_MAPPED', entity: 'bug', sourceId: 42 }]);
@@ -67,7 +91,11 @@ describe('mapBug', () => {
   });
 
   it('resolves product, component and version ids through the lookups', () => {
-    expect(mapBug(row, makeLookups())).toMatchObject({ productId: 100, componentId: 200, versionId: 300 });
+    expect(mapBug(row, makeLookups())).toMatchObject({
+      productId: 100,
+      componentId: 200,
+      versionId: 300,
+    });
   });
 
   it('warns VERSION_UNKNOWN and returns a null versionId for an unknown version', () => {
@@ -116,7 +144,10 @@ describe('mapBug', () => {
   });
 
   it('maps creation_ts to createdAt and delta_ts to updatedAt', () => {
-    expect(mapBug(row, makeLookups())).toMatchObject({ createdAt: row.creation_ts, updatedAt: row.delta_ts });
+    expect(mapBug(row, makeLookups())).toMatchObject({
+      createdAt: row.creation_ts,
+      updatedAt: row.delta_ts,
+    });
   });
 
   it('ignores cf_* columns (they never appear in the output)', () => {

@@ -57,7 +57,9 @@ vi.mock('../../src/db', () => {
       // Parameter effects (permission checks) fall back to registry defaults.
       systemParameter: { findUnique: vi.fn(async () => null) },
       user: {
-        findUnique: vi.fn(async ({ where }: any) => where.email !== undefined ? find(where.email) : findById(where.id)),
+        findUnique: vi.fn(async ({ where }: any) =>
+          where.email !== undefined ? find(where.email) : findById(where.id),
+        ),
         findMany: vi.fn(async ({ where }: any) =>
           state.users.filter((u) =>
             (where.email.in as string[]).some((e) => e.toLowerCase() === u.email.toLowerCase()),

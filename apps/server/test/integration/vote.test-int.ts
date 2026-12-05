@@ -353,7 +353,7 @@ describe('concurrent casts (serializable)', () => {
     // must surface as ConflictError, never a raw driver error.
     await castVote(bugs[0].id, VOTER, 2);
     await expect(castVote(bugs[1].id, VOTER, 2)).rejects.toBeInstanceOf(ConflictError);
-    expect(await votesSum(bugs[0].id) + (await votesSum(bugs[1].id))).toBe(2);
+    expect((await votesSum(bugs[0].id)) + (await votesSum(bugs[1].id))).toBe(2);
     for (const b of bugs) await expectTotalsInSync(b.id);
   });
   it('two users concurrently voting on the same UNCONFIRMED bug cross the threshold exactly once', async () => {

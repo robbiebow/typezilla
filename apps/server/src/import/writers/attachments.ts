@@ -7,7 +7,10 @@ export interface AttachmentInput {
   lookups: { userEmail(id: number): string | null };
 }
 
-export async function writeAttachment(ctx: WriterContext, input: AttachmentInput): Promise<'written' | 'skipped'> {
+export async function writeAttachment(
+  ctx: WriterContext,
+  input: AttachmentInput,
+): Promise<'written' | 'skipped'> {
   const { prisma, report } = ctx;
   const a = mapAttachment(input.row, input.lookups);
   if ((await lookupMap(prisma, 'attachment', a.id)) !== null) {
@@ -19,9 +22,18 @@ export async function writeAttachment(ctx: WriterContext, input: AttachmentInput
   await prisma.$transaction(async (tx) => {
     await tx.attachment.create({
       data: {
-        id: a.id, bugId: a.bugId, authorEmail: a.authorEmail as string, filename: a.filename,
-        mimeType: a.mimeType, description: a.description, size: blob.length, content: new Uint8Array(blob),
-        isObsolete: a.isObsolete, isPrivate: a.isPrivate, isPatch: a.isPatch, createdAt: a.createdAt,
+        id: a.id,
+        bugId: a.bugId,
+        authorEmail: a.authorEmail as string,
+        filename: a.filename,
+        mimeType: a.mimeType,
+        description: a.description,
+        size: blob.length,
+        content: new Uint8Array(blob),
+        isObsolete: a.isObsolete,
+        isPrivate: a.isPrivate,
+        isPatch: a.isPatch,
+        createdAt: a.createdAt,
       },
     });
     // The bug stage imported bugs_activity before this stage ran, so a private

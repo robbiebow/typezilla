@@ -33,19 +33,14 @@ function tokenize(input: string): Token[] {
     // An apostrophe is only a quote when it is NOT immediately preceded by a
     // word character (an ordinary contraction like "don't"); otherwise it is
     // a plain character.
-    const isQuoteOpener =
-      ch === '"' || (ch === "'" && !/[A-Za-z0-9_]/.test(input[i - 1] ?? ''));
+    const isQuoteOpener = ch === '"' || (ch === "'" && !/[A-Za-z0-9_]/.test(input[i - 1] ?? ''));
     if (isQuoteOpener) {
       // Bare quoted phrase (or a quoted segment inside a word).
       const quote = ch;
       let j = i + 1;
       let seg = '';
       while (j < n && input[j] !== quote) {
-        if (
-          input[j] === '\\' &&
-          j + 1 < n &&
-          (input[j + 1] === '"' || input[j + 1] === "'")
-        ) {
+        if (input[j] === '\\' && j + 1 < n && (input[j + 1] === '"' || input[j + 1] === "'")) {
           seg += input[j] + input[j + 1];
           j += 2;
         } else {
@@ -110,8 +105,7 @@ function splitQuoted(value: string): string[] {
       i++;
       continue;
     }
-    const isQuoteOpener =
-      ch === '"' || (ch === "'" && !/[A-Za-z0-9_]/.test(value[i - 1] ?? ''));
+    const isQuoteOpener = ch === '"' || (ch === "'" && !/[A-Za-z0-9_]/.test(value[i - 1] ?? ''));
     if (isQuoteOpener) {
       quote = ch;
       cur += ch;
@@ -134,7 +128,9 @@ function splitQuoted(value: string): string[] {
 const OPERATOR_SYMBOLS = ['!=', '>=', '<=', '=', '<', '>', ':'];
 
 /** Finds the first (leftmost) operator symbol outside quotes; longest match at each position. */
-function splitOperator(token: string): { symbol: string; fieldPart: string; valuePart: string } | null {
+function splitOperator(
+  token: string,
+): { symbol: string; fieldPart: string; valuePart: string } | null {
   let quote: string | null = null;
   let i = 0;
   while (i < token.length) {
@@ -148,8 +144,7 @@ function splitOperator(token: string): { symbol: string; fieldPart: string; valu
       i++;
       continue;
     }
-    const isQuoteOpener =
-      ch === '"' || (ch === "'" && !/[A-Za-z0-9_]/.test(token[i - 1] ?? ''));
+    const isQuoteOpener = ch === '"' || (ch === "'" && !/[A-Za-z0-9_]/.test(token[i - 1] ?? ''));
     if (isQuoteOpener) {
       quote = ch;
       i++;
@@ -160,7 +155,11 @@ function splitOperator(token: string): { symbol: string; fieldPart: string; valu
     if (i > 0) {
       for (const op of OPERATOR_SYMBOLS) {
         if (token.startsWith(op, i)) {
-          return { symbol: op, fieldPart: token.slice(0, i), valuePart: token.slice(i + op.length) };
+          return {
+            symbol: op,
+            fieldPart: token.slice(0, i),
+            valuePart: token.slice(i + op.length),
+          };
         }
       }
     }
@@ -223,11 +222,13 @@ const FIELD_MAP: Record<string, string> = {
 function translateField(field: string): string | string[] | undefined {
   const key = field.toLowerCase();
   if (FIELD_MAP[key]) return FIELD_MAP[key];
-  const matches = [...new Set(
-    Object.keys(FIELD_MAP)
-      .filter((k) => k.startsWith(key))
-      .map((k) => FIELD_MAP[k]),
-  )];
+  const matches = [
+    ...new Set(
+      Object.keys(FIELD_MAP)
+        .filter((k) => k.startsWith(key))
+        .map((k) => FIELD_MAP[k]),
+    ),
+  ];
   if (matches.length === 1) return matches[0];
   if (matches.length > 1) return matches;
   return undefined;
@@ -243,7 +244,8 @@ function priorityRange(start: number, end: number | undefined): string {
 }
 
 // URL-ish: a scheme, localhost, an IPv4 address, a mailto: link, or a hostname (with dots) followed by a slash.
-const URL_LIKE = /^[a-z][a-z0-9+.-]*:\/\/|^localhost(:\d+)?(\/|$)|^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/|$)|^mailto:|^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?\//i;
+const URL_LIKE =
+  /^[a-z][a-z0-9+.-]*:\/\/|^localhost(:\d+)?(\/|$)|^\d{1,3}(\.\d{1,3}){3}(:\d+)?(\/|$)|^mailto:|^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?\//i;
 
 function specialFirstChars(ch: string, baseWord: string, negated: boolean): SearchClause | null {
   const value = baseWord.trim();
@@ -270,7 +272,12 @@ function specialFirstChars(ch: string, baseWord: string, negated: boolean): Sear
         ],
       };
     case '!':
-      return { field: 'keywords', operator: 'anywords', value: baseWord, negated: negated || undefined };
+      return {
+        field: 'keywords',
+        operator: 'anywords',
+        value: baseWord,
+        negated: negated || undefined,
+      };
     default:
       return null;
   }
@@ -318,7 +325,10 @@ const SYMBOL_TO_OPERATOR: Record<string, string> = {
   '<': 'lessthan',
 };
 
-function fieldSyntax(term: string, negated: boolean): { symbolicOperator: string; fields: string[]; values: string[] } | null {
+function fieldSyntax(
+  term: string,
+  negated: boolean,
+): { symbolicOperator: string; fields: string[]; values: string[] } | null {
   const split = splitOperator(term);
   if (!split) return null;
   const fields = splitQuoted(split.fieldPart);
@@ -603,7 +613,12 @@ const QUICKSEARCH_OPERATORS: Record<string, string> = {
 
 /** Word operators: the value is a whitespace-separated phrase matched per word. */
 const WORD_OPERATORS = new Set([
-  'anywords', 'anywordssubstr', 'allwords', 'allwordssubstr', 'nowords', 'nowordssubstr',
+  'anywords',
+  'anywordssubstr',
+  'allwords',
+  'allwordssubstr',
+  'nowords',
+  'nowordssubstr',
 ]);
 
 /** Execution-only field mapping: quicksearch names → chart/Prisma column names. */
@@ -616,13 +631,45 @@ const EXEC_FIELD_MAP: Record<string, string> = {
 
 /** Fields quicksearch can execute; anything else reports unsupported instead of faking. */
 const EXECUTABLE_FIELDS = new Set([
-  'summary', 'status', 'priority', 'severity', 'assignee', 'product', 'component',
-  'resolution', 'assigned_to', 'qa_contact', 'alias', 'whiteboard',
-  'target_milestone', 'keywords', 'everconfirmed', 'deadline', 'votes',
-  'estimatedTime', 'remainingTime', 'actualTime', 'comment', 'url', 'bug_id',
-  'creation_ts', 'delta_ts', 'version', 'cc', 'reporter', 'platform', 'os',
-  'flag', 'requestee', 'setter', 'blocked', 'dependson', 'see_also',
-  'attachmentDescription', 'attachmentData', 'attachmentMimeType',
+  'summary',
+  'status',
+  'priority',
+  'severity',
+  'assignee',
+  'product',
+  'component',
+  'resolution',
+  'assigned_to',
+  'qa_contact',
+  'alias',
+  'whiteboard',
+  'target_milestone',
+  'keywords',
+  'everconfirmed',
+  'deadline',
+  'votes',
+  'estimatedTime',
+  'remainingTime',
+  'actualTime',
+  'comment',
+  'url',
+  'bug_id',
+  'creation_ts',
+  'delta_ts',
+  'version',
+  'cc',
+  'reporter',
+  'platform',
+  'os',
+  'flag',
+  'requestee',
+  'setter',
+  'blocked',
+  'dependson',
+  'see_also',
+  'attachmentDescription',
+  'attachmentData',
+  'attachmentMimeType',
 ]);
 
 /** Fields whose default (unspecified operator) form is a substring match. */
@@ -650,7 +697,14 @@ export function clauseToConditions(clause: SimpleClause): Condition[] {
   if (clause.operator === 'notsubstring') {
     // "does not contain the phrase": a negated contains, not an equality test.
     // A programmatic clause-level negation flips it (NOT NOT contains = contains).
-    return [{ field, operator: 'contains' as const, value: clause.value, negated: clause.negated ? undefined : true }];
+    return [
+      {
+        field,
+        operator: 'contains' as const,
+        value: clause.value,
+        negated: clause.negated ? undefined : true,
+      },
+    ];
   }
   if (clause.operator !== undefined && WORD_OPERATORS.has(clause.operator)) {
     const noWords = clause.operator === 'nowords' || clause.operator === 'nowordssubstr';

@@ -31,9 +31,14 @@ describe('listBugs columns', () => {
 
     const { bugs } = await listBugs(user.id, {});
 
-    expect(Object.keys(bugs[0]).sort()).toEqual(
-      ['assignee', 'id', 'priority', 'product', 'status', 'summary'],
-    );
+    expect(Object.keys(bugs[0]).sort()).toEqual([
+      'assignee',
+      'id',
+      'priority',
+      'product',
+      'status',
+      'summary',
+    ]);
     expect(bugs[0]).toMatchObject({
       summary: 'hello',
       status: 'NEW',
@@ -46,7 +51,10 @@ describe('listBugs columns', () => {
   it('flattens assignee from the component default assignee', async () => {
     const user = await createUser();
     const t = await createTaxonomy('a');
-    await prisma.component.update({ where: { id: t.component.id }, data: { defaultAssignee: 'dev@x.com' } });
+    await prisma.component.update({
+      where: { id: t.component.id },
+      data: { defaultAssignee: 'dev@x.com' },
+    });
     await insertBug(t);
 
     expect((await listBugs(user.id, {})).bugs[0].assignee).toBe('dev@x.com');
@@ -77,12 +85,16 @@ describe('listBugs columns', () => {
 
   it('throws ValidationError for an unknown column', async () => {
     const user = await createUser();
-    await expect(listBugs(user.id, { columns: ['id', 'nope'] })).rejects.toBeInstanceOf(ValidationError);
+    await expect(listBugs(user.id, { columns: ['id', 'nope'] })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 
   it('throws ValidationError for reporterEmail', async () => {
     const user = await createUser();
-    await expect(listBugs(user.id, { columns: ['reporterEmail'] })).rejects.toBeInstanceOf(ValidationError);
+    await expect(listBugs(user.id, { columns: ['reporterEmail'] })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 });
 
@@ -115,7 +127,10 @@ describe('listBugs quicksearch', () => {
     const user = await createUser();
     const a = await createTaxonomy('a');
     const b = await createTaxonomy('b');
-    await prisma.component.update({ where: { id: a.component.id }, data: { defaultAssignee: 'a@x.com' } });
+    await prisma.component.update({
+      where: { id: a.component.id },
+      data: { defaultAssignee: 'a@x.com' },
+    });
     const hit = await insertBug(a);
     await insertBug(b);
 
@@ -126,7 +141,11 @@ describe('listBugs quicksearch', () => {
     const user = await createUser();
     await insertBug(await createTaxonomy('a'));
 
-    expect(await listBugs(user.id, { quickSearch: 'zzzznomatch' })).toEqual({ bugs: [], total: 0, limit: 50 });
+    expect(await listBugs(user.id, { quickSearch: 'zzzznomatch' })).toEqual({
+      bugs: [],
+      total: 0,
+      limit: 50,
+    });
   });
 });
 
@@ -142,10 +161,12 @@ describe('listBugs boolean chart', () => {
 
   it('returns the union for an OR group', async () => {
     const { user, n2, r1 } = await seed();
-    const chart: BooleanChart = [[
-      { field: 'priority', operator: 'equals', value: 'P2' },
-      { field: 'status', operator: 'equals', value: 'RESOLVED' },
-    ]];
+    const chart: BooleanChart = [
+      [
+        { field: 'priority', operator: 'equals', value: 'P2' },
+        { field: 'status', operator: 'equals', value: 'RESOLVED' },
+      ],
+    ];
     expect(ids(await listBugs(user.id, { chart }))).toEqual([n2.id, r1.id]);
   });
 
@@ -204,8 +225,12 @@ describe('listBugs pagination', () => {
     const t = await createTaxonomy('a');
     await prisma.bug.createMany({
       data: Array.from({ length: 260 }, () => ({
-        productId: t.product.id, componentId: t.component.id, versionId: t.version.id,
-        summary: 's', status: 'NEW', reporterEmail: 'r@x.io',
+        productId: t.product.id,
+        componentId: t.component.id,
+        versionId: t.version.id,
+        summary: 's',
+        status: 'NEW',
+        reporterEmail: 'r@x.io',
       })),
     });
     const r = await listBugs(user.id, { limit: 1000 });

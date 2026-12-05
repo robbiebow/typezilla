@@ -72,18 +72,22 @@ export async function updateBuglistPreferences(
   patch: BuglistPreferencesPatch,
 ): Promise<BuglistPreferences> {
   if (patch.selectedColumns !== undefined) {
-    if (patch.selectedColumns.length === 0) throw new ValidationError('at least one column is required');
+    if (patch.selectedColumns.length === 0)
+      throw new ValidationError('at least one column is required');
     const unknown = patch.selectedColumns.find((column) => !COLUMNS.includes(column));
     if (unknown) throw new ValidationError(`unknown column: ${unknown}`);
-    if (patch.selectedColumns.length > COLUMNS.length) throw new ValidationError('too many selected columns');
+    if (patch.selectedColumns.length > COLUMNS.length)
+      throw new ValidationError('too many selected columns');
     const selectedColumns = [...new Set(patch.selectedColumns)];
-    if (selectedColumns.join(',').length > 255) throw new ValidationError('too many selected columns');
+    if (selectedColumns.join(',').length > 255)
+      throw new ValidationError('too many selected columns');
     patch = { ...patch, selectedColumns };
   }
   if (patch.sort !== undefined) {
     const unknown = patch.sort.find((key) => !SORTABLE_COLUMNS.includes(key.column));
     if (unknown) throw new ValidationError(`unknown sort column: ${unknown.column}`);
-    if (patch.sort.length > SORTABLE_COLUMNS.length) throw new ValidationError('too many sort columns');
+    if (patch.sort.length > SORTABLE_COLUMNS.length)
+      throw new ValidationError('too many sort columns');
     const seen = new Set<string>();
     const sort = patch.sort.filter((key) => !seen.has(key.column) && seen.add(key.column));
     const timeColumns = new Set(['estimatedTime', 'remainingTime', 'actualTime']);

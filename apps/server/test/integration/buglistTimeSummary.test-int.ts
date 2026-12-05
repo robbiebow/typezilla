@@ -99,7 +99,10 @@ describe('GET /rest/buglist/timesummary', () => {
     const { memberHeaders } = await setupAccess('filtered');
     const t = await createTaxonomy('time-summary-filtered');
     const included = await insertBug(t, { summary: 'time filtered included', status: 'NEW' });
-    const wrongStatus = await insertBug(t, { summary: 'time filtered wrong status', status: 'RESOLVED' });
+    const wrongStatus = await insertBug(t, {
+      summary: 'time filtered wrong status',
+      status: 'RESOLVED',
+    });
     await setTimes(included.id, '2.00', '1.00');
     await setTimes(wrongStatus.id, '20.00', '20.00');
     await addWork(included.id, '1.50');
@@ -111,7 +114,10 @@ describe('GET /rest/buglist/timesummary', () => {
       memberControl: 'Mandatory',
       otherControl: 'Mandatory',
     });
-    const hidden = await insertBug(hiddenTaxonomy, { summary: 'time filtered hidden secret', status: 'NEW' });
+    const hidden = await insertBug(hiddenTaxonomy, {
+      summary: 'time filtered hidden secret',
+      status: 'NEW',
+    });
     await setTimes(hidden.id, '99.00', '99.00');
     await addWork(hidden.id, '99.00');
 
@@ -141,7 +147,8 @@ describe('GET /rest/buglist/timesummary', () => {
 
     const res = await app.inject({
       method: 'GET',
-      url: '/rest/buglist/timesummary?quicksearch=' + encodeURIComponent('unauthorized time summary'),
+      url:
+        '/rest/buglist/timesummary?quicksearch=' + encodeURIComponent('unauthorized time summary'),
       headers: outsiderHeaders,
     });
 
@@ -214,21 +221,26 @@ describe('GET /rest/buglist/timesummary', () => {
     expect(res.body).toContain('truncated at the max_search_results cap');
   });
 
-  it.each(['', 'missing-time-summary-group'])('denies the summary when timetrackinggroup is %s', async (groupName) => {
-    const { memberHeaders } = await setupAccess('misconfigured');
-    await setSystemParameter('timetrackinggroup', groupName);
-    const t = await createTaxonomy(`time-summary-config-${groupName || 'blank'}`);
-    const bug = await insertBug(t, { summary: 'misconfigured time summary' });
-    await setTimes(bug.id, '12.34', '5.67');
+  it.each(['', 'missing-time-summary-group'])(
+    'denies the summary when timetrackinggroup is %s',
+    async (groupName) => {
+      const { memberHeaders } = await setupAccess('misconfigured');
+      await setSystemParameter('timetrackinggroup', groupName);
+      const t = await createTaxonomy(`time-summary-config-${groupName || 'blank'}`);
+      const bug = await insertBug(t, { summary: 'misconfigured time summary' });
+      await setTimes(bug.id, '12.34', '5.67');
 
-    const res = await app.inject({
-      method: 'GET',
-      url: '/rest/buglist/timesummary?quicksearch=' + encodeURIComponent('misconfigured time summary'),
-      headers: memberHeaders,
-    });
+      const res = await app.inject({
+        method: 'GET',
+        url:
+          '/rest/buglist/timesummary?quicksearch=' +
+          encodeURIComponent('misconfigured time summary'),
+        headers: memberHeaders,
+      });
 
-    expect(res.statusCode).toBe(403);
-    expect(res.body).not.toContain('12.34');
-    expect(res.body).not.toContain('5.67');
-  });
+      expect(res.statusCode).toBe(403);
+      expect(res.body).not.toContain('12.34');
+      expect(res.body).not.toContain('5.67');
+    },
+  );
 });

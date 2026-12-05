@@ -14,8 +14,13 @@ test.beforeAll(async ({ playwright }) => {
   const create = async (summary: string, status = 'NEW') => {
     const res = await api.post('/rest/bug', {
       data: {
-        summary, status, resolution: status === 'RESOLVED' ? 'FIXED' : undefined,
-        productId: 1, componentId: 1, versionId: 1, reporterEmail: USER,
+        summary,
+        status,
+        resolution: status === 'RESOLVED' ? 'FIXED' : undefined,
+        productId: 1,
+        componentId: 1,
+        versionId: 1,
+        reporterEmail: USER,
       },
     });
     expect(res.status()).toBe(201);
@@ -44,7 +49,9 @@ test.beforeEach(async ({ page }) => {
   await loginAs(page, USER);
 });
 
-test('advanced page exposes quicksearch, custom charts, history and saved-search controls', async ({ page }) => {
+test('advanced page exposes quicksearch, custom charts, history and saved-search controls', async ({
+  page,
+}) => {
   await page.goto('/search');
 
   await expect(page.getByRole('heading', { name: 'Advanced search' })).toBeVisible();
@@ -69,16 +76,20 @@ test('constructs an OR chart and runs it through the bug-list API', async ({ pag
 
   await expect(page).toHaveURL(/chart=/);
   const chart = JSON.parse(new URL(page.url()).searchParams.get('chart')!);
-  expect(chart).toEqual([[
-    { field: 'summary', operator: 'contains', value: 'Advanced alpha' },
-    { field: 'summary', operator: 'contains', value: 'Advanced beta' },
-  ]]);
+  expect(chart).toEqual([
+    [
+      { field: 'summary', operator: 'contains', value: 'Advanced alpha' },
+      { field: 'summary', operator: 'contains', value: 'Advanced beta' },
+    ],
+  ]);
   await expect(page.getByRole('link', { name: String(alphaId), exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: String(betaId), exact: true })).toBeVisible();
   await expect(page.getByText('Advanced unrelated', { exact: true })).toHaveCount(0);
 });
 
-test('runs quicksearch from the advanced page without converting it to a chart', async ({ page }) => {
+test('runs quicksearch from the advanced page without converting it to a chart', async ({
+  page,
+}) => {
   await page.goto('/search');
   await page.getByLabel('Quick search').fill('summary:"Advanced alpha" OR summary:"Advanced beta"');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
@@ -89,13 +100,18 @@ test('runs quicksearch from the advanced page without converting it to a chart',
   await expect(page.getByText('Advanced unrelated', { exact: true })).toHaveCount(0);
 });
 
-test('loads an existing saved search and runs it with saved-search semantics', async ({ page, playwright }) => {
+test('loads an existing saved search and runs it with saved-search semantics', async ({
+  page,
+  playwright,
+}) => {
   const api = await playwright.request.newContext({ baseURL: API });
   await api.post('/auth/login', { data: { email: USER, password: PASSWORD } });
-  const created = await api.post('/rest/saved-search', { data: {
-    name: 'Advanced saved alpha',
-    chart: [[{ field: 'summary', operator: 'contains', value: 'Advanced alpha' }]],
-  } });
+  const created = await api.post('/rest/saved-search', {
+    data: {
+      name: 'Advanced saved alpha',
+      chart: [[{ field: 'summary', operator: 'contains', value: 'Advanced alpha' }]],
+    },
+  });
   expect(created.status()).toBe(201);
   const saved = await created.json();
   savedSearchId = saved.id as number;
@@ -111,7 +127,9 @@ test('loads an existing saved search and runs it with saved-search semantics', a
   await expect(page.getByRole('link', { name: String(betaId), exact: true })).toHaveCount(0);
 });
 
-test('specific-bug search filters open/closed status and matches comment words', async ({ page }) => {
+test('specific-bug search filters open/closed status and matches comment words', async ({
+  page,
+}) => {
   await page.goto('/search');
   await page.getByRole('link', { name: 'Specific bug search' }).click();
 

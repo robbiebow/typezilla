@@ -1,6 +1,10 @@
 import { activateSchema } from '@typezilla/shared';
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import { applyRegistrationPolicy, loginPasswordNeedsChange, sessionCookieSettings } from '../auth/accountPolicy';
+import {
+  applyRegistrationPolicy,
+  loginPasswordNeedsChange,
+  sessionCookieSettings,
+} from '../auth/accountPolicy';
 import { ForbiddenError, ValidationError } from '../errors';
 import { requireAuth } from '../middleware/auth';
 import {
@@ -58,9 +62,14 @@ export async function authRoutes(app: FastifyInstance) {
   app.post('/auth/login', async (request, reply) => {
     const { user, session } = await request.server.authProvider.authenticate(request.body);
     const body = request.body as { password?: unknown; remember?: unknown } | null;
-    await setSidCookie(reply, session, typeof body?.remember === 'boolean' ? body.remember : undefined);
+    await setSidCookie(
+      reply,
+      session,
+      typeof body?.remember === 'boolean' ? body.remember : undefined,
+    );
     const mustChangePassword =
-      typeof body?.password === 'string' && (await loginPasswordNeedsChange(user.id, body.password));
+      typeof body?.password === 'string' &&
+      (await loginPasswordNeedsChange(user.id, body.password));
     return reply.send({ user, ...(mustChangePassword ? { mustChangePassword } : {}) });
   });
 
@@ -102,11 +111,15 @@ export async function authRoutes(app: FastifyInstance) {
     return reply.send({ user, impersonatedBy: actor.email });
   });
 
-  app.post('/auth/impersonate/stop', { preHandler: requireAuth, ...HIDDEN }, async (request, reply) => {
-    const { user, session } = await stopImpersonation(request.cookies.sid ?? '');
-    await setSidCookie(reply, session);
-    return reply.send({ user });
-  });
+  app.post(
+    '/auth/impersonate/stop',
+    { preHandler: requireAuth, ...HIDDEN },
+    async (request, reply) => {
+      const { user, session } = await stopImpersonation(request.cookies.sid ?? '');
+      await setSidCookie(reply, session);
+      return reply.send({ user });
+    },
+  );
 
   app.get('/admin/users', { preHandler: requireAuth, ...HIDDEN }, async (request) =>
     listUsers(request.user!.id),

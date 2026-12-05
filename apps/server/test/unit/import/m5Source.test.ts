@@ -12,7 +12,13 @@ import {
   SOURCE_KEYS,
 } from '../../../src/import/source/columns';
 
-const tables = ['email_setting', 'component_watch', 'whine_events', 'whine_queries', 'whine_schedules'] as const;
+const tables = [
+  'email_setting',
+  'component_watch',
+  'whine_events',
+  'whine_queries',
+  'whine_schedules',
+] as const;
 
 describe('M5 email and component-watch source tables', () => {
   it('declares the complete email_setting enabled-cell key in Bugzilla source order', () => {
@@ -28,20 +34,37 @@ describe('M5 email and component-watch source tables', () => {
 
 describe('M5 complete whine source tables', () => {
   it('declares every whine_events field, including subject, body and mailifnobugs', () => {
-    expect(SOURCE_COLUMNS.whine_events).toEqual(['id', 'owner_userid', 'subject', 'body', 'mailifnobugs']);
+    expect(SOURCE_COLUMNS.whine_events).toEqual([
+      'id',
+      'owner_userid',
+      'subject',
+      'body',
+      'mailifnobugs',
+    ]);
     expect(SOURCE_KEYS.whine_events).toEqual(['id']);
   });
 
   it('declares every whine_queries field, including order, one-mail-per-bug and title', () => {
     expect(SOURCE_COLUMNS.whine_queries).toEqual([
-      'id', 'eventid', 'query_name', 'sortkey', 'onemailperbug', 'title',
+      'id',
+      'eventid',
+      'query_name',
+      'sortkey',
+      'onemailperbug',
+      'title',
     ]);
     expect(SOURCE_KEYS.whine_queries).toEqual(['id']);
   });
 
   it('declares every whine_schedules field, including next run and recipient type', () => {
     expect(SOURCE_COLUMNS.whine_schedules).toEqual([
-      'id', 'eventid', 'run_day', 'run_time', 'run_next', 'mailto', 'mailto_type',
+      'id',
+      'eventid',
+      'run_day',
+      'run_time',
+      'run_next',
+      'mailto',
+      'mailto_type',
     ]);
     expect(SOURCE_KEYS.whine_schedules).toEqual(['id']);
   });

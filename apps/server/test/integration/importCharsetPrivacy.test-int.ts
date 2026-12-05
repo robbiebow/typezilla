@@ -43,7 +43,10 @@ describe('source charset modes, end to end', () => {
   });
 
   it('strips NULs from text in utf8mb4 mode too', async () => {
-    await fixtureSql(fixture.config, `UPDATE longdescs SET thetext = X'6100C3A9' WHERE comment_id = 3`);
+    await fixtureSql(
+      fixture.config,
+      `UPDATE longdescs SET thetext = X'6100C3A9' WHERE comment_id = 3`,
+    );
     await runFixtureImport(fixture.config);
 
     expect((await prisma.bugComment.findUniqueOrThrow({ where: { id: 3 } })).text).toBe('aé');
@@ -64,13 +67,17 @@ describe('private attachments', () => {
 
     expect(report.warnings.filter((w: any) => w.code === 'PRIVATE_ATTACHMENT_DROPPED')).toEqual([]);
     expect(await prisma.attachment.count()).toBe(2);
-    await expect(prisma.attachment.findUniqueOrThrow({ where: { id: 1 } })).resolves.toMatchObject({ isPrivate: true });
+    await expect(prisma.attachment.findUniqueOrThrow({ where: { id: 1 } })).resolves.toMatchObject({
+      isPrivate: true,
+    });
   });
 
   it('emits no warning when no attachment is private', async () => {
     const report = await runFixtureImport(fixture.config);
 
     expect(report.warningCounts.PRIVATE_ATTACHMENT_DROPPED).toBeUndefined();
-    await expect(prisma.attachment.findUniqueOrThrow({ where: { id: 1 } })).resolves.toMatchObject({ isPrivate: false });
+    await expect(prisma.attachment.findUniqueOrThrow({ where: { id: 1 } })).resolves.toMatchObject({
+      isPrivate: false,
+    });
   });
 });

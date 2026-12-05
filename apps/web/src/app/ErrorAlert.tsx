@@ -7,5 +7,9 @@ import { getT } from '../lib/i18n';
  */
 export async function ErrorAlert({ message }: { message: string | undefined }) {
   const t = await getT();
-  return message ? <p className="error" role="alert">{t(message)}</p> : null;
+  return message ? (
+    <p className="error" role="alert">
+      {t(message)}
+    </p>
+  ) : null;
 }

@@ -24,10 +24,20 @@ import {
   listAttachments,
   markObsolete,
 } from '../../src/repositories/attachmentRepository';
-import { addToGroup, createGroupRow, createTaxonomy, createUser, insertBug } from '../helpers/fixtures';
+import {
+  addToGroup,
+  createGroupRow,
+  createTaxonomy,
+  createUser,
+  insertBug,
+} from '../helpers/fixtures';
 
 const makeBug = (suffix = '1') => createTaxonomy(suffix).then(insertBug);
-const file = (content = Buffer.from('hello')) => ({ filename: 'a.txt', mimeType: 'text/plain', content });
+const file = (content = Buffer.from('hello')) => ({
+  filename: 'a.txt',
+  mimeType: 'text/plain',
+  content,
+});
 
 describe('createAttachment (task 3)', () => {
   it('returns an id and stores size equal to content.length', async () => {
@@ -39,7 +49,12 @@ describe('createAttachment (task 3)', () => {
     expect(typeof id).toBe('number');
     const row = await prisma.attachment.findUniqueOrThrow({ where: { id } });
     expect(row.size).toBe(7);
-    expect(row).toMatchObject({ bugId: bug.id, authorEmail: 'a@x.io', filename: 'a.txt', mimeType: 'text/plain' });
+    expect(row).toMatchObject({
+      bugId: bug.id,
+      authorEmail: 'a@x.io',
+      filename: 'a.txt',
+      mimeType: 'text/plain',
+    });
   });
 
   it('throws NotFoundError for a missing bug and creates nothing', async () => {
@@ -95,7 +110,13 @@ describe('listAttachments (task 5)', () => {
 
     expect(rows).toHaveLength(1);
     for (const row of rows) expect('content' in row).toBe(false);
-    expect(rows[0]).toMatchObject({ filename: 'a.txt', mimeType: 'text/plain', size: 5, isObsolete: false, authorEmail: 'a@x.io' });
+    expect(rows[0]).toMatchObject({
+      filename: 'a.txt',
+      mimeType: 'text/plain',
+      size: 5,
+      isObsolete: false,
+      authorEmail: 'a@x.io',
+    });
   });
 
   it("excludes other bugs' attachments", async () => {

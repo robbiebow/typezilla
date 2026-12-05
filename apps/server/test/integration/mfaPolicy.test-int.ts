@@ -2,7 +2,13 @@ import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
-import { addToGroup, createGroupRow, createUser, loginAs, type TestUser } from '../helpers/fixtures';
+import {
+  addToGroup,
+  createGroupRow,
+  createUser,
+  loginAs,
+  type TestUser,
+} from '../helpers/fixtures';
 
 // Test-only RFC 6238 reference implementation (mirrors mfa.test-int.ts) used to
 // activate TOTP for members that have completed enrollment.
@@ -26,7 +32,10 @@ function totpAt(secret: string, step: number): string {
   const digest = createHmac('sha1', base32Decode(secret)).update(counter).digest();
   const offset = digest[digest.length - 1] & 0xf;
   const binary =
-    ((digest[offset] & 0x7f) << 24) | (digest[offset + 1] << 16) | (digest[offset + 2] << 8) | digest[offset + 3];
+    ((digest[offset] & 0x7f) << 24) |
+    (digest[offset + 1] << 16) |
+    (digest[offset + 2] << 8) |
+    digest[offset + 3];
   return String(binary % 10 ** 6).padStart(6, '0');
 }
 
@@ -170,7 +179,11 @@ describe('M1 API keys — Bugzilla 5.2 description and revoked fields', () => {
     const user = await createUser();
     const cookie = await loginAs(app, user);
 
-    const res = await post('/auth/api-keys', { name: 'ci', description: 'CI pipeline key' }, { cookie });
+    const res = await post(
+      '/auth/api-keys',
+      { name: 'ci', description: 'CI pipeline key' },
+      { cookie },
+    );
 
     expect(res.statusCode).toBe(201);
     const body = res.json() as { name: string; description: string; key: string };
@@ -186,7 +199,9 @@ describe('M1 API keys — Bugzilla 5.2 description and revoked fields', () => {
     const first = (
       await post('/auth/api-keys', { name: 'one', description: 'first key' }, { cookie })
     ).json() as { key: string };
-    const second = (await post('/auth/api-keys', { name: 'two' }, { cookie })).json() as { key: string };
+    const second = (await post('/auth/api-keys', { name: 'two' }, { cookie })).json() as {
+      key: string;
+    };
     const revoked = await app.inject({
       method: 'DELETE',
       url: `/auth/api-keys/${(await prisma.apiKey.findFirstOrThrow({ where: { name: 'two' } })).id}`,
@@ -197,7 +212,12 @@ describe('M1 API keys — Bugzilla 5.2 description and revoked fields', () => {
     const res = await app.inject({ method: 'GET', url: '/auth/api-keys', headers: { cookie } });
 
     expect(res.statusCode).toBe(200);
-    const body = res.json() as Array<{ id: number; name: string; description: string | null; revoked: boolean }>;
+    const body = res.json() as Array<{
+      id: number;
+      name: string;
+      description: string | null;
+      revoked: boolean;
+    }>;
     expect(body).toHaveLength(2);
     const one = body.find((k) => k.name === 'one');
     const two = body.find((k) => k.name === 'two');
@@ -210,7 +230,9 @@ describe('M1 API keys — Bugzilla 5.2 description and revoked fields', () => {
   it('a revoked API key cannot authenticate', async () => {
     const user = await createUser();
     const cookie = await loginAs(app, user);
-    const { key } = (await post('/auth/api-keys', { name: 'ci' }, { cookie })).json() as { key: string };
+    const { key } = (await post('/auth/api-keys', { name: 'ci' }, { cookie })).json() as {
+      key: string;
+    };
     const row = await prisma.apiKey.findFirstOrThrow({ where: { userId: user.id } });
     await app.inject({ method: 'DELETE', url: `/auth/api-keys/${row.id}`, headers: { cookie } });
 
@@ -229,7 +251,9 @@ describe('M1 API keys — interaction with account MFA policy', () => {
     const group = await createGroupRow('mfa-required');
     const member = await createUser();
     const cookie = await loginAs(app, member);
-    const { key } = (await post('/auth/api-keys', { name: 'ci' }, { cookie })).json() as { key: string };
+    const { key } = (await post('/auth/api-keys', { name: 'ci' }, { cookie })).json() as {
+      key: string;
+    };
     await addToGroup(member.id, group.id);
     await requireMfa(group.id);
 
@@ -253,7 +277,9 @@ describe('M1 API keys — interaction with account MFA policy', () => {
     const verified = await post('/auth/mfa/verify', { mfaToken, code: codeFor(secret, STEP + 1) });
     expect(verified.statusCode).toBe(200);
     const sid = `sid=${sidCookie(verified)}`;
-    const { key } = (await post('/auth/api-keys', { name: 'ci' }, { cookie: sid })).json() as { key: string };
+    const { key } = (await post('/auth/api-keys', { name: 'ci' }, { cookie: sid })).json() as {
+      key: string;
+    };
     await addToGroup(member.id, group.id);
     await requireMfa(group.id);
 

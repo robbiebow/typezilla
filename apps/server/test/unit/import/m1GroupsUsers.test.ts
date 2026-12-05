@@ -29,10 +29,7 @@ function fullSchema(mutate?: (cols: Column[]) => void): SchemaInfo {
   return { columns: cols, maxAllowedPacket: 1 << 30 };
 }
 
-function makeReader(
-  tables: Record<string, SourceRow[]>,
-  schema: SchemaInfo,
-): SourceReader {
+function makeReader(tables: Record<string, SourceRow[]>, schema: SchemaInfo): SourceReader {
   return {
     readTable: async function* (table: string) {
       yield* tables[table] ?? [];
@@ -93,11 +90,18 @@ describe('preflight with bug_group_map rows', () => {
 
 /* ------------------------- 2. profiles -> User fields ------------------------- */
 
-const profile = { userid: 4, login_name: 'alice@example.com', realname: 'Alice A', disabledtext: '' };
+const profile = {
+  userid: 4,
+  login_name: 'alice@example.com',
+  realname: 'Alice A',
+  disabledtext: '',
+};
 
 describe('mapUser M1 fields', () => {
   it('maps profiles.disabledtext to disabledText', () => {
-    expect(mapUser({ ...profile, disabledtext: 'left the company' }).disabledText).toBe('left the company');
+    expect(mapUser({ ...profile, disabledtext: 'left the company' }).disabledText).toBe(
+      'left the company',
+    );
   });
 
   it('imports an empty disabledtext as a null disabledText', () => {
@@ -124,7 +128,9 @@ describe('preflight acceptance of Bugzilla 5.2 source shapes', () => {
     const result = await runPreflight({ source, prisma: emptyPrisma, options: baseOptions });
 
     expect(
-      result.failures.filter((f) => f.code === 'MISSING_SOURCE_COLUMN' && f.table === 'bugs' && f.column === 'alias'),
+      result.failures.filter(
+        (f) => f.code === 'MISSING_SOURCE_COLUMN' && f.table === 'bugs' && f.column === 'alias',
+      ),
     ).toEqual([]);
     expect(result.ok).toBe(true);
   });
@@ -142,7 +148,8 @@ describe('preflight acceptance of Bugzilla 5.2 source shapes', () => {
 
     expect(
       result.failures.filter(
-        (f) => f.code === 'MISSING_SOURCE_COLUMN' && f.table === 'fielddefs' && f.column === 'mandatory',
+        (f) =>
+          f.code === 'MISSING_SOURCE_COLUMN' && f.table === 'fielddefs' && f.column === 'mandatory',
       ),
     ).toEqual([]);
     expect(result.ok).toBe(true);
@@ -159,11 +166,27 @@ describe('mapBug alias resolution from bugs_aliases', () => {
     bugAlias: (bugId: number) => (bugId === 42 ? 'seed-42' : null),
   };
   const row = {
-    bug_id: 42, assigned_to: null, bug_status: 'NEW', resolution: null, short_desc: 'Crash',
-    op_sys: 'Linux', rep_platform: 'PC', priority: 'P2', bug_severity: 'major', product_id: 10,
-    component_id: 20, version: '1.0', target_milestone: '---', reporter: null, qa_contact: null,
-    status_whiteboard: null, everconfirmed: 1, deadline: null, alias: null,
-    creation_ts: new Date('2020-01-02T03:04:05Z'), delta_ts: new Date('2021-01-02T03:04:05Z'),
+    bug_id: 42,
+    assigned_to: null,
+    bug_status: 'NEW',
+    resolution: null,
+    short_desc: 'Crash',
+    op_sys: 'Linux',
+    rep_platform: 'PC',
+    priority: 'P2',
+    bug_severity: 'major',
+    product_id: 10,
+    component_id: 20,
+    version: '1.0',
+    target_milestone: '---',
+    reporter: null,
+    qa_contact: null,
+    status_whiteboard: null,
+    everconfirmed: 1,
+    deadline: null,
+    alias: null,
+    creation_ts: new Date('2020-01-02T03:04:05Z'),
+    delta_ts: new Date('2021-01-02T03:04:05Z'),
   };
 
   it('resolves the alias through the bugAlias lookup when bugs.alias is absent', () => {
@@ -196,7 +219,16 @@ describe('planCustomFields with fielddefs.is_mandatory', () => {
     const source = makeReader(
       {
         fielddefs: [
-          { id: 1, name: 'cf_x', type: 1, description: null, sortkey: 0, is_mandatory: 1, obsolete: 0, custom: 1 },
+          {
+            id: 1,
+            name: 'cf_x',
+            type: 1,
+            description: null,
+            sortkey: 0,
+            is_mandatory: 1,
+            obsolete: 0,
+            custom: 1,
+          },
         ],
       },
       schema,
@@ -213,7 +245,16 @@ describe('planCustomFields with fielddefs.is_mandatory', () => {
     const source = makeReader(
       {
         fielddefs: [
-          { id: 1, name: 'cf_x', type: 1, description: null, sortkey: 0, mandatory: 0, obsolete: 0, custom: 1 },
+          {
+            id: 1,
+            name: 'cf_x',
+            type: 1,
+            description: null,
+            sortkey: 0,
+            mandatory: 0,
+            obsolete: 0,
+            custom: 1,
+          },
         ],
       },
       fullSchema(),

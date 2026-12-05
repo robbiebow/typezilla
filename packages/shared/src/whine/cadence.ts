@@ -27,16 +27,15 @@ function isoDayOfWeek(day: Date): number {
  * `lastRunAt + 7d` — or at or after `now` when there is no previous run. UTC only.
  * Throws for a weekly schedule without `dayOfWeek`.
  */
-export function nextDueAfter(
-  lastRunAt: Date | null,
-  schedule: WhineScheduleSpec,
-  now: Date,
-): Date {
+export function nextDueAfter(lastRunAt: Date | null, schedule: WhineScheduleSpec, now: Date): Date {
   const { cadence, hourUtc, dayOfWeek } = schedule;
   if (cadence === 'weekly' && dayOfWeek == null) {
     throw new Error('weekly whine schedule requires dayOfWeek');
   }
-  const from = lastRunAt === null ? now.getTime() : lastRunAt.getTime() + (cadence === 'weekly' ? 7 : 1) * DAY_MS;
+  const from =
+    lastRunAt === null
+      ? now.getTime()
+      : lastRunAt.getTime() + (cadence === 'weekly' ? 7 : 1) * DAY_MS;
   let due = slotOn(new Date(from), hourUtc);
   if (due < from) due += DAY_MS;
   if (cadence === 'weekly') {

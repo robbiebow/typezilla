@@ -59,7 +59,9 @@ export async function signInDirectoryAccount(params: {
   // that has not enrolled gets an enrollment-required challenge. In neither
   // case may the password step create a session directly.
   if (user.mfaSecret) {
-    throw new MfaRequiredError('mfa verification required', { mfaToken: await requireMfaChallenge(user.id) });
+    throw new MfaRequiredError('mfa verification required', {
+      mfaToken: await requireMfaChallenge(user.id),
+    });
   }
   if (await isMfaRequiredByPolicy(user.id)) {
     throw new MfaRequiredError('mfa enrollment required', {

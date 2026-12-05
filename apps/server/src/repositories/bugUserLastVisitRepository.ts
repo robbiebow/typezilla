@@ -15,12 +15,12 @@ const BUG_SELECT = {
   groups: { select: { group: { select: { id: true } } } },
 } as const;
 
-const insiderEmails = (bug: { reporterEmail: string; assigneeEmail: string | null; qaContactEmail: string | null; ccs: { email: string }[] }) => [
-  bug.reporterEmail,
-  bug.assigneeEmail,
-  bug.qaContactEmail,
-  ...bug.ccs.map((cc) => cc.email),
-];
+const insiderEmails = (bug: {
+  reporterEmail: string;
+  assigneeEmail: string | null;
+  qaContactEmail: string | null;
+  ccs: { email: string }[];
+}) => [bug.reporterEmail, bug.assigneeEmail, bug.qaContactEmail, ...bug.ccs.map((cc) => cc.email)];
 
 /** The bug the caller may read/write, or throws 404/403. */
 async function visibleBugOr404(bugId: number, viewer: { id: number; email: string }) {
@@ -74,7 +74,10 @@ export async function getLastVisits(
 }
 
 /** All of the caller's last-visit rows (ordered by bug id). */
-export async function listLastVisits(viewer: { id: number; email: string }): Promise<BugUserLastVisitRow[]> {
+export async function listLastVisits(viewer: {
+  id: number;
+  email: string;
+}): Promise<BugUserLastVisitRow[]> {
   const rows = await prisma.bugUserLastVisit.findMany({
     where: { userId: viewer.id },
     orderBy: { bugId: 'asc' },

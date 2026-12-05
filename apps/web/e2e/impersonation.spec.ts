@@ -21,13 +21,12 @@ test('admin user list shows users and starts impersonation', async ({ page }) =>
   await expect(banner.getByRole('button', { name: 'Stop impersonating' })).toBeVisible();
 });
 
-test('impersonated admin banner disappears and admin session is restored on stop', async ({ page }) => {
+test('impersonated admin banner disappears and admin session is restored on stop', async ({
+  page,
+}) => {
   await loginAs(page, ADMIN);
   await page.goto('/admin/users');
-  await page
-    .getByRole('row', { name: USER })
-    .getByRole('button', { name: 'Impersonate' })
-    .click();
+  await page.getByRole('row', { name: USER }).getByRole('button', { name: 'Impersonate' }).click();
 
   await expect(page.getByRole('status')).toBeVisible();
 

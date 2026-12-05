@@ -120,7 +120,10 @@ describe('duplicateReport', () => {
     await markDuplicate(recent.id, target.id, daysAgo(1));
     await markDuplicate(old.id, target.id, daysAgo(30));
 
-    const report = await duplicateReport({ id: viewer.id, email: viewer.email }, { changedsince: 7 });
+    const report = await duplicateReport(
+      { id: viewer.id, email: viewer.email },
+      { changedsince: 7 },
+    );
 
     expect(report.rows[0]).toMatchObject({ count: 2, delta: 1 });
   });
@@ -186,7 +189,10 @@ describe('duplicateReport', () => {
     const viewer = await createUser({ email: 'dupe-viewer7@x.io' });
     const group = await createGroupRow('dupe-secret');
     const t = await createTaxonomy('dup8');
-    await setControl(t.product.id, group.id, { memberControl: 'Mandatory', otherControl: 'Mandatory' });
+    await setControl(t.product.id, group.id, {
+      memberControl: 'Mandatory',
+      otherControl: 'Mandatory',
+    });
     const target = await insertBug(t);
     for (let i = 0; i < 2; i++) {
       const d = await insertBug(t);
@@ -201,7 +207,9 @@ describe('duplicateReport', () => {
 
 describe('GET /rest/report/duplicates', () => {
   it('requires login and returns the report', async () => {
-    expect((await app.inject({ method: 'GET', url: '/rest/report/duplicates' })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'GET', url: '/rest/report/duplicates' })).statusCode).toBe(
+      401,
+    );
 
     const user = await createUser({ email: 'dupe-route@x.io' });
     const { key } = await createApiKeyFor(user);
@@ -232,7 +240,11 @@ describe('GET /rest/report/duplicates', () => {
     const headers = { authorization: `ApiKey ${key}` };
 
     for (const query of ['changedsince=-1', 'changedsince=abc', 'maxrows=0', 'sortby=nope']) {
-      const res = await app.inject({ method: 'GET', url: `/rest/report/duplicates?${query}`, headers });
+      const res = await app.inject({
+        method: 'GET',
+        url: `/rest/report/duplicates?${query}`,
+        headers,
+      });
       expect(res.statusCode, query).toBe(400);
     }
   });

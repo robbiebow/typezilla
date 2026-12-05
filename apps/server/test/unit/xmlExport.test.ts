@@ -144,7 +144,9 @@ vi.mock('../../src/db', () => {
       bugCustomValue: { findMany: vi.fn(async () => []) },
       flag: { findMany: vi.fn(async () => []) },
       session: { findUnique: vi.fn(async () => null) },
-      user: { findUnique: vi.fn(async () => ({ id: 2, email: 'alice@example.com', realName: 'Alice' })) },
+      user: {
+        findUnique: vi.fn(async () => ({ id: 2, email: 'alice@example.com', realName: 'Alice' })),
+      },
       apiKey: { findUnique: vi.fn(async () => null) },
       groupMember: { findMany: vi.fn(async () => []) },
       group: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []) },

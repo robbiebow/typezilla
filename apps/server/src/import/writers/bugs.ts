@@ -55,19 +55,23 @@ export async function writeBugBatch(
   const versions = new Map<string, number>();
   for (const v of await prisma.version.findMany()) versions.set(`${v.productId}:${v.name}`, v.id);
   const milestones = new Map<string, number>();
-  for (const m of await prisma.milestone.findMany()) milestones.set(`${m.productId}:${m.name}`, m.id);
+  for (const m of await prisma.milestone.findMany())
+    milestones.set(`${m.productId}:${m.name}`, m.id);
 
   const lookups = {
     userEmail: input.lookups.userEmail,
     productId: (id: number) => products.get(id) ?? null,
     componentId: (id: number) => components.get(id) ?? null,
     versionId: (productId: number, name: string) => versions.get(`${productId}:${name}`) ?? null,
-    milestoneId: (productId: number, name: string) => milestones.get(`${productId}:${name}`) ?? null,
+    milestoneId: (productId: number, name: string) =>
+      milestones.get(`${productId}:${name}`) ?? null,
     bugAlias: input.lookups.bugAlias,
   };
 
   const bugs = fresh.map((b) => mapBug(b, lookups, warn));
-  const comments = input.comments.filter((c) => ids.has(c.bug_id)).map((c) => mapComment(c, input.lookups));
+  const comments = input.comments
+    .filter((c) => ids.has(c.bug_id))
+    .map((c) => mapComment(c, input.lookups));
   // longdescs.extra_data links a creation comment to its attachment, but the
   // attachment rows are imported in a later stage: the FK would fail here, so
   // the link is returned to the caller and applied after the attachments exist.
@@ -85,7 +89,9 @@ export async function writeBugBatch(
     .filter((k) => ids.has(k.bug_id))
     .map((k) => ({ bugId: k.bug_id, keywordId: keywords.get(k.keywordid) }))
     .filter((k): k is { bugId: number; keywordId: number } => k.keywordId !== undefined);
-  const activity = input.activity.filter((a) => ids.has(a.bug_id)).map((a) => mapActivity(a, input.lookups, warn));
+  const activity = input.activity
+    .filter((a) => ids.has(a.bug_id))
+    .map((a) => mapActivity(a, input.lookups, warn));
 
   // M1: bug_group_map rows for this batch's bugs, with the source group id remapped to the
   // target group (groups are imported before bugs; rows of unmapped bugs are orphans elsewhere).
@@ -119,7 +125,8 @@ export async function writeBugBatch(
         data: activity.map((a) => ({ ...a, actorEmail: a.actorEmail as string })),
       });
       await tx.bugCustomValue.createMany({ data: customValues });
-      if (bugGroups.length > 0) await tx.bugGroup.createMany({ data: bugGroups, skipDuplicates: true });
+      if (bugGroups.length > 0)
+        await tx.bugGroup.createMany({ data: bugGroups, skipDuplicates: true });
       await tx.importMap.createMany({
         data: [
           ...bugs.map((b) => ({ entity: 'bug', sourceId: b.id, targetId: b.id })),
@@ -145,7 +152,16 @@ async function buildCustomValues(
   prisma: WriterContext['prisma'],
   planned: CustomValuePlan[],
   ids: Set<number>,
-): Promise<{ bugId: number; fieldId: number; value?: string; valueText?: string; valueDate?: Date; optionId?: number }[]> {
+): Promise<
+  {
+    bugId: number;
+    fieldId: number;
+    value?: string;
+    valueText?: string;
+    valueDate?: Date;
+    optionId?: number;
+  }[]
+> {
   const wanted = planned.filter((v) => ids.has(v.bugId));
   if (wanted.length === 0) return [];
   const fields = await prisma.customField.findMany({
@@ -153,7 +169,14 @@ async function buildCustomValues(
     include: { options: true },
   });
   const byName = new Map(fields.map((f) => [f.name, f]));
-  const rows: { bugId: number; fieldId: number; value?: string; valueText?: string; valueDate?: Date; optionId?: number }[] = [];
+  const rows: {
+    bugId: number;
+    fieldId: number;
+    value?: string;
+    valueText?: string;
+    valueDate?: Date;
+    optionId?: number;
+  }[] = [];
   for (const v of wanted) {
     const field = byName.get(v.field);
     if (!field) continue;
@@ -164,8 +187,7 @@ async function buildCustomValues(
       // Bugzilla's zero-date '0000-00-00' (and any other unparseable value) means unset.
       const date = new Date(`${v.value}T00:00:00.000Z`);
       if (!Number.isNaN(date.getTime())) rows.push({ ...row, valueDate: date });
-    }
-    else {
+    } else {
       const option = field.options.find((o) => o.value === v.value);
       if (option) rows.push({ ...row, optionId: option.id });
     }

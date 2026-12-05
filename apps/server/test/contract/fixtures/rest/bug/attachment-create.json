@@ -18,9 +18,7 @@
         "status": 201,
         "mode": "exact",
         "body": {
-          "ids": [
-            1
-          ]
+          "ids": [1]
         }
       }
     }

@@ -36,11 +36,19 @@ function importMapFake(maps: { entity: string; sourceId: number; targetId: numbe
     delegate: {
       findMany: async ({ where }: { where: { entity: string } }) =>
         maps.filter((m) => m.entity === where.entity).map((m) => ({ ...m })),
-      findUnique: async ({ where }: { where: { entity_sourceId: { entity: string; sourceId: number } } }) => {
+      findUnique: async ({
+        where,
+      }: {
+        where: { entity_sourceId: { entity: string; sourceId: number } };
+      }) => {
         const { entity, sourceId } = where.entity_sourceId;
         return maps.find((m) => m.entity === entity && m.sourceId === sourceId) ?? null;
       },
-      create: async ({ data }: { data: { entity: string; sourceId: number; targetId: number } }) => {
+      create: async ({
+        data,
+      }: {
+        data: { entity: string; sourceId: number; targetId: number };
+      }) => {
         maps.push(data);
         return data;
       },

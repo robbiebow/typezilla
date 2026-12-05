@@ -108,7 +108,12 @@ describe('toBugzillaBug', () => {
       target_milestone: 'M1',
     });
 
-    expect(out).toMatchObject({ product: 'P', component: 'C', version: 'V', target_milestone: 'M1' });
+    expect(out).toMatchObject({
+      product: 'P',
+      component: 'C',
+      version: 'V',
+      target_milestone: 'M1',
+    });
   });
 
   it('falls back to the numeric ids when no names are given', () => {
@@ -118,9 +123,23 @@ describe('toBugzillaBug', () => {
   });
 
   it('maps list rows (column vocabulary) through the same names', () => {
-    const out = toBugzillaBug({ id: 1, summary: 'x', status: 'NEW', priority: 'P3', assignee: 'a@x.io', product: 'P' });
+    const out = toBugzillaBug({
+      id: 1,
+      summary: 'x',
+      status: 'NEW',
+      priority: 'P3',
+      assignee: 'a@x.io',
+      product: 'P',
+    });
 
-    expect(out).toEqual({ id: 1, summary: 'x', status: 'NEW', priority: 'P3', assigned_to: 'a@x.io', product: 'P' });
+    expect(out).toEqual({
+      id: 1,
+      summary: 'x',
+      status: 'NEW',
+      priority: 'P3',
+      assigned_to: 'a@x.io',
+      product: 'P',
+    });
   });
 });
 
@@ -174,8 +193,22 @@ describe('toBugzillaAttachment', () => {
 
 describe('toChanges / toBugzillaHistory', () => {
   const rows = [
-    { field: 'summary', oldValue: 'old', newValue: 'new', actorEmail: 'a@x.io', createdAt, attachId: null },
-    { field: 'assigneeEmail', oldValue: 'x@x.io', newValue: 'y@x.io', actorEmail: 'a@x.io', createdAt, attachId: null },
+    {
+      field: 'summary',
+      oldValue: 'old',
+      newValue: 'new',
+      actorEmail: 'a@x.io',
+      createdAt,
+      attachId: null,
+    },
+    {
+      field: 'assigneeEmail',
+      oldValue: 'x@x.io',
+      newValue: 'y@x.io',
+      actorEmail: 'a@x.io',
+      createdAt,
+      attachId: null,
+    },
     {
       field: 'cf_foo',
       oldValue: null,
@@ -240,7 +273,10 @@ describe('toChanges / toBugzillaHistory', () => {
 
 describe('named-array wrappers', () => {
   it('wraps a bug list with total_matches', () => {
-    expect(wrapBugList([{ id: 1 }, { id: 2 }], 9)).toEqual({ bugs: [{ id: 1 }, { id: 2 }], total_matches: 9 });
+    expect(wrapBugList([{ id: 1 }, { id: 2 }], 9)).toEqual({
+      bugs: [{ id: 1 }, { id: 2 }],
+      total_matches: 9,
+    });
   });
 
   it('wraps a single bug as a one-element bugs array', () => {
@@ -253,16 +289,28 @@ describe('named-array wrappers', () => {
 
   it('wraps update results as {bugs:[{id,last_change_time,changes,alias}]}', () => {
     expect(
-      wrapUpdate(4, { summary: { removed: 'a', added: 'b' } }, { last_change_time: 't', alias: [] }),
+      wrapUpdate(
+        4,
+        { summary: { removed: 'a', added: 'b' } },
+        { last_change_time: 't', alias: [] },
+      ),
     ).toEqual({
       bugs: [
-        { id: 4, last_change_time: 't', changes: { summary: { removed: 'a', added: 'b' } }, alias: [] },
+        {
+          id: 4,
+          last_change_time: 't',
+          changes: { summary: { removed: 'a', added: 'b' } },
+          alias: [],
+        },
       ],
     });
   });
 
   it('keys comments by bug id', () => {
-    expect(wrapComments(5, [{ id: 1 }])).toEqual({ bugs: { '5': { comments: [{ id: 1 }] } }, comments: {} });
+    expect(wrapComments(5, [{ id: 1 }])).toEqual({
+      bugs: { '5': { comments: [{ id: 1 }] } },
+      comments: {},
+    });
   });
 
   it('keys attachment lists by bug id', () => {
@@ -406,10 +454,16 @@ describe('applyFieldFilters', () => {
   });
 
   it('drops exclude_fields from the full object', () => {
-    expect(applyFieldFilters(bug, undefined, ['summary', 'alias'])).toEqual({ id: 5, status: 'NEW' });
+    expect(applyFieldFilters(bug, undefined, ['summary', 'alias'])).toEqual({
+      id: 5,
+      status: 'NEW',
+    });
   });
 
   it('applies exclude_fields after include_fields', () => {
-    expect(applyFieldFilters(bug, ['id', 'summary', 'status'], ['status'])).toEqual({ id: 5, summary: 's' });
+    expect(applyFieldFilters(bug, ['id', 'summary', 'status'], ['status'])).toEqual({
+      id: 5,
+      summary: 's',
+    });
   });
 });

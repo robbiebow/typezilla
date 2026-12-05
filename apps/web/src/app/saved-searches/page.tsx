@@ -4,7 +4,11 @@ import { getLocale, getT } from '../../lib/i18n';
 import { firstParam, type SearchParams } from '../../lib/search';
 import { ErrorAlert } from '../ErrorAlert';
 
-interface SavedSearch { id: number; name: string; isShared: boolean }
+interface SavedSearch {
+  id: number;
+  name: string;
+  isShared: boolean;
+}
 
 export default async function SavedSearchesPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
@@ -20,15 +24,26 @@ export default async function SavedSearchesPage({ searchParams }: { searchParams
         <p>{t('savedSearches.noSearches')}</p>
       ) : (
         <table>
-          <thead><tr><th>{t('savedSearches.colName')}</th><th>{t('savedSearches.colShared')}</th><th>{t('savedSearches.colActions')}</th></tr></thead>
+          <thead>
+            <tr>
+              <th>{t('savedSearches.colName')}</th>
+              <th>{t('savedSearches.colShared')}</th>
+              <th>{t('savedSearches.colActions')}</th>
+            </tr>
+          </thead>
           <tbody>
             {res.body.data.map((s) => (
               <tr key={s.id}>
-                <td><a href={`/saved-searches/${s.id}/run`}>{s.name}</a></td>
+                <td>
+                  <a href={`/saved-searches/${s.id}/run`}>{s.name}</a>
+                </td>
                 <td>{s.isShared ? t('savedSearches.yes') : t('savedSearches.no')}</td>
                 <td>
                   <a href={`/saved-searches/${s.id}/run`}>{t('savedSearches.run')}</a>{' '}
-                  <form style={{ display: 'inline' }} action={deleteSavedSearchAction.bind(null, s.id)}>
+                  <form
+                    style={{ display: 'inline' }}
+                    action={deleteSavedSearchAction.bind(null, s.id)}
+                  >
                     <button type="submit">{t('savedSearches.delete')}</button>
                   </form>
                 </td>
@@ -39,9 +54,16 @@ export default async function SavedSearchesPage({ searchParams }: { searchParams
       )}
       <h2>{t('savedSearches.createHeading')}</h2>
       <form className="stack" action={createSavedSearchAction}>
-        <label>{t('savedSearches.name')} <input name="name" required /></label>
-        <label>{t('savedSearches.quickSearchQuery')} <input name="q" placeholder={t('savedSearches.queryHint')} /></label>
-        <label><input type="checkbox" name="isShared" value="1" /> {t('savedSearches.share')}</label>
+        <label>
+          {t('savedSearches.name')} <input name="name" required />
+        </label>
+        <label>
+          {t('savedSearches.quickSearchQuery')}{' '}
+          <input name="q" placeholder={t('savedSearches.queryHint')} />
+        </label>
+        <label>
+          <input type="checkbox" name="isShared" value="1" /> {t('savedSearches.share')}
+        </label>
         <button type="submit">{t('savedSearches.save')}</button>
       </form>
     </>

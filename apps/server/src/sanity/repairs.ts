@@ -1,6 +1,11 @@
 import { prisma } from '../db';
 import { ValidationError } from '../errors';
-import { deleteOrphanedRows, everconfirmedMismatchWhere, findMissingGroupControls, nonTerminalStatuses } from './queries';
+import {
+  deleteOrphanedRows,
+  everconfirmedMismatchWhere,
+  findMissingGroupControls,
+  nonTerminalStatuses,
+} from './queries';
 
 async function repairEverconfirmed(): Promise<number> {
   const open = (await nonTerminalStatuses()).filter((s) => s !== 'UNCONFIRMED');
@@ -38,6 +43,7 @@ const REPAIRS: Record<string, () => Promise<number>> = {
 
 /** Runs a named repair; returns the number of rows repaired (0 when already clean). */
 export async function runSanityRepair(action: string): Promise<number> {
-  if (!Object.hasOwn(REPAIRS, action)) throw new ValidationError(`unknown repair action: ${action}`);
+  if (!Object.hasOwn(REPAIRS, action))
+    throw new ValidationError(`unknown repair action: ${action}`);
   return REPAIRS[action]();
 }

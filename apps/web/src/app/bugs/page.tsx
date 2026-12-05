@@ -6,7 +6,8 @@ import { firstParam, type SearchParams } from '../../lib/search';
 import { MassChangeTable, type BugRow } from './MassChangeTable';
 
 const DEFAULT_LIMIT = 50;
-const toInt = (v: string | undefined, fallback: number) => (v && /^\d+$/.test(v) ? Number(v) : fallback);
+const toInt = (v: string | undefined, fallback: number) =>
+  v && /^\d+$/.test(v) ? Number(v) : fallback;
 
 interface BuglistPreferences {
   availableColumns: string[];
@@ -31,12 +32,19 @@ function resolveColumns(raw: string | undefined, saved: string[]): string[] {
 }
 
 /** Valid URL sort state wins; any invalid entry falls back to the saved sort. */
-function resolveSort(sortRaw: string | undefined, dirRaw: string | undefined, saved: SortKey[]): SortKey[] {
+function resolveSort(
+  sortRaw: string | undefined,
+  dirRaw: string | undefined,
+  saved: SortKey[],
+): SortKey[] {
   if (!sortRaw) return saved;
   const keys = sortRaw.split(',').filter((c) => c !== '');
   if (keys.length === 0 || !keys.every((k) => SORTABLE_COLUMNS.includes(k))) return saved;
   const dirs = (dirRaw ?? '').split(',');
-  return keys.map((column, i) => ({ column, direction: dirs[i] === 'desc' ? ('desc' as const) : ('asc' as const) }));
+  return keys.map((column, i) => ({
+    column,
+    direction: dirs[i] === 'desc' ? ('desc' as const) : ('asc' as const),
+  }));
 }
 
 export default async function BugListPage({ searchParams }: { searchParams: SearchParams }) {
@@ -48,15 +56,18 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
 
   const prefsRes = await apiAuthed<BuglistPreferences>('/rest/user/buglist-preferences');
   const prefs = prefsRes.ok ? prefsRes.body : null;
-  const columns = resolveColumns(await columnsParam(searchParams), prefs?.selectedColumns ?? DEFAULT_BUGLIST_COLUMNS);
-  const requestedSort = await firstParam(searchParams, 'sort');
-  const sort = resolveSort(
-    requestedSort,
-    await firstParam(searchParams, 'dir'),
-    prefs?.sort ?? [],
+  const columns = resolveColumns(
+    await columnsParam(searchParams),
+    prefs?.selectedColumns ?? DEFAULT_BUGLIST_COLUMNS,
   );
+  const requestedSort = await firstParam(searchParams, 'sort');
+  const sort = resolveSort(requestedSort, await firstParam(searchParams, 'dir'), prefs?.sort ?? []);
 
-  const listQuery = new URLSearchParams({ limit: String(limit), offset: String(offset), columns: columns.join(',') });
+  const listQuery = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+    columns: columns.join(','),
+  });
   if (q) listQuery.set('quicksearch', q);
   if (sort.length > 0) {
     listQuery.set('sort', sort.map((s) => s.column).join(','));
@@ -111,7 +122,13 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
     <>
       <h1>{t('bugs.list.heading')}</h1>
       <form action="/bugs" method="get">
-        <input type="search" name="q" defaultValue={q} placeholder={t('bugs.list.quickSearch')} aria-label={t('bugs.list.quickSearch')} />
+        <input
+          type="search"
+          name="q"
+          defaultValue={q}
+          placeholder={t('bugs.list.quickSearch')}
+          aria-label={t('bugs.list.quickSearch')}
+        />
         <select name="columns" multiple aria-label={t('bugs.list.columns')} defaultValue={columns}>
           {COLUMNS.map((column) => (
             <option key={column} value={column}>
@@ -129,10 +146,18 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
       </p>
       <MassChangeTable bugs={bugs} votesSortHref={votesSortHref} locale={locale} />
       <p>
-        {total === 0 ? t('bugs.list.empty') : t('bugs.list.showing', { from: offset + 1, to: Math.min(offset + limit, total), total })}
+        {total === 0
+          ? t('bugs.list.empty')
+          : t('bugs.list.showing', {
+              from: offset + 1,
+              to: Math.min(offset + limit, total),
+              total,
+            })}
       </p>
       <p>
-        {offset > 0 && <Link href={href(Math.max(0, offset - limit))}>{t('bugs.list.previous')}</Link>}{' '}
+        {offset > 0 && (
+          <Link href={href(Math.max(0, offset - limit))}>{t('bugs.list.previous')}</Link>
+        )}{' '}
         {offset + limit < total && <Link href={href(offset + limit)}>{t('bugs.list.next')}</Link>}
       </p>
     </>

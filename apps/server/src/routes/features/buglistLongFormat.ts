@@ -22,7 +22,8 @@ function parseLongFormatChart(raw: string | undefined): BooleanChart | undefined
     throw new ValidationError('chart must be valid JSON');
   }
   const result = booleanChartSchema.safeParse(parsed);
-  if (!result.success) throw new ValidationError(result.error.issues[0]?.message ?? 'invalid chart');
+  if (!result.success)
+    throw new ValidationError(result.error.issues[0]?.message ?? 'invalid chart');
   return result.data;
 }
 
@@ -173,7 +174,9 @@ const buglistLongFormatRoutes: FastifyPluginAsync = async (app) => {
         })),
       });
     }
-    return reply.type('text/html; charset=utf-8').send(buglistLongHtml(bugs, all.truncated ? all.total : undefined));
+    return reply
+      .type('text/html; charset=utf-8')
+      .send(buglistLongHtml(bugs, all.truncated ? all.total : undefined));
   });
 };
 

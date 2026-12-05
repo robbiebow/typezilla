@@ -65,7 +65,13 @@ interface WhineScheduleFields {
   completedAt: Date | null;
   mailtoGroupId: number | null;
   recipients: { email: string }[];
-  mailtoUser: { id: number; email: string; locale: string | null; isActive: boolean; disabledText: string | null } | null;
+  mailtoUser: {
+    id: number;
+    email: string;
+    locale: string | null;
+    isActive: boolean;
+    disabledText: string | null;
+  } | null;
   event: {
     mailIfNoBugs: boolean;
     queries: {
@@ -99,7 +105,7 @@ function zonedSlot(schedule: WhineScheduleFields, timeZone: string, now: Date): 
   const month = part('month');
   const day = part('day');
   // ISO weekday (1=Mon … 7=Sun) of the recipient's local calendar day.
-  const isoDay = (new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7 + 1;
+  const isoDay = ((new Date(Date.UTC(year, month - 1, day)).getUTCDay() + 6) % 7) + 1;
   const dayOffset = schedule.cadence === 'weekly' ? schedule.dayOfWeek! - isoDay : 0;
   const wallClock = Date.UTC(year, month - 1, day + dayOffset, schedule.hourUtc);
   // Local wall clock -> UTC instant: subtract the zone offset, re-evaluated at the
@@ -173,7 +179,9 @@ export async function runDueWhines(now: Date): Promise<void> {
       where: { isActive: true },
       include: {
         recipients: true,
-        mailtoUser: { select: { id: true, email: true, locale: true, isActive: true, disabledText: true } },
+        mailtoUser: {
+          select: { id: true, email: true, locale: true, isActive: true, disabledText: true },
+        },
         event: {
           include: {
             queries: {
@@ -235,7 +243,12 @@ async function nagStaleAssignees(now: Date): Promise<void> {
       searchId: 0,
       searchName: `bugs untouched for ${days} days`,
       total: bugs.length,
-      rows: bugs.map((b) => ({ id: b.id, status: b.status, priority: b.priority, summary: b.summary })),
+      rows: bugs.map((b) => ({
+        id: b.id,
+        status: b.status,
+        priority: b.priority,
+        summary: b.summary,
+      })),
       locale: user.locale ?? 'en',
     });
     await transport.sendMail({ to: email, subject, text });
@@ -248,7 +261,11 @@ async function nagStaleAssignees(now: Date): Promise<void> {
  * the lock is free or stale (held for over 1h, strictly).
  */
 async function claimTick(now: Date, identity: string): Promise<boolean> {
-  await prisma.whineSchedulerState.upsert({ where: { id: LOCK_ID }, create: { id: LOCK_ID }, update: {} });
+  await prisma.whineSchedulerState.upsert({
+    where: { id: LOCK_ID },
+    create: { id: LOCK_ID },
+    update: {},
+  });
   const claimed = await prisma.whineSchedulerState.updateMany({
     where: {
       id: LOCK_ID,
@@ -293,7 +310,9 @@ async function runIfDue(schedule: WhineScheduleFields, now: Date): Promise<void>
     where: { scheduleId: schedule.id },
     select: { email: true, completedAt: true },
   });
-  const deliveredAt = new Map(deliveredRows.map((d) => [d.email.toLowerCase(), d.completedAt.getTime()]));
+  const deliveredAt = new Map(
+    deliveredRows.map((d) => [d.email.toLowerCase(), d.completedAt.getTime()]),
+  );
   const deliverable: { email: string; userId: number; locale: string }[] = [];
   let cutoff: Date | null = null;
   for (const candidate of candidates) {
@@ -325,7 +344,13 @@ async function runIfDue(schedule: WhineScheduleFields, now: Date): Promise<void>
         // not completed: a successful send for this period is final
         { OR: [{ completedAt: null }, { completedAt: { lt: cutoff } }] },
         // no live claim: none, from an earlier period, or a stale one (crashed tick)
-        { OR: [{ lastRunAt: null }, { lastRunAt: { lt: cutoff } }, { lastRunAt: { lt: staleBefore } }] },
+        {
+          OR: [
+            { lastRunAt: null },
+            { lastRunAt: { lt: cutoff } },
+            { lastRunAt: { lt: staleBefore } },
+          ],
+        },
       ],
     },
     data: { lastRunAt: now, claimToken },
@@ -370,7 +395,8 @@ async function sendWhine(
   let delivered = true;
   for (const recipient of deliverable) {
     try {
-      const sections: { searchId: number; searchName: string; total: number; rows: WhineRow[] }[] = [];
+      const sections: { searchId: number; searchName: string; total: number; rows: WhineRow[] }[] =
+        [];
       for (const search of searches) {
         const { bugs, total } = await listBugs(recipient.userId, {
           chart: search.chart as BooleanChart,
@@ -381,7 +407,12 @@ async function sendWhine(
           searchId: search.id,
           searchName: search.name,
           total,
-          rows: bugs.map((b) => ({ id: b.id, status: b.status, priority: b.priority, summary: b.summary })),
+          rows: bugs.map((b) => ({
+            id: b.id,
+            status: b.status,
+            priority: b.priority,
+            summary: b.summary,
+          })),
         });
       }
       if (onlyIfResults && sections.every((s) => s.total === 0)) continue; // nothing to report
@@ -485,8 +516,12 @@ async function deliveryRecipients(
     const user = byId.get(id);
     if (user) add(user.email, user);
   }
-  if (mailtoUser && mailtoUser.isActive && mailtoUser.disabledText === null) add(mailtoUser.email, mailtoUser);
-  const optedOut = await getPreferencesForUsers(out.map((r) => r.userId), 'WHINE');
+  if (mailtoUser && mailtoUser.isActive && mailtoUser.disabledText === null)
+    add(mailtoUser.email, mailtoUser);
+  const optedOut = await getPreferencesForUsers(
+    out.map((r) => r.userId),
+    'WHINE',
+  );
   return out.filter((r) => !optedOut.has(r.userId));
 }
 

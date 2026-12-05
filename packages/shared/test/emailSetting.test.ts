@@ -34,7 +34,8 @@ describe('isDefaultEnabled (canonical 5.2 matrix)', () => {
     'relationship %i / event %i',
     (rel, event) => {
       let expected: boolean;
-      if (rel === EMAIL_RELATIONSHIP.GLOBAL_WATCHER) expected = true; // bypass
+      if (rel === EMAIL_RELATIONSHIP.GLOBAL_WATCHER)
+        expected = true; // bypass
       else if (event === EMAIL_EVENT.CHANGED_BY_ME) expected = false;
       else if (event === EMAIL_EVENT.FLAG_REQUESTED || event === EMAIL_EVENT.REQUESTED_FLAG)
         expected = rel === EMAIL_RELATIONSHIP.ANY;
@@ -80,11 +81,57 @@ describe('defaultEnabledCells', () => {
   it('is deterministic in order', () => {
     const key = (c: { relationship: number; event: number }) => `${c.relationship}:${c.event}`;
     expect(defaultEnabledCells().map(key)).toEqual([
-      '0:0', '0:1', '0:2', '0:3', '0:4', '0:5', '0:6', '0:7', '0:9', '0:10', '0:11', '0:50',
-      '1:0', '1:1', '1:2', '1:3', '1:4', '1:5', '1:6', '1:7', '1:9', '1:10', '1:11', '1:50',
-      '2:0', '2:1', '2:2', '2:3', '2:4', '2:5', '2:6', '2:7', '2:8', '2:9', '2:10', '2:11', '2:50',
-      '3:0', '3:1', '3:2', '3:3', '3:4', '3:5', '3:6', '3:7', '3:9', '3:10', '3:11', '3:50',
-      '100:100', '100:101',
+      '0:0',
+      '0:1',
+      '0:2',
+      '0:3',
+      '0:4',
+      '0:5',
+      '0:6',
+      '0:7',
+      '0:9',
+      '0:10',
+      '0:11',
+      '0:50',
+      '1:0',
+      '1:1',
+      '1:2',
+      '1:3',
+      '1:4',
+      '1:5',
+      '1:6',
+      '1:7',
+      '1:9',
+      '1:10',
+      '1:11',
+      '1:50',
+      '2:0',
+      '2:1',
+      '2:2',
+      '2:3',
+      '2:4',
+      '2:5',
+      '2:6',
+      '2:7',
+      '2:8',
+      '2:9',
+      '2:10',
+      '2:11',
+      '2:50',
+      '3:0',
+      '3:1',
+      '3:2',
+      '3:3',
+      '3:4',
+      '3:5',
+      '3:6',
+      '3:7',
+      '3:9',
+      '3:10',
+      '3:11',
+      '3:50',
+      '100:100',
+      '100:101',
     ]);
   });
 });

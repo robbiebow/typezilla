@@ -18,9 +18,12 @@ export default async function MyVotesPage() {
   const t = await getT();
   const locale = await getLocale();
 
-  const res = await apiAuthed<{ data: PersonalVote[]; total: number; limit: number; offset: number }>(
-    '/rest/user/votes',
-  );
+  const res = await apiAuthed<{
+    data: PersonalVote[];
+    total: number;
+    limit: number;
+    offset: number;
+  }>('/rest/user/votes');
   const votes = res.ok ? res.body.data : [];
   const error = res.ok ? undefined : errorMessage(res, locale);
 

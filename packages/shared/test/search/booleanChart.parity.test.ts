@@ -2,22 +2,30 @@
 import { describe, expect, it } from 'vitest';
 import { booleanChartSchema, compileChart, type BooleanChart } from '../../src/search/booleanChart';
 
-const one = (field: string, operator: string, value = ''): BooleanChart =>
-  [[{ field, operator, value } as never]];
+const one = (field: string, operator: string, value = ''): BooleanChart => [
+  [{ field, operator, value } as never],
+];
 const single = (field: string, operator: string, value = '') =>
   compileChart(one(field, operator, value)).where;
 const wrapOr = (leaf: unknown) => ({ AND: [{ OR: [leaf] }] });
 
 describe('booleanChartSchema parity fields', () => {
-  it.each(['assigned_to', 'qa_contact', 'alias', 'whiteboard', 'target_milestone', 'keywords', 'everconfirmed'])(
-    'accepts the chart field %s',
-    (field) => {
-      expect(booleanChartSchema.safeParse(one(field, 'equals', 'x')).success).toBe(true);
-    },
-  );
+  it.each([
+    'assigned_to',
+    'qa_contact',
+    'alias',
+    'whiteboard',
+    'target_milestone',
+    'keywords',
+    'everconfirmed',
+  ])('accepts the chart field %s', (field) => {
+    expect(booleanChartSchema.safeParse(one(field, 'equals', 'x')).success).toBe(true);
+  });
 
   it('accepts the chart field deadline (with a valid date value)', () => {
-    expect(booleanChartSchema.safeParse(one('deadline', 'equals', '2030-01-15')).success).toBe(true);
+    expect(booleanChartSchema.safeParse(one('deadline', 'equals', '2030-01-15')).success).toBe(
+      true,
+    );
   });
 });
 
@@ -27,11 +35,15 @@ describe('compileChart parity fields', () => {
   });
 
   it('maps assigned_to contains to a substring match on assigneeEmail', () => {
-    expect(single('assigned_to', 'contains', 'a@')).toEqual(wrapOr({ assigneeEmail: { contains: 'a@' } }));
+    expect(single('assigned_to', 'contains', 'a@')).toEqual(
+      wrapOr({ assigneeEmail: { contains: 'a@' } }),
+    );
   });
 
   it('maps qa_contact equals to the qaContactEmail column', () => {
-    expect(single('qa_contact', 'equals', 'qa@x.io')).toEqual(wrapOr({ qaContactEmail: 'qa@x.io' }));
+    expect(single('qa_contact', 'equals', 'qa@x.io')).toEqual(
+      wrapOr({ qaContactEmail: 'qa@x.io' }),
+    );
   });
 
   it('maps qa_contact isEmpty to a null qaContactEmail', () => {
@@ -47,7 +59,9 @@ describe('compileChart parity fields', () => {
   });
 
   it('maps whiteboard contains to a substring match on whiteboard', () => {
-    expect(single('whiteboard', 'contains', 'blocked')).toEqual(wrapOr({ whiteboard: { contains: 'blocked' } }));
+    expect(single('whiteboard', 'contains', 'blocked')).toEqual(
+      wrapOr({ whiteboard: { contains: 'blocked' } }),
+    );
   });
 
   it('maps whiteboard notEquals to NOT on the whiteboard column', () => {
@@ -55,7 +69,9 @@ describe('compileChart parity fields', () => {
   });
 
   it('maps target_milestone equals to the joined milestone name', () => {
-    expect(single('target_milestone', 'equals', '1.0')).toEqual(wrapOr({ targetMilestone: { name: '1.0' } }));
+    expect(single('target_milestone', 'equals', '1.0')).toEqual(
+      wrapOr({ targetMilestone: { name: '1.0' } }),
+    );
   });
 
   it('maps target_milestone contains to a substring match on the milestone name', () => {

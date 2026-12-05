@@ -62,7 +62,11 @@ export async function groupRoutes(app: FastifyInstance) {
     { schema: { hide: true } },
     async (request, reply) => {
       const { requireMfa } = mfaPolicySchema.parse(request.body);
-      const group = await setGroupMfaRequirement(request.user!.id, parseId(request.params.id), requireMfa);
+      const group = await setGroupMfaRequirement(
+        request.user!.id,
+        parseId(request.params.id),
+        requireMfa,
+      );
       return reply.send(group);
     },
   );

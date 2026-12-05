@@ -85,7 +85,11 @@ describe('createWhine', () => {
     const saved = await ownSearch(owner.id);
 
     await expect(
-      createWhine(other.id, { savedSearchId: saved.id, recipients: [other.email], cadence: 'daily' }),
+      createWhine(other.id, {
+        savedSearchId: saved.id,
+        recipients: [other.email],
+        cadence: 'daily',
+      }),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
@@ -108,10 +112,18 @@ describe('createWhine', () => {
     const saved = await ownSearch(user.id);
 
     await expect(
-      createWhine(user.id, { savedSearchId: saved.id, recipients: ['nobody@nowhere.io'], cadence: 'daily' }),
+      createWhine(user.id, {
+        savedSearchId: saved.id,
+        recipients: ['nobody@nowhere.io'],
+        cadence: 'daily',
+      }),
     ).rejects.toThrow(/nobody@nowhere\.io/);
     await expect(
-      createWhine(user.id, { savedSearchId: saved.id, recipients: ['nobody@nowhere.io'], cadence: 'daily' }),
+      createWhine(user.id, {
+        savedSearchId: saved.id,
+        recipients: ['nobody@nowhere.io'],
+        cadence: 'daily',
+      }),
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
@@ -148,7 +160,11 @@ describe('createWhine', () => {
     const saved = await ownSearch(user.id);
 
     await expect(
-      createWhine(user.id, { savedSearchId: saved.id, recipients: [user.email], cadence: 'weekly' }),
+      createWhine(user.id, {
+        savedSearchId: saved.id,
+        recipients: [user.email],
+        cadence: 'weekly',
+      }),
     ).rejects.toBeInstanceOf(ValidationError);
   });
 
@@ -171,10 +187,16 @@ describe('createWhine', () => {
     const saved = await ownSearch(user.id);
 
     const a = await createWhine(user.id, {
-      savedSearchId: saved.id, recipients: [user.email], cadence: 'daily', hourUtc: 0,
+      savedSearchId: saved.id,
+      recipients: [user.email],
+      cadence: 'daily',
+      hourUtc: 0,
     });
     const b = await createWhine(user.id, {
-      savedSearchId: saved.id, recipients: [user.email], cadence: 'daily', hourUtc: 23,
+      savedSearchId: saved.id,
+      recipients: [user.email],
+      cadence: 'daily',
+      hourUtc: 23,
     });
 
     expect([a.hourUtc, b.hourUtc]).toEqual([0, 23]);
@@ -185,10 +207,20 @@ describe('createWhine', () => {
     const saved = await ownSearch(user.id);
 
     await expect(
-      createWhine(user.id, { savedSearchId: saved.id, recipients: [user.email], cadence: 'daily', hourUtc: 24 }),
+      createWhine(user.id, {
+        savedSearchId: saved.id,
+        recipients: [user.email],
+        cadence: 'daily',
+        hourUtc: 24,
+      }),
     ).rejects.toBeInstanceOf(ValidationError);
     await expect(
-      createWhine(user.id, { savedSearchId: saved.id, recipients: [user.email], cadence: 'daily', hourUtc: -1 }),
+      createWhine(user.id, {
+        savedSearchId: saved.id,
+        recipients: [user.email],
+        cadence: 'daily',
+        hourUtc: -1,
+      }),
     ).rejects.toBeInstanceOf(ValidationError);
   });
 });
@@ -201,7 +233,9 @@ describe('createWhine — transactional (M5 review finding: event + queries + sc
 
     // Let the real transaction machinery run, but make the schedule insert inside it fail.
     const original = prisma.$transaction.bind(prisma);
-    const spy = vi.spyOn(prisma, '$transaction').mockImplementation(((fn: (tx: unknown) => Promise<unknown>) =>
+    const spy = vi.spyOn(prisma, '$transaction').mockImplementation(((
+      fn: (tx: unknown) => Promise<unknown>,
+    ) =>
       original(async (tx) => {
         const real = (tx as { whineSchedule: { create: unknown } }).whineSchedule;
         const failing = {
@@ -210,7 +244,9 @@ describe('createWhine — transactional (M5 review finding: event + queries + sc
             throw new Error('injected schedule failure');
           },
         };
-        return fn(new Proxy(tx, { get: (t, p) => (p === 'whineSchedule' ? failing : (t as never)[p]) }));
+        return fn(
+          new Proxy(tx, { get: (t, p) => (p === 'whineSchedule' ? failing : (t as never)[p]) }),
+        );
       })) as never);
     try {
       await expect(
@@ -235,16 +271,26 @@ describe('listWhines', () => {
     const b = await createUser();
     const savedA = await ownSearch(a.id);
     const savedB = await ownSearch(b.id);
-    const a1 = await createWhine(a.id, { savedSearchId: savedA.id, recipients: [a.email], cadence: 'daily' });
+    const a1 = await createWhine(a.id, {
+      savedSearchId: savedA.id,
+      recipients: [a.email],
+      cadence: 'daily',
+    });
     const a2 = await createWhine(a.id, {
-      savedSearchId: savedA.id, recipients: [a.email, b.email], cadence: 'weekly', dayOfWeek: 5,
+      savedSearchId: savedA.id,
+      recipients: [a.email, b.email],
+      cadence: 'weekly',
+      dayOfWeek: 5,
     });
     await createWhine(b.id, { savedSearchId: savedB.id, recipients: [b.email], cadence: 'daily' });
 
     const list = await listWhines(a.id);
 
     expect(list.map((w: { id: number }) => w.id)).toEqual([a1.id, a2.id]);
-    expect(list.find((w: { id: number }) => w.id === a2.id)!.recipients).toEqual([a.email, b.email]);
+    expect(list.find((w: { id: number }) => w.id === a2.id)!.recipients).toEqual([
+      a.email,
+      b.email,
+    ]);
   });
 });
 
@@ -253,7 +299,9 @@ describe('deleteWhine', () => {
     const user = await createUser();
     const saved = await ownSearch(user.id);
     const whine = await createWhine(user.id, {
-      savedSearchId: saved.id, recipients: [user.email], cadence: 'daily',
+      savedSearchId: saved.id,
+      recipients: [user.email],
+      cadence: 'daily',
     });
 
     await deleteWhine(whine.id, user.id);
@@ -267,7 +315,9 @@ describe('deleteWhine', () => {
     const other = await createUser();
     const saved = await ownSearch(owner.id);
     const whine = await createWhine(owner.id, {
-      savedSearchId: saved.id, recipients: [owner.email], cadence: 'daily',
+      savedSearchId: saved.id,
+      recipients: [owner.email],
+      cadence: 'daily',
     });
 
     await expect(deleteWhine(whine.id, other.id)).rejects.toBeInstanceOf(ForbiddenError);
@@ -277,10 +327,14 @@ describe('deleteWhine', () => {
     const owner = await createUser();
     const saved = await ownSearch(owner.id);
     const whine = await createWhine(owner.id, {
-      savedSearchId: saved.id, recipients: [owner.email], cadence: 'daily',
+      savedSearchId: saved.id,
+      recipients: [owner.email],
+      cadence: 'daily',
     });
     const admin = await createUser();
-    const group = (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+    const group =
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
     await addToGroup(admin.id, group.id);
 
     await deleteWhine(whine.id, admin.id);

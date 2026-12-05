@@ -13,7 +13,10 @@ export interface AttachmentRow {
   ispatch?: number;
 }
 
-export function mapAttachment(row: AttachmentRow, lookups: { userEmail(id: number): string | null }) {
+export function mapAttachment(
+  row: AttachmentRow,
+  lookups: { userEmail(id: number): string | null },
+) {
   const email = lookups.userEmail(row.submitter_id);
   return {
     id: row.attach_id,

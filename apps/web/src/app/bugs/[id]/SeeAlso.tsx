@@ -68,7 +68,10 @@ export function SeeAlso({
                 {href !== null ? <a href={href}>{link}</a> : link}{' '}
                 {t('bug.seeAlsoTracker', { tracker: trackerOf(link) }, locale)}
                 {enabled && (
-                  <form style={{ display: 'inline' }} action={removeSeeAlsoAction.bind(null, bugId, link)}>
+                  <form
+                    style={{ display: 'inline' }}
+                    action={removeSeeAlsoAction.bind(null, bugId, link)}
+                  >
                     <button type="submit">{t('bug.remove', undefined, locale)}</button>
                   </form>
                 )}
@@ -83,9 +86,19 @@ export function SeeAlso({
         <form className="stack" action={submit}>
           <label>
             {t('bug.seeAlsoUrl', undefined, locale)}{' '}
-            <input name="url" type="text" required value={url} onChange={(event) => setUrl(event.target.value)} />
+            <input
+              name="url"
+              type="text"
+              required
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+            />
           </label>
-          {error && <p className="error" role="alert">{error}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+            </p>
+          )}
           <button type="submit">{t('bug.addSeeAlso', undefined, locale)}</button>
         </form>
       ) : (

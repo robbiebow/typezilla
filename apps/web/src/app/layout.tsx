@@ -11,7 +11,11 @@ export const metadata = { title: 'Bugzilla' };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const user = await currentUser();
-  const [locale, t, navItems] = await Promise.all([getLocale(), getT(), navItemsFor(Boolean(user))]);
+  const [locale, t, navItems] = await Promise.all([
+    getLocale(),
+    getT(),
+    navItemsFor(Boolean(user)),
+  ]);
   const startItems = navItems.filter((item) => item.align !== 'end');
   const endItems = navItems.filter((item) => item.align === 'end');
   return (

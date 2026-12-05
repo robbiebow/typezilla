@@ -22,10 +22,32 @@ type Fixture = Awaited<ReturnType<typeof loadBugzillaFixture>>;
 // already listed; the fork-only `customfields` fallback table is not part of the real Bugzilla shape
 // and is therefore dropped from BRIEF_TABLES and from the fixture.
 const BRIEF_TABLES = [
-  'profiles', 'groups', 'user_group_map', 'group_group_map', 'group_control_map', 'classifications',
-  'products', 'components', 'component_cc', 'versions', 'milestones', 'bugs', 'longdescs', 'attachments',
-  'attach_data', 'flagtypes', 'flags', 'cc', 'dependencies', 'duplicates', 'keyworddefs', 'keywords',
-  'bugs_activity', 'fielddefs', 'namedqueries', 'bug_group_map',
+  'profiles',
+  'groups',
+  'user_group_map',
+  'group_group_map',
+  'group_control_map',
+  'classifications',
+  'products',
+  'components',
+  'component_cc',
+  'versions',
+  'milestones',
+  'bugs',
+  'longdescs',
+  'attachments',
+  'attach_data',
+  'flagtypes',
+  'flags',
+  'cc',
+  'dependencies',
+  'duplicates',
+  'keyworddefs',
+  'keywords',
+  'bugs_activity',
+  'fielddefs',
+  'namedqueries',
+  'bug_group_map',
 ];
 
 let fixture: Fixture | undefined;
@@ -46,9 +68,17 @@ async function load() {
 
 const schemaExists = async (name: string) => {
   const db = await startMysqlOnceForWorker();
-  const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+  const admin = await createConnection({
+    host: '127.0.0.1',
+    port: db.port,
+    user: db.username,
+    password: '',
+  });
   try {
-    const [rows] = await admin.query('SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?', [name]);
+    const [rows] = await admin.query(
+      'SELECT 1 FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?',
+      [name],
+    );
     return (rows as unknown[]).length > 0;
   } finally {
     await admin.end();
@@ -71,9 +101,10 @@ describe('loadBugzillaFixture', () => {
   it('loads schema.sql: every table named in the brief exists', async () => {
     const c = await load();
 
-    const [rows] = await c.query('SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?', [
-      'bz5_source',
-    ]);
+    const [rows] = await c.query(
+      'SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = ?',
+      ['bz5_source'],
+    );
     const present = (rows as { name: string }[]).map((r) => r.name);
     expect(BRIEF_TABLES.filter((t) => !present.includes(t))).toEqual([]);
   });
@@ -117,7 +148,12 @@ describe('SOURCE_COLUMNS drift', () => {
   });
 
   it('lists the profiles columns from the brief', () => {
-    expect([...SOURCE_COLUMNS.profiles!].sort()).toEqual(['disabledtext', 'login_name', 'realname', 'userid']);
+    expect([...SOURCE_COLUMNS.profiles!].sort()).toEqual([
+      'disabledtext',
+      'login_name',
+      'realname',
+      'userid',
+    ]);
   });
 
   it('lists the real Bugzilla 5.2 fielddefs columns (custom-field definitions live here)', () => {
@@ -125,15 +161,32 @@ describe('SOURCE_COLUMNS drift', () => {
     // matches the import-shape contract in customFieldsParity.test-int.ts.
     expect([...SOURCE_COLUMNS.fielddefs!].sort()).toEqual(
       [
-        'id', 'name', 'type', 'custom', 'description', 'long_desc', 'mailhead', 'sortkey',
-        'obsolete', 'enter_bug', 'buglist', 'visibility_field_id', 'value_field_id',
-        'reverse_desc', 'is_mandatory', 'is_numeric',
+        'id',
+        'name',
+        'type',
+        'custom',
+        'description',
+        'long_desc',
+        'mailhead',
+        'sortkey',
+        'obsolete',
+        'enter_bug',
+        'buglist',
+        'visibility_field_id',
+        'value_field_id',
+        'reverse_desc',
+        'is_mandatory',
+        'is_numeric',
       ].sort(),
     );
   });
 
   it('lists at least one column per table', () => {
-    expect(Object.entries(SOURCE_COLUMNS).filter(([, cols]) => cols.length === 0).map(([t]) => t)).toEqual([]);
+    expect(
+      Object.entries(SOURCE_COLUMNS)
+        .filter(([, cols]) => cols.length === 0)
+        .map(([t]) => t),
+    ).toEqual([]);
   });
 
   it('has every SOURCE_COLUMNS column in the fixture schema (information_schema)', async () => {
@@ -149,7 +202,9 @@ describe('SOURCE_COLUMNS drift', () => {
     // and `bugs_aliases` is the Bugzilla 5.2 alias table. Their columns are the documented
     // exceptions to this check; every other column must exist in the fixture DDL.
     const missing = Object.entries(SOURCE_COLUMNS).flatMap(([table, cols]) =>
-      (OPTIONAL_SOURCE_TABLES.has(table) ? [] : cols).filter((col) => !present.has(`${table}.${col}`)).map((col) => `${table}.${col}`),
+      (OPTIONAL_SOURCE_TABLES.has(table) ? [] : cols)
+        .filter((col) => !present.has(`${table}.${col}`))
+        .map((col) => `${table}.${col}`),
     );
 
     expect(missing).toEqual([]);

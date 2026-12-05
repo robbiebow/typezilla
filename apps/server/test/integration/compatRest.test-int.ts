@@ -19,7 +19,17 @@ import { prisma } from '../../src/db';
 import { createCustomField, invalidate } from '../../src/repositories/customFieldRepository';
 import { createKeyword } from '../../src/repositories/keywordRepository';
 import { addComment } from '../../src/repositories/commentRepository';
-import { addToGroup, createApiKeyFor, createGroupRow, createProduct, createTaxonomy, createUser, insertBug, loginAs, setControl } from '../helpers/fixtures';
+import {
+  addToGroup,
+  createApiKeyFor,
+  createGroupRow,
+  createProduct,
+  createTaxonomy,
+  createUser,
+  insertBug,
+  loginAs,
+  setControl,
+} from '../helpers/fixtures';
 
 let app: ReturnType<typeof buildApp>;
 beforeEach(() => {
@@ -40,10 +50,16 @@ async function authedHeaders() {
 
 const get = (url: string, headers: Record<string, string> = {}) =>
   app.inject({ method: 'GET', url, headers });
-const send = (method: 'POST' | 'PUT' | 'DELETE', url: string, headers: Record<string, string>, payload?: object) =>
-  app.inject({ method, url, headers, payload });
+const send = (
+  method: 'POST' | 'PUT' | 'DELETE',
+  url: string,
+  headers: Record<string, string>,
+  payload?: object,
+) => app.inject({ method, url, headers, payload });
 
-function multipart(parts: { name: string; value: string | Buffer; filename?: string; type?: string }[]) {
+function multipart(
+  parts: { name: string; value: string | Buffer; filename?: string; type?: string }[],
+) {
   const boundary = '----compatboundary';
   const chunks: Buffer[] = [];
   for (const p of parts) {
@@ -54,7 +70,10 @@ function multipart(parts: { name: string; value: string | Buffer; filename?: str
     chunks.push(Buffer.from(`${head}\r\n`), Buffer.from(p.value), Buffer.from('\r\n'));
   }
   chunks.push(Buffer.from(`--${boundary}--\r\n`));
-  return { payload: Buffer.concat(chunks), contentType: `multipart/form-data; boundary=${boundary}` };
+  return {
+    payload: Buffer.concat(chunks),
+    contentType: `multipart/form-data; boundary=${boundary}`,
+  };
 }
 
 describe('compat auth: Bugzilla credential forms', () => {
@@ -116,7 +135,9 @@ describe('compat auth: valid_login (5.2 contract)', () => {
     const ok = await get(
       `/rest/v1/valid_login?login=${encodeURIComponent(user.email)}&password=${encodeURIComponent(user.password)}`,
     );
-    const bad = await get(`/rest/v1/valid_login?login=${encodeURIComponent(user.email)}&password=nope`);
+    const bad = await get(
+      `/rest/v1/valid_login?login=${encodeURIComponent(user.email)}&password=nope`,
+    );
     const unknown = await get(
       `/rest/v1/valid_login?login=${encodeURIComponent('ghost@x.io')}&password=nope`,
     );
@@ -132,7 +153,9 @@ describe('compat auth: login / logout', () => {
   it('GET /rest/v1/login returns {id, token} and the token authenticates', async () => {
     const user = await createUser();
 
-    const res = await get(`/rest/v1/login?login=${encodeURIComponent(user.email)}&password=${user.password}`);
+    const res = await get(
+      `/rest/v1/login?login=${encodeURIComponent(user.email)}&password=${user.password}`,
+    );
 
     expect(res.statusCode).toBe(200);
     const body = res.json();
@@ -149,7 +172,12 @@ describe('compat auth: login / logout', () => {
   it('POST /rest/v1/login accepts a JSON body with login/password', async () => {
     const user = await createUser();
 
-    const res = await send('POST', '/rest/v1/login', {}, { login: user.email, password: user.password });
+    const res = await send(
+      'POST',
+      '/rest/v1/login',
+      {},
+      { login: user.email, password: user.password },
+    );
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ id: user.id });
@@ -244,7 +272,11 @@ describe('compat bug shapes', () => {
       where: { id: res.json().id },
       include: { keywords: { select: { keyword: { select: { name: true } } } } },
     });
-    expect(row).toMatchObject({ summary: 'from bugzilla', assigneeEmail: 'dev@x.io', reporterEmail: user.email });
+    expect(row).toMatchObject({
+      summary: 'from bugzilla',
+      assigneeEmail: 'dev@x.io',
+      reporterEmail: user.email,
+    });
     expect(row!.keywords.map((k) => k.keyword.name)).toEqual(['kw']);
   });
 
@@ -284,7 +316,9 @@ describe('compat bug shapes', () => {
     const res = await send('PUT', `/rest/v1/bug/${bug.id}`, headers, { cf_text: 'set via compat' });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json().bugs[0].changes).toEqual({ cf_text: { removed: '', added: 'set via compat' } });
+    expect(res.json().bugs[0].changes).toEqual({
+      cf_text: { removed: '', added: 'set via compat' },
+    });
   });
 
   it('keeps the error envelope for missing bugs', async () => {
@@ -310,7 +344,12 @@ describe('compat comments / attachments / history', () => {
     const body = res.json();
     const comments = body.bugs[String(bug.id)].comments;
     expect(comments).toHaveLength(1);
-    expect(comments[0]).toMatchObject({ bug_id: bug.id, count: 0, text: 'hello there', creator: user.email });
+    expect(comments[0]).toMatchObject({
+      bug_id: bug.id,
+      count: 0,
+      text: 'hello there',
+      creator: user.email,
+    });
     expect(comments[0]).toHaveProperty('time');
   });
 
@@ -537,7 +576,6 @@ describe('compat product / user / field', () => {
   });
 });
 
-
 describe('compat classification visibility', () => {
   it('hides products the caller cannot see from classification.get', async () => {
     const { user, headers } = await authedHeaders();
@@ -555,11 +593,14 @@ describe('compat classification visibility', () => {
     const res = await get(`/rest/v1/classification/${classification.id}`, headers);
 
     expect(res.statusCode).toBe(200);
-    expect(res.json().classifications[0].products.map((p: { id: number }) => p.id)).toEqual([open.id]);
-    expect(res.json().classifications[0].products.map((p: { id: number }) => p.id)).not.toContain(hidden.id);
+    expect(res.json().classifications[0].products.map((p: { id: number }) => p.id)).toEqual([
+      open.id,
+    ]);
+    expect(res.json().classifications[0].products.map((p: { id: number }) => p.id)).not.toContain(
+      hidden.id,
+    );
   });
 });
-
 
 describe('compat product type selector', () => {
   it('returns the visible products for a type-only Product.get', async () => {
@@ -585,7 +626,9 @@ describe('compat product type selector', () => {
 describe('compat time-tracking redaction', () => {
   it('reports actual_time for timetracking members and 0 for everyone else', async () => {
     const group = await createGroupRow('timetracking');
-    await prisma.systemParameter.create({ data: { name: 'timetrackinggroup', value: 'timetracking' } });
+    await prisma.systemParameter.create({
+      data: { name: 'timetrackinggroup', value: 'timetracking' },
+    });
     const member = await createUser({ email: 'time-member@x.io' });
     await addToGroup(member.id, group.id);
     const { key: memberKey } = await createApiKeyFor(member);

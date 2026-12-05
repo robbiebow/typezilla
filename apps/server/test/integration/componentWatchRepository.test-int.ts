@@ -33,14 +33,18 @@ describe('component watch repository (M5)', () => {
 
     const rows = await prisma.componentWatch.findMany({ where: { componentId: component.id } });
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ userId: user.id, componentId: component.id, flagRequestsOnly: true });
+    expect(rows[0]).toMatchObject({
+      userId: user.id,
+      componentId: component.id,
+      flagRequestsOnly: true,
+    });
 
     await removeComponentWatch(user.id, component.id);
     await removeComponentWatch(user.id, component.id);
     expect(await prisma.componentWatch.findMany()).toHaveLength(0);
   });
 
-  it('lists the user\'s watches with product and component names', async () => {
+  it("lists the user's watches with product and component names", async () => {
     const product = await createProduct('P');
     const first = await createComponent(product.id, 'C1');
     const second = await createComponent(product.id, 'C2');
@@ -68,7 +72,10 @@ describe('component watch repository (M5)', () => {
     // Other users\' watches never leak into the listing.
     const other = await createUser();
     await addComponentWatch(other.id, first.id, false);
-    expect((await listComponentWatches(user.id)).map((w) => w.componentId)).toEqual([first.id, second.id]);
+    expect((await listComponentWatches(user.id)).map((w) => w.componentId)).toEqual([
+      first.id,
+      second.id,
+    ]);
   });
 
   it('resolves watchers with their flag-requests-only preference', async () => {

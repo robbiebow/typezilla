@@ -39,7 +39,12 @@ describe('migration 20 backfill (scratch DB seeded at migration 19)', () => {
 
   beforeEach(async () => {
     const db = await startMysqlOnceForWorker();
-    const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+    const admin = await createConnection({
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+    });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.query(`CREATE DATABASE ${SCRATCH_DB}`);
     await admin.end();
@@ -73,7 +78,10 @@ describe('migration 20 backfill (scratch DB seeded at migration 19)', () => {
       INSERT INTO BugActivity (id, bugId, actorEmail, field, oldValue, newValue) VALUES (1, 1, 'r@x.io', 'status', 'a', 'b');
     `);
     const newer = dirs.filter((d) => d >= FIRST_NEW);
-    expect(newer.length, 'expected a migration directory starting with 20260101000020_').toBeGreaterThan(0);
+    expect(
+      newer.length,
+      'expected a migration directory starting with 20260101000020_',
+    ).toBeGreaterThan(0);
     await apply(newer);
   }
 
@@ -131,7 +139,9 @@ describe('migration 20 backfill (scratch DB seeded at migration 19)', () => {
 describe('migration 20 end-state schema', () => {
   it('round-trips the new nullable Bug fields', async () => {
     const t = await createTaxonomy();
-    const milestone = await prisma.milestone.create({ data: { name: 'M1', productId: t.product.id } });
+    const milestone = await prisma.milestone.create({
+      data: { name: 'M1', productId: t.product.id },
+    });
     const deadline = new Date('2030-01-02T00:00:00.000Z');
 
     const bug = await prisma.bug.create({
@@ -195,9 +205,9 @@ describe('migration 20 end-state schema', () => {
   it('rejects a targetMilestoneId that references no milestone (FK)', async () => {
     const t = await createTaxonomy();
 
-    await expect(prisma.bug.create({ data: { ...base(t), targetMilestoneId: 999_999 } })).rejects.toThrow(
-      /foreign key|constraint/i,
-    );
+    await expect(
+      prisma.bug.create({ data: { ...base(t), targetMilestoneId: 999_999 } }),
+    ).rejects.toThrow(/foreign key|constraint/i);
   });
 
   it('rejects a duplicate Keyword name', async () => {
@@ -211,7 +221,9 @@ describe('migration 20 end-state schema', () => {
     const kw = await prisma.keyword.create({ data: { name: 'crash' } });
     await prisma.bugKeyword.create({ data: { bugId: bug.id, keywordId: kw.id } });
 
-    await expect(prisma.bugKeyword.create({ data: { bugId: bug.id, keywordId: kw.id } })).rejects.toThrow();
+    await expect(
+      prisma.bugKeyword.create({ data: { bugId: bug.id, keywordId: kw.id } }),
+    ).rejects.toThrow();
   });
 
   it('stores an attachId on BugActivity', async () => {

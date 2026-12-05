@@ -49,7 +49,14 @@ export class XmlSourceReader implements SourceReader {
   /** XML exports carry bug data only; user preference tables (email_setting, …) are absent. */
   async hasTable(table: string): Promise<boolean> {
     return [
-      'bugs', 'longdescs', 'attachments', 'flags', 'cc', 'keywords', 'dependencies', 'keyworddefs',
+      'bugs',
+      'longdescs',
+      'attachments',
+      'flags',
+      'cc',
+      'keywords',
+      'dependencies',
+      'keyworddefs',
     ].includes(table);
   }
 
@@ -86,7 +93,8 @@ export class XmlSourceReader implements SourceReader {
       for (const [name, id] of Object.entries(DEFAULT_KEYWORD_IDS)) names.set(id, name);
       const used = new Set<number>();
       for (const b of this.#bugs) for (const k of b.keywords) used.add(k.keywordid);
-      for (const id of [...used].sort((x, y) => x - y)) yield { id, name: names.get(id) ?? String(id) };
+      for (const id of [...used].sort((x, y) => x - y))
+        yield { id, name: names.get(id) ?? String(id) };
     }
   }
 

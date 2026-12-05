@@ -6,13 +6,20 @@ import { collectWarnings } from './helpers';
 // translator exists, so the converter targets the BooleanChart shape (AND of OR-groups) directly.
 // Repeated params for one field become one OR group; different fields AND together.
 const lookups = { userEmail: (id: number) => (id === 6 ? 'Owner@X.com' : null) };
-const q = (query: string, over: Record<string, unknown> = {}) => ({ id: 12, userid: 6, name: 'mine', query, ...over });
+const q = (query: string, over: Record<string, unknown> = {}) => ({
+  id: 12,
+  userid: 6,
+  name: 'mine',
+  query,
+  ...over,
+});
 const cond = (field: string, operator: string, value: string) => ({ field, operator, value });
 
 describe('convertSavedSearch', () => {
   it('converts a single field to a one-condition equals chart', () => {
     expect(convertSavedSearch(q('product=TestProduct'), lookups)).toMatchObject({
-      unconverted: false, chart: [[cond('product', 'equals', 'TestProduct')]],
+      unconverted: false,
+      chart: [[cond('product', 'equals', 'TestProduct')]],
     });
   });
 
@@ -34,7 +41,11 @@ describe('convertSavedSearch', () => {
     const r = convertSavedSearch(q('product=P&bug_severity=major&priority=P1'), lookups);
 
     expect(r).toMatchObject({
-      chart: [[cond('product', 'equals', 'P')], [cond('severity', 'equals', 'major')], [cond('priority', 'equals', 'P1')]],
+      chart: [
+        [cond('product', 'equals', 'P')],
+        [cond('severity', 'equals', 'major')],
+        [cond('priority', 'equals', 'P1')],
+      ],
     });
   });
 
@@ -45,7 +56,9 @@ describe('convertSavedSearch', () => {
   });
 
   it('maps short_desc to a summary contains condition', () => {
-    expect(convertSavedSearch(q('short_desc=crash&short_desc_type=allwordssubstr'), lookups)).toMatchObject({
+    expect(
+      convertSavedSearch(q('short_desc=crash&short_desc_type=allwordssubstr'), lookups),
+    ).toMatchObject({
       chart: [[cond('summary', 'contains', 'crash')]],
     });
   });
@@ -54,7 +67,11 @@ describe('convertSavedSearch', () => {
     const r = convertSavedSearch(q('component=UI&resolution=FIXED&status_whiteboard=wb'), lookups);
 
     expect(r).toMatchObject({
-      chart: [[cond('component', 'equals', 'UI')], [cond('resolution', 'equals', 'FIXED')], [cond('whiteboard', 'contains', 'wb')]],
+      chart: [
+        [cond('component', 'equals', 'UI')],
+        [cond('resolution', 'equals', 'FIXED')],
+        [cond('whiteboard', 'contains', 'wb')],
+      ],
     });
   });
 
@@ -65,20 +82,29 @@ describe('convertSavedSearch', () => {
   });
 
   it('ignores presentation-only parameters (query_format, order, columnlist, list_id)', () => {
-    const r = convertSavedSearch(q('query_format=advanced&order=bug_id&columnlist=product&list_id=5&product=P'), lookups);
+    const r = convertSavedSearch(
+      q('query_format=advanced&order=bug_id&columnlist=product&list_id=5&product=P'),
+      lookups,
+    );
 
     expect(r).toMatchObject({ unconverted: false, chart: [[cond('product', 'equals', 'P')]] });
   });
 
   it('emits a chart that the shared booleanChartSchema accepts', async () => {
     const { booleanChartSchema } = await import('@typezilla/shared');
-    const r = convertSavedSearch(q('bug_status=NEW&product=P&short_desc=x'), lookups) as { chart: unknown };
+    const r = convertSavedSearch(q('bug_status=NEW&product=P&short_desc=x'), lookups) as {
+      chart: unknown;
+    };
 
     expect(booleanChartSchema.safeParse(r.chart).success).toBe(true);
   });
 
   it('carries the folded owner email, the name and the source id', () => {
-    expect(convertSavedSearch(q('product=P'), lookups)).toMatchObject({ ownerEmail: 'owner@x.com', name: 'mine', sourceId: 12 });
+    expect(convertSavedSearch(q('product=P'), lookups)).toMatchObject({
+      ownerEmail: 'owner@x.com',
+      name: 'mine',
+      sourceId: 12,
+    });
   });
 
   it('does not warn for a convertible query', () => {
@@ -97,7 +123,13 @@ describe('convertSavedSearch', () => {
   ])('returns unconverted with the raw query for %s', (_label, query) => {
     const r = convertSavedSearch(q(query), lookups);
 
-    expect(r).toMatchObject({ unconverted: true, raw: query, ownerEmail: 'owner@x.com', name: 'mine', sourceId: 12 });
+    expect(r).toMatchObject({
+      unconverted: true,
+      raw: query,
+      ownerEmail: 'owner@x.com',
+      name: 'mine',
+      sourceId: 12,
+    });
     expect((r as Record<string, unknown>).chart).toBeUndefined();
   });
 
@@ -107,6 +139,10 @@ describe('convertSavedSearch', () => {
     convertSavedSearch(q('votes=5'), lookups, warn);
 
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatchObject({ code: 'SAVED_SEARCH_UNCONVERTED', entity: 'savedSearch', sourceId: 12 });
+    expect(warnings[0]).toMatchObject({
+      code: 'SAVED_SEARCH_UNCONVERTED',
+      entity: 'savedSearch',
+      sourceId: 12,
+    });
   });
 });

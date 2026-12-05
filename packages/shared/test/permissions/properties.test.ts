@@ -15,22 +15,20 @@ const control = fc.constantFrom('NA', 'Open', 'Shown', 'Mandatory' as const) as 
 
 const groupIds = fc.uniqueArray(fc.integer({ min: 1, max: 8 }), { maxLength: 8 });
 
-const controls = fc
-  .uniqueArray(fc.integer({ min: 1, max: 8 }), { maxLength: 8 })
-  .chain((ids) =>
-    fc.tuple(
-      ...ids.map((groupId) =>
-        fc.record({
-          groupId: fc.constant(groupId),
-          memberControl: control,
-          otherControl: control,
-          entry: fc.boolean(),
-          canConfirm: fc.boolean(),
-          editBugs: fc.boolean(),
-        }),
-      ),
+const controls = fc.uniqueArray(fc.integer({ min: 1, max: 8 }), { maxLength: 8 }).chain((ids) =>
+  fc.tuple(
+    ...ids.map((groupId) =>
+      fc.record({
+        groupId: fc.constant(groupId),
+        memberControl: control,
+        otherControl: control,
+        entry: fc.boolean(),
+        canConfirm: fc.boolean(),
+        editBugs: fc.boolean(),
+      }),
     ),
-  ) as fc.Arbitrary<ProductGroupControlRecord[]>;
+  ),
+) as fc.Arbitrary<ProductGroupControlRecord[]>;
 
 const flagFns = [canEnterBug, canConfirmBug, canEditBug];
 

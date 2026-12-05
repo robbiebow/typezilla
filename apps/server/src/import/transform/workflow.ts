@@ -26,6 +26,10 @@ export function mapResolution(
 ): string | null {
   if (!resolution) return null;
   if (KNOWN_RESOLUTIONS.has(resolution)) return resolution;
-  warn?.({ code: 'RESOLUTION_MAPPED', ...ctx, message: `Resolution '${resolution}' mapped to WONTFIX` });
+  warn?.({
+    code: 'RESOLUTION_MAPPED',
+    ...ctx,
+    message: `Resolution '${resolution}' mapped to WONTFIX`,
+  });
   return 'WONTFIX';
 }

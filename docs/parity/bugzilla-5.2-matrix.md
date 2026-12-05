@@ -16,13 +16,13 @@ and are accepted as non-blocking release limitations.
 
 ## Fragment summary
 
-| Fragment | Scope | Stable ID prefix | Rows | Owning task source |
-|---|---|---|---|---|
-| [bugzilla-5.2-cgi.md](bugzilla-5.2-cgi.md) | Root `*.cgi` scripts, `email_in.pl`, and user setting definitions from `Bugzilla/Install.pm` `SETTINGS()` | `CGI-*`, `SET-*` | 68 (51 CGI + 17 settings) | Fragment columns, referencing plan task numbers |
-| [bugzilla-5.2-params.md](bugzilla-5.2-params.md) | Every parameter definition in `Bugzilla/Config/*.pm`, grouped by panel in sortkey order | `<panel>-<n>` (e.g. `core-1`) | 103 | Owning task 8 for all parameters; feature task noted where obvious |
-| [bugzilla-5.2-schema.md](bugzilla-5.2-schema.md) | Every table defined by `Bugzilla::DB::Schema` `ABSTRACT_SCHEMA`, with per-table line numbers | numbered `1..n` | 76 | Owning milestone/task derived from schema and importer tasks |
-| [bugzilla-5.2-webservices.md](bugzilla-5.2-webservices.md) | Every public method in `Bugzilla/WebService/*.pm` (`PUBLIC_METHODS`) and every REST route in `Bugzilla/WebService/Server/REST/Resources/*.pm` | class + method name | 47 | Pinned to tasks 34/35/36 (see caveat below) |
-| **Total** | | | **294** | |
+| Fragment                                                   | Scope                                                                                                                                         | Stable ID prefix              | Rows                      | Owning task source                                                 |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ------------------------- | ------------------------------------------------------------------ |
+| [bugzilla-5.2-cgi.md](bugzilla-5.2-cgi.md)                 | Root `*.cgi` scripts, `email_in.pl`, and user setting definitions from `Bugzilla/Install.pm` `SETTINGS()`                                     | `CGI-*`, `SET-*`              | 68 (51 CGI + 17 settings) | Fragment columns, referencing plan task numbers                    |
+| [bugzilla-5.2-params.md](bugzilla-5.2-params.md)           | Every parameter definition in `Bugzilla/Config/*.pm`, grouped by panel in sortkey order                                                       | `<panel>-<n>` (e.g. `core-1`) | 103                       | Owning task 8 for all parameters; feature task noted where obvious |
+| [bugzilla-5.2-schema.md](bugzilla-5.2-schema.md)           | Every table defined by `Bugzilla::DB::Schema` `ABSTRACT_SCHEMA`, with per-table line numbers                                                  | numbered `1..n`               | 76                        | Owning milestone/task derived from schema and importer tasks       |
+| [bugzilla-5.2-webservices.md](bugzilla-5.2-webservices.md) | Every public method in `Bugzilla/WebService/*.pm` (`PUBLIC_METHODS`) and every REST route in `Bugzilla/WebService/Server/REST/Resources/*.pm` | class + method name           | 47                        | Pinned to tasks 34/35/36 (see caveat below)                        |
+| **Total**                                                  |                                                                                                                                               |                               | **294**                   |                                                                    |
 
 Caveat from the WebService fragment: flag-type administration is task **37**
 in the plan, but the fragment's ownership was pinned to tasks 34/35/36, so
@@ -117,7 +117,7 @@ fixes and the final gate.
 ## Owning milestone/task explanation
 
 - The **CGI fragment** assigns each script/setting one or more plan task
-  numbers in the *Owning task(s)* column; tasks resolve to milestones via the
+  numbers in the _Owning task(s)_ column; tasks resolve to milestones via the
   index above (e.g. task 35 → M2 admin CRUD, task 98 → M6 JSON-RPC and real
   clients). One row (`CGI-047` `testagent.cgi`) has no owning task — it is
   QA-only test surface with no parity task.
@@ -164,13 +164,13 @@ Rows assessed so far, by milestone gate:
 
 ### M8 closure counts
 
-| Fragment | Rows | Done | Partial | Missing | Deferred / N/A |
-|---|---|---|---|---|---|
-| CGI + settings | 68 | 30 | 34 | 2 | 1 deferred, 1 N/A |
-| Parameters | 103 | 102 | 1 | 0 | 0 |
-| Schema tables | 76 | 60 | 11 | 5 | 0 |
-| WebService methods | 47 | 41 | 3 | 3 | 0 |
-| **Total** | **294** | **233** | **49** | **10** | **2** |
+| Fragment           | Rows    | Done    | Partial | Missing | Deferred / N/A    |
+| ------------------ | ------- | ------- | ------- | ------- | ----------------- |
+| CGI + settings     | 68      | 30      | 34      | 2       | 1 deferred, 1 N/A |
+| Parameters         | 103     | 102     | 1       | 0       | 0                 |
+| Schema tables      | 76      | 60      | 11      | 5       | 0                 |
+| WebService methods | 47      | 41      | 3       | 3       | 0                 |
+| **Total**          | **294** | **233** | **49**  | **10**  | **2**             |
 
 ### Accepted non-blocking gaps
 

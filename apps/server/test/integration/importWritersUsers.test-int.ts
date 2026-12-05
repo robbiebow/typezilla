@@ -73,7 +73,12 @@ describe('writeUsersAndGroups: users (task 22)', () => {
     await importUsers(newCtx(), s);
 
     const emails = (await prisma.user.findMany({ orderBy: { email: 'asc' } })).map((u) => u.email);
-    expect(emails).toEqual(['alice@example.com', 'bob@example.com', 'carol@example.com', 'dave@example.com']);
+    expect(emails).toEqual([
+      'alice@example.com',
+      'bob@example.com',
+      'carol@example.com',
+      'dave@example.com',
+    ]);
   });
 
   it('merges users whose emails differ only by case into one user', async () => {
@@ -164,7 +169,13 @@ describe('writeUsersAndGroups: memberships (task 22)', () => {
 
   it('second call writes nothing and does not duplicate users, groups or memberships', async () => {
     await importUsers(newCtx(), s);
-    const counts = () => Promise.all([prisma.user.count(), prisma.group.count(), prisma.groupMember.count(), prisma.importMap.count()]);
+    const counts = () =>
+      Promise.all([
+        prisma.user.count(),
+        prisma.group.count(),
+        prisma.groupMember.count(),
+        prisma.importMap.count(),
+      ]);
     const before = await counts();
     const second = newCtx();
 

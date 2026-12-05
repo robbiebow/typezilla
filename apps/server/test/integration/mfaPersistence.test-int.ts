@@ -2,7 +2,13 @@ import { createHmac } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
-import { addToGroup, createUser, createGroupRow, loginAs, type TestUser } from '../helpers/fixtures';
+import {
+  addToGroup,
+  createUser,
+  createGroupRow,
+  loginAs,
+  type TestUser,
+} from '../helpers/fixtures';
 
 // Test-only RFC 6238 reference implementation (HMAC-SHA1, 6 digits, 30s steps)
 // used to compute valid codes against deterministic secrets and a fixed time.
@@ -27,7 +33,10 @@ function totpAt(secret: string, step: number): string {
   const digest = createHmac('sha1', base32Decode(secret)).update(counter).digest();
   const offset = digest[digest.length - 1] & 0xf;
   const binary =
-    ((digest[offset] & 0x7f) << 24) | (digest[offset + 1] << 16) | (digest[offset + 2] << 8) | digest[offset + 3];
+    ((digest[offset] & 0x7f) << 24) |
+    (digest[offset + 1] << 16) |
+    (digest[offset + 2] << 8) |
+    digest[offset + 3];
   return String(binary % 10 ** 6).padStart(6, '0');
 }
 
@@ -91,13 +100,17 @@ describe('M1 gate 2 — MFA attempt counters persist per user in the database', 
     // Three failures on the first challenge.
     const firstToken = await passwordLoginForMfa(user);
     for (let i = 0; i < 3; i += 1) {
-      expect((await post('/auth/mfa/verify', { mfaToken: firstToken, code: BAD_CODE })).statusCode).toBe(401);
+      expect(
+        (await post('/auth/mfa/verify', { mfaToken: firstToken, code: BAD_CODE })).statusCode,
+      ).toBe(401);
     }
     // Two more failures on a fresh challenge for the same user: the per-user
     // counter must carry over, so the fifth failure locks the account.
     const secondToken = await passwordLoginForMfa(user);
     for (let i = 0; i < 2; i += 1) {
-      expect((await post('/auth/mfa/verify', { mfaToken: secondToken, code: BAD_CODE })).statusCode).toBe(401);
+      expect(
+        (await post('/auth/mfa/verify', { mfaToken: secondToken, code: BAD_CODE })).statusCode,
+      ).toBe(401);
     }
 
     const res = await post('/auth/mfa/verify', { mfaToken: secondToken, code: codeFor(secret) });
@@ -118,7 +131,9 @@ describe('M1 gate 2 — MFA attempt counters persist per user in the database', 
     for (let i = 0; i < 4; i += 1) {
       expect((await post('/auth/mfa/verify', { mfaToken, code: BAD_CODE })).statusCode).toBe(401);
     }
-    expect((await post('/auth/mfa/recovery', { mfaToken, code: 'AAAA-BBBB' })).statusCode).toBe(401);
+    expect((await post('/auth/mfa/recovery', { mfaToken, code: 'AAAA-BBBB' })).statusCode).toBe(
+      401,
+    );
 
     const res = await post('/auth/mfa/verify', { mfaToken, code: codeFor(secret) });
 
@@ -184,8 +199,9 @@ describe('M1 gate 2 — enrollment reauthentication and step burning', () => {
     const refused = await post('/auth/mfa/enroll', undefined, staleSid);
 
     expect(refused.statusCode).toBe(401);
-    expect(await prisma.user.findUnique({ where: { id: user.id }, select: { mfaPendingSecret: true } }))
-      .toMatchObject({ mfaPendingSecret: null });
+    expect(
+      await prisma.user.findUnique({ where: { id: user.id }, select: { mfaPendingSecret: true } }),
+    ).toMatchObject({ mfaPendingSecret: null });
 
     // A fresh password login reauthenticates and unblocks enrollment.
     const freshSid = await loginAs(app, user);

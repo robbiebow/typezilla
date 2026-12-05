@@ -11,8 +11,12 @@ afterEach(async () => {
   await app.close();
 });
 
-const call = (method: 'POST' | 'DELETE', url: string, headers: Record<string, string>, payload?: object) =>
-  app.inject({ method, url, headers, payload });
+const call = (
+  method: 'POST' | 'DELETE',
+  url: string,
+  headers: Record<string, string>,
+  payload?: object,
+) => app.inject({ method, url, headers, payload });
 
 async function authKinds() {
   const user = await createUser();
@@ -53,43 +57,45 @@ describe('group endpoints require authentication', () => {
   });
 });
 
-describe.each([['session cookie', 'cookie'], ['ApiKey header', 'apiKey']] as const)(
-  'group endpoints with %s',
-  (_label, kind) => {
-    it('POST /groups returns 201 and persists the group', async () => {
-      const auth = (await authKinds())[kind];
+describe.each([
+  ['session cookie', 'cookie'],
+  ['ApiKey header', 'apiKey'],
+] as const)('group endpoints with %s', (_label, kind) => {
+  it('POST /groups returns 201 and persists the group', async () => {
+    const auth = (await authKinds())[kind];
 
-      const res = await call('POST', '/groups', auth, { name: 'admins' });
+    const res = await call('POST', '/groups', auth, { name: 'admins' });
 
-      expect(res.statusCode).toBe(201);
-      expect(res.json()).toMatchObject({ id: expect.any(Number), name: 'admins' });
-      expect(await prisma.group.count({ where: { name: 'admins' } })).toBe(1);
-    });
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ id: expect.any(Number), name: 'admins' });
+    expect(await prisma.group.count({ where: { name: 'admins' } })).toBe(1);
+  });
 
-    it('POST /groups/:id/members returns 201 and creates the membership', async () => {
-      const { user, ...kinds } = await authKinds();
-      const auth = kinds[kind];
-      const group = await prisma.group.create({ data: { name: 'g' } });
+  it('POST /groups/:id/members returns 201 and creates the membership', async () => {
+    const { user, ...kinds } = await authKinds();
+    const auth = kinds[kind];
+    const group = await prisma.group.create({ data: { name: 'g' } });
 
-      const res = await call('POST', `/groups/${group.id}/members`, auth, { userId: user.id });
+    const res = await call('POST', `/groups/${group.id}/members`, auth, { userId: user.id });
 
-      expect(res.statusCode).toBe(201);
-      expect(await prisma.groupMember.count({ where: { groupId: group.id, userId: user.id } })).toBe(1);
-    });
+    expect(res.statusCode).toBe(201);
+    expect(await prisma.groupMember.count({ where: { groupId: group.id, userId: user.id } })).toBe(
+      1,
+    );
+  });
 
-    it('DELETE /groups/:id/members/:userId returns 204 and removes the membership', async () => {
-      const { user, ...kinds } = await authKinds();
-      const auth = kinds[kind];
-      const group = await prisma.group.create({ data: { name: 'g' } });
-      await prisma.groupMember.create({ data: { groupId: group.id, userId: user.id } });
+  it('DELETE /groups/:id/members/:userId returns 204 and removes the membership', async () => {
+    const { user, ...kinds } = await authKinds();
+    const auth = kinds[kind];
+    const group = await prisma.group.create({ data: { name: 'g' } });
+    await prisma.groupMember.create({ data: { groupId: group.id, userId: user.id } });
 
-      const res = await call('DELETE', `/groups/${group.id}/members/${user.id}`, auth);
+    const res = await call('DELETE', `/groups/${group.id}/members/${user.id}`, auth);
 
-      expect(res.statusCode).toBe(204);
-      expect(await prisma.groupMember.count({ where: { groupId: group.id } })).toBe(0);
-    });
-  },
-);
+    expect(res.statusCode).toBe(204);
+    expect(await prisma.groupMember.count({ where: { groupId: group.id } })).toBe(0);
+  });
+});
 
 describe('POST /groups errors', () => {
   it('returns 400 for an empty name', async () => {
@@ -153,7 +159,10 @@ describe('POST /groups/:id/members errors', () => {
     const group = await prisma.group.create({ data: { name: 'g' } });
     await prisma.groupMember.create({ data: { groupId: group.id, userId: user.id } });
 
-    const res = await call('POST', `/groups/${group.id}/members`, cookie, { userId: user.id, bless: true });
+    const res = await call('POST', `/groups/${group.id}/members`, cookie, {
+      userId: user.id,
+      bless: true,
+    });
 
     expect(res.statusCode).toBe(201);
     expect(

@@ -20,7 +20,8 @@ export interface ImportOptions {
 function positiveInt(name: string, raw: string | undefined, fallback: number): number {
   if (raw === undefined) return fallback;
   const n = Number(raw);
-  if (!Number.isInteger(n) || n < 1) throw new Error(`--${name} must be a positive integer, got "${raw}"`);
+  if (!Number.isInteger(n) || n < 1)
+    throw new Error(`--${name} must be a positive integer, got "${raw}"`);
   return n;
 }
 
@@ -44,7 +45,9 @@ export function parseImportArgs(argv: string[]): ImportOptions {
   if (!values.source) throw new Error('--source is required');
   const charset = values['source-charset'] ?? 'utf8mb4';
   if (!(SOURCE_CHARSETS as readonly string[]).includes(charset)) {
-    throw new Error(`--source-charset must be one of ${SOURCE_CHARSETS.join(', ')}, got "${charset}"`);
+    throw new Error(
+      `--source-charset must be one of ${SOURCE_CHARSETS.join(', ')}, got "${charset}"`,
+    );
   }
   return {
     source: values.source,

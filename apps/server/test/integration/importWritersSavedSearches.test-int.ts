@@ -15,7 +15,14 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
 import { convertSavedSearch } from '../../src/import/transform/savedSearch';
-import { importUsers, newCtx, readSource, writer, type Ctx, type Source } from '../helpers/importWriters';
+import {
+  importUsers,
+  newCtx,
+  readSource,
+  writer,
+  type Ctx,
+  type Source,
+} from '../helpers/importWriters';
 
 let s: Source;
 beforeAll(async () => {
@@ -29,7 +36,9 @@ const run = async (ctx: Ctx = newCtx()) => {
 };
 const prepare = () => importUsers(newCtx(), s);
 const expectedChart = (id: number) => {
-  const c = convertSavedSearch(s.namedqueries!.find((q) => q.id === id) as never, { userEmail: s.userEmail });
+  const c = convertSavedSearch(s.namedqueries!.find((q) => q.id === id) as never, {
+    userEmail: s.userEmail,
+  });
   if (c.unconverted) throw new Error('fixture query should convert');
   return c.chart;
 };
@@ -51,7 +60,9 @@ describe('writeSavedSearches (task 26)', () => {
     await run();
 
     const alice = await prisma.user.findUnique({ where: { email: 'alice@example.com' } });
-    expect((await prisma.savedSearch.findFirst({ where: { name: 'Open widgets' } }))!.userId).toBe(alice!.id);
+    expect((await prisma.savedSearch.findFirst({ where: { name: 'Open widgets' } }))!.userId).toBe(
+      alice!.id,
+    );
   });
 
   it('resolves the owner of a case-duplicate source user to the merged user', async () => {
@@ -60,7 +71,9 @@ describe('writeSavedSearches (task 26)', () => {
     await run();
 
     const bob = await prisma.user.findUnique({ where: { email: 'bob@example.com' } });
-    expect((await prisma.savedSearch.findFirst({ where: { name: 'Bobs widgets' } }))!.userId).toBe(bob!.id);
+    expect((await prisma.savedSearch.findFirst({ where: { name: 'Bobs widgets' } }))!.userId).toBe(
+      bob!.id,
+    );
   });
 
   it('writes no row for a query that does not convert', async () => {
@@ -87,7 +100,10 @@ describe('writeSavedSearches (task 26)', () => {
 
     await run();
 
-    const rows = await prisma.importMap.findMany({ where: { entity: 'savedSearch' }, orderBy: { sourceId: 'asc' } });
+    const rows = await prisma.importMap.findMany({
+      where: { entity: 'savedSearch' },
+      orderBy: { sourceId: 'asc' },
+    });
     expect(rows.map((r) => r.sourceId)).toEqual([1, 3]);
   });
 

@@ -50,12 +50,12 @@ Every milestone ends with the full unit and integration suites green. It also en
 
 ## Test strategy
 
-| Level | Pattern |
-|---|---|
-| Unit (Vitest) | Pure Zod/search/workflow code in `shared`. Repository logic with mocked Prisma. |
-| Integration | Real MySQL. Each migration is tested against a pre-populated database, with rows inserted at the prior migration level. Route tests assert the error envelope. |
-| E2E (Playwright) | Only for UI-touching milestones: one journey per milestone. |
-| Gate | `pnpm test && pnpm test:integration` every milestone, plus `pnpm e2e` for UI milestones. Report exact counts. |
+| Level            | Pattern                                                                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit (Vitest)    | Pure Zod/search/workflow code in `shared`. Repository logic with mocked Prisma.                                                                                |
+| Integration      | Real MySQL. Each migration is tested against a pre-populated database, with rows inserted at the prior migration level. Route tests assert the error envelope. |
+| E2E (Playwright) | Only for UI-touching milestones: one journey per milestone.                                                                                                    |
+| Gate             | `pnpm test && pnpm test:integration` every milestone, plus `pnpm e2e` for UI milestones. Report exact counts.                                                  |
 
 ## Milestones and tasks
 
@@ -64,6 +64,7 @@ Every milestone ends with the full unit and integration suites green. It also en
 **Goal:** Add the missing per-bug fields and make `BugActivity` record every change Bugzilla records. M1 must stand alone and unblock M2.
 
 **Scope in:**
+
 - `assigneeEmail`, `qaContactEmail`, `alias` (unique), `whiteboard`, `targetMilestoneId`, `deadline`, `everconfirmed`.
 - Keywords: a `Keyword` table, a `BugKeyword` join, admin CRUD, and setting keywords on a bug.
 - Activity rows for CCs, dependencies, attachments, flags, and all the new fields.
@@ -74,6 +75,7 @@ Every milestone ends with the full unit and integration suites green. It also en
 **Scope out:** votes, custom fields, comment-edit history, and `bugs_activity` fidelity beyond field name, old/new, actor and `attachId`.
 
 **Key decisions:**
+
 - Assignee is a nullable per-bug `assigneeEmail`. It is copied from `Component.defaultAssignee` at create time and is not re-derived afterwards. Existing rows are backfilled from their component's default.
 - `everconfirmed` is backfilled: false if the status is `UNCONFIRMED`, otherwise true. It becomes true on the first move out of `UNCONFIRMED` and never goes back to false.
 - Aliases are case-insensitively unique and 1–40 characters, with no spaces or commas, and not purely numeric. A bug is addressable as `/bug/:idOrAlias`.
@@ -127,6 +129,7 @@ Every milestone ends with the full unit and integration suites green. It also en
 13. **Gate:** the full unit, integration and e2e suites are green, with counts reported.
 
 **Risks:**
+
 - The `everconfirmed` and assignee backfills must be correct on large tables. The migration must be idempotent on re-run, and tested with realistic row counts.
 - Making `recordActivity` the single path can regress existing activity tests. Keep the existing assertions unchanged.
 - An alias lookup that overlaps numeric ids is ambiguous. The numeric-alias rule prevents it.
@@ -144,12 +147,14 @@ Every milestone ends with the full unit and integration suites green. It also en
 **Goal:** A repeatable CLI that imports a Bugzilla 5 database into Typezilla, preserving ids, history and permissions.
 
 **Scope in:**
+
 - Users, groups, products, components, versions, milestones, bugs with M1 fields, comments (including private), attachments, flags, CCs, dependencies, duplicates, keywords, saved searches and activity.
 - A dry-run mode, a mapping report, and idempotent re-runs.
 
 **Scope out:** `cf_*` fields (reported as warnings until M3), votes, whines and series data.
 
 **Key decisions:**
+
 - **Prerequisite tasks first:**
   1. A bulk write path with `skipNotifications` and no per-row mail.
   2. Seeding of the `insider`, `editbugs` and `admin` groups (`runSeed` doesn't create them).
@@ -169,6 +174,7 @@ Every milestone ends with the full unit and integration suites green. It also en
 **Goal:** Admin-defined per-bug fields of type text, select, multi-select, date and boolean.
 
 **Key decisions:**
+
 - Store in `CustomField` (definition) plus `BugCustomValue` rows. Avoid DDL at runtime.
 - Reuse M1's `recordActivity`, Zod and chart-field patterns by generating them from the field definitions.
 - A field can be product-scoped.
@@ -181,6 +187,7 @@ Every milestone ends with the full unit and integration suites green. It also en
 **Goal:** CSV export of any bug list, tabular and chart reports over `SavedSearch`, and scheduled "whine" emails.
 
 **Key decisions:**
+
 - Wire the existing `shared/search/csv.ts` to a route.
 - Reports are grouped counts rendered on the server.
 - Whining is a `WhineSchedule` model (saved search, cadence, recipients) run by an in-process scheduler with a lock row (single instance, so no queue).

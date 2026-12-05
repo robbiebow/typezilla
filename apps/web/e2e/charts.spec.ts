@@ -16,7 +16,14 @@ test.beforeAll(async ({ playwright }) => {
   expect(login.ok()).toBeTruthy();
   for (const status of ['UNCONFIRMED', 'NEW']) {
     const bug = await api.post('/rest/bug', {
-      data: { summary: NEEDLE, productId: 1, componentId: 1, versionId: 1, reporterEmail: ADMIN, status },
+      data: {
+        summary: NEEDLE,
+        productId: 1,
+        componentId: 1,
+        versionId: 1,
+        reporterEmail: ADMIN,
+        status,
+      },
     });
     expect(bug.status()).toBe(201);
   }
@@ -37,7 +44,12 @@ test.beforeAll(async ({ playwright }) => {
   expect(collected.status()).toBe(200);
   const weekly = await api.get('/rest/report/weekly?weeks=1&end=2026-01-07');
   expect(weekly.status()).toBe(200);
-  const row = (await weekly.json()).data[0] as { weekEnding: string; open: number; resolved: number; total: number };
+  const row = (await weekly.json()).data[0] as {
+    weekEnding: string;
+    open: number;
+    resolved: number;
+    total: number;
+  };
   expectedWeeklyRow = `${row.weekEnding} ${row.open} ${row.resolved} ${row.total}`;
   await api.dispose();
 });

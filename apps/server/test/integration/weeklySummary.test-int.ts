@@ -39,7 +39,11 @@ type Auth = { user: TestUser; headers: { authorization: string } };
 async function authed(admin = false): Promise<Auth> {
   const user = await createUser();
   if (admin) {
-    const group = await prisma.group.upsert({ where: { name: 'admin' }, create: { name: 'admin' }, update: {} });
+    const group = await prisma.group.upsert({
+      where: { name: 'admin' },
+      create: { name: 'admin' },
+      update: {},
+    });
     await addToGroup(user.id, group.id);
   }
   const { key } = await createApiKeyFor(user);
@@ -48,14 +52,20 @@ async function authed(admin = false): Promise<Auth> {
 
 async function snapshot(admin: Auth, date: string) {
   const res = await app.inject({
-    method: 'POST', url: '/rest/collectstats', headers: admin.headers, payload: { date },
+    method: 'POST',
+    url: '/rest/collectstats',
+    headers: admin.headers,
+    payload: { date },
   });
   expect(res.statusCode, res.body).toBe(200);
 }
 
-const weekly = (auth: Auth, query = '') => app.inject({
-  method: 'GET', url: `/rest/report/weekly${query ? `?${query}` : ''}`, headers: auth.headers,
-});
+const weekly = (auth: Auth, query = '') =>
+  app.inject({
+    method: 'GET',
+    url: `/rest/report/weekly${query ? `?${query}` : ''}`,
+    headers: auth.headers,
+  });
 
 describe('GET /rest/report/weekly', () => {
   it('requires login and derives chronological weekly open, resolved and total counts from old-chart series', async () => {
@@ -65,7 +75,10 @@ describe('GET /rest/report/weekly', () => {
     const taxonomy = await createTaxonomy('weekly');
     const bug = await insertBug(taxonomy, { status: 'NEW' });
     await snapshot(admin, '2026-01-07');
-    await prisma.bug.update({ where: { id: bug.id }, data: { status: 'RESOLVED', resolution: 'FIXED' } });
+    await prisma.bug.update({
+      where: { id: bug.id },
+      data: { status: 'RESOLVED', resolution: 'FIXED' },
+    });
     await snapshot(admin, '2026-01-14');
 
     const res = await weekly(viewer, 'weeks=2&end=2026-01-14');
@@ -107,7 +120,10 @@ describe('GET /rest/report/weekly', () => {
     const taxonomy = await createTaxonomy('weeklyimmutable');
     const bug = await insertBug(taxonomy, { status: 'UNCONFIRMED' });
     await snapshot(admin, '2026-01-07');
-    await prisma.bug.update({ where: { id: bug.id }, data: { status: 'CLOSED', resolution: 'FIXED' } });
+    await prisma.bug.update({
+      where: { id: bug.id },
+      data: { status: 'CLOSED', resolution: 'FIXED' },
+    });
 
     const res = await weekly(viewer, 'weeks=1&end=2026-01-07');
 
@@ -130,7 +146,10 @@ describe('GET /rest/report/weekly', () => {
     const visible = await createTaxonomy('weeklyvisible');
     const hidden = await createTaxonomy('weeklyhidden');
     const group = await createGroupRow('weekly-secret');
-    await setControl(hidden.product.id, group.id, { memberControl: 'Mandatory', otherControl: 'Mandatory' });
+    await setControl(hidden.product.id, group.id, {
+      memberControl: 'Mandatory',
+      otherControl: 'Mandatory',
+    });
     await insertBug(visible);
     await insertBug(hidden);
     await snapshot(admin, '2026-01-07');
@@ -147,11 +166,19 @@ describe('GET /rest/report/weekly', () => {
 
   it('validates week bounds, ISO end date and unknown products with an error envelope', async () => {
     const viewer = await authed();
-    for (const query of ['weeks=0', 'weeks=53', 'weeks=nope', 'end=01%2F14%2F2026', 'productId=999999']) {
+    for (const query of [
+      'weeks=0',
+      'weeks=53',
+      'weeks=nope',
+      'end=01%2F14%2F2026',
+      'productId=999999',
+    ]) {
       const res = await weekly(viewer, query);
       expect(res.statusCode, query).toBe(query === 'productId=999999' ? 404 : 400);
       expect(res.json(), query).toEqual({
-        error: true, code: query === 'productId=999999' ? 404 : 400, message: expect.any(String),
+        error: true,
+        code: query === 'productId=999999' ? 404 : 400,
+        message: expect.any(String),
       });
     }
   });

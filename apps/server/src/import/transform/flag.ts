@@ -73,7 +73,10 @@ export function mapFlagTarget(
   if (row.product_id === null && row.component_id === null) return null;
   const product = row.product_id === null ? null : lookups.productName(row.product_id);
   const component = row.component_id === null ? null : lookups.componentName(row.component_id);
-  if ((row.product_id !== null && product === null) || (row.component_id !== null && component === null)) {
+  if (
+    (row.product_id !== null && product === null) ||
+    (row.component_id !== null && component === null)
+  ) {
     warn?.({
       code: 'FLAG_TARGET_UNMAPPED',
       entity: 'flagTarget',
@@ -82,5 +85,8 @@ export function mapFlagTarget(
     });
     return null;
   }
-  return { flagTypeId: row.type_id, target: component === null ? product! : `${product}/${component}` };
+  return {
+    flagTypeId: row.type_id,
+    target: component === null ? product! : `${product}/${component}`,
+  };
 }

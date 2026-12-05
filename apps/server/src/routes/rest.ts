@@ -35,7 +35,11 @@ import {
   markObsolete,
   unmarkObsolete,
 } from '../repositories/attachmentRepository';
-import { getSystemParameterValues, getSystemParameterValuesFresh, isParamOn } from '../repositories/systemParameterRepository';
+import {
+  getSystemParameterValues,
+  getSystemParameterValuesFresh,
+  isParamOn,
+} from '../repositories/systemParameterRepository';
 import {
   cloneCustomFieldValues,
   createBug,
@@ -54,21 +58,23 @@ import {
 import { issueMassToken, issueUpdateToken, verifyMassToken, verifyUpdateToken } from '../bugTokens';
 import { addComment, editComment, listComments } from '../repositories/commentRepository';
 import { withTimeTracking, isTimeTrackingMember } from '../repositories/timeTrackingRepository';
-import { clearFlag, createFlagType, listFlags, listFlagTypes, setFlag } from '../repositories/flagRepository';
+import {
+  clearFlag,
+  createFlagType,
+  listFlags,
+  listFlagTypes,
+  setFlag,
+} from '../repositories/flagRepository';
 import { runReport } from '../repositories/reportRepository';
 import { prisma } from '../db';
-import {
-  addCc,
-  listCc,
-  removeCc,
-} from '../repositories/bugCcRepository';
-import {
-  addSeeAlsoUrl,
-  listSeeAlso,
-  removeSeeAlsoUrl,
-} from '../repositories/seeAlsoRepository';
+import { addCc, listCc, removeCc } from '../repositories/bugCcRepository';
+import { addSeeAlsoUrl, listSeeAlso, removeSeeAlsoUrl } from '../repositories/seeAlsoRepository';
 import { castVote, getVoteState, removeVote } from '../repositories/voteRepository';
-import { addDependency, getDependencies, removeDependency } from '../repositories/dependencyRepository';
+import {
+  addDependency,
+  getDependencies,
+  removeDependency,
+} from '../repositories/dependencyRepository';
 import { getPreferences, setPreference } from '../repositories/emailPreferenceRepository';
 import {
   createSavedSearch,
@@ -80,11 +86,25 @@ import {
   unshareSavedSearchFromGroup,
 } from '../repositories/savedSearchRepository';
 import { createWhine, deleteWhine, listWhines } from '../repositories/whineRepository';
-import { createFieldValue, deleteFieldValue, listFieldValues, updateFieldValue } from '../repositories/fieldValueRepository';
+import {
+  createFieldValue,
+  deleteFieldValue,
+  listFieldValues,
+  updateFieldValue,
+} from '../repositories/fieldValueRepository';
 import { getWorkflowDefinition, saveWorkflowDefinition } from '../repositories/workflowRepository';
-import { editableFieldNameSchema, fieldValueInputSchema, type WorkflowDefinition } from '@typezilla/shared';
+import {
+  editableFieldNameSchema,
+  fieldValueInputSchema,
+  type WorkflowDefinition,
+} from '@typezilla/shared';
 import { createKeyword, listKeywords, removeKeyword } from '../repositories/keywordRepository';
-import { getVisibleProductIds, getProductControls, getUserGroupIds, isInsider } from '../repositories/permissionRepository';
+import {
+  getVisibleProductIds,
+  getProductControls,
+  getUserGroupIds,
+  isInsider,
+} from '../repositories/permissionRepository';
 import { canEnterBug, canSeeProduct } from '@typezilla/shared';
 import { paramFlag } from '../repositories/paramEffects';
 import { seeAlsoMutationBodySchema, seeAlsoReplacementSchema } from '@typezilla/shared/seeAlso';
@@ -130,7 +150,10 @@ const optionIdParams = z.object({ id, optionId: id });
 const savedSearchGroupParams = z.object({ id, groupId: id });
 /** Numeric strings are bug ids; anything else is an alias. */
 const idOrAliasParams = z.object({
-  id: z.string().min(1).transform((v) => (/^\d+$/.test(v) ? Number(v) : v)),
+  id: z
+    .string()
+    .min(1)
+    .transform((v) => (/^\d+$/.test(v) ? Number(v) : v)),
 });
 const listBugsQuery = paginationSchema.extend({
   // No default: an omitted limit falls back to the `default_search_limit` parameter.
@@ -176,7 +199,10 @@ const reportQuery = z.object({
 export const updateBugBody = z.object({
   summary: z.string().min(1).optional(),
   status: z.enum(Object.values(BugStatus) as [string, ...string[]]).optional(),
-  resolution: z.enum(Object.values(Resolution) as [string, ...string[]]).nullable().optional(),
+  resolution: z
+    .enum(Object.values(Resolution) as [string, ...string[]])
+    .nullable()
+    .optional(),
   duplicateOfId: z.number().int().nullable().optional(),
   /** Taxonomy move: the effective (product, component, version) tuple. */
   productId: z.number().int().optional(),
@@ -244,7 +270,8 @@ function parseChart(raw: string): BooleanChart {
   const result = booleanChartSchema.safeParse(parsed);
   // The 400 envelope names the first schema issue so callers can tell exactly
   // what was wrong with their chart condition.
-  if (!result.success) throw new ValidationError(result.error.issues[0]?.message ?? 'invalid chart');
+  if (!result.success)
+    throw new ValidationError(result.error.issues[0]?.message ?? 'invalid chart');
   return result.data;
 }
 
@@ -261,13 +288,10 @@ export async function restRoutes(fastify: FastifyInstance) {
       request.routeOptions.url === '/rest/bug' &&
       !isParamOn(request.siteParams?.requirelogin);
     if (anonymousBugList) {
-      resolveUser(request).then(
-        (resolved) => {
-          request.user = resolved ?? undefined;
-          done();
-        },
-        done,
-      );
+      resolveUser(request).then((resolved) => {
+        request.user = resolved ?? undefined;
+        done();
+      }, done);
       return;
     }
     return requireAuth(request, reply, done);
@@ -275,7 +299,10 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   const user = (request: { user?: { id: number; email: string } }) => request.user!;
   /** Returns the caller after checking they can see the bug (404 otherwise). */
-  const authorizeBug = async (request: { params: { id: number }; user?: { id: number; email: string } }) => {
+  const authorizeBug = async (request: {
+    params: { id: number };
+    user?: { id: number; email: string };
+  }) => {
     const u = user(request);
     await getBug(request.params.id, u.id, u.email);
     return u;
@@ -304,54 +331,86 @@ export async function restRoutes(fastify: FastifyInstance) {
     }
   };
 
-  app.get('/rest/bug', { schema: { tags: ['bugs'], querystring: listBugsQuery, response: { 200: paginatedResponseSchema(bugRowSchema).extend({ bugs: z.array(bugRowSchema), columns: z.array(z.string()).optional() }) } } }, async (request) => {
-    const { quicksearch, columns, chart, limit, offset, sort, dir } = request.query;
-    // listBugs applies the query-panel defaults (search_allow_no_criteria, defaultquery).
-    const { bugs, total, limit: effectiveLimit } = await listBugs(request.user?.id ?? 0, {
-      quickSearch: quicksearch,
-      columns: columns?.split(','),
-      chart: chart === undefined ? undefined : parseChart(chart),
-      sort,
-      dir,
-      limit,
-      offset,
-    });
-    const result = paginated(bugs, total, { limit: effectiveLimit, offset });
-    // Bugzilla's /rest/bug envelope names the array `bugs`; keep `data` for the
-    // paginated envelope used across the rest of the API.
-    return { ...result, bugs: result.data, columns: columns?.split(',') };
-  });
+  app.get(
+    '/rest/bug',
+    {
+      schema: {
+        tags: ['bugs'],
+        querystring: listBugsQuery,
+        response: {
+          200: paginatedResponseSchema(bugRowSchema).extend({
+            bugs: z.array(bugRowSchema),
+            columns: z.array(z.string()).optional(),
+          }),
+        },
+      },
+    },
+    async (request) => {
+      const { quicksearch, columns, chart, limit, offset, sort, dir } = request.query;
+      // listBugs applies the query-panel defaults (search_allow_no_criteria, defaultquery).
+      const {
+        bugs,
+        total,
+        limit: effectiveLimit,
+      } = await listBugs(request.user?.id ?? 0, {
+        quickSearch: quicksearch,
+        columns: columns?.split(','),
+        chart: chart === undefined ? undefined : parseChart(chart),
+        sort,
+        dir,
+        limit,
+        offset,
+      });
+      const result = paginated(bugs, total, { limit: effectiveLimit, offset });
+      // Bugzilla's /rest/bug envelope names the array `bugs`; keep `data` for the
+      // paginated envelope used across the rest of the API.
+      return { ...result, bugs: result.data, columns: columns?.split(',') };
+    },
+  );
 
-  app.get('/rest/bug/:id', { schema: { tags: ['bugs'], params: idOrAliasParams, response: { 200: bugSchema } } }, async (request) => {
-    const u = user(request);
-    const bug = await getBug(request.params.id, u.id, u.email);
-    // Time-tracking fields are shown only to members of `timetrackinggroup`
-    // (non-member responses carry all three as null).
-    const versioned = await withTimeTracking(bug, u.id);
-    // The rendered version: ISO delta_ts plus a credential-bound token the
-    // edit form returns with the next update (mid-air protection).
-    return withVersion(request, versioned, u.email);
-  });
+  app.get(
+    '/rest/bug/:id',
+    { schema: { tags: ['bugs'], params: idOrAliasParams, response: { 200: bugSchema } } },
+    async (request) => {
+      const u = user(request);
+      const bug = await getBug(request.params.id, u.id, u.email);
+      // Time-tracking fields are shown only to members of `timetrackinggroup`
+      // (non-member responses carry all three as null).
+      const versioned = await withTimeTracking(bug, u.id);
+      // The rendered version: ISO delta_ts plus a credential-bound token the
+      // edit form returns with the next update (mid-air protection).
+      return withVersion(request, versioned, u.email);
+    },
+  );
 
   // Hidden from the OpenAPI document: it returns text/csv, not a schema-able JSON body.
-  app.get('/rest/bug.csv', { schema: { hide: true, querystring: csvExportQuery } }, async (request, reply) => {
-    const { quicksearch, columns, chart, limit, offset, savedSearchId, sort, dir } = request.query;
-    const cols = columns === undefined ? DEFAULT_COLUMNS : columns.split(',');
-    const query = { columns: cols, limit: limit ?? CSV_ROW_CAP, offset, sort, dir };
-    const { bugs, total } =
-      savedSearchId === undefined
-        ? await listBugs(
-            user(request).id,
-            { ...query, quickSearch: quicksearch, chart: chart === undefined ? undefined : parseChart(chart) },
-            { maxLimit: CSV_ROW_CAP },
-          )
-        : await runSavedSearch(savedSearchId, user(request).id, query, { maxLimit: CSV_ROW_CAP });
-    if (total > CSV_ROW_CAP) reply.header('X-Truncated-At', String(CSV_ROW_CAP));
-    return reply
-      .header('Content-Type', 'text/csv; charset=utf-8')
-      .header('Content-Disposition', 'attachment; filename="bugs.csv"')
-      .send(bugsToCSV(bugs, cols));
-  });
+  app.get(
+    '/rest/bug.csv',
+    { schema: { hide: true, querystring: csvExportQuery } },
+    async (request, reply) => {
+      const { quicksearch, columns, chart, limit, offset, savedSearchId, sort, dir } =
+        request.query;
+      const cols = columns === undefined ? DEFAULT_COLUMNS : columns.split(',');
+      const query = { columns: cols, limit: limit ?? CSV_ROW_CAP, offset, sort, dir };
+      const { bugs, total } =
+        savedSearchId === undefined
+          ? await listBugs(
+              user(request).id,
+              {
+                ...query,
+                quickSearch: quicksearch,
+                chart: chart === undefined ? undefined : parseChart(chart),
+              },
+              { maxLimit: CSV_ROW_CAP },
+            )
+          : await runSavedSearch(savedSearchId, user(request).id, query, { maxLimit: CSV_ROW_CAP });
+      if (total > CSV_ROW_CAP) reply.header('X-Truncated-At', String(CSV_ROW_CAP));
+      return reply
+        .header('Content-Type', 'text/csv; charset=utf-8')
+        .header('Content-Disposition', 'attachment; filename="bugs.csv"')
+        .send(bugsToCSV(bugs, cols));
+    },
+  );
 
   app.get(
     '/rest/report',
@@ -367,21 +426,35 @@ export async function restRoutes(fastify: FastifyInstance) {
     },
   );
 
-  app.post('/rest/bug', { schema: { tags: ['bugs'], body: createBugSchema, response: { 201: bugSchema } } }, async (request, reply) =>
-    reply.code(201).send(
-      await withTimeTracking(
-        await withMyVote(
-          await withCustomFields(await withKeywords(await createBug(request.body, user(request).id))),
-          user(request).email,
+  app.post(
+    '/rest/bug',
+    { schema: { tags: ['bugs'], body: createBugSchema, response: { 201: bugSchema } } },
+    async (request, reply) =>
+      reply
+        .code(201)
+        .send(
+          await withTimeTracking(
+            await withMyVote(
+              await withCustomFields(
+                await withKeywords(await createBug(request.body, user(request).id)),
+              ),
+              user(request).email,
+            ),
+            user(request).id,
+          ),
         ),
-        user(request).id,
-      ),
-    ),
   );
 
   app.put(
     '/rest/bug/:id',
-    { schema: { tags: ['bugs'], params: idParams, body: updateBugBody, response: { 200: bugSchema } } },
+    {
+      schema: {
+        tags: ['bugs'],
+        params: idParams,
+        body: updateBugBody,
+        response: { 200: bugSchema },
+      },
+    },
     async (request) => {
       const u = user(request);
       const { delta_ts, token, ...patch } = request.body as Parameters<typeof updateBug>[1] & {
@@ -395,7 +468,11 @@ export async function restRoutes(fastify: FastifyInstance) {
       }
       let version: ReturnType<typeof verifyUpdateToken> = null;
       if (token !== undefined) {
-        version = verifyUpdateToken(token, { credential: u.email, bugId: request.params.id }, new Date());
+        version = verifyUpdateToken(
+          token,
+          { credential: u.email, bugId: request.params.id },
+          new Date(),
+        );
         if (version === null) {
           throw new CodedHttpError(403, 'invalid_token', 'invalid or expired form token');
         }
@@ -411,13 +488,7 @@ export async function restRoutes(fastify: FastifyInstance) {
         });
         if (collision) throw collision;
       }
-      const bug = await updateBug(
-        request.params.id,
-        patch,
-        u.email,
-        u.id,
-        version ?? undefined,
-      );
+      const bug = await updateBug(request.params.id, patch, u.email, u.id, version ?? undefined);
       // The PUT response always carries the current see-also set, even when the
       // patch omitted it, plus the time-tracking view for this caller and the
       // bug's fresh version for the next render.
@@ -490,7 +561,10 @@ export async function restRoutes(fastify: FastifyInstance) {
       const [deps, directCc, componentCc, firstComment, customRows] = await Promise.all([
         getDependencies(source.id, u.id),
         listCc(source.id),
-        prisma.componentCc.findMany({ where: { componentId: source.componentId }, select: { email: true } }),
+        prisma.componentCc.findMany({
+          where: { componentId: source.componentId },
+          select: { email: true },
+        }),
         prisma.bugComment.findFirst({
           where: { bugId: source.id, ...(insider ? {} : { isPrivate: false }) },
           orderBy: { id: 'asc' },
@@ -519,8 +593,14 @@ export async function restRoutes(fastify: FastifyInstance) {
         blocks: deps.blocks,
         // The in-process definitions cache may predate fields created outside
         // the admin surface, so the draft reads the definitions fresh.
-        customFields: cloneCustomFieldValues(await listCustomFields({ includeInactive: true }), source.productId, customRows),
-        ...(source.deadline !== null ? { deadline: source.deadline.toISOString().slice(0, 10) } : {}),
+        customFields: cloneCustomFieldValues(
+          await listCustomFields({ includeInactive: true }),
+          source.productId,
+          customRows,
+        ),
+        ...(source.deadline !== null
+          ? { deadline: source.deadline.toISOString().slice(0, 10) }
+          : {}),
         ...(canSeeTime
           ? {
               ...(source.estimatedTime !== null ? { estimatedTime: source.estimatedTime } : {}),
@@ -536,7 +616,16 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.get(
     '/rest/bug/:id/comment',
-    { schema: { tags: ['comments'], params: idParams, querystring: paginationSchema, response: { 200: paginatedResponseSchema(commentSchema).extend({ comments: z.array(commentSchema) }) } } },
+    {
+      schema: {
+        tags: ['comments'],
+        params: idParams,
+        querystring: paginationSchema,
+        response: {
+          200: paginatedResponseSchema(commentSchema).extend({ comments: z.array(commentSchema) }),
+        },
+      },
+    },
     async (request) => {
       const u = await authorizeBug(request);
       const { comments, total } = await listComments(request.params.id, request.query, u.id);
@@ -547,11 +636,22 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.post(
     '/rest/bug/:id/comment',
-    { schema: { tags: ['comments'], params: idParams, body: addCommentBody, response: { 201: commentSchema } } },
+    {
+      schema: {
+        tags: ['comments'],
+        params: idParams,
+        body: addCommentBody,
+        response: { 201: commentSchema },
+      },
+    },
     async (request, reply) => {
       const u = await authorizeBug(request);
       const { text, isPrivate, workTime, isMarkdown } = request.body;
-      return reply.code(201).send(await addComment(request.params.id, u.email, text, isPrivate, workTime, u.id, isMarkdown));
+      return reply
+        .code(201)
+        .send(
+          await addComment(request.params.id, u.email, text, isPrivate, workTime, u.id, isMarkdown),
+        );
     },
   );
 
@@ -585,8 +685,15 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.post(
     '/rest/flag-type',
-    { schema: { tags: ['flag-types'], body: createFlagTypeSchema, response: { 201: flagTypeSchema } } },
-    async (request, reply) => reply.code(201).send(await createFlagType(user(request).id, request.body)),
+    {
+      schema: {
+        tags: ['flag-types'],
+        body: createFlagTypeSchema,
+        response: { 201: flagTypeSchema },
+      },
+    },
+    async (request, reply) =>
+      reply.code(201).send(await createFlagType(user(request).id, request.body)),
   );
 
   app.put(
@@ -602,13 +709,21 @@ export async function restRoutes(fastify: FastifyInstance) {
     async (request) => {
       const u = user(request);
       const { id: attachmentId } = request.params;
-      return request.body.isObsolete ? markObsolete(attachmentId, u.id) : unmarkObsolete(attachmentId, u.id);
+      return request.body.isObsolete
+        ? markObsolete(attachmentId, u.id)
+        : unmarkObsolete(attachmentId, u.id);
     },
   );
 
   app.get(
     '/rest/user/:email',
-    { schema: { tags: ['users'], params: z.object({ email: z.string() }), response: { 200: userSchema } } },
+    {
+      schema: {
+        tags: ['users'],
+        params: z.object({ email: z.string() }),
+        response: { 200: userSchema },
+      },
+    },
     async (request) => {
       const found = await prisma.user.findUnique({
         where: { email: decodeURIComponent(request.params.email) },
@@ -621,7 +736,18 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.get(
     '/rest/bug/:id/attachment',
-    { schema: { tags: ['attachments'], params: idParams, querystring: paginationSchema, response: { 200: paginatedResponseSchema(attachmentMetaSchema).extend({ attachments: z.array(attachmentMetaSchema) }) } } },
+    {
+      schema: {
+        tags: ['attachments'],
+        params: idParams,
+        querystring: paginationSchema,
+        response: {
+          200: paginatedResponseSchema(attachmentMetaSchema).extend({
+            attachments: z.array(attachmentMetaSchema),
+          }),
+        },
+      },
+    },
     async (request) => {
       const u = user(request);
       await getBug(request.params.id, u.id, u.email);
@@ -635,10 +761,18 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.post(
     '/rest/bug/:id/attachment',
-    { schema: { tags: ['attachments'], consumes: ['multipart/form-data'], params: idParams, response: { 201: attachmentCreatedSchema } } },
+    {
+      schema: {
+        tags: ['attachments'],
+        consumes: ['multipart/form-data'],
+        params: idParams,
+        response: { 201: attachmentCreatedSchema },
+      },
+    },
     async (request, reply) => {
       const u = await authorizeBug(request);
-      const { filename, mimeType, content, isPrivate, description, isPatch } = await readAttachmentUpload(request, u.id);
+      const { filename, mimeType, content, isPrivate, description, isPatch } =
+        await readAttachmentUpload(request, u.id);
       const attachmentId = await createAttachment(request.params.id, u.email, {
         filename,
         mimeType,
@@ -651,39 +785,61 @@ export async function restRoutes(fastify: FastifyInstance) {
     },
   );
 
-  app.get('/rest/attachment/:id', { schema: { tags: ['attachments'], params: idParams } }, async (request, reply) => {
-    const u = user(request);
-    const attachment = await getAttachment(request.params.id);
-    await getBug(attachment.bugId, u.id, u.email);
-    // A private attachment must not leak its existence or bytes to non-insiders.
-    if (attachment.isPrivate && !(await isInsiderMember(u.id))) {
-      throw new NotFoundError('attachment not found');
-    }
-    const filename = attachment.filename.replace(/["\\\r\n]/g, '_');
-    const { allow_attachment_display: display, attachment_base: base, urlbase, sslbase } = await getSystemParameterValuesFresh([
-      'allow_attachment_display',
-      'attachment_base',
-      'urlbase',
-      'sslbase',
-    ]);
-    // Serve from the alternate attachment host (never redirect a request already addressed to it).
-    const redirect = buildAttachmentBaseRedirect(
-      { attachmentBase: base, urlbase, sslbase },
-      { bugId: attachment.bugId, host: request.host, path: request.url },
-    );
-    if (redirect !== null) return reply.redirect(redirect, 302);
-    const inline = isParamOn(display);
-    // Inline display is sandboxed so an active-content attachment cannot run in the application origin.
-    if (inline) reply.header('content-security-policy', 'sandbox').header('x-content-type-options', 'nosniff');
-    return reply
-      .header('content-type', attachment.mimeType)
-      .header('content-disposition', `${inline ? 'inline' : 'attachment'}; filename="${filename}"`)
-      .send(Buffer.from(attachment.content));
-  });
+  app.get(
+    '/rest/attachment/:id',
+    { schema: { tags: ['attachments'], params: idParams } },
+    async (request, reply) => {
+      const u = user(request);
+      const attachment = await getAttachment(request.params.id);
+      await getBug(attachment.bugId, u.id, u.email);
+      // A private attachment must not leak its existence or bytes to non-insiders.
+      if (attachment.isPrivate && !(await isInsiderMember(u.id))) {
+        throw new NotFoundError('attachment not found');
+      }
+      const filename = attachment.filename.replace(/["\\\r\n]/g, '_');
+      const {
+        allow_attachment_display: display,
+        attachment_base: base,
+        urlbase,
+        sslbase,
+      } = await getSystemParameterValuesFresh([
+        'allow_attachment_display',
+        'attachment_base',
+        'urlbase',
+        'sslbase',
+      ]);
+      // Serve from the alternate attachment host (never redirect a request already addressed to it).
+      const redirect = buildAttachmentBaseRedirect(
+        { attachmentBase: base, urlbase, sslbase },
+        { bugId: attachment.bugId, host: request.host, path: request.url },
+      );
+      if (redirect !== null) return reply.redirect(redirect, 302);
+      const inline = isParamOn(display);
+      // Inline display is sandboxed so an active-content attachment cannot run in the application origin.
+      if (inline)
+        reply
+          .header('content-security-policy', 'sandbox')
+          .header('x-content-type-options', 'nosniff');
+      return reply
+        .header('content-type', attachment.mimeType)
+        .header(
+          'content-disposition',
+          `${inline ? 'inline' : 'attachment'}; filename="${filename}"`,
+        )
+        .send(Buffer.from(attachment.content));
+    },
+  );
 
   app.get(
     '/rest/bug/:id/flag',
-    { schema: { tags: ['flags'], params: idParams, querystring: paginationSchema, response: { 200: paginatedResponseSchema(flagSchema) } } },
+    {
+      schema: {
+        tags: ['flags'],
+        params: idParams,
+        querystring: paginationSchema,
+        response: { 200: paginatedResponseSchema(flagSchema) },
+      },
+    },
     async (request) => {
       await authorizeBug(request);
       return page(await listFlags(request.params.id), request.query);
@@ -692,13 +848,29 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.post(
     '/rest/bug/:id/flag',
-    { schema: { tags: ['flags'], params: idParams, body: setFlagBody, response: { 201: flagSchema } } },
+    {
+      schema: {
+        tags: ['flags'],
+        params: idParams,
+        body: setFlagBody,
+        response: { 201: flagSchema },
+      },
+    },
     async (request, reply) => {
       const u = await authorizeBug(request);
       const { attachmentId, flagTypeId, status, requestee } = request.body;
       return reply
         .code(201)
-        .send(await setFlag(request.params.id, attachmentId ?? null, flagTypeId, status, u.email, requestee));
+        .send(
+          await setFlag(
+            request.params.id,
+            attachmentId ?? null,
+            flagTypeId,
+            status,
+            u.email,
+            requestee,
+          ),
+        );
     },
   );
 
@@ -729,7 +901,9 @@ export async function restRoutes(fastify: FastifyInstance) {
     product: z.object({ id: z.number().int(), name: z.string() }),
   });
   const componentWatchList = z.object({ data: z.array(componentWatchRow) });
-  const voteState = z.object({ data: z.object({ total: z.number().int(), mine: z.number().int() }) });
+  const voteState = z.object({
+    data: z.object({ total: z.number().int(), mine: z.number().int() }),
+  });
 
   app.get(
     '/rest/bug/:id/dependency',
@@ -824,12 +998,7 @@ export async function restRoutes(fastify: FastifyInstance) {
     },
     async (request) => {
       const u = await authorizeBug(request);
-      const { urls } = await removeSeeAlsoUrl(
-        request.params.id,
-        request.body.url,
-        u.email,
-        u.id,
-      );
+      const { urls } = await removeSeeAlsoUrl(request.params.id, request.body.url, u.email, u.id);
       return { see_also: urls, enabled: await paramFlag('use_see_also') };
     },
   );
@@ -846,7 +1015,12 @@ export async function restRoutes(fastify: FastifyInstance) {
   app.post(
     '/rest/bug/:id/cc',
     {
-      schema: { tags: ['cc'], params: idParams, body: z.object({ email: z.email() }), response: { 201: ccList } },
+      schema: {
+        tags: ['cc'],
+        params: idParams,
+        body: z.object({ email: z.email() }),
+        response: { 201: ccList },
+      },
     },
     async (request, reply) => {
       const u = await authorizeBug(request);
@@ -858,7 +1032,11 @@ export async function restRoutes(fastify: FastifyInstance) {
   app.delete(
     '/rest/bug/:id/cc/:email',
     {
-      schema: { tags: ['cc'], params: z.object({ id, email: z.string() }), response: { 204: z.null() } },
+      schema: {
+        tags: ['cc'],
+        params: z.object({ id, email: z.string() }),
+        response: { 204: z.null() },
+      },
     },
     async (request, reply) => {
       const u = await authorizeBug(request);
@@ -888,7 +1066,11 @@ export async function restRoutes(fastify: FastifyInstance) {
     },
     async (request, reply) => {
       const u = await authorizeBug(request);
-      const { created, total, mine } = await castVote(request.params.id, u.email, request.body.count);
+      const { created, total, mine } = await castVote(
+        request.params.id,
+        u.email,
+        request.body.count,
+      );
       return reply.code(created ? 201 : 200).send({ data: { total, mine } });
     },
   );
@@ -916,7 +1098,9 @@ export async function restRoutes(fastify: FastifyInstance) {
   app.post('/rest/field-value/:field', HIDDEN, async (request, reply) => {
     await requireAdmin(user(request).id);
     const { field } = fieldParams.parse(request.params);
-    return reply.code(201).send(await createFieldValue(field, fieldValueInputSchema.parse(request.body)));
+    return reply
+      .code(201)
+      .send(await createFieldValue(field, fieldValueInputSchema.parse(request.body)));
   });
 
   app.patch('/rest/field-value/:field/:id', HIDDEN, async (request) => {
@@ -969,9 +1153,7 @@ export async function restRoutes(fastify: FastifyInstance) {
   });
 
   app.get('/rest/field/custom/applicable', HIDDEN, async (request) => {
-    const { productId } = z
-      .object({ productId: z.coerce.number().int() })
-      .parse(request.query);
+    const { productId } = z.object({ productId: z.coerce.number().int() }).parse(request.query);
     // Product visibility, as elsewhere: unknown or invisible products look the same (404).
     if (!(await getVisibleProductIds(request.user!.id)).includes(productId))
       throw new NotFoundError('product not found');
@@ -982,7 +1164,10 @@ export async function restRoutes(fastify: FastifyInstance) {
   app.put('/rest/field/custom/:id', HIDDEN, async (request, reply) => {
     await requireAdmin(user(request).id);
     return reply.send(
-      await updateCustomField(idParams.parse(request.params).id, request.body as Parameters<typeof updateCustomField>[1]),
+      await updateCustomField(
+        idParams.parse(request.params).id,
+        request.body as Parameters<typeof updateCustomField>[1],
+      ),
     );
   });
 
@@ -994,9 +1179,14 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.post('/rest/field/custom/:id/option', HIDDEN, async (request, reply) => {
     await requireAdmin(user(request).id);
-    return reply.code(201).send(
-      await addCustomFieldOption(idParams.parse(request.params).id, request.body as { value: string; sortkey?: number }),
-    );
+    return reply
+      .code(201)
+      .send(
+        await addCustomFieldOption(
+          idParams.parse(request.params).id,
+          request.body as { value: string; sortkey?: number },
+        ),
+      );
   });
 
   app.put('/rest/field/custom/:id/option/:optionId', HIDDEN, async (request, reply) => {
@@ -1073,7 +1263,13 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.put(
     '/rest/saved-search/:id/groups/:groupId',
-    { schema: { tags: ['saved-search'], params: savedSearchGroupParams, response: { 204: z.null() } } },
+    {
+      schema: {
+        tags: ['saved-search'],
+        params: savedSearchGroupParams,
+        response: { 204: z.null() },
+      },
+    },
     async (request, reply) => {
       await shareSavedSearchWithGroup(request.params.id, user(request).id, request.params.groupId);
       return reply.code(204).send(null);
@@ -1082,9 +1278,19 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.delete(
     '/rest/saved-search/:id/groups/:groupId',
-    { schema: { tags: ['saved-search'], params: savedSearchGroupParams, response: { 204: z.null() } } },
+    {
+      schema: {
+        tags: ['saved-search'],
+        params: savedSearchGroupParams,
+        response: { 204: z.null() },
+      },
+    },
     async (request, reply) => {
-      await unshareSavedSearchFromGroup(request.params.id, user(request).id, request.params.groupId);
+      await unshareSavedSearchFromGroup(
+        request.params.id,
+        user(request).id,
+        request.params.groupId,
+      );
       return reply.code(204).send(null);
     },
   );
@@ -1100,7 +1306,11 @@ export async function restRoutes(fastify: FastifyInstance) {
       },
     },
     async (request) => {
-      const { bugs, total } = await runSavedSearch(request.params.id, user(request).id, request.query);
+      const { bugs, total } = await runSavedSearch(
+        request.params.id,
+        user(request).id,
+        request.query,
+      );
       return paginated(bugs, total, request.query);
     },
   );
@@ -1123,7 +1333,8 @@ export async function restRoutes(fastify: FastifyInstance) {
   app.post(
     '/rest/whine',
     { schema: { tags: ['whine'], body: createWhineBody, response: { 201: whineSchema } } },
-    async (request, reply) => reply.code(201).send(await createWhine(user(request).id, request.body)),
+    async (request, reply) =>
+      reply.code(201).send(await createWhine(user(request).id, request.body)),
   );
 
   app.delete(
@@ -1135,9 +1346,13 @@ export async function restRoutes(fastify: FastifyInstance) {
     },
   );
 
-  app.get('/rest/user/watch', { schema: { tags: ['watch'], response: { 200: idList } } }, async (request) => ({
-    data: await getWatching(user(request).id),
-  }));
+  app.get(
+    '/rest/user/watch',
+    { schema: { tags: ['watch'], response: { 200: idList } } },
+    async (request) => ({
+      data: await getWatching(user(request).id),
+    }),
+  );
 
   app.post(
     '/rest/user/watch',
@@ -1151,7 +1366,8 @@ export async function restRoutes(fastify: FastifyInstance) {
     async (request, reply) => {
       const u = user(request);
       const { userId } = request.body;
-      if (!(await prisma.user.findUnique({ where: { id: userId } }))) throw new NotFoundError('user not found');
+      if (!(await prisma.user.findUnique({ where: { id: userId } })))
+        throw new NotFoundError('user not found');
       await addWatch(u.id, userId);
       return reply.code(201).send({ data: await getWatching(u.id) });
     },
@@ -1177,14 +1393,18 @@ export async function restRoutes(fastify: FastifyInstance) {
     {
       schema: {
         tags: ['watch'],
-        body: z.object({ componentId: z.number().int().positive(), flagRequestsOnly: z.boolean().optional() }),
+        body: z.object({
+          componentId: z.number().int().positive(),
+          flagRequestsOnly: z.boolean().optional(),
+        }),
         response: { 201: componentWatchList },
       },
     },
     async (request, reply) => {
       const u = user(request);
       const { componentId, flagRequestsOnly = false } = request.body;
-      if (!(await prisma.component.findUnique({ where: { id: componentId } }))) throw new NotFoundError('component not found');
+      if (!(await prisma.component.findUnique({ where: { id: componentId } })))
+        throw new NotFoundError('component not found');
       await addComponentWatch(u.id, componentId, flagRequestsOnly);
       return reply.code(201).send({ data: await listComponentWatches(u.id) });
     },
@@ -1192,7 +1412,13 @@ export async function restRoutes(fastify: FastifyInstance) {
 
   app.delete(
     '/rest/user/component-watch/:componentId',
-    { schema: { tags: ['watch'], params: z.object({ componentId: id }), response: { 204: z.null() } } },
+    {
+      schema: {
+        tags: ['watch'],
+        params: z.object({ componentId: id }),
+        response: { 204: z.null() },
+      },
+    },
     async (request, reply) => {
       await removeComponentWatch(user(request).id, request.params.componentId);
       return reply.code(204).send(null);
@@ -1211,7 +1437,9 @@ export async function restRoutes(fastify: FastifyInstance) {
       schema: {
         tags: ['preferences'],
         body: z.object({
-          event: z.enum(NOTIFICATION_EVENTS as unknown as [NotificationEvent, ...NotificationEvent[]]),
+          event: z.enum(
+            NOTIFICATION_EVENTS as unknown as [NotificationEvent, ...NotificationEvent[]],
+          ),
           enabled: z.boolean(),
         }),
         response: { 200: preferencesSchema },

@@ -25,9 +25,16 @@ const ACTOR = 'editor@x.io';
 
 const mkFields = async () => {
   await createCustomField({ name: 'cf_text', label: 'Text', type: 'TEXT' });
-  await createCustomField({ name: 'cf_team', label: 'Team', type: 'SELECT', options: [{ value: 'A' }, { value: 'B' }] });
   await createCustomField({
-    name: 'cf_tags', label: 'Tags', type: 'MULTI_SELECT',
+    name: 'cf_team',
+    label: 'Team',
+    type: 'SELECT',
+    options: [{ value: 'A' }, { value: 'B' }],
+  });
+  await createCustomField({
+    name: 'cf_tags',
+    label: 'Tags',
+    type: 'MULTI_SELECT',
     options: [{ value: 'X' }, { value: 'Y' }, { value: 'Z' }],
   });
   await createCustomField({ name: 'cf_due', label: 'Due', type: 'DATE' });
@@ -39,9 +46,19 @@ describe('task 13: getBug returns customFields', () => {
     const t = await createTaxonomy();
     await mkFields();
     const bug = await insertBug(t);
-    await updateBug(bug.id, {
-      customFields: { cf_text: 'hello', cf_team: 'B', cf_tags: ['Z', 'X'], cf_due: '2024-06-15', cf_flag: false },
-    }, ACTOR);
+    await updateBug(
+      bug.id,
+      {
+        customFields: {
+          cf_text: 'hello',
+          cf_team: 'B',
+          cf_tags: ['Z', 'X'],
+          cf_due: '2024-06-15',
+          cf_flag: false,
+        },
+      },
+      ACTOR,
+    );
     const user = await createUser();
 
     const result = await getBug(bug.id, user.id);
@@ -111,8 +128,8 @@ describe('task 13: listBugs cf_* columns', () => {
     const user = await createUser();
 
     await expect(listBugs(user.id, { columns: ['id', 'cf_text'] })).resolves.toBeTruthy();
-    await expect(listBugs(user.id, { columns: ['id', 'cf_undefined_name'] })).rejects.toBeInstanceOf(
-      ValidationError,
-    );
+    await expect(
+      listBugs(user.id, { columns: ['id', 'cf_undefined_name'] }),
+    ).rejects.toBeInstanceOf(ValidationError);
   });
 });

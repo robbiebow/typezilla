@@ -62,10 +62,7 @@ export function resolveRecipients(
     ...(options
       ? options.componentWatchers
           .filter(
-            (w) =>
-              !w.flagRequestsOnly ||
-              options.eventType === 100 ||
-              options.eventType === 101,
+            (w) => !w.flagRequestsOnly || options.eventType === 100 || options.eventType === 101,
           )
           .map((w) => w.email)
       : []),

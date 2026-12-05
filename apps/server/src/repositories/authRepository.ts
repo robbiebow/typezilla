@@ -11,7 +11,13 @@ import {
 import bcrypt from 'bcrypt';
 import { z } from 'zod';
 import { prisma } from '../db';
-import { ConflictError, MfaRequiredError, NotFoundError, UnauthorizedError, ValidationError } from '../errors';
+import {
+  ConflictError,
+  MfaRequiredError,
+  NotFoundError,
+  UnauthorizedError,
+  ValidationError,
+} from '../errors';
 import { requireAdmin } from '../routes/adminGuard';
 import { isMfaRequiredByPolicy, requireMfaChallenge } from './mfaRepository';
 import { prismaCode } from './prismaErrors';
@@ -75,9 +81,9 @@ export async function registerUser(
   input: unknown,
   options: { passwordChecked?: boolean } = {},
 ): Promise<{ userId: number; activationToken: string }> {
-  const { email, password, realName } = (options.passwordChecked ? registerSchemaPolicyChecked : registerSchema).parse(
-    input,
-  );
+  const { email, password, realName } = (
+    options.passwordChecked ? registerSchemaPolicyChecked : registerSchema
+  ).parse(input);
   // Retired addresses stay reserved: a retired email keeps pointing at the
   // account that used it, so a new self-registration may never claim it.
   if (await prisma.previousUserEmail.findUnique({ where: { email }, select: { id: true } })) {
@@ -175,7 +181,9 @@ export async function login(
   // MFA-enabled accounts and members of MFA-required groups do not get a session
   // from the password step: a single-use challenge must be completed first.
   if (user.mfaSecret) {
-    throw new MfaRequiredError('mfa verification required', { mfaToken: await requireMfaChallenge(user.id) });
+    throw new MfaRequiredError('mfa verification required', {
+      mfaToken: await requireMfaChallenge(user.id),
+    });
   }
   if (await isMfaRequiredByPolicy(user.id)) {
     throw new MfaRequiredError('mfa enrollment required', {
@@ -187,7 +195,9 @@ export async function login(
   const session = { id: hex(), expiresAt: new Date(Date.now() + SESSION_TTL_MS) };
   await prisma.session.create({ data: { ...session, userId: user.id } });
   await prisma.user.update({ where: { id: user.id }, data: { lastSeenAt: new Date() } });
-  const { last_visit_keep_days: retention } = await getSystemParameterValues(['last_visit_keep_days']);
+  const { last_visit_keep_days: retention } = await getSystemParameterValues([
+    'last_visit_keep_days',
+  ]);
   const days = Number(retention);
   if (Number.isFinite(days) && days >= 0) {
     const cutoff = new Date(Date.now() - days * 24 * 3_600_000);
@@ -225,7 +235,12 @@ export async function impersonate(
   if (!user) throw new NotFoundError('user not found');
   const session = { id: hex(), expiresAt: new Date(Date.now() + SESSION_TTL_MS) };
   await prisma.session.create({
-    data: { ...session, userId: user.id, impersonatedBy: actor.email, actorSessionId: actorSessionId ?? null },
+    data: {
+      ...session,
+      userId: user.id,
+      impersonatedBy: actor.email,
+      actorSessionId: actorSessionId ?? null,
+    },
   });
   return { user: { id: user.id, email: user.email, realName: user.realName }, session };
 }
@@ -256,7 +271,11 @@ export async function stopImpersonation(
         },
       })
     : null;
-  if (!actorSession || actorSession.expiresAt.getTime() <= Date.now() || !actorSession.user.isActive) {
+  if (
+    !actorSession ||
+    actorSession.expiresAt.getTime() <= Date.now() ||
+    !actorSession.user.isActive
+  ) {
     throw new UnauthorizedError('the impersonated session cannot be restored');
   }
   return {
@@ -277,10 +296,17 @@ export async function resolveSessionUser(sessionId: string): Promise<AuthUser | 
     select: {
       expiresAt: true,
       impersonatedBy: true,
-      user: { select: { id: true, email: true, realName: true, isActive: true, disabledText: true } },
+      user: {
+        select: { id: true, email: true, realName: true, isActive: true, disabledText: true },
+      },
     },
   });
-  if (!session || session.expiresAt.getTime() <= Date.now() || !session.user.isActive || session.user.disabledText) {
+  if (
+    !session ||
+    session.expiresAt.getTime() <= Date.now() ||
+    !session.user.isActive ||
+    session.user.disabledText
+  ) {
     return null;
   }
   return {
@@ -297,10 +323,20 @@ export async function resolveApiKeyUser(key: string): Promise<AuthUser | null> {
     select: {
       revoked: true,
       revokedAt: true,
-      user: { select: { id: true, email: true, realName: true, isActive: true, disabledText: true, mfaSecret: true } },
+      user: {
+        select: {
+          id: true,
+          email: true,
+          realName: true,
+          isActive: true,
+          disabledText: true,
+          mfaSecret: true,
+        },
+      },
     },
   });
-  if (!row || row.revoked || row.revokedAt || !row.user.isActive || row.user.disabledText) return null;
+  if (!row || row.revoked || row.revokedAt || !row.user.isActive || row.user.disabledText)
+    return null;
   // API keys are the noninteractive path: they remain usable for MFA-enabled users,
   // but a group MFA policy is never bypassed for a member that has not enrolled.
   if (!row.user.mfaSecret && (await isMfaRequiredByPolicy(row.user.id))) return null;
@@ -391,7 +427,10 @@ export async function requestEmailChange(actor: AuthUser, input: unknown): Promi
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
     throw new UnauthorizedError('invalid credentials');
   }
-  const existing = await prisma.user.findUnique({ where: { email: newEmail }, select: { id: true } });
+  const existing = await prisma.user.findUnique({
+    where: { email: newEmail },
+    select: { id: true },
+  });
   if (existing) throw new ConflictError('email already registered');
   const reserved = await prisma.previousUserEmail.findUnique({
     where: { email: newEmail },
@@ -420,7 +459,20 @@ export async function requestEmailChange(actor: AuthUser, input: unknown): Promi
  * inside the caller's transaction: history and visibility move with the person.
  */
 async function migrateEmailReferences(
-  tx: Pick<typeof prisma, 'bug' | 'bugCc' | 'bugComment' | 'bugActivity' | 'attachment' | 'bugVote' | 'whineRecipient' | 'flag' | 'componentCc' | 'component' | 'session'>,
+  tx: Pick<
+    typeof prisma,
+    | 'bug'
+    | 'bugCc'
+    | 'bugComment'
+    | 'bugActivity'
+    | 'attachment'
+    | 'bugVote'
+    | 'whineRecipient'
+    | 'flag'
+    | 'componentCc'
+    | 'component'
+    | 'session'
+  >,
   from: string,
   to: string,
 ): Promise<void> {
@@ -429,7 +481,10 @@ async function migrateEmailReferences(
   await tx.bug.updateMany({ where: { qaContactEmail: from }, data: { qaContactEmail: to } });
   // Impersonation audit trails move with the identity too: the admin's email
   // is recorded on every history row and session they impersonated through.
-  await tx.bugActivity.updateMany({ where: { impersonatedBy: from }, data: { impersonatedBy: to } });
+  await tx.bugActivity.updateMany({
+    where: { impersonatedBy: from },
+    data: { impersonatedBy: to },
+  });
   await tx.session.updateMany({ where: { impersonatedBy: from }, data: { impersonatedBy: to } });
   // Merge duplicate CCs first: a bug CC'd on both addresses keeps a single row
   // for the new one, so rewriting the rest cannot collide on unique(bugId, email).
@@ -445,7 +500,10 @@ async function migrateEmailReferences(
   await tx.flag.updateMany({ where: { setterEmail: from }, data: { setterEmail: to } });
   await tx.flag.updateMany({ where: { requesteeEmail: from }, data: { requesteeEmail: to } });
   await tx.componentCc.updateMany({ where: { email: from }, data: { email: to } });
-  await tx.component.updateMany({ where: { defaultAssignee: from }, data: { defaultAssignee: to } });
+  await tx.component.updateMany({
+    where: { defaultAssignee: from },
+    data: { defaultAssignee: to },
+  });
 }
 
 /**
@@ -505,11 +563,7 @@ export async function forgotPassword(input: unknown): Promise<void> {
       expiresAt: new Date(Date.now() + TOKEN_TTL_MS),
     },
   });
-  await sendAccountMail(
-    email,
-    'Reset your password',
-    await tokenMailBody('reset-password', token),
-  );
+  await sendAccountMail(email, 'Reset your password', await tokenMailBody('reset-password', token));
 }
 
 /** Resets a password with a mailed token; single-use, revokes existing sessions. */

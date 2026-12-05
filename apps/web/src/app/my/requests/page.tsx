@@ -32,9 +32,12 @@ export default async function MyRequestsPage({ searchParams }: { searchParams: S
   const roleParam = await firstParam(searchParams, 'role');
   const role = (ROLES as readonly string[]).includes(roleParam ?? '') ? roleParam! : 'requester';
 
-  const res = await apiAuthed<{ data: PersonalRequest[]; total: number; limit: number; offset: number }>(
-    `/rest/user/requests?role=${role}`,
-  );
+  const res = await apiAuthed<{
+    data: PersonalRequest[];
+    total: number;
+    limit: number;
+    offset: number;
+  }>(`/rest/user/requests?role=${role}`);
   const requests = res.ok ? res.body.data : [];
   const error = res.ok ? undefined : errorMessage(res, locale);
 
@@ -47,7 +50,9 @@ export default async function MyRequestsPage({ searchParams }: { searchParams: S
           {t('my.role')}{' '}
           <select name="role" defaultValue={role}>
             {ROLES.map((r) => (
-              <option key={r} value={r}>{t(roleLabelKeys[r])}</option>
+              <option key={r} value={r}>
+                {t(roleLabelKeys[r])}
+              </option>
             ))}
           </select>
         </label>

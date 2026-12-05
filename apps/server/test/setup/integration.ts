@@ -13,7 +13,9 @@ await startMysqlOnceForWorker();
  * is set (above) before Prisma is instantiated.
  */
 async function resetInProcessState(): Promise<void> {
-  const { invalidateParameterCache } = await import('../../src/repositories/systemParameterRepository');
+  const { invalidateParameterCache } = await import(
+    '../../src/repositories/systemParameterRepository'
+  );
   const { closeShadowClients } = await import('../../src/infra/shadowDb');
   const { clearSentMails } = await import('../../src/notifications/transport');
   invalidateParameterCache();

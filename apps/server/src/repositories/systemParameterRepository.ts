@@ -29,7 +29,9 @@ export function invalidateParameterCache(): void {
  * Only stored rows are cached (absent keys fall through to callers' defaults), and the
  * result is copied so callers cannot mutate the cache.
  */
-export async function getCachedStoredValues(names: readonly string[]): Promise<Map<string, string>> {
+export async function getCachedStoredValues(
+  names: readonly string[],
+): Promise<Map<string, string>> {
   if (cachedAt === 0 || Date.now() - cachedAt >= CACHE_TTL_MS) {
     const generation = cacheGeneration;
     const rows = await prisma.systemParameter.findMany();
@@ -79,8 +81,13 @@ export async function setSystemParameter(name: string, value: string | boolean):
   if (!result.ok) throw new ValidationError(result.error);
   await prisma.systemParameter.upsert({
     where: { name },
-    create: { name, value: typeof result.value === 'boolean' ? (result.value ? '1' : '0') : result.value },
-    update: { value: typeof result.value === 'boolean' ? (result.value ? '1' : '0') : result.value },
+    create: {
+      name,
+      value: typeof result.value === 'boolean' ? (result.value ? '1' : '0') : result.value,
+    },
+    update: {
+      value: typeof result.value === 'boolean' ? (result.value ? '1' : '0') : result.value,
+    },
   });
   invalidateParameterCache();
 }
@@ -96,7 +103,9 @@ export async function listSystemParameters(): Promise<{ name: string; value: str
  * Effective values (stored or registry default) for several parameters in one
  * query. Hot paths (per-request hooks) use this to avoid one query per name.
  */
-export async function getSystemParameterValues<N extends string>(names: readonly N[]): Promise<Record<N, string>> {
+export async function getSystemParameterValues<N extends string>(
+  names: readonly N[],
+): Promise<Record<N, string>> {
   for (const name of names) {
     if (!isKnownParam(name)) throw new NotFoundError(`unknown parameter: ${name}`);
   }
@@ -131,10 +140,11 @@ export async function getStoredSystemParameters<N extends string>(
   names: readonly N[],
 ): Promise<Partial<Record<N, string>>> {
   const rows = await prisma.systemParameter.findMany({ where: { name: { in: [...names] } } });
-  return Object.fromEntries(rows.filter((row) => row.value !== '').map((row) => [row.name, row.value])) as Partial<
-    Record<N, string>
-  >;
+  return Object.fromEntries(
+    rows.filter((row) => row.value !== '').map((row) => [row.name, row.value]),
+  ) as Partial<Record<N, string>>;
 }
 
 /** Truthy form of a boolean parameter value ('1'/'true'/'on'). */
-export const isParamOn = (value: string | undefined): boolean => value === '1' || value === 'true' || value === 'on';
+export const isParamOn = (value: string | undefined): boolean =>
+  value === '1' || value === 'true' || value === 'on';

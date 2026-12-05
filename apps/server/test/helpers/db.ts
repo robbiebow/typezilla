@@ -64,7 +64,9 @@ async function bootWorkerDb(): Promise<WorkerDbHandle> {
   const port = inject('mysqlPort') as number | undefined;
   const username = (inject('mysqlUser') as string | undefined) ?? 'root';
   if (port === undefined) {
-    throw new Error('mysqlPort not provided: the integration globalSetup must run before test files');
+    throw new Error(
+      'mysqlPort not provided: the integration globalSetup must run before test files',
+    );
   }
   const schema = schemaNameForWorker();
   process.env.DATABASE_URL = `mysql://${username}@127.0.0.1:${port}/${schema}`;
@@ -137,7 +139,10 @@ function connectTruncate(opts: {
   password: string;
   database: string;
 }): Promise<SqlConnection> {
-  return createConnection({ ...opts, multipleStatements: true }) as unknown as Promise<SqlConnection>;
+  return createConnection({
+    ...opts,
+    multipleStatements: true,
+  }) as unknown as Promise<SqlConnection>;
 }
 
 /**
@@ -146,9 +151,10 @@ function connectTruncate(opts: {
  * the next call retries; `close()` ends every cached connection. Keys include
  * host/port/database, so parallel workers never share a connection.
  */
-export function createCachedConnect(
-  connectImpl: TruncateDeps['connect'],
-): { connect: TruncateDeps['connect']; close: () => Promise<void> } {
+export function createCachedConnect(connectImpl: TruncateDeps['connect']): {
+  connect: TruncateDeps['connect'];
+  close: () => Promise<void>;
+} {
   const cache = new Map<string, Promise<SqlConnection>>();
   const keyOf = (opts: Parameters<TruncateDeps['connect']>[0]) =>
     `${opts.host}:${opts.port}/${opts.database}`;
@@ -222,7 +228,9 @@ export async function truncateAll(deps: TruncateDeps = defaultDeps): Promise<voi
   if (tables.length === 0) return;
 
   // One round trip counts every table; the rowset per statement is in order.
-  const counts = await conn.query(tables.map((t) => `SELECT COUNT(*) AS c FROM \`${t.name}\``).join('; '));
+  const counts = await conn.query(
+    tables.map((t) => `SELECT COUNT(*) AS c FROM \`${t.name}\``).join('; '),
+  );
   const rowsets = counts[0] as unknown as { c: number | string }[][];
   const dirty = tables.filter((table, index) => {
     const rowCount = Number(rowsets[index]?.[0]?.c ?? 0);

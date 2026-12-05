@@ -14,7 +14,9 @@ test.beforeAll(async ({ playwright }) => {
   const api = await playwright.request.newContext({ baseURL: API });
   const login = await api.post('/auth/login', { data: { email: USER, password: PASSWORD } });
   expect(login.ok()).toBeTruthy();
-  const found = await api.get(`/rest/bug?quicksearch=${encodeURIComponent(NEEDLE)}&columns=id,summary`);
+  const found = await api.get(
+    `/rest/bug?quicksearch=${encodeURIComponent(NEEDLE)}&columns=id,summary`,
+  );
   expect(found.ok()).toBeTruthy();
   const bugs = (await found.json()) as { data: { summary: string }[] };
   if (!bugs.data.some((b) => b.summary === NEEDLE)) {
@@ -28,7 +30,10 @@ test.beforeAll(async ({ playwright }) => {
   const { data } = (await list.json()) as { data: { id: number; name: string }[] };
   if (!data.some((s) => s.name === SEARCH_NAME)) {
     const saved = await api.post('/rest/saved-search', {
-      data: { name: SEARCH_NAME, chart: [[{ field: 'summary', operator: 'contains', value: NEEDLE }]] },
+      data: {
+        name: SEARCH_NAME,
+        chart: [[{ field: 'summary', operator: 'contains', value: NEEDLE }]],
+      },
     });
     expect(saved.status()).toBe(201);
   }

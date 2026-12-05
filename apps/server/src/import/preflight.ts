@@ -1,6 +1,12 @@
 import type { prisma as prismaClient } from '../db';
 import type { ImportOptions } from './options';
-import { COLUMN_ALTERNATES, OPTIONAL_FIELDDEFS_COLUMNS, OPTIONAL_SOURCE_COLUMNS, OPTIONAL_SOURCE_TABLES, SOURCE_COLUMNS } from './source/columns';
+import {
+  COLUMN_ALTERNATES,
+  OPTIONAL_FIELDDEFS_COLUMNS,
+  OPTIONAL_SOURCE_COLUMNS,
+  OPTIONAL_SOURCE_TABLES,
+  SOURCE_COLUMNS,
+} from './source/columns';
 import type { SourceReader } from './source/reader';
 
 export interface PreflightIssue {
@@ -38,11 +44,16 @@ async function existing(
   all: number[],
 ): Promise<Set<number>> {
   const found = new Set<number>();
-  for (let i = 0; i < all.length; i += CHUNK) for (const r of await find(all.slice(i, i + CHUNK))) found.add(r.id);
+  for (let i = 0; i < all.length; i += CHUNK)
+    for (const r of await find(all.slice(i, i + CHUNK))) found.add(r.id);
   return found;
 }
 
-const EXPECTED_CHARSET = { utf8mb4: 'utf8', latin1: 'latin1', 'latin1-utf8-bytes': 'latin1' } as const;
+const EXPECTED_CHARSET = {
+  utf8mb4: 'utf8',
+  latin1: 'latin1',
+  'latin1-utf8-bytes': 'latin1',
+} as const;
 
 export async function runPreflight(args: {
   source: SourceReader;
@@ -65,7 +76,11 @@ export async function runPreflight(args: {
       // Optional tables: `customfields` is a fork-only fallback (real Bugzilla 5 keeps the
       // definitions in fielddefs, custom=1) and `bugs_aliases` is the 5.2 alias table.
       if (OPTIONAL_SOURCE_TABLES.has(table)) continue;
-      failures.push({ code: 'MISSING_SOURCE_TABLE', table, message: `Source table ${table} is missing` });
+      failures.push({
+        code: 'MISSING_SOURCE_TABLE',
+        table,
+        message: `Source table ${table} is missing`,
+      });
       continue;
     }
     for (const column of columns) {
@@ -82,7 +97,12 @@ export async function runPreflight(args: {
         ) === true
       )
         continue;
-      failures.push({ code: 'MISSING_SOURCE_COLUMN', table, column, message: `Source column ${table}.${column} is missing` });
+      failures.push({
+        code: 'MISSING_SOURCE_COLUMN',
+        table,
+        column,
+        message: `Source column ${table}.${column} is missing`,
+      });
     }
   }
 
@@ -90,12 +110,19 @@ export async function runPreflight(args: {
    * Target rows of `entity` with no ImportMap row can only collide with the source. Starting from the
    * target keeps the source untouched when everything in the target was imported by us.
    */
-  const collisions = async (entity: string, table: string, column: string, targetIds: () => Promise<number[]>) => {
+  const collisions = async (
+    entity: string,
+    table: string,
+    column: string,
+    targetIds: () => Promise<number[]>,
+  ) => {
     if (!present.has(table)) return;
     const all = await targetIds();
     const mapped = await existing(
       async (chunk) =>
-        (await prisma.importMap.findMany({ where: { entity, sourceId: { in: chunk } } })).map((r) => ({ id: r.sourceId })),
+        (await prisma.importMap.findMany({ where: { entity, sourceId: { in: chunk } } })).map(
+          (r) => ({ id: r.sourceId }),
+        ),
       all,
     );
     const unmapped = all.filter((i) => !mapped.has(i));
@@ -104,21 +131,30 @@ export async function runPreflight(args: {
     const bad = unmapped.filter((i) => sourceIds.has(i)).sort((a, b) => a - b);
     if (bad.length)
       failures.push({
-        code: 'ID_COLLISION', entity, ids: bad,
+        code: 'ID_COLLISION',
+        entity,
+        ids: bad,
         message: `${entity} ids already exist in the target without an import record: ${bad.join(', ')}`,
       });
   };
-  await collisions('bug', 'bugs', 'bug_id', async () => (await prisma.bug.findMany({ select: { id: true } })).map((r) => r.id));
+  await collisions('bug', 'bugs', 'bug_id', async () =>
+    (await prisma.bug.findMany({ select: { id: true } })).map((r) => r.id),
+  );
   await collisions('comment', 'longdescs', 'comment_id', async () =>
-    (await prisma.bugComment.findMany({ select: { id: true } })).map((r) => r.id));
+    (await prisma.bugComment.findMany({ select: { id: true } })).map((r) => r.id),
+  );
   await collisions('attachment', 'attachments', 'attach_id', async () =>
-    (await prisma.attachment.findMany({ select: { id: true } })).map((r) => r.id));
+    (await prisma.attachment.findMany({ select: { id: true } })).map((r) => r.id),
+  );
 
   // M1: bug_group_map rows import as BugGroup (writers/bugs.ts), so they no longer gate preflight.
 
   const expected = EXPECTED_CHARSET[options.sourceCharset];
   const mismatched = schema.columns.filter(
-    (c) => c.charset !== null && SOURCE_COLUMNS[c.table]?.includes(c.column) && !c.charset.startsWith(expected),
+    (c) =>
+      c.charset !== null &&
+      SOURCE_COLUMNS[c.table]?.includes(c.column) &&
+      !c.charset.startsWith(expected),
   );
   if (mismatched.length)
     warnings.push({

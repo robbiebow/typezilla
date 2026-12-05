@@ -15,11 +15,23 @@ interface Condition {
 }
 
 const IGNORED = new Set([
-  'query_format', 'order', 'columnlist', 'list_id', 'short_desc_type', 'status_whiteboard_type',
+  'query_format',
+  'order',
+  'columnlist',
+  'list_id',
+  'short_desc_type',
+  'status_whiteboard_type',
 ]);
 
-const FIELDS: Record<string, { field: string; operator: string; map?: (v: string, id: number) => string }> = {
-  bug_status: { field: 'status', operator: 'equals', map: (v, id) => mapStatus(v, { entity: 'savedSearch', sourceId: id }) },
+const FIELDS: Record<
+  string,
+  { field: string; operator: string; map?: (v: string, id: number) => string }
+> = {
+  bug_status: {
+    field: 'status',
+    operator: 'equals',
+    map: (v, id) => mapStatus(v, { entity: 'savedSearch', sourceId: id }),
+  },
   product: { field: 'product', operator: 'equals' },
   component: { field: 'component', operator: 'equals' },
   bug_severity: { field: 'severity', operator: 'equals' },
@@ -54,7 +66,11 @@ export function convertSavedSearch(
       return { ...base, unconverted: true as const, raw: row.query };
     }
     const list = groups.get(key) ?? [];
-    list.push({ field: spec.field, operator: spec.operator, value: spec.map ? spec.map(value, row.id) : value });
+    list.push({
+      field: spec.field,
+      operator: spec.operator,
+      value: spec.map ? spec.map(value, row.id) : value,
+    });
     groups.set(key, list);
   }
   return { ...base, unconverted: false as const, chart: [...groups.values()] };

@@ -67,7 +67,8 @@ const doRelations = async (ctx: Ctx = newCtx(), over: Record<string, unknown> = 
   await writeRelations(ctx, { dependencies: s.dependencies!, duplicates: s.duplicates!, ...over });
   return ctx;
 };
-const warningsOf = (ctx: Ctx, code: string) => ctx.report.build().warnings.filter((w) => w.code === code);
+const warningsOf = (ctx: Ctx, code: string) =>
+  ctx.report.build().warnings.filter((w) => w.code === code);
 
 describe('writeFlags: flag types (task 25)', () => {
   it('creates flag types by name with target booleans from target_type', async () => {
@@ -77,8 +78,17 @@ describe('writeFlags: flag types (task 25)', () => {
 
     const review = await prisma.flagType.findUnique({ where: { name: 'review' } });
     const blocking = await prisma.flagType.findUnique({ where: { name: 'blocking' } });
-    expect(review).toMatchObject({ targetAttachments: true, targetBugs: false, isRequestable: true, isMultiplicable: true });
-    expect(blocking).toMatchObject({ targetAttachments: false, targetBugs: true, isRequestable: false });
+    expect(review).toMatchObject({
+      targetAttachments: true,
+      targetBugs: false,
+      isRequestable: true,
+      isMultiplicable: true,
+    });
+    expect(blocking).toMatchObject({
+      targetAttachments: false,
+      targetBugs: true,
+      isRequestable: false,
+    });
   });
 
   it('records flag types in ImportMap', async () => {
@@ -87,7 +97,9 @@ describe('writeFlags: flag types (task 25)', () => {
     await doFlags();
 
     const blocking = await prisma.flagType.findUnique({ where: { name: 'blocking' } });
-    const m = await prisma.importMap.findUnique({ where: { entity_sourceId: { entity: 'flagtype', sourceId: 2 } } });
+    const m = await prisma.importMap.findUnique({
+      where: { entity_sourceId: { entity: 'flagtype', sourceId: 2 } },
+    });
     expect(m!.targetId).toBe(blocking!.id);
   });
 
@@ -108,7 +120,10 @@ describe('writeFlags: flags (task 25)', () => {
 
     await doFlags();
 
-    const flags = await prisma.flag.findMany({ orderBy: { id: 'asc' }, include: { flagType: true } });
+    const flags = await prisma.flag.findMany({
+      orderBy: { id: 'asc' },
+      include: { flagType: true },
+    });
     expect(flags.map((f) => [f.id, f.flagType.name, f.bugId, f.attachmentId, f.status])).toEqual([
       [1, 'blocking', 1, null, '+'],
       [2, 'review', 3, 2, '?'],
@@ -170,8 +185,14 @@ describe('writeRelations: dependencies (task 25)', () => {
 
     await doRelations();
 
-    const blocker = await prisma.bug.findUnique({ where: { id: 1 }, include: { blocks: true, blockedBy: true } });
-    const blocked = await prisma.bug.findUnique({ where: { id: 2 }, include: { blocks: true, blockedBy: true } });
+    const blocker = await prisma.bug.findUnique({
+      where: { id: 1 },
+      include: { blocks: true, blockedBy: true },
+    });
+    const blocked = await prisma.bug.findUnique({
+      where: { id: 2 },
+      include: { blocks: true, blockedBy: true },
+    });
     expect(blocker!.blocks.map((d) => d.blocksId)).toEqual([2]);
     expect(blocked!.blockedBy.map((d) => d.blockerId)).toEqual([1]);
   });
@@ -212,7 +233,9 @@ describe('writeRelations: duplicates (task 25)', () => {
 
     const ctx = await doRelations();
 
-    expect(warningsOf(ctx, 'ORPHAN_ROW')).toContainEqual(expect.objectContaining({ entity: 'duplicate', sourceId: 2 }));
+    expect(warningsOf(ctx, 'ORPHAN_ROW')).toContainEqual(
+      expect.objectContaining({ entity: 'duplicate', sourceId: 2 }),
+    );
     expect((await prisma.bug.findUnique({ where: { id: 2 } }))!.duplicateOfId).toBeNull();
   });
 

@@ -16,7 +16,9 @@ const BUGZILLA_VERSION = '5.2';
  */
 const coreParamRoutes: FastifyPluginAsync = async (app) => {
   app.get('/rest/version', { schema: { hide: true } }, async () => {
-    const { upgrade_notification: notification } = await getSystemParameterValues(['upgrade_notification']);
+    const { upgrade_notification: notification } = await getSystemParameterValues([
+      'upgrade_notification',
+    ]);
     return {
       version: BUGZILLA_VERSION,
       // 5.2: only `disabled` suppresses the notice (the registry rejects any other value).

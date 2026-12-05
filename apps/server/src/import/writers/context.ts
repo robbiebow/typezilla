@@ -14,11 +14,20 @@ export async function loadMap(db: MapDb, entity: string): Promise<Map<number, nu
   return new Map(rows.map((r) => [r.sourceId, r.targetId]));
 }
 
-export async function lookupMap(db: MapDb, entity: string, sourceId: number): Promise<number | null> {
+export async function lookupMap(
+  db: MapDb,
+  entity: string,
+  sourceId: number,
+): Promise<number | null> {
   const row = await db.importMap.findUnique({ where: { entity_sourceId: { entity, sourceId } } });
   return row?.targetId ?? null;
 }
 
-export async function recordMap(db: MapDb, entity: string, sourceId: number, targetId: number): Promise<void> {
+export async function recordMap(
+  db: MapDb,
+  entity: string,
+  sourceId: number,
+  targetId: number,
+): Promise<void> {
   await db.importMap.create({ data: { entity, sourceId, targetId } });
 }

@@ -36,7 +36,8 @@ afterEach(async () => {
 const ACTOR = 'editor@x.io';
 const envelope = (code: number) => ({ error: true, code, message: expect.any(String) });
 const reload = (id: number) => prisma.bug.findUniqueOrThrow({ where: { id } });
-const milestone = (productId: number, name = 'M1') => prisma.milestone.create({ data: { name, productId } });
+const milestone = (productId: number, name = 'M1') =>
+  prisma.milestone.create({ data: { name, productId } });
 
 /** Product with an editBugs group and a canConfirm group; the actor edits, optionally confirms. */
 async function setup(opts: { canConfirm?: boolean; status?: string } = {}) {
@@ -104,9 +105,9 @@ describe('everconfirmed transition (task 4)', () => {
     const { bug, actor } = await setup();
     await prisma.bug.update({ where: { id: bug.id }, data: { everconfirmed: false } });
 
-    await expect(updateBug(bug.id, { status: 'CONFIRMED' }, ACTOR, actor.id)).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
+    await expect(
+      updateBug(bug.id, { status: 'CONFIRMED' }, ACTOR, actor.id),
+    ).rejects.toBeInstanceOf(ForbiddenError);
     expect((await reload(bug.id)).everconfirmed).toBe(false);
   });
 });
@@ -232,9 +233,9 @@ describe('updatable parity fields and activity (task 5)', () => {
     it(`throws ForbiddenError for ${field} without editbugs and changes nothing`, async () => {
       const { bug, outsider } = await setupOutsider();
 
-      await expect(updateBug(bug.id, { [field]: value }, outsider.email, outsider.id)).rejects.toBeInstanceOf(
-        ForbiddenError,
-      );
+      await expect(
+        updateBug(bug.id, { [field]: value }, outsider.email, outsider.id),
+      ).rejects.toBeInstanceOf(ForbiddenError);
       expect(await prisma.bugActivity.count({ where: { bugId: bug.id } })).toBe(0);
     });
   }
@@ -244,7 +245,9 @@ describe('updatable parity fields and activity (task 5)', () => {
     const { key } = await createApiKeyFor(outsider);
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/bug/${bug.id}`, headers: { authorization: `ApiKey ${key}` },
+      method: 'PUT',
+      url: `/rest/bug/${bug.id}`,
+      headers: { authorization: `ApiKey ${key}` },
       payload: { assigneeEmail: 'n@x.io' },
     });
 
@@ -255,26 +258,41 @@ describe('updatable parity fields and activity (task 5)', () => {
   it('throws ConflictError when updating alias to one used by another bug (case-insensitive)', async () => {
     const { t, bug, actor } = await setup();
     await createBug({
-      summary: 'o', productId: t.product.id, componentId: t.component.id,
-      versionId: t.version.id, reporterEmail: 'r@x.io', alias: 'Taken',
+      summary: 'o',
+      productId: t.product.id,
+      componentId: t.component.id,
+      versionId: t.version.id,
+      reporterEmail: 'r@x.io',
+      alias: 'Taken',
     });
 
-    await expect(updateBug(bug.id, { alias: 'taken' }, ACTOR, actor.id)).rejects.toBeInstanceOf(ConflictError);
+    await expect(updateBug(bug.id, { alias: 'taken' }, ACTOR, actor.id)).rejects.toBeInstanceOf(
+      ConflictError,
+    );
     expect(await prisma.bugActivity.count({ where: { bugId: bug.id } })).toBe(0);
   });
 
   it('returns 409 with the envelope over REST for a duplicate alias on update', async () => {
     const { t, bug } = await setup();
     await createBug({
-      summary: 'o', productId: t.product.id, componentId: t.component.id,
-      versionId: t.version.id, reporterEmail: 'r@x.io', alias: 'taken',
+      summary: 'o',
+      productId: t.product.id,
+      componentId: t.component.id,
+      versionId: t.version.id,
+      reporterEmail: 'r@x.io',
+      alias: 'taken',
     });
     const { key } = await createApiKeyFor(await createUser({ email: 'e2@x.io' }));
     const editors = await prisma.group.findUniqueOrThrow({ where: { name: 'editors' } });
-    await addToGroup((await prisma.user.findUniqueOrThrow({ where: { email: 'e2@x.io' } })).id, editors.id);
+    await addToGroup(
+      (await prisma.user.findUniqueOrThrow({ where: { email: 'e2@x.io' } })).id,
+      editors.id,
+    );
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/bug/${bug.id}`, headers: { authorization: `ApiKey ${key}` },
+      method: 'PUT',
+      url: `/rest/bug/${bug.id}`,
+      headers: { authorization: `ApiKey ${key}` },
       payload: { alias: 'taken' },
     });
 
@@ -294,7 +312,9 @@ describe('updateBug milestone validation (task 6)', () => {
     const { key } = await createApiKeyFor(user);
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/bug/${bug.id}`, headers: { authorization: `ApiKey ${key}` },
+      method: 'PUT',
+      url: `/rest/bug/${bug.id}`,
+      headers: { authorization: `ApiKey ${key}` },
       payload: { targetMilestoneId: foreign.id },
     });
 
@@ -303,7 +323,7 @@ describe('updateBug milestone validation (task 6)', () => {
     expect((await reload(bug.id)).targetMilestoneId).toBeNull();
   });
 
-  it('accepts a targetMilestoneId from the bug\'s own product over REST', async () => {
+  it("accepts a targetMilestoneId from the bug's own product over REST", async () => {
     const { t, bug } = await setup();
     const m = await milestone(t.product.id);
     const user = await createUser({ email: 'e4@x.io' });
@@ -312,7 +332,9 @@ describe('updateBug milestone validation (task 6)', () => {
     const { key } = await createApiKeyFor(user);
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/bug/${bug.id}`, headers: { authorization: `ApiKey ${key}` },
+      method: 'PUT',
+      url: `/rest/bug/${bug.id}`,
+      headers: { authorization: `ApiKey ${key}` },
       payload: { targetMilestoneId: m.id },
     });
 

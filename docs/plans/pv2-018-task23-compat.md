@@ -26,30 +26,30 @@ changed — the compat surface is additive.
 All forms resolve through the same API-key/session repositories as before. A
 malformed `Authorization` header still short-circuits to unauthenticated
 (pre-existing semantics, unchanged). `Bugzilla_token` accepts the same key
-material as `Bugzilla_api_key` (see §2 — the login token *is* an API key here).
+material as `Bugzilla_api_key` (see §2 — the login token _is_ an API key here).
 
 ## 2. login / logout / valid_login
 
-| Route | Auth | Response |
-|---|---|---|
-| `GET\|POST /rest/v1/login` (`login`/`password` as query or JSON body) | public | `{id, token}` — `token` is a freshly minted API key (name `bugzilla-rest-v1-login`); also sets the `sid` cookie |
-| `GET /rest/v1/logout` | public | `{ok: true}`; deletes the `sid` session if a cookie was sent |
-| `GET /rest/v1/valid_login` | required | `{id}` |
+| Route                                                                 | Auth     | Response                                                                                                        |
+| --------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
+| `GET\|POST /rest/v1/login` (`login`/`password` as query or JSON body) | public   | `{id, token}` — `token` is a freshly minted API key (name `bugzilla-rest-v1-login`); also sets the `sid` cookie |
+| `GET /rest/v1/logout`                                                 | public   | `{ok: true}`; deletes the `sid` session if a cookie was sent                                                    |
+| `GET /rest/v1/valid_login`                                            | required | `{id}`                                                                                                          |
 
 ## 3. Bug routes and response shapes
 
-| Route | Response shape |
-|---|---|
-| `GET /rest/v1/bug` (`limit`, `offset`, `quicksearch`) | `{bugs: [...], total_matches}` |
-| `GET /rest/v1/bug/:id` (id or alias) | `{bugs: [bug]}` |
-| `POST /rest/v1/bug` | `{id}` (201 — deviation, see §5) |
-| `PUT /rest/v1/bug/:id` | `{bugs: [{id, changes: {field: {removed, added}}}]}` — `changes` derived from the `BugActivity` rows this update writes |
-| `GET /rest/v1/bug/:id/comment` | `{bugs: {"<id>": {comments: [...]}}}` |
-| `POST /rest/v1/bug/:id/comment` (`comment`/`text`, `is_private`/`isPrivate`) | `{id}` (201) |
-| `GET /rest/v1/bug/:id/attachment` | `{bugs: {"<id>": [attachment...]}}` |
-| `POST /rest/v1/bug/:id/attachment` (multipart part `file`) | `{ids: [...]}` (201) |
-| `PUT /rest/v1/bug/:id/attachment/:aid` (`is_obsolete`/`isObsolete`) | bare Bugzilla attachment object (obsolete toggle alias of `PUT /rest/attachment/:id`) |
-| `GET /rest/v1/bug/:id/history` | `{bugs: [{id, history: [{when, who, changes: [{field_name, removed, added, attach_id}]}]}]}` |
+| Route                                                                        | Response shape                                                                                                          |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `GET /rest/v1/bug` (`limit`, `offset`, `quicksearch`)                        | `{bugs: [...], total_matches}`                                                                                          |
+| `GET /rest/v1/bug/:id` (id or alias)                                         | `{bugs: [bug]}`                                                                                                         |
+| `POST /rest/v1/bug`                                                          | `{id}` (201 — deviation, see §5)                                                                                        |
+| `PUT /rest/v1/bug/:id`                                                       | `{bugs: [{id, changes: {field: {removed, added}}}]}` — `changes` derived from the `BugActivity` rows this update writes |
+| `GET /rest/v1/bug/:id/comment`                                               | `{bugs: {"<id>": {comments: [...]}}}`                                                                                   |
+| `POST /rest/v1/bug/:id/comment` (`comment`/`text`, `is_private`/`isPrivate`) | `{id}` (201)                                                                                                            |
+| `GET /rest/v1/bug/:id/attachment`                                            | `{bugs: {"<id>": [attachment...]}}`                                                                                     |
+| `POST /rest/v1/bug/:id/attachment` (multipart part `file`)                   | `{ids: [...]}` (201)                                                                                                    |
+| `PUT /rest/v1/bug/:id/attachment/:aid` (`is_obsolete`/`isObsolete`)          | bare Bugzilla attachment object (obsolete toggle alias of `PUT /rest/attachment/:id`)                                   |
+| `GET /rest/v1/bug/:id/history`                                               | `{bugs: [{id, history: [{when, who, changes: [{field_name, removed, added, attach_id}]}]}]}`                            |
 
 **Field mapping** (camelCase → snake_case, `customFields` flattened to `cf_*`):
 `reporterEmail→creator`, `assigneeEmail|assignee→assigned_to`,
@@ -72,14 +72,14 @@ history entry = consecutive rows by the same actor within 1s (`HISTORY_GROUP_WIN
 
 ## 4. cc / votes adapters, product / user / field
 
-| Route | Behavior |
-|---|---|
-| `PUT /rest/v1/bug/:id/cc` `{cc: [...]}` | replaces the CC list; `{changes: {cc: {added, removed}}}` |
-| `PUT /rest/v1/bug/:id/votes` `{votes: n}` | `n>0` → `castVote(count=n)`, `n=0` → `removeVote`; `{changes: {votes: {added, removed}}}` (count deltas) |
-| `GET /rest/v1/product` | `{products: [{id, name, votes_per_user, votes_to_confirm, components/versions/milestones: [{id, name}]}]}` (visibility-scoped) |
-| `GET /rest/v1/product/:id` | `{products: [product]}` |
-| `GET /rest/v1/user/:idOrEmail` | `{users: [{id, name, email, can_login}]}` — numeric param = id, otherwise email |
-| `GET /rest/v1/field/bug` | `{fields: [{id, name, display_name, description, type, is_custom: true, is_active, values}]}` (custom fields only) |
+| Route                                     | Behavior                                                                                                                       |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `PUT /rest/v1/bug/:id/cc` `{cc: [...]}`   | replaces the CC list; `{changes: {cc: {added, removed}}}`                                                                      |
+| `PUT /rest/v1/bug/:id/votes` `{votes: n}` | `n>0` → `castVote(count=n)`, `n=0` → `removeVote`; `{changes: {votes: {added, removed}}}` (count deltas)                       |
+| `GET /rest/v1/product`                    | `{products: [{id, name, votes_per_user, votes_to_confirm, components/versions/milestones: [{id, name}]}]}` (visibility-scoped) |
+| `GET /rest/v1/product/:id`                | `{products: [product]}`                                                                                                        |
+| `GET /rest/v1/user/:idOrEmail`            | `{users: [{id, name, email, can_login}]}` — numeric param = id, otherwise email                                                |
+| `GET /rest/v1/field/bug`                  | `{fields: [{id, name, display_name, description, type, is_custom: true, is_active, values}]}` (custom fields only)             |
 
 ## 5. Intentional deviations (documented, not chased)
 

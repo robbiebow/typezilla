@@ -39,7 +39,8 @@ async function authed(admin: boolean) {
   const user = await createUser();
   if (admin) {
     const group =
-      (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
     await addToGroup(user.id, group.id);
   }
   const { key } = await createApiKeyFor(user);
@@ -61,7 +62,10 @@ async function makeBug() {
 describe('keyword admin routes', () => {
   it('lets an admin create a keyword (201)', async () => {
     const res = await app.inject({
-      method: 'POST', url: '/rest/keyword', headers: await authed(true), payload: { name: 'crash' },
+      method: 'POST',
+      url: '/rest/keyword',
+      headers: await authed(true),
+      payload: { name: 'crash' },
     });
 
     expect(res.statusCode).toBe(201);
@@ -71,7 +75,10 @@ describe('keyword admin routes', () => {
 
   it('rejects creation by a non-admin with 403 and the envelope', async () => {
     const res = await app.inject({
-      method: 'POST', url: '/rest/keyword', headers: await authed(false), payload: { name: 'crash' },
+      method: 'POST',
+      url: '/rest/keyword',
+      headers: await authed(false),
+      payload: { name: 'crash' },
     });
 
     expect(res.statusCode).toBe(403);
@@ -82,7 +89,10 @@ describe('keyword admin routes', () => {
     await kw('crash');
 
     const res = await app.inject({
-      method: 'POST', url: '/rest/keyword', headers: await authed(true), payload: { name: 'crash' },
+      method: 'POST',
+      url: '/rest/keyword',
+      headers: await authed(true),
+      payload: { name: 'crash' },
     });
 
     expect(res.statusCode).toBe(409);
@@ -91,7 +101,10 @@ describe('keyword admin routes', () => {
 
   it('rejects an invalid keyword name (contains a comma) with 400', async () => {
     const res = await app.inject({
-      method: 'POST', url: '/rest/keyword', headers: await authed(true), payload: { name: 'a,b' },
+      method: 'POST',
+      url: '/rest/keyword',
+      headers: await authed(true),
+      payload: { name: 'a,b' },
     });
 
     expect(res.statusCode).toBe(400);
@@ -102,7 +115,11 @@ describe('keyword admin routes', () => {
     await kw('zeta');
     await kw('alpha');
 
-    const res = await app.inject({ method: 'GET', url: '/rest/keyword', headers: await authed(false) });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/keyword',
+      headers: await authed(false),
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.json().total).toBe(2);
@@ -112,7 +129,11 @@ describe('keyword admin routes', () => {
   it('lets an admin delete an unused keyword (204)', async () => {
     const k = await kw('crash');
 
-    const res = await app.inject({ method: 'DELETE', url: `/rest/keyword/${k.id}`, headers: await authed(true) });
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/rest/keyword/${k.id}`,
+      headers: await authed(true),
+    });
 
     expect(res.statusCode).toBe(204);
     expect(await prisma.keyword.count()).toBe(0);
@@ -121,7 +142,11 @@ describe('keyword admin routes', () => {
   it('rejects deletion by a non-admin with 403', async () => {
     const k = await kw('crash');
 
-    const res = await app.inject({ method: 'DELETE', url: `/rest/keyword/${k.id}`, headers: await authed(false) });
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/rest/keyword/${k.id}`,
+      headers: await authed(false),
+    });
 
     expect(res.statusCode).toBe(403);
     expect(await prisma.keyword.count()).toBe(1);
@@ -132,7 +157,11 @@ describe('keyword admin routes', () => {
     const bug = await makeBug();
     await prisma.bugKeyword.create({ data: { bugId: bug.id, keywordId: k.id } });
 
-    const res = await app.inject({ method: 'DELETE', url: `/rest/keyword/${k.id}`, headers: await authed(true) });
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/rest/keyword/${k.id}`,
+      headers: await authed(true),
+    });
 
     expect(res.statusCode).toBe(409);
     expect(res.json()).toEqual(envelope(409));
@@ -140,7 +169,11 @@ describe('keyword admin routes', () => {
   });
 
   it('returns 404 when deleting an unknown keyword', async () => {
-    const res = await app.inject({ method: 'DELETE', url: '/rest/keyword/999999', headers: await authed(true) });
+    const res = await app.inject({
+      method: 'DELETE',
+      url: '/rest/keyword/999999',
+      headers: await authed(true),
+    });
 
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual(envelope(404));
@@ -167,7 +200,11 @@ describe('setting keywords on a bug', () => {
 
     const rows = await keywordActivity(bug.id);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ actorEmail: ACTOR, oldValue: null, newValue: 'crash,regression' });
+    expect(rows[0]).toMatchObject({
+      actorEmail: ACTOR,
+      oldValue: null,
+      newValue: 'crash,regression',
+    });
   });
 
   it('removes BugKeyword rows no longer listed and records old and new in one row', async () => {
@@ -176,7 +213,10 @@ describe('setting keywords on a bug', () => {
     await kw('perf');
     const bug = await makeBug();
     await prisma.bugKeyword.createMany({
-      data: [{ bugId: bug.id, keywordId: crash.id }, { bugId: bug.id, keywordId: reg.id }],
+      data: [
+        { bugId: bug.id, keywordId: crash.id },
+        { bugId: bug.id, keywordId: reg.id },
+      ],
     });
 
     await updateBug(bug.id, { keywords: ['perf', 'crash'] }, ACTOR);
@@ -184,7 +224,10 @@ describe('setting keywords on a bug', () => {
     expect(await keywordNames(bug.id)).toEqual(['crash', 'perf']);
     const rows = await keywordActivity(bug.id);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ oldValue: 'crash,regression', newValue: 'crash,perf'.split(',').sort().join(',') });
+    expect(rows[0]).toMatchObject({
+      oldValue: 'crash,regression',
+      newValue: 'crash,perf'.split(',').sort().join(','),
+    });
   });
 
   it('clears all keywords with an empty list and records newValue null', async () => {
@@ -225,7 +268,10 @@ describe('setting keywords on a bug', () => {
     const bug = await makeBug();
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/bug/${bug.id}`, headers: await authed(false), payload: { keywords: ['bogus'] },
+      method: 'PUT',
+      url: `/rest/bug/${bug.id}`,
+      headers: await authed(false),
+      payload: { keywords: ['bogus'] },
     });
 
     expect(res.statusCode).toBe(400);
@@ -237,7 +283,10 @@ describe('setting keywords on a bug', () => {
     const bug = await makeBug();
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/bug/${bug.id}`, headers: await authed(false), payload: { keywords: ['crash'] },
+      method: 'PUT',
+      url: `/rest/bug/${bug.id}`,
+      headers: await authed(false),
+      payload: { keywords: ['crash'] },
     });
 
     expect(res.statusCode).toBe(200);

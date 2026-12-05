@@ -46,7 +46,10 @@ async function restrictedFixture(reporterAccessible: boolean, suffix: string) {
   const taxonomy = await createTaxonomy(suffix);
   const group = await createBugGroupRow(`bg-${suffix}`, reporterAccessible);
   const reporter = await createUser();
-  const bug = await insertBug(taxonomy, { summary: `bg-${suffix} restricted`, reporterEmail: reporter.email });
+  const bug = await insertBug(taxonomy, {
+    summary: `bg-${suffix} restricted`,
+    reporterEmail: reporter.email,
+  });
   // Per-bug accessibility flag (Bugzilla 5.2 bugs.reporter_accessible).
   await prisma.bug.update({ where: { id: bug.id }, data: { reporterAccessible } });
   await assignBugToGroup(bug.id, group.id);
@@ -94,7 +97,7 @@ describe('GET /rest/bug/:id and GET /rest/bug — per-bug group visibility', () 
     expect(ids).not.toContain(bug.id);
   });
 
-  it('GET /rest/bug/:id returns 200 to a member of the bug\'s group', async () => {
+  it("GET /rest/bug/:id returns 200 to a member of the bug's group", async () => {
     const { bug, group } = await restrictedFixture(false, 'rest3');
     const member = await createUser();
     await addToGroup(member.id, group.id);

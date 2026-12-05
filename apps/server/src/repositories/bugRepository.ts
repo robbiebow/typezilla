@@ -22,30 +22,27 @@ import {
   type CreateBugInput,
   type Resolution,
   type ValidationResult,
-} from "@typezilla/shared";
-import { Prisma } from "../generated/prisma/client";
-import { findTransition } from "./workflowRepository";
-import { prisma } from "../db";
-import { recordActivity, type ActivityChange } from "./activity";
-import { setBugKeywords } from "./keywordRepository";
+} from '@typezilla/shared';
+import { Prisma } from '../generated/prisma/client';
+import { findTransition } from './workflowRepository';
+import { prisma } from '../db';
+import { recordActivity, type ActivityChange } from './activity';
+import { setBugKeywords } from './keywordRepository';
 import {
   loadDefinitions,
   setBugCustomValues,
   URL_SEPARATOR,
   type CustomFieldView,
-} from "./customFieldRepository";
-import { prismaCode } from "./prismaErrors";
-import { paramFlag, paramInt, paramText } from "./paramEffects";
-import { applySearchDefaults } from "./searchParams";
-import { resolveUserEmail } from "./userMatchRepository";
-import { applyCreateDependencies } from "./dependencyRepository";
-import { getSystemParameter } from "./systemParameterRepository";
-import { setBugGroups } from "./groupRepository";
-import { sendBugMail } from "../notifications/bugmail";
-import {
-  runBugAfterUpdateHooks,
-  runBugBeforeUpdateHooks,
-} from "../extensions/registry";
+} from './customFieldRepository';
+import { prismaCode } from './prismaErrors';
+import { paramFlag, paramInt, paramText } from './paramEffects';
+import { applySearchDefaults } from './searchParams';
+import { resolveUserEmail } from './userMatchRepository';
+import { applyCreateDependencies } from './dependencyRepository';
+import { getSystemParameter } from './systemParameterRepository';
+import { setBugGroups } from './groupRepository';
+import { sendBugMail } from '../notifications/bugmail';
+import { runBugAfterUpdateHooks, runBugBeforeUpdateHooks } from '../extensions/registry';
 import {
   ConflictError,
   ForbiddenError,
@@ -54,8 +51,8 @@ import {
   NotFoundError,
   ValidationError,
   WorkflowError,
-} from "../errors";
-import { issueUpdateToken } from "../bugTokens";
+} from '../errors';
+import { issueUpdateToken } from '../bugTokens';
 import {
   bugGroupVisibilityCondition,
   canViewBug,
@@ -65,7 +62,7 @@ import {
   getViewer,
   getVisibleProductIds,
   isInsider,
-} from "./permissionRepository";
+} from './permissionRepository';
 import {
   isTimeActivityField,
   isTimeTrackingMember,
@@ -74,37 +71,24 @@ import {
   timeMatchingIds,
   timePredicateGroupsFromChart,
   toTimeStorage,
-} from "./timeTrackingRepository";
-import {
-  applyCreateSeeAlso,
-  normalizeSeeAlsoList,
-  replaceSeeAlsoInTx,
-} from "./seeAlsoRepository";
-import { localBugIdFromUrl, localBugUrl } from "@typezilla/shared/seeAlso";
+} from './timeTrackingRepository';
+import { applyCreateSeeAlso, normalizeSeeAlsoList, replaceSeeAlsoInTx } from './seeAlsoRepository';
+import { localBugIdFromUrl, localBugUrl } from '@typezilla/shared/seeAlso';
 
-type BugReferences = Pick<
-  CreateBugInput,
-  "productId" | "componentId" | "versionId"
->;
+type BugReferences = Pick<CreateBugInput, 'productId' | 'componentId' | 'versionId'>;
 
 /** Ensures the product exists and the component and version both belong to it. */
-async function assertReferencesExist({
-  productId,
-  componentId,
-  versionId,
-}: BugReferences) {
+async function assertReferencesExist({ productId, componentId, versionId }: BugReferences) {
   const product = await prisma.product.findUnique({ where: { id: productId } });
-  if (!product) throw new InvalidReferenceError("product not found");
+  if (!product) throw new InvalidReferenceError('product not found');
 
   const component = await prisma.component.findUnique({
     where: { id: componentId },
   });
-  if (component?.productId !== productId)
-    throw new InvalidReferenceError("component not found");
+  if (component?.productId !== productId) throw new InvalidReferenceError('component not found');
 
   const version = await prisma.version.findUnique({ where: { id: versionId } });
-  if (version?.productId !== productId)
-    throw new InvalidReferenceError("version not found");
+  if (version?.productId !== productId) throw new InvalidReferenceError('version not found');
 }
 
 /**
@@ -112,17 +96,15 @@ async function assertReferencesExist({
  * transaction and with a 400: an invalid move must roll back, not 500.
  */
 async function assertTupleConsistent(
-  db: Pick<typeof prisma, "product" | "component" | "version">,
+  db: Pick<typeof prisma, 'product' | 'component' | 'version'>,
   { productId, componentId, versionId }: BugReferences,
 ) {
   const product = await db.product.findUnique({ where: { id: productId } });
-  if (!product) throw new ValidationError("product not found");
+  if (!product) throw new ValidationError('product not found');
   const component = await db.component.findUnique({ where: { id: componentId } });
-  if (component?.productId !== productId)
-    throw new ValidationError("component not found");
+  if (component?.productId !== productId) throw new ValidationError('component not found');
   const version = await db.version.findUnique({ where: { id: versionId } });
-  if (version?.productId !== productId)
-    throw new ValidationError("version not found");
+  if (version?.productId !== productId) throw new ValidationError('version not found');
 }
 
 /**
@@ -139,11 +121,11 @@ async function assertMoveAllowed(actorUserId: number, targetProductId: number) {
     getProductControls(targetProductId),
   ]);
   if (!canSeeProduct(groupIds, controls))
-    throw new ForbiddenError("not allowed to move the bug to that product");
+    throw new ForbiddenError('not allowed to move the bug to that product');
   if (!canEnterBug(groupIds, controls))
-    throw new ForbiddenError("not allowed to move the bug to that product");
+    throw new ForbiddenError('not allowed to move the bug to that product');
   if (!canEditBug(groupIds, controls))
-    throw new ForbiddenError("not allowed to move the bug to that product");
+    throw new ForbiddenError('not allowed to move the bug to that product');
 }
 
 /**
@@ -153,7 +135,7 @@ async function assertMoveAllowed(actorUserId: number, targetProductId: number) {
  * the history row.
  */
 async function reconcileBugGroupsOnMove(
-  tx: Pick<typeof prisma, "bugGroup" | "group">,
+  tx: Pick<typeof prisma, 'bugGroup' | 'group'>,
   bugId: number,
   targetProductId: number,
 ): Promise<{ before: string[]; after: string[] }> {
@@ -166,10 +148,10 @@ async function reconcileBugGroupsOnMove(
   ]);
   const retainable = new Set(
     controls
-      .filter((c) => c.memberControl === "Open" || c.memberControl === "Shown")
+      .filter((c) => c.memberControl === 'Open' || c.memberControl === 'Shown')
       .map((c) => c.groupId),
   );
-  const mandatory = controls.filter((c) => c.memberControl === "Mandatory");
+  const mandatory = controls.filter((c) => c.memberControl === 'Mandatory');
   const before = current.map((bg) => bg.group.name).sort();
   const kept = current.filter((bg) => retainable.has(bg.groupId));
   const added = mandatory.length
@@ -209,23 +191,21 @@ async function applyCreateParams(
     platform,
     opsys,
   ] = await Promise.all([
-    paramFlag("letsubmitterchoosepriority"),
-    paramFlag("letsubmitterchoosemilestone"),
-    getSystemParameter("usetargetmilestone").then((value) => value !== "0"),
-    getSystemParameter("useqacontact").then((value) => value !== "0"),
-    paramText("defaultpriority"),
-    paramText("defaultseverity"),
-    paramText("defaultplatform"),
-    paramText("defaultopsys"),
+    paramFlag('letsubmitterchoosepriority'),
+    paramFlag('letsubmitterchoosemilestone'),
+    getSystemParameter('usetargetmilestone').then((value) => value !== '0'),
+    getSystemParameter('useqacontact').then((value) => value !== '0'),
+    paramText('defaultpriority'),
+    paramText('defaultseverity'),
+    paramText('defaultplatform'),
+    paramText('defaultopsys'),
   ]);
   const out = { ...parsed } as typeof parsed & {
     hardware?: string;
     os?: string;
   };
-  if (input.priority === undefined || !choosePriority)
-    out.priority = defaultPriority ?? "P3";
-  if (input.severity === undefined && defaultSeverity !== null)
-    out.severity = defaultSeverity;
+  if (input.priority === undefined || !choosePriority) out.priority = defaultPriority ?? 'P3';
+  if (input.severity === undefined && defaultSeverity !== null) out.severity = defaultSeverity;
   if (platform !== null) out.hardware = platform;
   if (opsys !== null) out.os = opsys;
   if (!chooseMilestone || !useMilestone) out.targetMilestoneId = undefined;
@@ -255,9 +235,10 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
   // Guided entry renders the sections into the first comment; default entry
   // keeps the raw description byte-for-byte. The actor's locale decides which
   // untouched form placeholders are omitted from a guided description.
-  const actor = actorUserId !== undefined
-    ? await prisma.user.findUnique({ where: { id: actorUserId }, select: { locale: true } })
-    : null;
+  const actor =
+    actorUserId !== undefined
+      ? await prisma.user.findUnique({ where: { id: actorUserId }, select: { locale: true } })
+      : null;
   const firstComment = formatBugDescription(
     format === 'guided'
       ? { format, stepsToReproduce, actualResults, expectedResults, additionalInformation }
@@ -277,20 +258,18 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
       getUserGroupIds(actorUserId),
       getProductControls(data.productId),
     ]);
-    if (!canEnterBug(groupIds, controls))
-      throw new ForbiddenError("not allowed to enter bugs");
+    if (!canEnterBug(groupIds, controls)) throw new ForbiddenError('not allowed to enter bugs');
     // Time inputs are refused (before any write) to callers outside the
     // configured time-tracking group.
     if (
       (input.estimatedTime !== undefined || input.remainingTime !== undefined) &&
       !(await isTimeTrackingMember(actorUserId))
     ) {
-      throw new ForbiddenError("not allowed to set time tracking fields");
+      throw new ForbiddenError('not allowed to set time tracking fields');
     }
   }
 
-  if (targetMilestoneId != null)
-    await assertMilestoneInProduct(targetMilestoneId, data.productId);
+  if (targetMilestoneId != null) await assertMilestoneInProduct(targetMilestoneId, data.productId);
   const component = await prisma.component.findUniqueOrThrow({
     where: { id: data.componentId },
   });
@@ -298,9 +277,7 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
   // is stored public, so the private action is never granted. Unknown actors
   // (no user id) fail closed.
   const firstCommentPrivate =
-    (commentIsPrivate ?? false) &&
-    actorUserId !== undefined &&
-    (await isInsider(actorUserId));
+    (commentIsPrivate ?? false) && actorUserId !== undefined && (await isInsider(actorUserId));
 
   try {
     return await prisma.$transaction(async (tx) => {
@@ -308,16 +285,14 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
         data: {
           ...data,
           assigneeEmail:
-            data.assigneeEmail === undefined
-              ? component.defaultAssignee
-              : data.assigneeEmail,
+            data.assigneeEmail === undefined ? component.defaultAssignee : data.assigneeEmail,
           everconfirmed: data.status !== BugStatus.UNCONFIRMED,
           ...(targetMilestoneId != null && { targetMilestoneId }),
         },
       });
       if (keywords?.length) await setBugKeywords(tx, bug.id, keywords);
       let seeAlsoNormalized: string[] | null = null;
-      if (seeAlso?.length && (await paramFlag("use_see_also"))) {
+      if (seeAlso?.length && (await paramFlag('use_see_also'))) {
         // The create gate above: off means the supplied list is ignored.
         seeAlsoNormalized = normalizeSeeAlsoList(seeAlso);
         await tx.bugSeeAlso.createMany({
@@ -326,39 +301,37 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
         const actorEmail =
           actorUserId === undefined
             ? data.reporterEmail
-            : ((await tx.user.findUnique({
-                where: { id: actorUserId },
-                select: { email: true },
-              }))?.email ?? data.reporterEmail);
+            : ((
+                await tx.user.findUnique({
+                  where: { id: actorUserId },
+                  select: { email: true },
+                })
+              )?.email ?? data.reporterEmail);
         await applyCreateSeeAlso(tx, bug.id, seeAlsoNormalized, {
           userId: actorUserId,
           email: actorEmail,
         });
       }
       await setBugCustomValues(tx, bug.id, data.productId, customFields ?? {}, {
-        mode: "create",
+        mode: 'create',
       });
       // Clone-style create: dependency edges, written with the related bugs
       // locked and revalidated inside this transaction (see-also pattern):
       // an invisible target rolls the whole create back (404), a target the
       // actor cannot edit refuses it (403), and each related bug records its
       // `blocks`/`dependson` row atomically.
-      await applyCreateDependencies(
-        tx,
-        bug.id,
-        dependsOn ?? [],
-        blocks ?? [],
-        {
-          userId: actorUserId,
-          email:
-            actorUserId === undefined
-              ? data.reporterEmail
-              : ((await tx.user.findUnique({
+      await applyCreateDependencies(tx, bug.id, dependsOn ?? [], blocks ?? [], {
+        userId: actorUserId,
+        email:
+          actorUserId === undefined
+            ? data.reporterEmail
+            : ((
+                await tx.user.findUnique({
                   where: { id: actorUserId },
                   select: { email: true },
-                }))?.email ?? data.reporterEmail),
-        },
-      );
+                })
+              )?.email ?? data.reporterEmail),
+      });
       for (const typed of cc ?? []) {
         const email = await resolveUserEmail(typed);
         const existing = await tx.bugCc.findUnique({
@@ -387,9 +360,7 @@ export async function createBug(input: CreateBugInput, actorUserId?: number) {
 
 /** Maps a unique-constraint violation (alias) to a 409. */
 function mapAliasConflict(err: unknown): unknown {
-  return prismaCode(err) === "P2002"
-    ? new ConflictError("alias already in use")
-    : err;
+  return prismaCode(err) === 'P2002' ? new ConflictError('alias already in use') : err;
 }
 
 /**
@@ -399,7 +370,7 @@ function mapAliasConflict(err: unknown): unknown {
  */
 function toApiBug<T extends { estimatedTime: string | null; remainingTime: string | null }>(
   bug: T,
-): Omit<T, "estimatedTime" | "remainingTime"> & {
+): Omit<T, 'estimatedTime' | 'remainingTime'> & {
   estimatedTime: number | null;
   remainingTime: number | null;
 } {
@@ -411,17 +382,12 @@ function toApiBug<T extends { estimatedTime: string | null; remainingTime: strin
   };
 }
 
-async function assertMilestoneInProduct(
-  milestoneId: number,
-  productId: number,
-) {
+async function assertMilestoneInProduct(milestoneId: number, productId: number) {
   const milestone = await prisma.milestone.findUnique({
     where: { id: milestoneId },
   });
   if (milestone?.productId !== productId)
-    throw new ValidationError(
-      "target milestone does not belong to the bug's product",
-    );
+    throw new ValidationError("target milestone does not belong to the bug's product");
 }
 
 /**
@@ -431,27 +397,25 @@ async function assertMilestoneInProduct(
  * CHART_FIELDS (shared search). Write history through recordActivity.
  */
 export const UPDATABLE_FIELDS = [
-  "productId",
-  "componentId",
-  "versionId",
-  "summary",
-  "status",
-  "resolution",
-  "duplicateOfId",
-  "severity",
-  "priority",
-  "assigneeEmail",
-  "qaContactEmail",
-  "alias",
-  "whiteboard",
-  "targetMilestoneId",
-  "deadline",
-  "estimatedTime",
-  "remainingTime",
+  'productId',
+  'componentId',
+  'versionId',
+  'summary',
+  'status',
+  'resolution',
+  'duplicateOfId',
+  'severity',
+  'priority',
+  'assigneeEmail',
+  'qaContactEmail',
+  'alias',
+  'whiteboard',
+  'targetMilestoneId',
+  'deadline',
+  'estimatedTime',
+  'remainingTime',
 ] as const;
-export type BugPatch = Partial<
-  Record<"summary" | "severity" | "priority", string | null>
-> & {
+export type BugPatch = Partial<Record<'summary' | 'severity' | 'priority', string | null>> & {
   status?: BugStatus;
   resolution?: Resolution | null;
   duplicateOfId?: number | null;
@@ -498,11 +462,7 @@ function deriveBugState(
         ? null
         : (current.resolution as Resolution | null);
   const duplicateOfId =
-    patch.duplicateOfId !== undefined
-      ? patch.duplicateOfId
-      : reopen
-        ? null
-        : current.duplicateOfId;
+    patch.duplicateOfId !== undefined ? patch.duplicateOfId : reopen ? null : current.duplicateOfId;
   return {
     status,
     statusChanged: status !== current.status,
@@ -519,7 +479,7 @@ function deriveBugState(
  * they are bound by, even when the group currently has no members.
  */
 async function assertGroupChangeAllowed(
-  tx: Pick<typeof prisma, "bugGroup" | "group" | "groupMember">,
+  tx: Pick<typeof prisma, 'bugGroup' | 'group' | 'groupMember'>,
   bugId: number,
   wanted: string[],
   actorUserId: number,
@@ -533,9 +493,7 @@ async function assertGroupChangeAllowed(
   const found = await tx.group.findMany({ where: { name: { in: wanted } } });
   const foundByName = new Map(found.map((g) => [g.name, g]));
   const added = found.filter((g) => !currentByName.has(g.name));
-  const removed = current
-    .map((bg) => bg.group)
-    .filter((g) => !wantedSet.has(g.name));
+  const removed = current.map((bg) => bg.group).filter((g) => !wantedSet.has(g.name));
   // An unknown wanted name is treated exactly like an unauthorized known
   // one: the same generic refusal, never revealing whether the group exists.
   const unknown = [...wantedSet]
@@ -547,7 +505,7 @@ async function assertGroupChangeAllowed(
   let actorIsAdmin: boolean | null = null;
   const isAdmin = async () => {
     if (actorIsAdmin === null) {
-      const admin = await tx.group.findUnique({ where: { name: "admin" } });
+      const admin = await tx.group.findUnique({ where: { name: 'admin' } });
       actorIsAdmin = admin !== null && actorGroupIds.has(admin.id);
     }
     return actorIsAdmin;
@@ -562,17 +520,15 @@ async function assertGroupChangeAllowed(
       where: { userId: actorUserId, group: { productControls: { none: {} } } },
     });
     if (!(await isAdmin()) && memberOfPlainGroup === null) {
-      throw new ForbiddenError(
-        `not allowed to change group ${unknown[0].name}`,
-      );
+      throw new ForbiddenError(`not allowed to change group ${unknown[0].name}`);
     }
   }
   for (const group of changed) {
     if (
-      "visibleToGroupId" in group &&
-      typeof group.visibleToGroupId === "number" &&
+      'visibleToGroupId' in group &&
+      typeof group.visibleToGroupId === 'number' &&
       !actorGroupIds.has(group.visibleToGroupId) &&
-      (await paramFlag("usevisibilitygroups")) &&
+      (await paramFlag('usevisibilitygroups')) &&
       !(await isAdmin())
     ) {
       throw new ForbiddenError(`not allowed to change group ${group.name}`);
@@ -585,7 +541,7 @@ async function assertGroupChangeAllowed(
 
 /** BugChange-panel rules: required comments, milestone-on-accept and open-blocker guards. */
 async function assertChangeParams(
-  tx: Pick<typeof prisma, "bugDependency">,
+  tx: Pick<typeof prisma, 'bugDependency'>,
   current: {
     id: number;
     status: string;
@@ -598,30 +554,30 @@ async function assertChangeParams(
   const hasComment = !!patch.comment?.trim();
   const resolutionChanged = next.resolution !== current.resolution;
   if (
-    next.resolution === "DUPLICATE" &&
+    next.resolution === 'DUPLICATE' &&
     resolutionChanged &&
     !hasComment &&
-    (await paramFlag("commentonduplicate"))
+    (await paramFlag('commentonduplicate'))
   )
-    throw new WorkflowError("marking a bug as a duplicate requires a comment");
+    throw new WorkflowError('marking a bug as a duplicate requires a comment');
   if (
     resolutionChanged &&
     next.resolution != null &&
     !hasComment &&
-    (await paramFlag("commentonchange_resolution"))
+    (await paramFlag('commentonchange_resolution'))
   )
-    throw new WorkflowError("changing the resolution requires a comment");
+    throw new WorkflowError('changing the resolution requires a comment');
   if (
     next.statusChanged &&
     next.status === BugStatus.IN_PROGRESS &&
     (patch.targetMilestoneId ?? current.targetMilestoneId) == null &&
-    (await paramFlag("musthavemilestoneonaccept"))
+    (await paramFlag('musthavemilestoneonaccept'))
   )
-    throw new WorkflowError("a target milestone is required to accept a bug");
+    throw new WorkflowError('a target milestone is required to accept a bug');
   if (
     next.statusChanged &&
     RESOLVED_STATUSES.includes(next.status) &&
-    (await paramFlag("noresolveonopenblockers"))
+    (await paramFlag('noresolveonopenblockers'))
   ) {
     const open = await tx.bugDependency.count({
       where: {
@@ -629,8 +585,7 @@ async function assertChangeParams(
         blocker: { status: { notIn: [...RESOLVED_STATUSES] } },
       },
     });
-    if (open > 0)
-      throw new WorkflowError("cannot resolve a bug with open blockers");
+    if (open > 0) throw new WorkflowError('cannot resolve a bug with open blockers');
   }
 }
 
@@ -644,7 +599,19 @@ type TxClient = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
  */
 export async function applyBugUpdate(
   tx: TxClient,
-  { id, patch, actorEmail, actorUserId, expectedVersion }: { id: number; patch: BugPatch; actorEmail: string; actorUserId?: number; expectedVersion?: Pick<BugVersion, "deltaTs" | "activityId" | "commentId"> },
+  {
+    id,
+    patch,
+    actorEmail,
+    actorUserId,
+    expectedVersion,
+  }: {
+    id: number;
+    patch: BugPatch;
+    actorEmail: string;
+    actorUserId?: number;
+    expectedVersion?: Pick<BugVersion, 'deltaTs' | 'activityId' | 'commentId'>;
+  },
 ) {
   // Versioned updates lock the bug row before any read: concurrent updates
   // on the same bug serialize here, and under REPEATABLE READ the first
@@ -664,14 +631,14 @@ export async function applyBugUpdate(
       groups: { select: { group: { select: { id: true } } } },
     },
   });
-  if (!current) throw new NotFoundError("bug not found");
+  if (!current) throw new NotFoundError('bug not found');
 
   // A caller who cannot see the bug must not learn it exists or modify it, even
   // when product controls would allow editing. This mirrors the read paths
   // (404, no existence leak) and closes the write-side group-visibility gap.
   if (actorUserId !== undefined) {
     const visible = await canViewBugRow(current, { id: actorUserId, email: actorEmail });
-    if (!visible) throw new NotFoundError("bug not found");
+    if (!visible) throw new NotFoundError('bug not found');
   }
 
   // Transactional mid-air re-check: a stale version that passed the route
@@ -683,10 +650,10 @@ export async function applyBugUpdate(
 
   // MOVED is the product-move marker: a manual MOVED resolution is a 409
   // before any mutation.
-  if (patch.resolution === "MOVED")
-    throw new WorkflowError("a bug cannot be manually resolved as MOVED");
+  if (patch.resolution === 'MOVED')
+    throw new WorkflowError('a bug cannot be manually resolved as MOVED');
 
-  if (patch.whiteboard !== undefined && (await getSystemParameter("usestatuswhiteboard")) === "0")
+  if (patch.whiteboard !== undefined && (await getSystemParameter('usestatuswhiteboard')) === '0')
     patch = { ...patch, whiteboard: undefined };
   // The effective taxonomy tuple after the patch; validation and the
   // target-product gates run against it.
@@ -705,59 +672,47 @@ export async function applyBugUpdate(
   // A product move reconciles the bug's groups automatically, so an
   // explicit group list in the same request is refused.
   if (productMoved && patch.groups !== undefined)
-    throw new ValidationError(
-      "groups cannot be set in the same request as a product move",
-    );
+    throw new ValidationError('groups cannot be set in the same request as a product move');
   if (productMoved && actorUserId !== undefined)
     await assertMoveAllowed(actorUserId, effective.productId);
   // A retained (not re-supplied) milestone must belong to the new product.
   const effectiveMilestoneId =
-    patch.targetMilestoneId !== undefined
-      ? patch.targetMilestoneId
-      : current.targetMilestoneId;
+    patch.targetMilestoneId !== undefined ? patch.targetMilestoneId : current.targetMilestoneId;
   if (effectiveMilestoneId != null)
     await assertMilestoneInProduct(effectiveMilestoneId, effective.productId);
   // Marking a still-open bug DUPLICATE moves it to the configured status.
   let duplicateMove = false;
   if (
-    patch.resolution === "DUPLICATE" &&
+    patch.resolution === 'DUPLICATE' &&
     patch.status === undefined &&
     !RESOLVED_STATUSES.includes(current.status as BugStatus)
   ) {
     patch = {
       ...patch,
-      status: (await paramText("duplicate_or_move_bug_status")) as BugStatus,
+      status: (await paramText('duplicate_or_move_bug_status')) as BugStatus,
     };
     duplicateMove = true;
   }
 
   const currentStatus = current.status as BugStatus;
-  let { status, statusChanged, resolution, duplicateOfId } = deriveBugState(
-    current,
-    patch,
-  );
+  let { status, statusChanged, resolution, duplicateOfId } = deriveBugState(current, patch);
 
   if (actorUserId !== undefined) {
     const [groupIds, controls] = await Promise.all([
       getUserGroupIds(actorUserId),
       getProductControls(current.productId),
     ]);
-    if (!canEditBug(groupIds, controls))
-      throw new ForbiddenError("not allowed to edit this bug");
+    if (!canEditBug(groupIds, controls)) throw new ForbiddenError('not allowed to edit this bug');
     // Time patches are refused (before any write) to callers outside the
     // configured time-tracking group.
     if (
       (patch.estimatedTime !== undefined || patch.remainingTime !== undefined) &&
       !(await isTimeTrackingMember(actorUserId))
     ) {
-      throw new ForbiddenError("not allowed to set time tracking fields");
+      throw new ForbiddenError('not allowed to set time tracking fields');
     }
-    if (
-      statusChanged &&
-      status === BugStatus.CONFIRMED &&
-      !canConfirmBug(groupIds, controls)
-    ) {
-      throw new ForbiddenError("not allowed to confirm this bug");
+    if (statusChanged && status === BugStatus.CONFIRMED && !canConfirmBug(groupIds, controls)) {
+      throw new ForbiddenError('not allowed to confirm this bug');
     }
   }
 
@@ -766,13 +721,9 @@ export async function applyBugUpdate(
       ? { commentRequired: false }
       : await findTransition(tx, currentStatus, status);
     if (!transition)
-      throw new WorkflowError(
-        `invalid status transition: ${currentStatus} -> ${status}`,
-      );
+      throw new WorkflowError(`invalid status transition: ${currentStatus} -> ${status}`);
     if (transition.commentRequired && !patch.comment?.trim())
-      throw new WorkflowError(
-        `transition ${currentStatus} -> ${status} requires a comment`,
-      );
+      throw new WorkflowError(`transition ${currentStatus} -> ${status} requires a comment`);
   }
   await assertChangeParams(tx, current, patch, {
     status,
@@ -792,8 +743,7 @@ export async function applyBugUpdate(
     groups: { group: { id: number } }[];
   } | null = null;
   if (duplicateOfId != null) {
-    if (duplicateOfId === id)
-      throw new WorkflowError("a bug cannot duplicate itself");
+    if (duplicateOfId === id) throw new WorkflowError('a bug cannot duplicate itself');
     dupTarget = await tx.bug.findUnique({
       where: { id: duplicateOfId },
       select: {
@@ -812,12 +762,12 @@ export async function applyBugUpdate(
       (actorUserId !== undefined &&
         !(await canViewBugRow(dupTarget, { id: actorUserId, email: actorEmail })))
     )
-      throw new NotFoundError("duplicate target not found");
+      throw new NotFoundError('duplicate target not found');
     let cursor: { duplicateOfId: number | null } | null = dupTarget;
     const seen = new Set<number>([id]);
     while (cursor?.duplicateOfId != null) {
       if (cursor.duplicateOfId === id)
-        throw new WorkflowError("duplicate target would create a cycle");
+        throw new WorkflowError('duplicate target would create a cycle');
       if (seen.has(cursor.duplicateOfId)) break;
       seen.add(cursor.duplicateOfId);
       cursor = await tx.bug.findUnique({
@@ -837,11 +787,7 @@ export async function applyBugUpdate(
     });
   }
 
-  if (
-    statusChanged ||
-    patch.resolution !== undefined ||
-    patch.duplicateOfId !== undefined
-  ) {
+  if (statusChanged || patch.resolution !== undefined || patch.duplicateOfId !== undefined) {
     assertOk(validateResolution(status, resolution, duplicateOfId));
   }
 
@@ -855,23 +801,16 @@ export async function applyBugUpdate(
   });
 
   // Recompute so hook mutations to the derived fields persist as well.
-  ({ status, statusChanged, resolution, duplicateOfId } = deriveBugState(
-    current,
-    patch,
-  ));
+  ({ status, statusChanged, resolution, duplicateOfId } = deriveBugState(current, patch));
 
-  const deadline =
-    patch.deadline == null ? patch.deadline : new Date(patch.deadline);
+  const deadline = patch.deadline == null ? patch.deadline : new Date(patch.deadline);
   const next = { ...patch, status, resolution, duplicateOfId, deadline };
   const norm = (v: unknown) => (v instanceof Date ? v.toISOString() : v);
   // Stored time columns are two-decimal strings; compare numerically so a
   // patch that repeats the stored value is a no-op (no activity row).
   const timeValue = (field: (typeof UPDATABLE_FIELDS)[number]) =>
-    (current[field] as string | null) == null
-      ? null
-      : Number(current[field] as string);
-  const isTimeField = (field: string) =>
-    field === "estimatedTime" || field === "remainingTime";
+    (current[field] as string | null) == null ? null : Number(current[field] as string);
+  const isTimeField = (field: string) => field === 'estimatedTime' || field === 'remainingTime';
   const changes = UPDATABLE_FIELDS.filter((field) => {
     if (next[field] === undefined) return false;
     if (isTimeField(field)) {
@@ -883,35 +822,39 @@ export async function applyBugUpdate(
   const data: Record<string, unknown> = Object.fromEntries(
     changes.map((field) => [
       field,
-      isTimeField(field)
-        ? toTimeStorage(next[field] as number | null)
-        : next[field],
+      isTimeField(field) ? toTimeStorage(next[field] as number | null) : next[field],
     ]),
   );
-  const everconfirmed =
-    statusChanged &&
-    status === BugStatus.CONFIRMED &&
-    !current.everconfirmed;
+  const everconfirmed = statusChanged && status === BugStatus.CONFIRMED && !current.everconfirmed;
   if (everconfirmed) data.everconfirmed = true;
 
   const activity: ActivityChange[] = [];
   // Taxonomy history (productId/componentId/versionId) records the human-readable
   // NAME, matching Bugzilla 5.2 bugs_activity and the importer's verbatim names.
   // The REST envelope is unchanged: activity values are strings either way.
-  const taxonomyTable = (field: string): "product" | "component" | "version" | null =>
-    field === "productId" ? "product" : field === "componentId" ? "component" : field === "versionId" ? "version" : null;
+  const taxonomyTable = (field: string): 'product' | 'component' | 'version' | null =>
+    field === 'productId'
+      ? 'product'
+      : field === 'componentId'
+        ? 'component'
+        : field === 'versionId'
+          ? 'version'
+          : null;
   // Resolve every taxonomy id touched by this update to its name once, so a
   // three-field move issues at most three lookups total.
   const taxonomyNames = new Map<string, string>();
-  const addTaxonomyName = async (table: "product" | "component" | "version", value: unknown): Promise<string> => {
+  const addTaxonomyName = async (
+    table: 'product' | 'component' | 'version',
+    value: unknown,
+  ): Promise<string> => {
     const key = `${table}:${String(value)}`;
     const cached = taxonomyNames.get(key);
     if (cached !== undefined) return cached;
     const id = Number(value);
     const row =
-      table === "product"
+      table === 'product'
         ? await tx.product.findUnique({ where: { id }, select: { name: true } })
-        : table === "component"
+        : table === 'component'
           ? await tx.component.findUnique({ where: { id }, select: { name: true } })
           : await tx.version.findUnique({ where: { id }, select: { name: true } });
     const name = row?.name ?? String(value);
@@ -924,34 +867,25 @@ export async function applyBugUpdate(
     const newValue = table
       ? await addTaxonomyName(table, next[field])
       : isTimeField(field)
-        // Canonicalize time newValues to the stored two-decimal form so
-        // history old/new values match the column representation.
-        ? toTimeStorage(next[field] as number | null)
+        ? // Canonicalize time newValues to the stored two-decimal form so
+          // history old/new values match the column representation.
+          toTimeStorage(next[field] as number | null)
         : next[field];
     activity.push(await recordActivity(tx, id, actorEmail, field, oldValue, newValue));
   }
   if (everconfirmed)
-    activity.push(
-      await recordActivity(
-        tx,
-        id,
-        actorEmail,
-        "everconfirmed",
-        false,
-        true,
-      ),
-    );
+    activity.push(await recordActivity(tx, id, actorEmail, 'everconfirmed', false, true));
   if (patch.keywords !== undefined) {
     const { before, after } = await setBugKeywords(tx, id, patch.keywords);
-    if (before.join(",") !== after.join(","))
+    if (before.join(',') !== after.join(','))
       activity.push(
         await recordActivity(
           tx,
           id,
           actorEmail,
-          "keywords",
-          before.join(",") || null,
-          after.join(",") || null,
+          'keywords',
+          before.join(',') || null,
+          after.join(',') || null,
         ),
       );
   }
@@ -959,35 +893,31 @@ export async function applyBugUpdate(
     if (actorUserId !== undefined)
       await assertGroupChangeAllowed(tx, id, patch.groups, actorUserId);
     const { before, after } = await setBugGroups(tx, id, patch.groups);
-    if (before.join(",") !== after.join(","))
+    if (before.join(',') !== after.join(','))
       activity.push(
         await recordActivity(
           tx,
           id,
           actorEmail,
-          "bug_group",
-          before.join(",") || "",
-          after.join(",") || "",
+          'bug_group',
+          before.join(',') || '',
+          after.join(',') || '',
         ),
       );
   }
   // A product move re-validates the bug's groups automatically (one sorted
   // diff row); explicit groups were refused above for the same request.
   if (productMoved) {
-    const { before, after } = await reconcileBugGroupsOnMove(
-      tx,
-      id,
-      effective.productId,
-    );
-    if (before.join(",") !== after.join(","))
+    const { before, after } = await reconcileBugGroupsOnMove(tx, id, effective.productId);
+    if (before.join(',') !== after.join(','))
       activity.push(
         await recordActivity(
           tx,
           id,
           actorEmail,
-          "bug_group",
-          before.join(",") || "",
-          after.join(",") || "",
+          'bug_group',
+          before.join(',') || '',
+          after.join(',') || '',
         ),
       );
   }
@@ -995,15 +925,8 @@ export async function applyBugUpdate(
     // Inside this transaction, so a see-also failure (disabled parameter,
     // unknown local target, missing edit permission on a reciprocal bug)
     // rolls the whole update back. Permission needs the actor's user id.
-    if (actorUserId === undefined)
-      throw new ForbiddenError("not allowed to edit this bug");
-    const replacement = await replaceSeeAlsoInTx(
-      tx,
-      id,
-      patch.see_also,
-      actorEmail,
-      actorUserId,
-    );
+    if (actorUserId === undefined) throw new ForbiddenError('not allowed to edit this bug');
+    const replacement = await replaceSeeAlsoInTx(tx, id, patch.see_also, actorEmail, actorUserId);
     for (const change of replacement.activity) activity.push(change);
   }
   if (patch.customFields !== undefined) {
@@ -1013,25 +936,12 @@ export async function applyBugUpdate(
     // On a product move the values are validated against the product the bug
     // will be in AFTER the move (effective.productId), like Bugzilla — a
     // source-only field is refused and a target-only field is accepted.
-    const cfChanges = await setBugCustomValues(
-      tx,
-      id,
-      effective.productId,
-      patch.customFields,
-      {
-        mode: "update",
-      },
-    );
+    const cfChanges = await setBugCustomValues(tx, id, effective.productId, patch.customFields, {
+      mode: 'update',
+    });
     for (const change of cfChanges)
       activity.push(
-        await recordActivity(
-          tx,
-          id,
-          actorEmail,
-          change.name,
-          change.before,
-          change.after,
-        ),
+        await recordActivity(tx, id, actorEmail, change.name, change.before, change.after),
       );
   }
 
@@ -1069,7 +979,7 @@ export async function applyBugUpdate(
       (await canViewBugRow(dupTarget, { id: reporter.id, email: reporter.email }))
     ) {
       await tx.bugCc.create({ data: { bugId: duplicateOfId, email: reporter.email } });
-      await recordActivity(tx, duplicateOfId, actorEmail, "cc", null, reporter.email);
+      await recordActivity(tx, duplicateOfId, actorEmail, 'cc', null, reporter.email);
     }
   }
 
@@ -1086,7 +996,7 @@ export async function updateBug(
   patch: BugPatch,
   actorEmail: string,
   actorUserId?: number,
-  expectedVersion?: Pick<BugVersion, "deltaTs" | "activityId" | "commentId">,
+  expectedVersion?: Pick<BugVersion, 'deltaTs' | 'activityId' | 'commentId'>,
 ) {
   let result;
   try {
@@ -1100,20 +1010,11 @@ export async function updateBug(
   // Extension seam: onBugAfterUpdate runs after the commit, before bugmail.
   await runBugAfterUpdateHooks({ id, bug, activity, oldBug, actorEmail });
   if (activity.length > 0) {
-    await sendBugMail(
-      id,
-      actorEmail,
-      activity,
-      "FIELD_CHANGE",
-      undefined,
-      oldBug,
-    ).catch((err: unknown) => {
-      console.error(
-        "[bugmail] failed to send field-change notification for bug %d: %s",
-        id,
-        err,
-      );
-    });
+    await sendBugMail(id, actorEmail, activity, 'FIELD_CHANGE', undefined, oldBug).catch(
+      (err: unknown) => {
+        console.error('[bugmail] failed to send field-change notification for bug %d: %s', id, err);
+      },
+    );
   }
   // The target's marker comment mails like an ordinary comment.
   if (duplicateTargetId !== null) {
@@ -1121,11 +1022,11 @@ export async function updateBug(
       duplicateTargetId,
       actorEmail,
       [],
-      "COMMENT",
+      'COMMENT',
       `*** Bug ${id} has been marked as a duplicate of this bug. ***`,
     ).catch((err: unknown) => {
       console.error(
-        "[bugmail] failed to send duplicate marker notification for bug %d: %s",
+        '[bugmail] failed to send duplicate marker notification for bug %d: %s',
         duplicateTargetId,
         err,
       );
@@ -1149,7 +1050,7 @@ export async function getBugVersion(bugId: number): Promise<BugVersion> {
 
 /** Same computation as `getBugVersion`, read through the given client. */
 async function bugVersionIn(
-  db: Pick<typeof prisma, "bug" | "bugActivity" | "bugComment" | "$transaction">,
+  db: Pick<typeof prisma, 'bug' | 'bugActivity' | 'bugComment' | '$transaction'>,
   bugId: number,
 ): Promise<BugVersion> {
   // Single-row aggregates (max id + max createdAt per table) instead of
@@ -1176,15 +1077,15 @@ async function bugVersionIn(
  */
 export async function findMidairChanges(
   bugId: number,
-  version: Pick<BugVersion, "deltaTs" | "activityId" | "commentId">,
+  version: Pick<BugVersion, 'deltaTs' | 'activityId' | 'commentId'>,
 ) {
   return findMidairChangesIn(prisma, bugId, version);
 }
 
 async function findMidairChangesIn(
-  db: Pick<typeof prisma, "bugActivity" | "bugComment" | "$transaction">,
+  db: Pick<typeof prisma, 'bugActivity' | 'bugComment' | '$transaction'>,
   bugId: number,
-  version: Pick<BugVersion, "deltaTs" | "activityId" | "commentId">,
+  version: Pick<BugVersion, 'deltaTs' | 'activityId' | 'commentId'>,
 ) {
   const delta = new Date(version.deltaTs);
   const [activity, comments] = await db.$transaction([
@@ -1193,14 +1094,14 @@ async function findMidairChangesIn(
         bugId,
         OR: [{ createdAt: { gt: delta } }, { createdAt: delta, id: { gt: version.activityId } }],
       },
-      orderBy: { id: "asc" },
+      orderBy: { id: 'asc' },
     }),
     db.bugComment.findMany({
       where: {
         bugId,
         OR: [{ createdAt: { gt: delta } }, { createdAt: delta, id: { gt: version.commentId } }],
       },
-      orderBy: { id: "asc" },
+      orderBy: { id: 'asc' },
     }),
   ]);
   return { activity, comments };
@@ -1215,17 +1116,16 @@ async function findMidairChangesIn(
  * (the pre-check has no such requirement: it is only an early exit).
  */
 export async function midairCollision(
-  db: Pick<typeof prisma, "bug" | "bugActivity" | "bugComment" | "$transaction">,
+  db: Pick<typeof prisma, 'bug' | 'bugActivity' | 'bugComment' | '$transaction'>,
   bugId: number,
-  version: Pick<BugVersion, "deltaTs" | "activityId" | "commentId">,
+  version: Pick<BugVersion, 'deltaTs' | 'activityId' | 'commentId'>,
   actor: { actorEmail: string; actorUserId?: number },
 ): Promise<MidairCollisionError | null> {
   const { activity, comments } = await findMidairChangesIn(db, bugId, version);
   if (activity.length === 0 && comments.length === 0) return null;
   // CC-only changes are merged silently, like the legacy pre-check.
-  if (comments.length === 0 && activity.every((row) => row.field === "cc")) return null;
-  const insider =
-    actor.actorUserId !== undefined && (await isInsider(actor.actorUserId));
+  if (comments.length === 0 && activity.every((row) => row.field === 'cc')) return null;
+  const insider = actor.actorUserId !== undefined && (await isInsider(actor.actorUserId));
   const canSeeTime =
     actor.actorUserId !== undefined && (await isTimeTrackingMember(actor.actorUserId));
   const current = await bugVersionIn(db, bugId);
@@ -1265,7 +1165,7 @@ export async function midairCollision(
 export async function listActivity(bugId: number, viewerId?: number) {
   const rows = await prisma.bugActivity.findMany({
     where: { bugId },
-    orderBy: { id: "asc" },
+    orderBy: { id: 'asc' },
   });
   // Private rows (durable isPrivate marker, e.g. private-attachment history)
   // are insider-only. An undefined viewer (compat callers) fails closed:
@@ -1286,23 +1186,20 @@ export async function getBug(
   viewerUserId: number,
   viewerEmail?: string,
 ) {
-  const where =
-    typeof idOrAlias === "number" ? { id: idOrAlias } : { alias: idOrAlias }; // MySQL default collation is case-insensitive
+  const where = typeof idOrAlias === 'number' ? { id: idOrAlias } : { alias: idOrAlias }; // MySQL default collation is case-insensitive
   const found = await prisma.bug.findFirst({
     where,
     include: {
       keywords: { select: { keyword: { select: { name: true } } } },
-      seeAlso: { select: { url: true }, orderBy: { id: "asc" } },
+      seeAlso: { select: { url: true }, orderBy: { id: 'asc' } },
       customValues: {
         include: { option: { select: { value: true } } },
-        orderBy: { id: "asc" },
+        orderBy: { id: 'asc' },
       },
     },
   });
-  const visible = found
-    ? await canViewBug(found.id, viewerUserId, viewerEmail)
-    : false;
-  if (!found || !visible) throw new NotFoundError("bug not found");
+  const visible = found ? await canViewBug(found.id, viewerUserId, viewerEmail) : false;
+  if (!found || !visible) throw new NotFoundError('bug not found');
   // A restricted duplicate target must not leak through the visible bug.
   if (
     found.duplicateOfId != null &&
@@ -1326,9 +1223,7 @@ export async function getBug(
     toApiBug({
       ...bug,
       keywords: keywordNames(keywords),
-      ...(seeAlsoSorted.length > 0
-        ? { seeAlso: seeAlsoSorted, see_also: seeAlsoSorted }
-        : {}),
+      ...(seeAlsoSorted.length > 0 ? { seeAlso: seeAlsoSorted, see_also: seeAlsoSorted } : {}),
       customFields: customFieldValues(defs, found.productId, customValues),
     }),
     me?.email,
@@ -1356,8 +1251,7 @@ function customFieldValues(
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const def of defs) {
-    if (def.productIds.length > 0 && !def.productIds.includes(productId))
-      continue;
+    if (def.productIds.length > 0 && !def.productIds.includes(productId)) continue;
     const values = rows.filter((r) => r.fieldId === def.id);
     if (!def.isActive && values.length === 0) continue;
     out[def.name] = customFieldValue(def, values);
@@ -1365,31 +1259,26 @@ function customFieldValues(
   return out;
 }
 
-function customFieldValue(
-  def: CustomFieldView,
-  rows: CustomValueRow[],
-): unknown {
+function customFieldValue(def: CustomFieldView, rows: CustomValueRow[]): unknown {
   switch (def.type) {
-    case "MULTI_SELECT":
+    case 'MULTI_SELECT':
       return rows
-        .map((r) => r.option?.value ?? "")
+        .map((r) => r.option?.value ?? '')
         .filter(Boolean)
         .sort();
-    case "TEXT":
-    case "LARGE_TEXT":
+    case 'TEXT':
+    case 'LARGE_TEXT':
       return rows[0]?.valueText ?? null;
-    case "BUG_ID":
+    case 'BUG_ID':
       return rows[0]?.valueInt ?? null;
-    case "BUG_URLS":
+    case 'BUG_URLS':
       return rows[0]?.valueText ? rows[0].valueText.split(URL_SEPARATOR) : [];
-    case "SELECT":
+    case 'SELECT':
       return rows[0]?.option?.value ?? null;
-    case "DATE":
-      return rows[0]?.valueDate
-        ? rows[0].valueDate.toISOString().slice(0, 10)
-        : null;
-    case "BOOLEAN":
-      return rows[0] ? rows[0].value === "1" : null;
+    case 'DATE':
+      return rows[0]?.valueDate ? rows[0].valueDate.toISOString().slice(0, 10) : null;
+    case 'BOOLEAN':
+      return rows[0] ? rows[0].value === '1' : null;
   }
 }
 
@@ -1426,27 +1315,21 @@ export async function withSeeAlso<T extends { id: number }>(bug: T) {
   // relation is absent there and reads as an empty set).
   const row = await prisma.bug.findUnique({
     where: { id: bug.id },
-    select: { id: true, seeAlso: { select: { url: true }, orderBy: { url: "asc" } } },
+    select: { id: true, seeAlso: { select: { url: true }, orderBy: { url: 'asc' } } },
   });
   return { ...bug, seeAlso: (row?.seeAlso ?? []).map((r) => r.url) };
 }
 
 /** Adds the custom-field values in the same shape getBug produces (for API responses). */
-export async function withCustomFields<
-  T extends { id: number; productId: number },
->(bug: T) {
+export async function withCustomFields<T extends { id: number; productId: number }>(bug: T) {
   const rows: CustomValueRow[] = await prisma.bugCustomValue.findMany({
     where: { bugId: bug.id },
     include: { option: { select: { value: true } } },
-    orderBy: { id: "asc" },
+    orderBy: { id: 'asc' },
   });
   return {
     ...bug,
-    customFields: customFieldValues(
-      await loadDefinitions(),
-      bug.productId,
-      rows,
-    ),
+    customFields: customFieldValues(await loadDefinitions(), bug.productId, rows),
   };
 }
 
@@ -1477,27 +1360,27 @@ function keywordNames(rows: { keyword: { name: string } }[]): string[] {
  * API name for the denormalized `Bug.votesTotal`, always kept equal to
  * `SUM(BugVote.count)` by the vote mutations.
  */
-const COLUMN_DB_FIELD: Record<string, string> = { votes: "votesTotal" };
+const COLUMN_DB_FIELD: Record<string, string> = { votes: 'votesTotal' };
 
 const SCALAR_COLUMNS = [
-  "id",
-  "summary",
-  "status",
-  "priority",
-  "severity",
-  "resolution",
-  "createdAt",
-  "updatedAt",
-  "assigneeEmail",
-  "qaContactEmail",
-  "alias",
-  "whiteboard",
-  "targetMilestoneId",
-  "deadline",
-  "everconfirmed",
-  "votes",
-  "estimatedTime",
-  "remainingTime",
+  'id',
+  'summary',
+  'status',
+  'priority',
+  'severity',
+  'resolution',
+  'createdAt',
+  'updatedAt',
+  'assigneeEmail',
+  'qaContactEmail',
+  'alias',
+  'whiteboard',
+  'targetMilestoneId',
+  'deadline',
+  'everconfirmed',
+  'votes',
+  'estimatedTime',
+  'remainingTime',
 ];
 export { COLUMNS, DEFAULT_COLUMNS };
 const DEFAULT_LIMIT = 50;
@@ -1518,16 +1401,13 @@ export type BugListQuery = {
 };
 
 /** Maps a public column name to a Prisma orderBy input (`votes` sorts on votesTotal). */
-function orderByInput(
-  column: string,
-  dir: "asc" | "desc",
-): Prisma.BugOrderByWithRelationInput {
+function orderByInput(column: string, dir: 'asc' | 'desc'): Prisma.BugOrderByWithRelationInput {
   switch (column) {
-    case "assignee":
+    case 'assignee':
       return { assigneeEmail: dir };
-    case "product":
+    case 'product':
       return { product: { name: dir } };
-    case "component":
+    case 'component':
       return { component: { name: dir } };
     default:
       return {
@@ -1561,7 +1441,13 @@ const REGEXP_COLUMNS: Record<string, string> = {
 };
 
 const REGEX_OPERATORS = new Set(['regexp', 'notregexp']);
-const HISTORY_OPERATORS = new Set(['changedbefore', 'changedafter', 'changedfrom', 'changedto', 'changedby']);
+const HISTORY_OPERATORS = new Set([
+  'changedbefore',
+  'changedafter',
+  'changedfrom',
+  'changedto',
+  'changedby',
+]);
 
 /** Extracts regexp/history leaves from one OR group. */
 function rawSqlLeaves(group: Condition[]): Condition[] {
@@ -1579,25 +1465,29 @@ function validateRegexpPattern(pattern: unknown): string {
     // eslint-disable-next-line no-new
     new RegExp(pattern);
   } catch (err) {
-    throw new SearchQueryError(`invalid regexp: ${err instanceof Error ? err.message : String(err)}`);
+    throw new SearchQueryError(
+      `invalid regexp: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
   return pattern;
 }
 
 /** Bug ids whose flat column matches the regexp (notregexp is applied by the caller). */
-async function regexpMatchingIds(
-  field: string,
-  pattern: string,
-): Promise<number[]> {
+async function regexpMatchingIds(field: string, pattern: string): Promise<number[]> {
   const column = REGEXP_COLUMNS[field];
   if (!column) throw new SearchQueryError(`unsupported regexp field: ${field}`);
   const value = validateRegexpPattern(pattern);
   const columnRef = Prisma.raw(column);
   try {
-    const rows = await prisma.$queryRaw<{ id: number }[]>`SELECT id FROM Bug WHERE ${columnRef} REGEXP ${value}`;
+    const rows = await prisma.$queryRaw<
+      { id: number }[]
+    >`SELECT id FROM Bug WHERE ${columnRef} REGEXP ${value}`;
     return rows.map((row) => row.id);
   } catch (err) {
-    if (prismaCode(err) === 'P2010' && String((err as { message?: unknown })?.message ?? '').includes('3819')) {
+    if (
+      prismaCode(err) === 'P2010' &&
+      String((err as { message?: unknown })?.message ?? '').includes('3819')
+    ) {
       throw new SearchQueryError('invalid regexp for database');
     }
     throw err;
@@ -1622,7 +1512,11 @@ async function historyMatchingIds(
     if (Number.isNaN(date.getTime())) throw new SearchQueryError(`invalid date value: ${value}`);
     where.createdAt = leaf.operator === 'changedafter' ? { gt: date } : { lt: date };
   }
-  const rows = await prisma.bugActivity.findMany({ where, select: { bugId: true }, distinct: ['bugId'] });
+  const rows = await prisma.bugActivity.findMany({
+    where,
+    select: { bugId: true },
+    distinct: ['bugId'],
+  });
   return rows.map((row) => row.bugId);
 }
 
@@ -1638,7 +1532,7 @@ async function historyMatchingIds(
  */
 export async function compileBugWhere(
   viewerUserId: number,
-  query: Pick<BugListQuery, "quickSearch" | "chart">,
+  query: Pick<BugListQuery, 'quickSearch' | 'chart'>,
 ): Promise<Prisma.BugWhereInput> {
   const cfDefs = new Map((await loadDefinitions()).map((d) => [d.name, d]));
   const timePredicate = (c: Condition) =>
@@ -1647,12 +1541,10 @@ export async function compileBugWhere(
   // Each OR group's conditions, kept parallel to the combined groups.
   let quickGroupsRaw: BooleanChart;
   try {
-    quickGroupsRaw = quickSearchGroups(query.quickSearch ?? "");
+    quickGroupsRaw = quickSearchGroups(query.quickSearch ?? '');
   } catch (err) {
     // Quicksearch parser failures (malformed input) surface as a 400 envelope.
-    throw new ValidationError(
-      err instanceof Error ? err.message : "invalid quicksearch",
-    );
+    throw new ValidationError(err instanceof Error ? err.message : 'invalid quicksearch');
   }
   // Split every group into the pieces that cannot be compiled by compileChart:
   // time predicates (string/derived columns), regexp/history leaves (raw SQL).
@@ -1663,8 +1555,11 @@ export async function compileBugWhere(
     return { plain, time: timePredicateGroupsFromChart([group])[0] ?? [], raw };
   });
   const timeGroupsAll = groupParts.map((p) => p.time);
-  if (timeGroupsAll.some((group) => group.length > 0) && !(await isTimeTrackingMember(viewerUserId))) {
-    throw new ForbiddenError("not allowed to search time fields");
+  if (
+    timeGroupsAll.some((group) => group.length > 0) &&
+    !(await isTimeTrackingMember(viewerUserId))
+  ) {
+    throw new ForbiddenError('not allowed to search time fields');
   }
   let compiled;
   try {
@@ -1674,14 +1569,10 @@ export async function compileBugWhere(
       { customFields: Object.fromEntries(cfDefs) },
     );
   } catch (err) {
-    throw new ValidationError(
-      err instanceof Error ? err.message : "invalid chart",
-    );
+    throw new ValidationError(err instanceof Error ? err.message : 'invalid chart');
   }
   const compiledGroups =
-    groupParts.length === 0
-      ? []
-      : (compiled.where as { AND: Prisma.BugWhereInput[] }).AND;
+    groupParts.length === 0 ? [] : (compiled.where as { AND: Prisma.BugWhereInput[] }).AND;
 
   // Build each raw-SQL id sub-filter for the group's regexp/history leaves.
   let rawFilters: Prisma.BugWhereInput[][];
@@ -1690,10 +1581,10 @@ export async function compileBugWhere(
     for (let i = 0; i < groupParts.length; i++) {
       const filters: Prisma.BugWhereInput[] = [];
       for (const leaf of groupParts[i]!.raw) {
-        const value = typeof leaf.value === "boolean" ? String(leaf.value) : leaf.value ?? "";
+        const value = typeof leaf.value === 'boolean' ? String(leaf.value) : (leaf.value ?? '');
         if (REGEX_OPERATORS.has(leaf.operator)) {
           const ids = await regexpMatchingIds(leaf.field, value);
-          const isNeg = leaf.operator === "notregexp" || leaf.negated === true;
+          const isNeg = leaf.operator === 'notregexp' || leaf.negated === true;
           filters.push(isNeg ? { id: { not: { in: ids } } } : { id: { in: ids } });
           continue;
         }
@@ -1710,7 +1601,7 @@ export async function compileBugWhere(
   const and: Prisma.BugWhereInput[] = [
     { productId: { in: await getVisibleProductIds(viewerUserId) } },
     bugGroupVisibilityCondition(await getViewer(viewerUserId), {
-      orGroups: await paramFlag("or_groups"),
+      orGroups: await paramFlag('or_groups'),
     }),
   ];
   for (let i = 0; i < groupParts.length; i++) {
@@ -1734,7 +1625,6 @@ export async function compileBugWhere(
   return { AND: and };
 }
 
-
 export async function listBugs(
   viewerUserId: number,
   query: BugListQuery = {},
@@ -1743,12 +1633,8 @@ export async function listBugs(
   const defs = await loadDefinitions();
   const cfDefs = new Map(defs.map((d) => [d.name, d]));
   // `bug_id` is Bugzilla's name for the `id` column.
-  const columns = (query.columns ?? DEFAULT_COLUMNS).map((c) =>
-    c === "bug_id" ? "id" : c,
-  );
-  const unknown = columns.find(
-    (c) => !COLUMNS.includes(c) && !cfDefs.get(c)?.isBuglist,
-  );
+  const columns = (query.columns ?? DEFAULT_COLUMNS).map((c) => (c === 'bug_id' ? 'id' : c));
+  const unknown = columns.find((c) => !COLUMNS.includes(c) && !cfDefs.get(c)?.isBuglist);
   if (unknown) throw new ValidationError(`unknown column: ${unknown}`);
 
   // Query-panel rules apply to every surface (/rest/bug, /rest/v1/bug, CSV, saved
@@ -1761,19 +1647,18 @@ export async function listBugs(
     if (SCALAR_COLUMNS.includes(c))
       (select as Record<string, boolean>)[COLUMN_DB_FIELD[c] ?? c] = true;
   }
-  if (columns.includes("product")) select.product = { select: { name: true } };
-  if (columns.includes("assignee"))
-    (select as Record<string, boolean>).assigneeEmail = true;
-  if (columns.includes("assignee") || columns.includes("component")) {
+  if (columns.includes('product')) select.product = { select: { name: true } };
+  if (columns.includes('assignee')) (select as Record<string, boolean>).assigneeEmail = true;
+  if (columns.includes('assignee') || columns.includes('component')) {
     // defaultAssignee is the display fallback when a bug's assigneeEmail is unset.
     select.component = { select: { name: true, defaultAssignee: true } };
   }
 
-  if (columns.includes("keywords")) {
+  if (columns.includes('keywords')) {
     select.keywords = { select: { keyword: { select: { name: true } } } };
   }
 
-  const cfColumns = columns.filter((c) => c.startsWith("cf_") && cfDefs.has(c));
+  const cfColumns = columns.filter((c) => c.startsWith('cf_') && cfDefs.has(c));
   if (cfColumns.length > 0) {
     select.customValues = {
       where: { fieldId: { in: cfColumns.map((c) => cfDefs.get(c)!.id) } },
@@ -1789,8 +1674,8 @@ export async function listBugs(
   }
 
   const [defaultSearchLimit, maxSearchResults] = await Promise.all([
-    paramInt("default_search_limit"),
-    paramInt("max_search_results"),
+    paramInt('default_search_limit'),
+    paramInt('max_search_results'),
   ]);
   const limit = Math.min(
     query.limit ?? defaultSearchLimit ?? DEFAULT_LIMIT,
@@ -1800,24 +1685,26 @@ export async function listBugs(
   // Opt-in sort (M5, multi-column in M4): comma-separated keys apply left-to-right,
   // each with its corresponding `dir` (missing dirs default to asc); ties on every
   // requested key fall back to id asc. The default remains id asc.
-  const sortKeys = (query.sort ?? "id").split(",").filter((key) => key !== "");
-  const dirKeys = (query.sort === undefined ? "" : (query.dir ?? "")).split(",").filter((dir) => dir !== "");
-  const dirOf = (i: number): "asc" | "desc" => (dirKeys[i] ?? "asc") as "asc" | "desc";
+  const sortKeys = (query.sort ?? 'id').split(',').filter((key) => key !== '');
+  const dirKeys = (query.sort === undefined ? '' : (query.dir ?? ''))
+    .split(',')
+    .filter((dir) => dir !== '');
+  const dirOf = (i: number): 'asc' | 'desc' => (dirKeys[i] ?? 'asc') as 'asc' | 'desc';
   const isTimeColumn = (c: string) => (TIME_CHART_FIELDS as readonly string[]).includes(c);
   const canSeeTime = await isTimeTrackingMember(viewerUserId);
   // Sorting a time column leaks time ordering even when the values are redacted.
   if (!canSeeTime && sortKeys.some(isTimeColumn)) {
-    throw new ForbiddenError("not allowed to sort by time columns");
+    throw new ForbiddenError('not allowed to sort by time columns');
   }
   // The JS time-ordering path handles exactly one time key; mixing time keys with
   // other sort keys is refused rather than approximated lexicographically.
   if (sortKeys.length > 1 && sortKeys.some(isTimeColumn)) {
-    throw new ValidationError("time columns cannot be mixed with other sort keys");
+    throw new ValidationError('time columns cannot be mixed with other sort keys');
   }
   const orderBy: Prisma.BugOrderByWithRelationInput[] = sortKeys.map((key, i) =>
     orderByInput(key, dirOf(i)),
   );
-  if (!sortKeys.includes("id")) orderBy.push({ id: "asc" });
+  if (!sortKeys.includes('id')) orderBy.push({ id: 'asc' });
   const total = await prisma.bug.count({ where });
   let rows: any[];
   const timeKey = sortKeys.length === 1 && isTimeColumn(sortKeys[0]) ? sortKeys[0] : null;
@@ -1828,18 +1715,24 @@ export async function listBugs(
     // order, so page boundaries are the global top-N.
     const offset = query.offset ?? 0;
     const timeSelect: Record<string, boolean> = { id: true };
-    if (timeKey !== "actualTime") timeSelect[timeKey] = true;
+    if (timeKey !== 'actualTime') timeSelect[timeKey] = true;
     const candidates = (await prisma.bug.findMany({
       where,
       select: timeSelect,
-    })) as unknown as { id: number; estimatedTime?: string | null; remainingTime?: string | null }[];
+    })) as unknown as {
+      id: number;
+      estimatedTime?: string | null;
+      remainingTime?: string | null;
+    }[];
     const candidateIds = candidates.map((row) => row.id);
-    const workSums =
-      timeKey === "actualTime" ? await sumBugCommentWorkTimes(candidateIds) : null;
+    const workSums = timeKey === 'actualTime' ? await sumBugCommentWorkTimes(candidateIds) : null;
     const candidateById = new Map(candidates.map((row) => [row.id, row]));
     const timeOf = (bugId: number): number | null => {
-      if (timeKey === "actualTime") return workSums!.get(bugId) ?? 0;
-      const v = (timeKey === "estimatedTime" ? candidateById.get(bugId)?.estimatedTime : candidateById.get(bugId)?.remainingTime) ?? null;
+      if (timeKey === 'actualTime') return workSums!.get(bugId) ?? 0;
+      const v =
+        (timeKey === 'estimatedTime'
+          ? candidateById.get(bugId)?.estimatedTime
+          : candidateById.get(bugId)?.remainingTime) ?? null;
       return v == null ? null : Number(v);
     };
     // Match SQL NULL ordering: unset times sort first ascending, last descending.
@@ -1847,13 +1740,13 @@ export async function listBugs(
     const ordered = [...candidateIds].sort((a, b) => {
       const ta = nullRank(timeOf(a));
       const tb = nullRank(timeOf(b));
-      return dirOf(0) === "desc" ? tb - ta || a - b : ta - tb || a - b;
+      return dirOf(0) === 'desc' ? tb - ta || a - b : ta - tb || a - b;
     });
     const pageIds = ordered.slice(offset, offset + limit);
     const pageRows = await prisma.bug.findMany({
       where: { ...where, id: { in: pageIds } },
       select,
-      orderBy: { id: "asc" },
+      orderBy: { id: 'asc' },
     } as never);
     const rowById = new Map(pageRows.map((row: any) => [row.id, row]));
     rows = pageIds.map((id) => rowById.get(id)).filter((row) => row !== undefined);
@@ -1867,28 +1760,28 @@ export async function listBugs(
     } as never);
   }
   const actualSums =
-    canSeeTime && columns.includes("actualTime")
+    canSeeTime && columns.includes('actualTime')
       ? await sumBugCommentWorkTimes(rows.map((row: any) => row.id))
       : new Map<number, number>();
   const bugs = rows.map((row: any) =>
     Object.fromEntries(
       columns.map((c) => [
         c,
-        c === "assignee"
+        c === 'assignee'
           ? (row.assigneeEmail ?? row.component.defaultAssignee)
-          : c === "component"
+          : c === 'component'
             ? row.component.name
-            : c === "product"
+            : c === 'product'
               ? row.product.name
-              : c === "keywords"
+              : c === 'keywords'
                 ? keywordNames(row.keywords)
-                : c === "estimatedTime" || c === "remainingTime"
+                : c === 'estimatedTime' || c === 'remainingTime'
                   ? canSeeTime
                     ? row[c] == null
                       ? null
                       : Number(row[c])
                     : null
-                  : c === "actualTime"
+                  : c === 'actualTime'
                     ? canSeeTime
                       ? (actualSums.get(row.id) ?? 0)
                       : null
@@ -1922,8 +1815,11 @@ export type BugListAll = {
  * max_search_results parameter (default 10000). Callers must surface
  * `truncated` so a capped list is never mistaken for the full set.
  */
-export async function listAllBugs(viewerUserId: number, query: BugListQuery = {}): Promise<BugListAll> {
-  const maxSearchResults = await paramInt("max_search_results");
+export async function listAllBugs(
+  viewerUserId: number,
+  query: BugListQuery = {},
+): Promise<BugListAll> {
+  const maxSearchResults = await paramInt('max_search_results');
   const cap = maxSearchResults ?? DEFAULT_ALL_BUGS_CAP;
   const rows: BugRow[] = [];
   let offset = 0;

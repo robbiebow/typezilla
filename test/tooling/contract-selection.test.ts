@@ -9,10 +9,7 @@ const execFileAsync = promisify(execFile);
 const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url));
 const subprocessTimeout = 30_000;
 
-async function listContractFiles(
-  selection: string,
-  realClients: '0' | '1',
-): Promise<string[]> {
+async function listContractFiles(selection: string, realClients: '0' | '1'): Promise<string[]> {
   const { stdout } = await execFileAsync(
     'corepack',
     [
@@ -56,9 +53,7 @@ describe('contract test selection', () => {
       'test/contract/replay.contract.test-int.ts',
       'test/contract/xmlrpc.contract.test-int.ts',
     ]);
-    expect(files).not.toContain(
-      'test/contract/clients/realClients.contract.test-int.ts',
-    );
+    expect(files).not.toContain('test/contract/clients/realClients.contract.test-int.ts');
   }, 60_000);
 
   it('includes real clients when explicitly selected with TYPEZILLA_REAL_CLIENTS=1', async () => {
@@ -67,14 +62,10 @@ describe('contract test selection', () => {
       '1',
     );
 
-    expect(files).toContain(
-      'test/contract/clients/realClients.contract.test-int.ts',
-    );
+    expect(files).toContain('test/contract/clients/realClients.contract.test-int.ts');
   }, 60_000);
 
   it('retains Vitest default excludes in the resolved integration config', () => {
-    expect(integrationConfig.test?.exclude).toEqual(
-      expect.arrayContaining(configDefaults.exclude),
-    );
+    expect(integrationConfig.test?.exclude).toEqual(expect.arrayContaining(configDefaults.exclude));
   });
 });

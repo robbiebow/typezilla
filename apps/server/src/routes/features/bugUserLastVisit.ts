@@ -12,7 +12,12 @@ import {
 } from '../../repositories/bugUserLastVisitRepository';
 
 const idParams = z.object({ id: z.coerce.number().int().positive() });
-const idsQuery = z.object({ ids: z.string().regex(/^\d+(,\d+)*$/, 'ids must be a comma-separated list of positive integers').optional() });
+const idsQuery = z.object({
+  ids: z
+    .string()
+    .regex(/^\d+(,\d+)*$/, 'ids must be a comma-separated list of positive integers')
+    .optional(),
+});
 const MAX_IDS = 100;
 const bulkBody = z.object({ ids: z.array(z.number().int().positive()).min(1).max(MAX_IDS) });
 

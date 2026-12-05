@@ -44,5 +44,4 @@ describe('absent optional M4 source tables', () => {
       expect(rows, table).toEqual([]);
     }
   });
-
 });

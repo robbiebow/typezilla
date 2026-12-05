@@ -28,7 +28,9 @@ async function prepareDatabase(): Promise<{
   try {
     // Dedicated product for this journey: the shared TestProduct's vote
     // budget belongs to the voting journey, so it must not be touched here.
-    const [classRows] = await connection.query("SELECT id FROM Classification WHERE name = 'Unclassified'");
+    const [classRows] = await connection.query(
+      "SELECT id FROM Classification WHERE name = 'Unclassified'",
+    );
     const classificationId = (classRows as { id: number }[])[0]!.id;
     await connection.query(
       `INSERT INTO Product (name, classificationId, votesPerUser, votesToConfirm)
@@ -36,16 +38,25 @@ async function prepareDatabase(): Promise<{
        ON DUPLICATE KEY UPDATE name = name`,
       [classificationId],
     );
-    const [productRows] = await connection.query("SELECT id FROM Product WHERE name = 'M4 User Pages Product'");
+    const [productRows] = await connection.query(
+      "SELECT id FROM Product WHERE name = 'M4 User Pages Product'",
+    );
     const productId = (productRows as { id: number }[])[0]!.id;
     await connection.query(
       "INSERT INTO Component (name, productId, defaultAssignee) VALUES ('M4 User Pages Component', ?, 'triage@example.com') ON DUPLICATE KEY UPDATE name = name",
       [productId],
     );
-    const [componentRows] = await connection.query("SELECT id FROM Component WHERE productId = ?", [productId]);
+    const [componentRows] = await connection.query('SELECT id FROM Component WHERE productId = ?', [
+      productId,
+    ]);
     const componentId = (componentRows as { id: number }[])[0]!.id;
-    await connection.query("INSERT INTO Version (name, productId) VALUES ('unspecified', ?) ON DUPLICATE KEY UPDATE name = name", [productId]);
-    const [versionRows] = await connection.query("SELECT id FROM Version WHERE productId = ?", [productId]);
+    await connection.query(
+      "INSERT INTO Version (name, productId) VALUES ('unspecified', ?) ON DUPLICATE KEY UPDATE name = name",
+      [productId],
+    );
+    const [versionRows] = await connection.query('SELECT id FROM Version WHERE productId = ?', [
+      productId,
+    ]);
     const versionId = (versionRows as { id: number }[])[0]!.id;
 
     await connection.query(
@@ -65,7 +76,9 @@ async function prepareDatabase(): Promise<{
 test.beforeAll(async ({ playwright }) => {
   const { flagTypeId, productId, componentId, versionId } = await prepareDatabase();
   const admin = await playwright.request.newContext({ baseURL: API });
-  expect((await admin.post('/auth/login', { data: { email: ADMIN, password: PASSWORD } })).ok()).toBeTruthy();
+  expect(
+    (await admin.post('/auth/login', { data: { email: ADMIN, password: PASSWORD } })).ok(),
+  ).toBeTruthy();
 
   const createBug = async (summary: string, assigneeEmail?: string, reporterEmail = USER) => {
     const response = await admin.post('/rest/bug', {
@@ -94,7 +107,9 @@ test.beforeAll(async ({ playwright }) => {
   await admin.dispose();
 
   const user = await playwright.request.newContext({ baseURL: API });
-  expect((await user.post('/auth/login', { data: { email: USER, password: PASSWORD } })).ok()).toBeTruthy();
+  expect(
+    (await user.post('/auth/login', { data: { email: USER, password: PASSWORD } })).ok(),
+  ).toBeTruthy();
   // The request is made by the caller (requestee is the admin, who reviews it).
   const request = await user.post(`/rest/bug/${requestBugId}/flag`, {
     data: { flagTypeId, status: '?', requestee: ADMIN },
@@ -140,7 +155,10 @@ test('my votes shows only my vote count and links to the voted bug', async ({ pa
 
   await expect(page.getByRole('heading', { name: 'My votes' })).toBeVisible();
   const row = page.getByRole('row', { name: new RegExp(VOTED_SUMMARY) });
-  await expect(row.getByRole('link', { name: VOTED_SUMMARY })).toHaveAttribute('href', `/bugs/${votedBugId}`);
+  await expect(row.getByRole('link', { name: VOTED_SUMMARY })).toHaveAttribute(
+    'href',
+    `/bugs/${votedBugId}`,
+  );
   await expect(row.getByRole('cell', { name: '2', exact: true })).toBeVisible();
   await expect(page.getByRole('row', { name: new RegExp(ASSIGNED_SUMMARY) })).toHaveCount(0);
 });
@@ -162,7 +180,9 @@ test('my requests filters requests I made from requests assigned to me', async (
   await expect(page.getByText('No requests match these filters.')).toBeVisible();
 });
 
-test('profile shows 16 preference controls and comment sort order and email format edits persist after reload', async ({ page }) => {
+test('profile shows 16 preference controls and comment sort order and email format edits persist after reload', async ({
+  page,
+}) => {
   await loginAs(page, USER);
   await page.goto('/profile');
 
@@ -194,6 +214,8 @@ test('profile shows 16 preference controls and comment sort order and email form
   await expect(page.getByText('Preferences saved.')).toBeVisible();
 
   await page.reload();
-  await expect(page.getByLabel('Comment sort order', { exact: true })).toHaveValue('newest_to_oldest');
+  await expect(page.getByLabel('Comment sort order', { exact: true })).toHaveValue(
+    'newest_to_oldest',
+  );
   await expect(page.getByLabel('Email format', { exact: true })).toHaveValue('text_only');
 });

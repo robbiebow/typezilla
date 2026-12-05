@@ -1,8 +1,5 @@
 import { readFileSync } from 'node:fs';
-import {
-  parseBugzillaDtdXml,
-  type BugzillaDtdBug,
-} from '@typezilla/shared';
+import { parseBugzillaDtdXml, type BugzillaDtdBug } from '@typezilla/shared';
 import type { prisma as prismaClient } from '../db';
 import { SOURCE_COLUMNS } from './source/columns';
 import type { SchemaInfo, SourceReader, SourceRow } from './source/reader';
@@ -172,8 +169,14 @@ export class DtdXmlSourceReader implements SourceReader {
     const productNames = [...new Set(valid.map((b) => b.product))];
     const products = new Map<string, { id: number; classificationId: number }>();
     for (const name of productNames) {
-      const row = await this.#prisma.product.findUnique({ where: { name }, include: { classification: true } });
-      if (!row) throw new Error(`Unknown product '${name}' (bug ${valid.find((b) => b.product === name)?.bugId ?? '?'})`);
+      const row = await this.#prisma.product.findUnique({
+        where: { name },
+        include: { classification: true },
+      });
+      if (!row)
+        throw new Error(
+          `Unknown product '${name}' (bug ${valid.find((b) => b.product === name)?.bugId ?? '?'})`,
+        );
       products.set(name, { id: row.id, classificationId: row.classificationId });
     }
 
@@ -186,7 +189,8 @@ export class DtdXmlSourceReader implements SourceReader {
       const row = await this.#prisma.component.findUnique({
         where: { productId_name: { productId: product.id, name: bug.component } },
       });
-      if (!row) throw new Error(`Unknown component '${bug.component}' for product '${bug.product}'`);
+      if (!row)
+        throw new Error(`Unknown component '${bug.component}' for product '${bug.product}'`);
       componentIds.set(key, row.id);
     }
 
@@ -208,7 +212,11 @@ export class DtdXmlSourceReader implements SourceReader {
 
     // --- resolve flag types (unknown flag type = skip + warn) --------------------------------
     const flagTypeIds = new Map<string, number>();
-    for (const name of new Set(valid.flatMap((b) => [...b.flags, ...b.attachments.flatMap((a) => a.flags)].map((f) => f.name)))) {
+    for (const name of new Set(
+      valid.flatMap((b) =>
+        [...b.flags, ...b.attachments.flatMap((a) => a.flags)].map((f) => f.name),
+      ),
+    )) {
       const row = await this.#prisma.flagType.findUnique({ where: { name } });
       if (!row) {
         this.warnings.push({
@@ -261,7 +269,9 @@ export class DtdXmlSourceReader implements SourceReader {
         typeId,
         status: flag.status,
         setterId: await register(flag.setter.email, flag.setter.name),
-        requesteeId: flag.requestee ? await register(flag.requestee.email, flag.requestee.name) : null,
+        requesteeId: flag.requestee
+          ? await register(flag.requestee.email, flag.requestee.name)
+          : null,
         ...dates,
         attachId,
       };
@@ -333,7 +343,9 @@ export class DtdXmlSourceReader implements SourceReader {
         classificationId: product.classificationId,
         componentId,
         reporterId: await register(bug.reporter.email, bug.reporter.name),
-        assigneeId: bug.assignedTo ? await register(bug.assignedTo.email, bug.assignedTo.name) : null,
+        assigneeId: bug.assignedTo
+          ? await register(bug.assignedTo.email, bug.assignedTo.name)
+          : null,
         qaContactId: bug.qaContact ? await register(bug.qaContact.email, bug.qaContact.name) : null,
         keywords,
         cc: await Promise.all(bug.cc.map((c) => register(c.email, c.name))),
@@ -361,9 +373,26 @@ export class DtdXmlSourceReader implements SourceReader {
 
   async hasTable(table: string): Promise<boolean> {
     return [
-      'profiles', 'classifications', 'products', 'components', 'versions', 'milestones', 'keyworddefs',
-      'flagtypes', 'groups', 'bugs', 'longdescs', 'attachments', 'flags', 'cc', 'keywords', 'dependencies',
-      'duplicates', 'bug_group_map', 'bug_see_also', 'bugs_aliases',
+      'profiles',
+      'classifications',
+      'products',
+      'components',
+      'versions',
+      'milestones',
+      'keyworddefs',
+      'flagtypes',
+      'groups',
+      'bugs',
+      'longdescs',
+      'attachments',
+      'flags',
+      'cc',
+      'keywords',
+      'dependencies',
+      'duplicates',
+      'bug_group_map',
+      'bug_see_also',
+      'bugs_aliases',
     ].includes(table);
   }
 
@@ -449,7 +478,12 @@ export class DtdXmlSourceReader implements SourceReader {
 
   async *#profiles(): AsyncIterable<SourceRow> {
     for (const [id, person] of this.#people) {
-      yield { userid: id, login_name: person.email, realname: person.name ?? '', disabledtext: null };
+      yield {
+        userid: id,
+        login_name: person.email,
+        realname: person.name ?? '',
+        disabledtext: null,
+      };
     }
   }
 
@@ -458,7 +492,9 @@ export class DtdXmlSourceReader implements SourceReader {
     for (const resolved of this.#bugs) {
       if (seen.has(resolved.classificationId)) continue;
       seen.add(resolved.classificationId);
-      const row = await this.#prisma.classification.findUnique({ where: { id: resolved.classificationId } });
+      const row = await this.#prisma.classification.findUnique({
+        where: { id: resolved.classificationId },
+      });
       if (!row) continue;
       yield { id: row.id, name: row.name, description: row.description, sortkey: row.sortKey };
     }
@@ -559,7 +595,13 @@ export class DtdXmlSourceReader implements SourceReader {
         seen.add(g.id);
         const row = await this.#prisma.group.findUnique({ where: { id: g.id } });
         if (!row) continue;
-        yield { id: row.id, name: row.name, description: row.description ?? '', isbuggroup: 0, userregexp: null };
+        yield {
+          id: row.id,
+          name: row.name,
+          description: row.description ?? '',
+          isbuggroup: 0,
+          userregexp: null,
+        };
       }
     }
   }

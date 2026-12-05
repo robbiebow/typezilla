@@ -17,9 +17,7 @@ const TOKEN_TTL_MS = 15 * 60 * 1000;
  * test/dev only; in production a missing `BUG_TOKEN_SECRET` is a
  * misconfiguration that must fail closed (see `assertTokenSecretConfigured`).
  */
-export function resolveTokenSecret(
-  env: NodeJS.ProcessEnv = process.env,
-): string {
+export function resolveTokenSecret(env: NodeJS.ProcessEnv = process.env): string {
   const configured = env.BUG_TOKEN_SECRET;
   if (configured) return configured;
   if (env.NODE_ENV === 'production') {

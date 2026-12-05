@@ -8,7 +8,10 @@ import { describe, expect, it } from 'vitest';
 
 type Flag = 'entry' | 'canConfirm' | 'editBugs';
 
-const row = (groupId: number, over: Partial<ProductGroupControlRecord> = {}): ProductGroupControlRecord => ({
+const row = (
+  groupId: number,
+  over: Partial<ProductGroupControlRecord> = {},
+): ProductGroupControlRecord => ({
   groupId,
   memberControl: 'NA',
   otherControl: 'NA',

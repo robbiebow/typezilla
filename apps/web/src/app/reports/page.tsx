@@ -27,11 +27,31 @@ const GROUP_BY_FIELDS = [
   'target_milestone',
 ];
 
-interface ReportGroup { value: string; count: number }
-interface Report { groupBy: string; total: number; capped: boolean; groups: ReportGroup[] }
-interface TimeReportGroup extends ReportGroup { estimatedTime: number; remainingTime: number; actualTime: number }
-interface TimeReport { groupBy: string; total: number; capped: boolean; groups: TimeReportGroup[] }
-interface SavedSearch { id: number; name: string }
+interface ReportGroup {
+  value: string;
+  count: number;
+}
+interface Report {
+  groupBy: string;
+  total: number;
+  capped: boolean;
+  groups: ReportGroup[];
+}
+interface TimeReportGroup extends ReportGroup {
+  estimatedTime: number;
+  remainingTime: number;
+  actualTime: number;
+}
+interface TimeReport {
+  groupBy: string;
+  total: number;
+  capped: boolean;
+  groups: TimeReportGroup[];
+}
+interface SavedSearch {
+  id: number;
+  name: string;
+}
 interface TabularPage {
   value: string | null;
   rows: string[];
@@ -54,7 +74,10 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
   const t = await getT();
   const locale = await getLocale();
   const reportType = await firstParam(searchParams, 'reportType');
-  const mode = resolveReportMode({ reportType, groupBy: await firstParam(searchParams, 'groupBy') });
+  const mode = resolveReportMode({
+    reportType,
+    groupBy: await firstParam(searchParams, 'groupBy'),
+  });
 
   const modeSwitch = (
     <nav aria-label={t('reports.reportType')} className="mode-switch">
@@ -141,49 +164,51 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
           searches={searches}
         />
         {error ? <p className="error">{error}</p> : null}
-        {table ? (
-          table.pages.map((tabPage) => (
-            <section key={tabPage.value ?? 'table'}>
-              {table.page !== null ? (
-                <h2>{`${table.page}: ${tabPage.value ?? t('reports.none')}`}</h2>
-              ) : null}
-              {tabPage.rows.length === 0 ? (
-                <p>{t('reports.noBugs')}</p>
-              ) : (
-                <table>
-                  <thead>
-                    <tr>
-                      <th>{table.column ? `${table.row}/${table.column}` : table.row}</th>
-                      {tabPage.columns.map((c) => (
-                        <th key={`col-${c}`}>{c === '' ? t('reports.none') : c}</th>
-                      ))}
-                      {table.column ? <th>{t('reports.total')}</th> : null}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tabPage.rows.map((rowValue, i) => (
-                      <tr key={`row-${rowValue}`}>
-                        <th scope="row">{rowValue === '' ? t('reports.none') : rowValue}</th>
-                        {tabPage.cells[i].map((cell, j) => (
-                          <td key={`cell-${j}`}>{cell}</td>
+        {table
+          ? table.pages.map((tabPage) => (
+              <section key={tabPage.value ?? 'table'}>
+                {table.page !== null ? (
+                  <h2>{`${table.page}: ${tabPage.value ?? t('reports.none')}`}</h2>
+                ) : null}
+                {tabPage.rows.length === 0 ? (
+                  <p>{t('reports.noBugs')}</p>
+                ) : (
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>{table.column ? `${table.row}/${table.column}` : table.row}</th>
+                        {tabPage.columns.map((c) => (
+                          <th key={`col-${c}`}>{c === '' ? t('reports.none') : c}</th>
                         ))}
-                        {table.column ? <td>{tabPage.rowTotals[i]}</td> : null}
+                        {table.column ? <th>{t('reports.total')}</th> : null}
                       </tr>
-                    ))}
-                    <tr>
-                      <th scope="row">{t('reports.total')}</th>
-                      {tabPage.columnTotals.map((total, j) => (
-                        <td key={`total-${j}`}>{total}</td>
+                    </thead>
+                    <tbody>
+                      {tabPage.rows.map((rowValue, i) => (
+                        <tr key={`row-${rowValue}`}>
+                          <th scope="row">{rowValue === '' ? t('reports.none') : rowValue}</th>
+                          {tabPage.cells[i].map((cell, j) => (
+                            <td key={`cell-${j}`}>{cell}</td>
+                          ))}
+                          {table.column ? <td>{tabPage.rowTotals[i]}</td> : null}
+                        </tr>
                       ))}
-                      {table.column ? <td>{tabPage.total}</td> : null}
-                    </tr>
-                  </tbody>
-                </table>
-              )}
-              <p>{t('reports.total')}: {tabPage.total}</p>
-            </section>
-          ))
-        ) : null}
+                      <tr>
+                        <th scope="row">{t('reports.total')}</th>
+                        {tabPage.columnTotals.map((total, j) => (
+                          <td key={`total-${j}`}>{total}</td>
+                        ))}
+                        {table.column ? <td>{tabPage.total}</td> : null}
+                      </tr>
+                    </tbody>
+                  </table>
+                )}
+                <p>
+                  {t('reports.total')}: {tabPage.total}
+                </p>
+              </section>
+            ))
+          : null}
         {table?.capped ? <p>{t('reports.capped')}</p> : null}
       </>
     );
@@ -215,7 +240,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
   let error: string | null = null;
   if (source) {
     const endpoint = reportMode === 'time' ? '/rest/report/time' : '/rest/report';
-    const res = await apiAuthed<Report | TimeReport>(`${endpoint}?groupBy=${encodeURIComponent(groupByName)}&${source}`);
+    const res = await apiAuthed<Report | TimeReport>(
+      `${endpoint}?groupBy=${encodeURIComponent(groupByName)}&${source}`,
+    );
     if (res.ok) {
       if (reportMode === 'time') timeReport = res.body as TimeReport;
       else report = res.body as Report;
@@ -247,7 +274,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
           {t('reports.groupBy')}{' '}
           <select name="groupBy" defaultValue={groupByName}>
             {GROUP_BY_FIELDS.map((f) => (
-              <option key={f} value={f}>{f}</option>
+              <option key={f} value={f}>
+                {f}
+              </option>
             ))}
           </select>
         </label>
@@ -256,13 +285,19 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
           <select name="savedSearchId" defaultValue={savedSearchId ?? ''}>
             <option value="">{t('reports.none')}</option>
             {searches.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
             ))}
           </select>
         </label>
         <label>
           {t('reports.quickSearch')}{' '}
-          <input name="quicksearch" defaultValue={quicksearch ?? ''} placeholder={t('reports.queryHint')} />
+          <input
+            name="quicksearch"
+            defaultValue={quicksearch ?? ''}
+            placeholder={t('reports.queryHint')}
+          />
         </label>
         {chartField ? (
           <>
@@ -298,7 +333,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
                   <td>{g.remainingTime}</td>
                   <td>{g.actualTime}</td>
                   <td>
-                    <div style={{ width: barWidth(g.count, max), background: '#888', height: '1em' }} />
+                    <div
+                      style={{ width: barWidth(g.count, max), background: '#888', height: '1em' }}
+                    />
                   </td>
                 </tr>
               ))}
@@ -313,7 +350,11 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
         ) : (
           <table>
             <thead>
-              <tr><th>{t('reports.colValue')}</th><th>{t('reports.colCount')}</th><th /></tr>
+              <tr>
+                <th>{t('reports.colValue')}</th>
+                <th>{t('reports.colCount')}</th>
+                <th />
+              </tr>
             </thead>
             <tbody>
               {report.groups.map((g) => (
@@ -321,7 +362,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
                   <td>{g.value || t('reports.none')}</td>
                   <td>{g.count}</td>
                   <td>
-                    <div style={{ width: barWidth(g.count, max), background: '#888', height: '1em' }} />
+                    <div
+                      style={{ width: barWidth(g.count, max), background: '#888', height: '1em' }}
+                    />
                   </td>
                 </tr>
               ))}

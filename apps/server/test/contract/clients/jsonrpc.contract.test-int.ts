@@ -33,7 +33,10 @@ const SEEDS: Record<string, () => Promise<SeedContext>> = {
   'one-bug': async () => {
     const context = await seedUser();
     const taxonomy = await createTaxonomy('contract');
-    await prisma.component.update({ where: { id: taxonomy.component.id }, data: { name: 'General' } });
+    await prisma.component.update({
+      where: { id: taxonomy.component.id },
+      data: { name: 'General' },
+    });
     await insertBug(taxonomy, { summary: 'first contract bug', reporterEmail: EMAIL });
     return context;
   },
@@ -71,7 +74,9 @@ describe('Bugzilla 5.2 JSON-RPC contract replay', () => {
       for (const rawCase of fixture.cases as unknown as JsonRpcCase[]) {
         const case_ = rawCase;
         if (case_.auth === 'loginToken') {
-          expect(loginToken, `${case_.name} requires a preceding User.login`).toEqual(expect.any(String));
+          expect(loginToken, `${case_.name} requires a preceding User.login`).toEqual(
+            expect.any(String),
+          );
         }
         const payload = withLoginToken(case_.body, loginToken ?? '');
         const response = await app.inject({
@@ -81,14 +86,18 @@ describe('Bugzilla 5.2 JSON-RPC contract replay', () => {
           payload: JSON.stringify(payload),
         });
 
-        expect(response.statusCode, `${fixture.name} › ${case_.name}: status`).toBe(case_.expect.status);
+        expect(response.statusCode, `${fixture.name} › ${case_.name}: status`).toBe(
+          case_.expect.status,
+        );
         const responseBody = response.json();
         const actual = normalizeVolatile(responseBody);
         const expected = normalizeVolatile(case_.expect.body);
         if (case_.expect.mode === 'exact') {
           expect(actual, `${fixture.name} › ${case_.name}: body`).toEqual(expected);
         } else {
-          expect(actual, `${fixture.name} › ${case_.name}: body`).toMatchObject(expected as Record<string, unknown>);
+          expect(actual, `${fixture.name} › ${case_.name}: body`).toMatchObject(
+            expected as Record<string, unknown>,
+          );
         }
 
         // A `User.login` case may intentionally fail (e.g. the invalid-params

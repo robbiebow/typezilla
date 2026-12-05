@@ -87,10 +87,10 @@ export async function collectStats(date: string): Promise<CollectResult> {
   const conn = await mysql.createConnection(getDatabaseUrl());
   const name = lockName(date);
   try {
-    const [rows] = await conn.query<RowDataPacket[]>(
-      'SELECT GET_LOCK(?, ?) AS result',
-      [name, LOCK_TIMEOUT_SECONDS],
-    );
+    const [rows] = await conn.query<RowDataPacket[]>('SELECT GET_LOCK(?, ?) AS result', [
+      name,
+      LOCK_TIMEOUT_SECONDS,
+    ]);
     if (!rows[0] || Number(rows[0].result) !== 1) {
       throw new Error(`timed out waiting for the per-date collection lock (${date})`);
     }
