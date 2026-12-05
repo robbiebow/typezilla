@@ -58,8 +58,8 @@ found one real bottleneck (long bug-list format), fixed 7.6×.
 database) and the `test` job runs the offline `test:contract` and `test:fidelity`
 gates after `test:integration`. The real Python client suite is deliberately not
 in CI. Branch protection is a repo-admin setting: administrators must mark the
-`quality` job and the `test` job's contract/fidelity checks required — adding
-the jobs does not enforce merges.
+`quality` and `test` jobs as required checks; the `test` job includes the
+contract/fidelity gates. Adding the jobs does not enforce merges.
 
 ## pv3 M8 final gate review
 
