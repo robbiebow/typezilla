@@ -85,6 +85,13 @@ and unreachable.
 
 ## Running tests
 
+Format and lint (Biome, no database required; `format:check` is the CI gate):
+
+```sh
+corepack pnpm format:check
+corepack pnpm lint
+```
+
 Unit tests (no database required):
 
 ```sh
@@ -122,6 +129,20 @@ Parity harnesses (integration config, MySQL via `mysql-memory-server`):
 corepack pnpm test:contract
 corepack pnpm test:fidelity
 ```
+
+Both are offline CI gates (the `test` job runs them after `test:integration`).
+The real-client suite (`test/contract/clients/realClients.contract.test-int.ts`)
+is excluded from the default `test:contract` run because it requires
+`python-bugzilla` and the `bugzilla` CLI. To run it manually, install the
+prerequisites (`pipx install python-bugzilla`, and point
+`TYPEZILLA_CLIENT_PYTHON` at the venv's `bin/python`; optionally
+`TYPEZILLA_BUGZILLA_CLI`) and run:
+
+```sh
+corepack pnpm test:contract:clients
+```
+
+See `apps/server/test/contract/README.md` for details.
 
 Performance benchmark (temporary MySQL, seeds 100k bugs; not part of the gate):
 
@@ -476,4 +497,18 @@ Known non-blocking gaps:
 
 ## CI
 
-GitHub Actions runs unit tests (`pnpm test`) and integration tests (`pnpm test:integration`) on every push and pull request. See [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+GitHub Actions runs on every push and pull request:
+
+- `quality` — `format:check` and `lint` (Biome), no database required.
+- `test` — typecheck, unit tests, integration tests, then offline contract and
+  fidelity parity gates (`test:contract`, `test:fidelity`).
+- `security` — Trivy secret/misconfig scan.
+- `e2e` — Playwright end-to-end tests.
+
+See [`.github/workflows/ci.yml`](.github/workflows/ci.yml). The real Python client
+suite is intentionally **not** in CI (it needs `python-bugzilla` and the
+`bugzilla` CLI); it remains a manual gate via `test:contract:clients`.
+
+Repository administrators must mark the `quality` job and the `test` job's
+contract/fidelity checks required in branch protection; adding the jobs alone
+does not enforce merges.

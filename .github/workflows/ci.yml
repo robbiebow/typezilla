@@ -8,6 +8,18 @@ permissions:
   contents: read
 
 jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: corepack pnpm install --frozen-lockfile
+      - run: corepack pnpm format:check
+      - run: corepack pnpm lint
+
   security:
     runs-on: ubuntu-latest
     steps:
@@ -40,6 +52,8 @@ jobs:
       - run: corepack pnpm typecheck
       - run: corepack pnpm test
       - run: corepack pnpm test:integration
+      - run: corepack pnpm test:contract
+      - run: corepack pnpm test:fidelity
 
   e2e:
     runs-on: ubuntu-latest

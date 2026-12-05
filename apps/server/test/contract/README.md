@@ -92,11 +92,17 @@ against the in-process app (no Bugzilla container):
 
 ```sh
 pipx install python-bugzilla
-TYPEZILLA_PARITY_SPECS=1 \
 TYPEZILLA_CLIENT_PYTHON="$HOME/.local/share/pipx/venvs/python-bugzilla/bin/python" \
-  corepack pnpm vitest run --config apps/server/vitest.config.integration.ts \
-  apps/server/test/contract/clients
+  corepack pnpm test:contract:clients
 ```
+
+The default `corepack pnpm test:contract` run excludes
+`realClients.contract.test-int.ts` for this reason: it requires `python-bugzilla`
+and the `bugzilla` CLI, neither of which is available on a clean CI runner. The
+opt-in `test:contract:clients` script sets `TYPEZILLA_REAL_CLIENTS=1` so the
+real-client file is included. This remains a manual gate — never add recorder /
+Docker / real-client steps to CI; the offline suites (`test:contract`,
+`test:fidelity`) are the CI gate.
 
 `python-bugzilla` provides both the Python API used by
 `python_bugzilla_driver.py` and the `bugzilla` CLI used by the second suite.

@@ -37,8 +37,10 @@ found one real bottleneck (long bug-list format), fixed 7.6×.
 - `corepack pnpm test` — **174 files, 2245 passed, 0 failed**
 - `corepack pnpm test:integration` — **174 files, 2637 passed, 0 failed** (484 s)
 - `corepack pnpm e2e` — **79 passed, 0 failed**
-- `corepack pnpm test:contract` — **4 files, 63 passed, 0 failed** (with
-  `TYPEZILLA_CLIENT_PYTHON` pointing at the python-bugzilla venv)
+- `corepack pnpm test:contract` — offline by default (the real-client file is
+  excluded); the previous M8 counts were 4 files, 63 passed with
+  `TYPEZILLA_CLIENT_PYTHON` pointing at the python-bugzilla venv. The
+  real-client suite is a manual gate via `test:contract:clients` and is not in CI.
 - `corepack pnpm test:fidelity` — **18 passed, 0 failed**
 - `corepack pnpm typecheck` — clean
 - `corepack pnpm test:perf` (not a release gate) — 100k bugs; long format
@@ -47,7 +49,17 @@ found one real bottleneck (long bug-list format), fixed 7.6×.
 - Real-client prerequisites: `pipx install python-bugzilla`;
   `TYPEZILLA_CLIENT_PYTHON=<python-bugzilla venv>/bin/python` (this workstation:
   `/home/robbie/.local/share/pipx/venvs/python-bugzilla/bin/python`), optional
-  `TYPEZILLA_BUGZILLA_CLI`.
+  `TYPEZILLA_BUGZILLA_CLI`. The real-client suite (`test:contract:clients`) is a
+  manual gate only — it is not run in CI.
+
+## CI (pv3-021, 2026-12-05)
+
+`.github/workflows/ci.yml` now has a `quality` job (`format:check` + `lint`, no
+database) and the `test` job runs the offline `test:contract` and `test:fidelity`
+gates after `test:integration`. The real Python client suite is deliberately not
+in CI. Branch protection is a repo-admin setting: administrators must mark the
+`quality` job and the `test` job's contract/fidelity checks required — adding
+the jobs does not enforce merges.
 
 ## pv3 M8 final gate review
 
