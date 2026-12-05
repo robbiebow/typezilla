@@ -37,7 +37,9 @@ function referencedKeys(): Record<string, string[]> {
       const source = readFileSync(file, 'utf8');
       for (const match of source.matchAll(/\bt\(\s*'([a-zA-Z0-9_.]+)'/g)) {
         const key = match[1]!;
-        (byKey[key] ??= []).push(file);
+        const arr = byKey[key] ?? [];
+        arr.push(file);
+        byKey[key] = arr;
       }
     }
   }

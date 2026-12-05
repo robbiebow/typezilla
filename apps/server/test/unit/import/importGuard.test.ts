@@ -32,7 +32,7 @@ function specifiers(source: string): { spec: string; clause: string }[] {
   return out;
 }
 
-export function findForbiddenImports(raw: string): string[] {
+function findForbiddenImports(raw: string): string[] {
   const source = raw.replace(/^\s*\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
   const hits: string[] = [];
   for (const { spec, clause } of specifiers(source)) {

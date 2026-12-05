@@ -165,8 +165,11 @@ function findTagEnd(src: string, lt: number): number {
 function parseAttrs(raw: string): Record<string, string> {
   const attrs: Record<string, string> = {};
   const re = /([A-Za-z_][\w.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(raw)) !== null) attrs[m[1]!] = decode(m[2] ?? m[3] ?? '');
+  let m: RegExpExecArray | null = re.exec(raw);
+  while (m !== null) {
+    attrs[m[1]!] = decode(m[2] ?? m[3] ?? '');
+    m = re.exec(raw);
+  }
   return attrs;
 }
 

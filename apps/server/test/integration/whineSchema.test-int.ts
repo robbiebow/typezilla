@@ -113,7 +113,9 @@ describe('migration 24 (whining, scratch DB)', () => {
     );
     const out: Record<string, { cols: string[]; unique: boolean }> = {};
     for (const r of rows as { idx: string; col: string; nonUnique: number }[]) {
-      (out[r.idx] ??= { cols: [], unique: Number(r.nonUnique) === 0 }).cols.push(r.col);
+      const e = out[r.idx] ?? { cols: [], unique: Number(r.nonUnique) === 0 };
+      e.cols.push(r.col);
+      out[r.idx] = e;
     }
     return Object.values(out);
   };

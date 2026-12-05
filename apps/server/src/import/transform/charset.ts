@@ -11,5 +11,6 @@ export function decodeText(
   } else {
     text = input.toString(mode === 'latin1' ? 'latin1' : 'utf8');
   }
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping NULs from decoded source text is the point of this helper
   return text.replace(/\u0000/g, '');
 }

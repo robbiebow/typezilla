@@ -268,7 +268,7 @@ export async function searchBugs(userId: number, query: CompatQuery) {
 
 export async function getBug(user: AuthUser, rawId: string, query: CompatQuery) {
   const id = parseIdOrAlias(rawId);
-  let bug;
+  let bug: Awaited<ReturnType<typeof getBugRecord>>;
   try {
     bug = await getBugRecord(id, user.id, user.email);
   } catch (err) {

@@ -42,7 +42,8 @@ export class MysqlSourceReader {
 
   /** Cached schema (inspectSchema result); readTable uses it to adapt its SELECT list. */
   private async schemaInfo(): Promise<SchemaInfo> {
-    return (this.schemaCache ??= await this.inspectSchema());
+    if (!this.schemaCache) this.schemaCache = await this.inspectSchema();
+    return this.schemaCache;
   }
 
   /**

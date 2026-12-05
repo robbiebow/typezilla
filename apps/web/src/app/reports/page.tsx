@@ -188,7 +188,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
                         <tr key={`row-${rowValue}`}>
                           <th scope="row">{rowValue === '' ? t('reports.none') : rowValue}</th>
                           {tabPage.cells[i].map((cell, j) => (
-                            <td key={`cell-${j}`}>{cell}</td>
+                            <td key={`cell-${tabPage.columns[j] ?? j}`}>{cell}</td>
                           ))}
                           {table.column ? <td>{tabPage.rowTotals[i]}</td> : null}
                         </tr>
@@ -196,7 +196,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
                       <tr>
                         <th scope="row">{t('reports.total')}</th>
                         {tabPage.columnTotals.map((total, j) => (
-                          <td key={`total-${j}`}>{total}</td>
+                          <td key={`total-${tabPage.columns[j] ?? j}`}>{total}</td>
                         ))}
                         {table.column ? <td>{tabPage.total}</td> : null}
                       </tr>

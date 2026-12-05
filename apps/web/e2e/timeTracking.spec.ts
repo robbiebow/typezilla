@@ -3,7 +3,7 @@ import { createConnection, type Connection } from 'mysql2/promise';
 import { API, loginAs, PASSWORD, USER } from './helpers';
 
 const NEEDLE = 'task45 time tracking e2e sentinel';
-let bugIds: number[] = [];
+const bugIds: number[] = [];
 
 async function db(): Promise<Connection> {
   return createConnection({

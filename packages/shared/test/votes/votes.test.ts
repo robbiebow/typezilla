@@ -35,7 +35,7 @@ describe('castVoteSchema', () => {
 
   it('rejects a count above the 32-bit integer limit', () => {
     expect(castVoteSchema.safeParse({ count: 2147483648 }).success).toBe(false);
-    expect(castVoteSchema.safeParse({ count: 9007199254740993 }).success).toBe(false);
+    expect(castVoteSchema.safeParse({ count: Number.MAX_SAFE_INTEGER + 2 }).success).toBe(false);
   });
 
   it('rejects a missing or unknown-shaped body', () => {

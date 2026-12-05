@@ -128,6 +128,7 @@ function renderInline(text: string): string {
   out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   out = out.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
   return out.replace(
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: NUL-delimited token sentinel for code spans; not user content
     /\u0000(\d+)\u0000/g,
     (_match, index: string) => `<code>${codes[Number(index)]}</code>`,
   );

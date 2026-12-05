@@ -1,4 +1,4 @@
-import { type EditableFieldName, type FieldValueInput } from '@typezilla/shared';
+import type { EditableFieldName, FieldValueInput } from '@typezilla/shared';
 import { prisma } from '../db';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { prismaCode } from './prismaErrors';

@@ -24,7 +24,7 @@ function serviceBlock(source: string, name: string): string {
   const start = lines.findIndex((line) => line === `  ${name}:`);
   if (start === -1) return '';
   const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => /^  [A-Za-z0-9_.-]+:\s*$/.test(line));
+  const end = rest.findIndex((line) => /^ {2}[A-Za-z0-9_.-]+:\s*$/.test(line));
   return [lines[start], ...(end === -1 ? rest : rest.slice(0, end))].join('\n');
 }
 

@@ -130,30 +130,28 @@ export default async function SpecificBugSearchPage({
       </form>
       {resultError ? <p className="error">{resultError}</p> : null}
       {results ? (
-        <>
-          {results.data.length === 0 ? (
-            <p>{t('search.specific.noMatches')}</p>
-          ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>{t('search.colId')}</th>
-                  <th>{t('search.colSummary')}</th>
+        results.data.length === 0 ? (
+          <p>{t('search.specific.noMatches')}</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>{t('search.colId')}</th>
+                <th>{t('search.colSummary')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {results.data.map((bug) => (
+                <tr key={bug.id}>
+                  <td>
+                    <Link href={`/bugs/${bug.id}`}>{bug.id}</Link>
+                  </td>
+                  <td>{bug.summary}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {results.data.map((bug) => (
-                  <tr key={bug.id}>
-                    <td>
-                      <Link href={`/bugs/${bug.id}`}>{bug.id}</Link>
-                    </td>
-                    <td>{bug.summary}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </>
+              ))}
+            </tbody>
+          </table>
+        )
       ) : null}
     </>
   );

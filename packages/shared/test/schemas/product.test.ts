@@ -32,7 +32,9 @@ describe('votePolicySchema', () => {
     'rejects %s above the 32-bit integer limit',
     (key) => {
       expect(votePolicySchema.safeParse({ [key]: 2147483648 }).success).toBe(false);
-      expect(votePolicySchema.safeParse({ [key]: 9007199254740993 }).success).toBe(false);
+      expect(votePolicySchema.safeParse({ [key]: Number.MAX_SAFE_INTEGER + 2 }).success).toBe(
+        false,
+      );
       expect(createProductSchema.safeParse({ name: 'Over', [key]: 2147483648 }).success).toBe(
         false,
       );

@@ -34,7 +34,7 @@ import { prisma } from '../../src/db';
 import { truncateAll } from '../helpers/db';
 import { loadBugzillaFixture } from '../helpers/bugzillaFixture';
 import { runFixtureImport, tableCounts, fixtureSql } from '../helpers/importRun';
-import { MysqlSourceReader } from '../../src/import/source/mysqlReader';
+import type { MysqlSourceReader } from '../../src/import/source/mysqlReader';
 
 let fixture: Awaited<ReturnType<typeof loadBugzillaFixture>>;
 

@@ -18,7 +18,10 @@ export class InMemoryImportMap implements ImportMap {
 
   async record(entity: string, sourceId: number, targetId: number): Promise<void> {
     let m = this.byEntity.get(entity);
-    if (!m) this.byEntity.set(entity, (m = new Map()));
+    if (!m) {
+      m = new Map();
+      this.byEntity.set(entity, m);
+    }
     m.set(sourceId, targetId);
   }
 

@@ -359,8 +359,7 @@ function startMemcachedServer(): Promise<{
       let buf = '';
       socket.on('data', (chunk: Buffer) => {
         buf += chunk.toString('utf8');
-        let idx: number;
-        while ((idx = buf.indexOf('\r\n')) >= 0) {
+        for (let idx = buf.indexOf('\r\n'); idx >= 0; idx = buf.indexOf('\r\n')) {
           const line = buf.slice(0, idx);
           buf = buf.slice(idx + 2);
           if (line === '') continue;
@@ -1489,7 +1488,7 @@ describe('parameter effects: Advanced', () => {
 
       // Trusted proxy: distinct forwarded clients get distinct buckets.
       await set('inbound_proxies', proxyIp);
-      let trusted = buildApp();
+      const trusted = buildApp();
       try {
         const forwarded = (xff: string) =>
           trusted.inject({
@@ -1508,7 +1507,7 @@ describe('parameter effects: Advanced', () => {
 
       // Untrusted / unset: the forwarded header is ignored, the peer is the client.
       await set('inbound_proxies', '');
-      let untrusted = buildApp();
+      const untrusted = buildApp();
       try {
         const forwarded = (xff: string) =>
           untrusted.inject({

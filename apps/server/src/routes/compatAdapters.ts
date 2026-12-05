@@ -259,7 +259,9 @@ export function applyFieldFiltersDeep<T extends Row>(
       } else {
         const parent = field.slice(0, dot) as string;
         top.add(parent);
-        (nested[parent] ??= []).push(field.slice(dot + 1));
+        const sub = nested[parent] ?? [];
+        sub.push(field.slice(dot + 1));
+        nested[parent] = sub;
       }
     }
     out = Object.fromEntries(

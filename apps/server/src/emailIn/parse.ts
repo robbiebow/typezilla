@@ -238,7 +238,10 @@ export function parseEmailMessage(raw: Buffer): ParsedEmail {
   while (i < lines.length) {
     const m = FIELD_LINE.exec(lines[i]);
     if (!m) break;
-    (fields[m[1]] ??= []).push(m[2]);
+    const key = m[1];
+    const arr = fields[key] ?? [];
+    arr.push(m[2]);
+    fields[key] = arr;
     i++;
   }
   // A single blank line is the field-block separator; extra blank lines stay

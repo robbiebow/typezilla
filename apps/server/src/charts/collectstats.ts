@@ -96,27 +96,27 @@ export async function collectStats(date: string): Promise<CollectResult> {
     }
 
     let collectionError: unknown;
+    let releaseError: unknown;
     let result: CollectResult | undefined;
     try {
       result = await runCollection(date, prisma);
     } catch (err) {
       collectionError = err;
-    } finally {
-      try {
-        const [releaseRows] = await conn.query<RowDataPacket[]>(
-          'SELECT RELEASE_LOCK(?) AS result',
-          [name],
-        );
-        if (!releaseRows[0] || Number(releaseRows[0].result) !== 1) {
-          throw new Error(`failed to release the per-date collection lock (${date})`);
-        }
-      } catch (releaseErr) {
-        // Preserve the original collection error; only surface the release
-        // error when there is no underlying collection failure.
-        if (collectionError === undefined) throw releaseErr;
+    }
+    try {
+      const [releaseRows] = await conn.query<RowDataPacket[]>('SELECT RELEASE_LOCK(?) AS result', [
+        name,
+      ]);
+      if (!releaseRows[0] || Number(releaseRows[0].result) !== 1) {
+        throw new Error(`failed to release the per-date collection lock (${date})`);
       }
+    } catch (releaseErr) {
+      // Preserve the original collection error; only surface the release
+      // error when there is no underlying collection failure.
+      if (collectionError === undefined) releaseError = releaseErr;
     }
     if (collectionError !== undefined) throw collectionError;
+    if (releaseError !== undefined) throw releaseError;
     return result!;
   } finally {
     await conn.end().catch(() => {});

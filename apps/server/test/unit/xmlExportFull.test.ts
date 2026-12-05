@@ -563,6 +563,7 @@ describe('serializeBugExport Bugzilla 5.2 document', () => {
     expect(xml).toContain('<filename>bad &lt;file&gt; &amp; name</filename>');
     expect(xml).toContain('<cf_note>bad &lt;value&gt; &amp; more</cf_note>');
     expect(xml).not.toContain('<script>');
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: asserting absence of XML-invalid control chars
     expect(xml).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/);
   });
 

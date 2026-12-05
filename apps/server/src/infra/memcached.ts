@@ -9,6 +9,7 @@ const TIMEOUT_MS = 1000;
 
 /** Namespaced key with whitespace/control characters percent-encoded (protocol-injection safe). */
 export function cacheKey(namespace: string, key: string): string {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: control/whitespace chars in cache keys must be percent-encoded (protocol-injection safe)
   const raw = `${namespace}${key}`.replace(/[\x00-\x20\x7f]/g, (c) => encodeURIComponent(c));
   return raw.length > 250 ? raw.slice(0, 250) : raw;
 }

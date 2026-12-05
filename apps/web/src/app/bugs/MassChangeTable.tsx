@@ -47,6 +47,7 @@ export function MassChangeTable({
 
   // Keep a fresh selection token as the set changes, so applying the change
   // is a single request at submit time (dispatched synchronously on click).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keyed on selectionKey only, by design
   useEffect(() => {
     if (ids.length === 0) {
       setTokenFor(null);

@@ -465,7 +465,7 @@ export async function createSavedSearchAction(form: FormData) {
   if (!name) fail('/saved-searches', 'error.nameRequired');
   // Each quicksearch clause becomes its own AND-ed group; a malformed query is a
   // normal form error, never a 500 envelope.
-  let chart;
+  let chart!: ReturnType<typeof quickSearchToChart>;
   try {
     chart = quickSearchToChart(parseQuickSearch(q));
   } catch {
