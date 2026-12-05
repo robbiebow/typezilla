@@ -1,9 +1,13 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { API, loginAs, PASSWORD, USER } from './helpers';
 
-async function apiLogin(playwright: { request: { newContext(o: object): Promise<APIRequestContext> } }) {
+async function apiLogin(playwright: {
+  request: { newContext(o: object): Promise<APIRequestContext> };
+}) {
   const api = await playwright.request.newContext({ baseURL: API });
-  expect((await api.post('/auth/login', { data: { email: USER, password: PASSWORD } })).ok()).toBeTruthy();
+  expect(
+    (await api.post('/auth/login', { data: { email: USER, password: PASSWORD } })).ok(),
+  ).toBeTruthy();
   return api;
 }
 
@@ -63,8 +67,12 @@ test('navigates from a bug to a dependency tree and applies depth and hide-resol
 
   await expect(page).toHaveURL(new RegExp(`/bugs/${root}/tree\\?.*maxdepth=1`));
   await expect(page).toHaveURL(/hide_resolved=1/);
-  await expect(page.getByRole('link', { name: new RegExp(`${direct}.*Open direct blocker`) })).toBeVisible();
-  await expect(page.getByRole('link', { name: new RegExp(`${blocked}.*Directly blocked bug`) })).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: new RegExp(`${direct}.*Open direct blocker`) }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: new RegExp(`${blocked}.*Directly blocked bug`) }),
+  ).toBeVisible();
   await expect(page.getByText('Open grandchild blocker')).toHaveCount(0);
   await expect(page.getByText('Resolved direct blocker')).toHaveCount(0);
 });

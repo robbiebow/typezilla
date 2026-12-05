@@ -77,7 +77,6 @@ async function makeAuthorAndBug(suffix: string) {
   return { bug, author };
 }
 
-
 describe('attachment creation comment (task 12b, group 1)', () => {
   it('adds exactly one comment authored by the attachment author when an attachment is created', async () => {
     const { bug, author } = await makeAuthorAndBug('cc1');
@@ -195,7 +194,10 @@ describe('attachment editing with history (task 12b, group 2)', () => {
     });
     const rows = all.filter((r) => r.field !== 'attachment');
     expect(rows).toHaveLength(2);
-    expect(rows.map((r) => r.field).sort()).toEqual(['attachment.description', 'attachment.isobsolete']);
+    expect(rows.map((r) => r.field).sort()).toEqual([
+      'attachment.description',
+      'attachment.isobsolete',
+    ]);
     const desc = rows.find((r) => r.field === 'attachment.description')!;
     expect(desc).toMatchObject({
       bugId: bug.id,
@@ -218,9 +220,9 @@ describe('attachment editing with history (task 12b, group 2)', () => {
 
   it('throws NotFoundError when editing a missing attachment', async () => {
     const editor = await createUser({ email: 'editor-miss@x.io' });
-    await expect(
-      updateAttachment(999999, editor.id, { description: 'x' }),
-    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(updateAttachment(999999, editor.id, { description: 'x' })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 });
 
@@ -267,8 +269,9 @@ describe('attachment deletion gated by allow_attachment_deletion (task 12b, grou
     await expect(getAttachment(id)).rejects.toBeInstanceOf(NotFoundError);
     expect(await listAttachments(bug.id)).toEqual([]);
     // Creation also writes an `attachment` row; the audit row is the deletion one.
-    const audit = (await prisma.bugActivity.findMany({ where: { attachId: id } }))
-      .filter((r) => r.field === 'attachment' && r.newValue === null);
+    const audit = (await prisma.bugActivity.findMany({ where: { attachId: id } })).filter(
+      (r) => r.field === 'attachment' && r.newValue === null,
+    );
     expect(audit).toHaveLength(1);
     expect(audit[0]).toMatchObject({
       bugId: bug.id,

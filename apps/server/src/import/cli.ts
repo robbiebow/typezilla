@@ -26,12 +26,16 @@ const legacyXml = (text: string): boolean => /<product_id>|<attach_id>/.test(tex
 
 const defaultSource = async (o: ImportOptions, prisma: typeof prismaClient): Promise<Source> => {
   if (!o.fromXml)
-    return new MysqlSourceReader({ uri: o.source }, { charset: o.sourceCharset, paramsFile: o.paramsFile });
+    return new MysqlSourceReader(
+      { uri: o.source },
+      { charset: o.sourceCharset, paramsFile: o.paramsFile },
+    );
   const text = readFileSync(o.source, 'utf8');
   return legacyXml(text) ? new XmlSourceReader(o.source) : new DtdXmlSourceReader(o.source, prisma);
 };
 
-const issueLines = (issues: PreflightIssue[]) => issues.map((i) => `  ${i.code}: ${i.message}\n`).join('');
+const issueLines = (issues: PreflightIssue[]) =>
+  issues.map((i) => `  ${i.code}: ${i.message}\n`).join('');
 
 /** Zod-style errors (XML parsing) print one line per issue with its path. */
 const errorText = (err: unknown): string => {
@@ -50,15 +54,20 @@ const printWarnings = (out: Out, source: Source) => {
 
 function printReport(out: Out, report: RunReport): void {
   out.write(`${report.dryRun ? 'Dry run: nothing was written.\n' : ''}`);
-  out.write(`${'entity'.padEnd(16)}${'read'.padStart(8)}${'written'.padStart(10)}${'skipped'.padStart(10)}\n`);
+  out.write(
+    `${'entity'.padEnd(16)}${'read'.padStart(8)}${'written'.padStart(10)}${'skipped'.padStart(10)}\n`,
+  );
   for (const [name, c] of Object.entries(report.entities))
-    out.write(`${name.padEnd(16)}${String(c.read).padStart(8)}${String(c.written).padStart(10)}${String(c.skipped).padStart(10)}\n`);
+    out.write(
+      `${name.padEnd(16)}${String(c.read).padStart(8)}${String(c.written).padStart(10)}${String(c.skipped).padStart(10)}\n`,
+    );
   const codes = Object.entries(report.warningCounts);
   if (codes.length) {
     out.write('Warnings:\n');
     for (const [code, n] of codes) out.write(`  ${code.padEnd(24)}${n}\n`);
   }
-  if (report.preflight.failures.length) out.write(`Blockers:\n${issueLines(report.preflight.failures)}`);
+  if (report.preflight.failures.length)
+    out.write(`Blockers:\n${issueLines(report.preflight.failures)}`);
 }
 
 export async function runCli(argv: string[], deps: CliDeps = {}): Promise<0 | 1 | 2> {
@@ -82,7 +91,8 @@ export async function runCli(argv: string[], deps: CliDeps = {}): Promise<0 | 1 
     if (options.report) writeFileSync(options.report, `${JSON.stringify(report, null, 2)}\n`);
     return options.dryRun && report.preflight.failures.length > 0 ? 2 : 0;
   } catch (err) {
-    if (err instanceof PreflightError) stderr.write(`${err.message}\n${issueLines(err.result.failures)}`);
+    if (err instanceof PreflightError)
+      stderr.write(`${err.message}\n${issueLines(err.result.failures)}`);
     else stderr.write(`${errorText(err)}\n`);
     return 1;
   } finally {

@@ -12,12 +12,22 @@ import {
 
 const tabularQuery = z.object({
   row: z.string().min(1),
-  column: z.string().optional().transform((v) => (v === '' ? undefined : v)),
-  page: z.string().optional().transform((v) => (v === '' ? undefined : v)),
+  column: z
+    .string()
+    .optional()
+    .transform((v) => (v === '' ? undefined : v)),
+  page: z
+    .string()
+    .optional()
+    .transform((v) => (v === '' ? undefined : v)),
   format: z.enum(['json', 'csv', 'svg', 'png']).default('json'),
   plot: z.enum(['bar', 'line', 'pie']).optional(),
   chart: z.string().optional(),
-  savedSearchId: z.string().optional().transform((v) => (v === '' || v === undefined ? undefined : Number(v))).pipe(z.number().int().positive().optional()),
+  savedSearchId: z
+    .string()
+    .optional()
+    .transform((v) => (v === '' || v === undefined ? undefined : Number(v)))
+    .pipe(z.number().int().positive().optional()),
   quicksearch: z.string().optional(),
 });
 
@@ -29,7 +39,8 @@ function parseChart(raw: string): BooleanChart {
     throw new ValidationError('chart must be valid JSON');
   }
   const result = booleanChartSchema.safeParse(parsed);
-  if (!result.success) throw new ValidationError(result.error.issues[0]?.message ?? 'invalid chart');
+  if (!result.success)
+    throw new ValidationError(result.error.issues[0]?.message ?? 'invalid chart');
   return result.data;
 }
 

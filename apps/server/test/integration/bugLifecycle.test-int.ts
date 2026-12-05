@@ -394,7 +394,9 @@ describe('full lifecycle', () => {
     await updateBug(bug.id, { status: 'REOPENED' }, triager.email, triager.id);
     expect(await reload(bug.id)).toMatchObject({ status: 'REOPENED', resolution: null });
     const activity = await listActivity(bug.id);
-    expect(activity.filter((r) => r.field === 'status').map((r) => [r.oldValue, r.newValue])).toEqual([
+    expect(
+      activity.filter((r) => r.field === 'status').map((r) => [r.oldValue, r.newValue]),
+    ).toEqual([
       ['UNCONFIRMED', 'CONFIRMED'],
       ['CONFIRMED', 'RESOLVED'],
       ['RESOLVED', 'REOPENED'],

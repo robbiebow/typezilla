@@ -55,58 +55,148 @@ afterEach(async () => {
 /** The 103 upstream parameter names plus the 2 Typezilla extensions (full inventory). */
 const ALL_NAMES = [
   // Core
-  'urlbase', 'ssl_redirect', 'sslbase', 'cookiepath',
+  'urlbase',
+  'ssl_redirect',
+  'sslbase',
+  'cookiepath',
   // General
-  'maintainer', 'utf8', 'utf8_collate', 'shutdownhtml', 'announcehtml', 'upgrade_notification',
+  'maintainer',
+  'utf8',
+  'utf8_collate',
+  'shutdownhtml',
+  'announcehtml',
+  'upgrade_notification',
   // Admin
-  'allowbugdeletion', 'allowemailchange', 'allowuserdeletion', 'last_visit_keep_days',
+  'allowbugdeletion',
+  'allowemailchange',
+  'allowuserdeletion',
+  'last_visit_keep_days',
   // Auth
-  'auth_env_id', 'auth_env_email', 'auth_env_realname', 'user_info_class', 'user_verify_class',
-  'rememberlogin', 'requirelogin', 'webservice_email_filter', 'emailregexp', 'emailregexpdesc',
-  'emailsuffix', 'createemailregexp', 'password_complexity', 'password_check_on_login',
+  'auth_env_id',
+  'auth_env_email',
+  'auth_env_realname',
+  'user_info_class',
+  'user_verify_class',
+  'rememberlogin',
+  'requirelogin',
+  'webservice_email_filter',
+  'emailregexp',
+  'emailregexpdesc',
+  'emailsuffix',
+  'createemailregexp',
+  'password_complexity',
+  'password_check_on_login',
   // Attachment
-  'allow_attachment_display', 'attachment_base', 'allow_attachment_deletion',
-  'maxattachmentsize', 'maxlocalattachment',
+  'allow_attachment_display',
+  'attachment_base',
+  'allow_attachment_deletion',
+  'maxattachmentsize',
+  'maxlocalattachment',
   // BugChange
-  'duplicate_or_move_bug_status', 'letsubmitterchoosepriority', 'letsubmitterchoosemilestone',
-  'musthavemilestoneonaccept', 'commentonchange_resolution', 'commentonduplicate',
+  'duplicate_or_move_bug_status',
+  'letsubmitterchoosepriority',
+  'letsubmitterchoosemilestone',
+  'musthavemilestoneonaccept',
+  'commentonchange_resolution',
+  'commentonduplicate',
   'noresolveonopenblockers',
   // BugFields
-  'useclassification', 'usetargetmilestone', 'useqacontact', 'usestatuswhiteboard',
-  'use_see_also', 'defaultpriority', 'defaultseverity', 'defaultplatform', 'defaultopsys',
+  'useclassification',
+  'usetargetmilestone',
+  'useqacontact',
+  'usestatuswhiteboard',
+  'use_see_also',
+  'defaultpriority',
+  'defaultseverity',
+  'defaultplatform',
+  'defaultopsys',
   'collapsed_comment_tags',
   // DependencyGraph
-  'webdotbase', 'font_file',
+  'webdotbase',
+  'font_file',
   // GroupSecurity
-  'makeproductgroups', 'chartgroup', 'insidergroup', 'timetrackinggroup', 'querysharegroup',
-  'comment_taggers_group', 'debug_group', 'usevisibilitygroups', 'strict_isolation', 'or_groups',
+  'makeproductgroups',
+  'chartgroup',
+  'insidergroup',
+  'timetrackinggroup',
+  'querysharegroup',
+  'comment_taggers_group',
+  'debug_group',
+  'usevisibilitygroups',
+  'strict_isolation',
+  'or_groups',
   // LDAP
-  'LDAPserver', 'LDAPstarttls', 'LDAPbinddn', 'LDAPBaseDN', 'LDAPuidattribute',
-  'LDAPmailattribute', 'LDAPfilter',
+  'LDAPserver',
+  'LDAPstarttls',
+  'LDAPbinddn',
+  'LDAPBaseDN',
+  'LDAPuidattribute',
+  'LDAPmailattribute',
+  'LDAPfilter',
   // RADIUS
-  'RADIUS_server', 'RADIUS_secret', 'RADIUS_NAS_IP', 'RADIUS_email_suffix',
+  'RADIUS_server',
+  'RADIUS_secret',
+  'RADIUS_NAS_IP',
+  'RADIUS_email_suffix',
   // MTA
-  'mail_delivery_method', 'mailfrom', 'use_mailer_queue', 'smtpserver', 'smtp_username',
-  'smtp_password', 'smtp_ssl', 'smtp_debug', 'whinedays', 'globalwatchers',
+  'mail_delivery_method',
+  'mailfrom',
+  'use_mailer_queue',
+  'smtpserver',
+  'smtp_username',
+  'smtp_password',
+  'smtp_ssl',
+  'smtp_debug',
+  'whinedays',
+  'globalwatchers',
   // MTA — Typezilla extensions (not Bugzilla 5.2 parameters)
-  'mail_queue_retention_days', 'whine_nag_retention_days',
+  'mail_queue_retention_days',
+  'whine_nag_retention_days',
   // Query
-  'quip_list_entry_control', 'mybugstemplate', 'defaultquery', 'search_allow_no_criteria',
-  'default_search_limit', 'max_search_results',
+  'quip_list_entry_control',
+  'mybugstemplate',
+  'defaultquery',
+  'search_allow_no_criteria',
+  'default_search_limit',
+  'max_search_results',
   // ShadowDB
-  'shadowdbhost', 'shadowdbport', 'shadowdbsock', 'shadowdb',
+  'shadowdbhost',
+  'shadowdbport',
+  'shadowdbsock',
+  'shadowdb',
   // Memcached
-  'memcached_servers', 'memcached_namespace',
+  'memcached_servers',
+  'memcached_namespace',
   // UserMatch
-  'usemenuforusers', 'ajax_user_autocompletion', 'maxusermatches', 'confirmuniqueusermatch',
+  'usemenuforusers',
+  'ajax_user_autocompletion',
+  'maxusermatches',
+  'confirmuniqueusermatch',
   // Advanced
-  'cookiedomain', 'inbound_proxies', 'proxy_url', 'strict_transport_security',
+  'cookiedomain',
+  'inbound_proxies',
+  'proxy_url',
+  'strict_transport_security',
 ] as const;
 
 const PANELS = [
-  'Core', 'General', 'Admin', 'Auth', 'Attachment', 'BugChange', 'BugFields',
-  'DependencyGraph', 'GroupSecurity', 'LDAP', 'RADIUS', 'MTA', 'Query',
-  'ShadowDB', 'Memcached', 'UserMatch', 'Advanced',
+  'Core',
+  'General',
+  'Admin',
+  'Auth',
+  'Attachment',
+  'BugChange',
+  'BugFields',
+  'DependencyGraph',
+  'GroupSecurity',
+  'LDAP',
+  'RADIUS',
+  'MTA',
+  'Query',
+  'ShadowDB',
+  'Memcached',
+  'UserMatch',
+  'Advanced',
 ];
 
 async function adminUser() {
@@ -208,7 +298,9 @@ describe('systemParameterRepository — read cache', () => {
 
   it('still rejects unknown parameter names before consulting the cache', async () => {
     const { getSystemParameterValues } = await repo();
-    await expect(getSystemParameterValues(['not_a_param' as never])).rejects.toThrow(/unknown parameter/);
+    await expect(getSystemParameterValues(['not_a_param' as never])).rejects.toThrow(
+      /unknown parameter/,
+    );
   });
 });
 
@@ -222,7 +314,9 @@ describe('GET /rest/param', () => {
     expect(body.total).toBe(105);
     const names = body.params.map((p: { name: string }) => p.name).sort();
     expect(names).toEqual([...ALL_NAMES].sort());
-    const byName = new Map(body.params.map((p: { name: string; value: string }) => [p.name, p.value]));
+    const byName = new Map(
+      body.params.map((p: { name: string; value: string }) => [p.name, p.value]),
+    );
     expect(byName.get('mailfrom')).toBe('bugzilla-daemon');
     expect(byName.get('smtp_ssl')).toBe('0');
   });
@@ -230,16 +324,24 @@ describe('GET /rest/param', () => {
   it('reflects a stored value in the listing', async () => {
     const { setSystemParameter } = await repo();
     await setSystemParameter('proxy_url', 'http://proxy.internal:3128');
-    const res = await app.inject({ method: 'GET', url: '/rest/param', headers: await adminHeaders() });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/param',
+      headers: await adminHeaders(),
+    });
 
     expect(res.statusCode).toBe(200);
-    expect(
-      res.json().data.params.find((p: { name: string }) => p.name === 'proxy_url').value,
-    ).toBe('http://proxy.internal:3128');
+    expect(res.json().data.params.find((p: { name: string }) => p.name === 'proxy_url').value).toBe(
+      'http://proxy.internal:3128',
+    );
   });
 
   it('rejects non-admins with 403', async () => {
-    const res = await app.inject({ method: 'GET', url: '/rest/param', headers: await plainHeaders() });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/param',
+      headers: await plainHeaders(),
+    });
     expect(res.statusCode).toBe(403);
     expect(res.json()).toEqual({ error: true, code: 403, message: expect.any(String) });
   });
@@ -252,7 +354,11 @@ describe('GET /rest/param', () => {
   it('masks secret (type p) parameters in the listing', async () => {
     const { setSystemParameter } = await repo();
     await setSystemParameter('smtp_password', 'sup3r-s3cret');
-    const res = await app.inject({ method: 'GET', url: '/rest/param', headers: await adminHeaders() });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/param',
+      headers: await adminHeaders(),
+    });
 
     expect(res.statusCode).toBe(200);
     expect(JSON.stringify(res.json())).not.toContain('sup3r-s3cret');
@@ -264,19 +370,31 @@ describe('GET /rest/param', () => {
 
 describe('GET /rest/param/:name', () => {
   it('returns { data: { name, value } } for a known parameter', async () => {
-    const res = await app.inject({ method: 'GET', url: '/rest/param/mailfrom', headers: await adminHeaders() });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/param/mailfrom',
+      headers: await adminHeaders(),
+    });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ data: { name: 'mailfrom', value: 'bugzilla-daemon' } });
   });
 
   it('returns 404 for an unknown parameter', async () => {
-    const res = await app.inject({ method: 'GET', url: '/rest/param/nope', headers: await adminHeaders() });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/param/nope',
+      headers: await adminHeaders(),
+    });
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual({ error: true, code: 404, message: expect.any(String) });
   });
 
   it('rejects non-admins with 403', async () => {
-    const res = await app.inject({ method: 'GET', url: '/rest/param/mailfrom', headers: await plainHeaders() });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/param/mailfrom',
+      headers: await plainHeaders(),
+    });
     expect(res.statusCode).toBe(403);
   });
 
@@ -348,7 +466,9 @@ describe('PUT /rest/param/:name', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ data: { name: 'proxy_url', value: 'http://proxy.internal:3128' } });
+    expect(res.json()).toEqual({
+      data: { name: 'proxy_url', value: 'http://proxy.internal:3128' },
+    });
     const { getSystemParameterValue } = await repo();
     expect(await getSystemParameterValue('proxy_url')).toBe('http://proxy.internal:3128');
   });

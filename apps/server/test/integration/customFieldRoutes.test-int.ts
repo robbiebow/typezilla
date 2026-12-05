@@ -42,15 +42,18 @@ const envelope = (code: number) => ({ error: true, code, message: expect.any(Str
 async function authed(admin: boolean) {
   const user = await createUser();
   if (admin) {
-    const group = (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+    const group =
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
     await addToGroup(user.id, group.id);
   }
   const { key } = await createApiKeyFor(user);
   return { authorization: `ApiKey ${key}` };
 }
 
-const mk = (data: Partial<{ name: string; label: string; type: 'TEXT' | 'SELECT'; isActive: boolean }> = {}) =>
-  prisma.customField.create({ data: { name: 'cf_note', label: 'Note', type: 'TEXT', ...data } });
+const mk = (
+  data: Partial<{ name: string; label: string; type: 'TEXT' | 'SELECT'; isActive: boolean }> = {},
+) => prisma.customField.create({ data: { name: 'cf_note', label: 'Note', type: 'TEXT', ...data } });
 const mkSelect = async () => {
   const f = await mk({ name: 'cf_team', label: 'Team', type: 'SELECT' });
   const o = await prisma.customFieldOption.create({ data: { fieldId: f.id, value: 'A' } });
@@ -58,7 +61,9 @@ const mkSelect = async () => {
 };
 async function useValue(fieldId: number, optionId?: number) {
   const bug = await insertBug(await createTaxonomy());
-  await prisma.bugCustomValue.create({ data: { bugId: bug.id, fieldId, optionId, valueText: optionId ? null : 'x' } });
+  await prisma.bugCustomValue.create({
+    data: { bugId: bug.id, fieldId, optionId, valueText: optionId ? null : 'x' },
+  });
 }
 
 describe('GET /rest/field/custom', () => {
@@ -66,7 +71,11 @@ describe('GET /rest/field/custom', () => {
     await mk({ name: 'cf_on' });
     await mk({ name: 'cf_off', isActive: false });
 
-    const res = await app.inject({ method: 'GET', url: '/rest/field/custom', headers: await authed(true) });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/field/custom',
+      headers: await authed(true),
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.json().total).toBe(1);
@@ -78,10 +87,17 @@ describe('GET /rest/field/custom', () => {
     await mk({ name: 'cf_off', isActive: false });
 
     const res = await app.inject({
-      method: 'GET', url: '/rest/field/custom?includeInactive=1', headers: await authed(true),
+      method: 'GET',
+      url: '/rest/field/custom?includeInactive=1',
+      headers: await authed(true),
     });
 
-    expect(res.json().data.map((f: { name: string }) => f.name).sort()).toEqual(['cf_off', 'cf_on']);
+    expect(
+      res
+        .json()
+        .data.map((f: { name: string }) => f.name)
+        .sort(),
+    ).toEqual(['cf_off', 'cf_on']);
   });
 
   it('returns options and productIds on each field', async () => {
@@ -89,7 +105,11 @@ describe('GET /rest/field/custom', () => {
     const p = await createProduct('P1');
     await prisma.customFieldProduct.create({ data: { fieldId: f.id, productId: p.id } });
 
-    const res = await app.inject({ method: 'GET', url: '/rest/field/custom', headers: await authed(true) });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/field/custom',
+      headers: await authed(true),
+    });
 
     const field = res.json().data[0];
     expect(field.productIds).toEqual([p.id]);
@@ -97,7 +117,11 @@ describe('GET /rest/field/custom', () => {
   });
 
   it('rejects a non-admin with 403 and the envelope', async () => {
-    const res = await app.inject({ method: 'GET', url: '/rest/field/custom', headers: await authed(false) });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/field/custom',
+      headers: await authed(false),
+    });
 
     expect(res.statusCode).toBe(403);
     expect(res.json()).toEqual(envelope(403));
@@ -116,25 +140,46 @@ describe('POST /rest/field/custom', () => {
     const p = await createProduct('P1');
 
     const res = await app.inject({
-      method: 'POST', url: '/rest/field/custom', headers: await authed(true),
+      method: 'POST',
+      url: '/rest/field/custom',
+      headers: await authed(true),
       payload: {
-        name: 'cf_team', label: 'Team', description: 'h', type: 'SELECT', sortkey: 2, isRequired: true,
-        productIds: [p.id], options: [{ value: 'A' }, { value: 'B', sortkey: 1 }],
+        name: 'cf_team',
+        label: 'Team',
+        description: 'h',
+        type: 'SELECT',
+        sortkey: 2,
+        isRequired: true,
+        productIds: [p.id],
+        options: [{ value: 'A' }, { value: 'B', sortkey: 1 }],
       },
     });
 
     expect(res.statusCode).toBe(201);
     expect(res.json()).toMatchObject({
-      name: 'cf_team', type: 'SELECT', description: 'h', sortkey: 2, isRequired: true, isActive: true, productIds: [p.id],
+      name: 'cf_team',
+      type: 'SELECT',
+      description: 'h',
+      sortkey: 2,
+      isRequired: true,
+      isActive: true,
+      productIds: [p.id],
     });
-    expect(res.json().options.map((o: { value: string }) => o.value).sort()).toEqual(['A', 'B']);
+    expect(
+      res
+        .json()
+        .options.map((o: { value: string }) => o.value)
+        .sort(),
+    ).toEqual(['A', 'B']);
     expect(await prisma.customFieldOption.count()).toBe(2);
     expect(await prisma.customFieldProduct.count()).toBe(1);
   });
 
   it('creates a plain TEXT field (201)', async () => {
     const res = await app.inject({
-      method: 'POST', url: '/rest/field/custom', headers: await authed(true),
+      method: 'POST',
+      url: '/rest/field/custom',
+      headers: await authed(true),
       payload: { name: 'cf_note', label: 'Note', type: 'TEXT' },
     });
 
@@ -144,7 +189,9 @@ describe('POST /rest/field/custom', () => {
 
   it('rejects a bad name with 400 and the envelope', async () => {
     const res = await app.inject({
-      method: 'POST', url: '/rest/field/custom', headers: await authed(true),
+      method: 'POST',
+      url: '/rest/field/custom',
+      headers: await authed(true),
       payload: { name: 'Team', label: 'T', type: 'TEXT' },
     });
 
@@ -154,7 +201,9 @@ describe('POST /rest/field/custom', () => {
 
   it('rejects a select field without options with 400', async () => {
     const res = await app.inject({
-      method: 'POST', url: '/rest/field/custom', headers: await authed(true),
+      method: 'POST',
+      url: '/rest/field/custom',
+      headers: await authed(true),
       payload: { name: 'cf_team', label: 'T', type: 'SELECT' },
     });
 
@@ -164,7 +213,9 @@ describe('POST /rest/field/custom', () => {
 
   it('rejects an unknown productId with 400', async () => {
     const res = await app.inject({
-      method: 'POST', url: '/rest/field/custom', headers: await authed(true),
+      method: 'POST',
+      url: '/rest/field/custom',
+      headers: await authed(true),
       payload: { name: 'cf_note', label: 'N', type: 'TEXT', productIds: [999999] },
     });
 
@@ -176,7 +227,9 @@ describe('POST /rest/field/custom', () => {
     await mk();
 
     const res = await app.inject({
-      method: 'POST', url: '/rest/field/custom', headers: await authed(true),
+      method: 'POST',
+      url: '/rest/field/custom',
+      headers: await authed(true),
       payload: { name: 'cf_note', label: 'N', type: 'TEXT' },
     });
 
@@ -186,7 +239,9 @@ describe('POST /rest/field/custom', () => {
 
   it('rejects a non-admin with 403 and creates nothing', async () => {
     const res = await app.inject({
-      method: 'POST', url: '/rest/field/custom', headers: await authed(false),
+      method: 'POST',
+      url: '/rest/field/custom',
+      headers: await authed(false),
       payload: { name: 'cf_note', label: 'N', type: 'TEXT' },
     });
 
@@ -197,7 +252,9 @@ describe('POST /rest/field/custom', () => {
 
   it('rejects an anonymous request with 401', async () => {
     const res = await app.inject({
-      method: 'POST', url: '/rest/field/custom', payload: { name: 'cf_note', label: 'N', type: 'TEXT' },
+      method: 'POST',
+      url: '/rest/field/custom',
+      payload: { name: 'cf_note', label: 'N', type: 'TEXT' },
     });
 
     expect(res.statusCode).toBe(401);
@@ -210,12 +267,20 @@ describe('PUT /rest/field/custom/:id', () => {
     const f = await mk();
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/field/custom/${f.id}`, headers: await authed(true),
+      method: 'PUT',
+      url: `/rest/field/custom/${f.id}`,
+      headers: await authed(true),
       payload: { label: 'New', description: 'd', sortkey: 3, isRequired: true, isActive: false },
     });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ label: 'New', description: 'd', sortkey: 3, isRequired: true, isActive: false });
+    expect(res.json()).toMatchObject({
+      label: 'New',
+      description: 'd',
+      sortkey: 3,
+      isRequired: true,
+      isActive: false,
+    });
     expect((await prisma.customField.findUniqueOrThrow({ where: { id: f.id } })).label).toBe('New');
   });
 
@@ -224,7 +289,10 @@ describe('PUT /rest/field/custom/:id', () => {
     const p = await createProduct('P1');
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/field/custom/${f.id}`, headers: await authed(true), payload: { productIds: [p.id] },
+      method: 'PUT',
+      url: `/rest/field/custom/${f.id}`,
+      headers: await authed(true),
+      payload: { productIds: [p.id] },
     });
 
     expect(res.json().productIds).toEqual([p.id]);
@@ -235,19 +303,27 @@ describe('PUT /rest/field/custom/:id', () => {
     const f = await mk();
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/field/custom/${f.id}`, headers: await authed(true), payload: { name: 'cf_other' },
+      method: 'PUT',
+      url: `/rest/field/custom/${f.id}`,
+      headers: await authed(true),
+      payload: { name: 'cf_other' },
     });
 
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual(envelope(400));
-    expect((await prisma.customField.findUniqueOrThrow({ where: { id: f.id } })).name).toBe('cf_note');
+    expect((await prisma.customField.findUniqueOrThrow({ where: { id: f.id } })).name).toBe(
+      'cf_note',
+    );
   });
 
   it('rejects a type change with 400 and the envelope', async () => {
     const f = await mk();
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/field/custom/${f.id}`, headers: await authed(true), payload: { type: 'DATE' },
+      method: 'PUT',
+      url: `/rest/field/custom/${f.id}`,
+      headers: await authed(true),
+      payload: { type: 'DATE' },
     });
 
     expect(res.statusCode).toBe(400);
@@ -258,7 +334,10 @@ describe('PUT /rest/field/custom/:id', () => {
     const f = await mk();
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/field/custom/${f.id}`, headers: await authed(true), payload: { label: 'x'.repeat(101) },
+      method: 'PUT',
+      url: `/rest/field/custom/${f.id}`,
+      headers: await authed(true),
+      payload: { label: 'x'.repeat(101) },
     });
 
     expect(res.statusCode).toBe(400);
@@ -266,7 +345,10 @@ describe('PUT /rest/field/custom/:id', () => {
 
   it('returns 404 for an unknown id', async () => {
     const res = await app.inject({
-      method: 'PUT', url: '/rest/field/custom/999999', headers: await authed(true), payload: { label: 'x' },
+      method: 'PUT',
+      url: '/rest/field/custom/999999',
+      headers: await authed(true),
+      payload: { label: 'x' },
     });
 
     expect(res.statusCode).toBe(404);
@@ -277,7 +359,10 @@ describe('PUT /rest/field/custom/:id', () => {
     const f = await mk();
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/field/custom/${f.id}`, headers: await authed(false), payload: { label: 'x' },
+      method: 'PUT',
+      url: `/rest/field/custom/${f.id}`,
+      headers: await authed(false),
+      payload: { label: 'x' },
     });
 
     expect(res.statusCode).toBe(403);
@@ -287,7 +372,11 @@ describe('PUT /rest/field/custom/:id', () => {
   it('rejects an anonymous request with 401', async () => {
     const f = await mk();
 
-    const res = await app.inject({ method: 'PUT', url: `/rest/field/custom/${f.id}`, payload: { label: 'x' } });
+    const res = await app.inject({
+      method: 'PUT',
+      url: `/rest/field/custom/${f.id}`,
+      payload: { label: 'x' },
+    });
 
     expect(res.statusCode).toBe(401);
   });
@@ -297,7 +386,11 @@ describe('DELETE /rest/field/custom/:id', () => {
   it('deletes an unused field (204)', async () => {
     const f = await mk();
 
-    const res = await app.inject({ method: 'DELETE', url: `/rest/field/custom/${f.id}`, headers: await authed(true) });
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/rest/field/custom/${f.id}`,
+      headers: await authed(true),
+    });
 
     expect(res.statusCode).toBe(204);
     expect(await prisma.customField.count()).toBe(0);
@@ -307,7 +400,11 @@ describe('DELETE /rest/field/custom/:id', () => {
     const f = await mk();
     await useValue(f.id);
 
-    const res = await app.inject({ method: 'DELETE', url: `/rest/field/custom/${f.id}`, headers: await authed(true) });
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/rest/field/custom/${f.id}`,
+      headers: await authed(true),
+    });
 
     expect(res.statusCode).toBe(409);
     expect(res.json()).toEqual(envelope(409));
@@ -315,7 +412,11 @@ describe('DELETE /rest/field/custom/:id', () => {
   });
 
   it('returns 404 for an unknown id', async () => {
-    const res = await app.inject({ method: 'DELETE', url: '/rest/field/custom/999999', headers: await authed(true) });
+    const res = await app.inject({
+      method: 'DELETE',
+      url: '/rest/field/custom/999999',
+      headers: await authed(true),
+    });
 
     expect(res.statusCode).toBe(404);
   });
@@ -323,7 +424,11 @@ describe('DELETE /rest/field/custom/:id', () => {
   it('rejects a non-admin with 403 and keeps the field', async () => {
     const f = await mk();
 
-    const res = await app.inject({ method: 'DELETE', url: `/rest/field/custom/${f.id}`, headers: await authed(false) });
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/rest/field/custom/${f.id}`,
+      headers: await authed(false),
+    });
 
     expect(res.statusCode).toBe(403);
     expect(await prisma.customField.count()).toBe(1);
@@ -343,7 +448,9 @@ describe('option routes', () => {
     const { f } = await mkSelect();
 
     const res = await app.inject({
-      method: 'POST', url: `/rest/field/custom/${f.id}/option`, headers: await authed(true),
+      method: 'POST',
+      url: `/rest/field/custom/${f.id}/option`,
+      headers: await authed(true),
       payload: { value: 'B', sortkey: 4 },
     });
 
@@ -356,7 +463,10 @@ describe('option routes', () => {
     const { f } = await mkSelect();
 
     const res = await app.inject({
-      method: 'POST', url: `/rest/field/custom/${f.id}/option`, headers: await authed(true), payload: { value: 'A' },
+      method: 'POST',
+      url: `/rest/field/custom/${f.id}/option`,
+      headers: await authed(true),
+      payload: { value: 'A' },
     });
 
     expect(res.statusCode).toBe(409);
@@ -367,7 +477,10 @@ describe('option routes', () => {
     const f = await mk();
 
     const res = await app.inject({
-      method: 'POST', url: `/rest/field/custom/${f.id}/option`, headers: await authed(true), payload: { value: 'A' },
+      method: 'POST',
+      url: `/rest/field/custom/${f.id}/option`,
+      headers: await authed(true),
+      payload: { value: 'A' },
     });
 
     expect(res.statusCode).toBe(400);
@@ -378,7 +491,10 @@ describe('option routes', () => {
     const { f } = await mkSelect();
 
     const res = await app.inject({
-      method: 'POST', url: `/rest/field/custom/${f.id}/option`, headers: await authed(true), payload: {},
+      method: 'POST',
+      url: `/rest/field/custom/${f.id}/option`,
+      headers: await authed(true),
+      payload: {},
     });
 
     expect(res.statusCode).toBe(400);
@@ -388,10 +504,15 @@ describe('option routes', () => {
     const { f } = await mkSelect();
 
     const forbidden = await app.inject({
-      method: 'POST', url: `/rest/field/custom/${f.id}/option`, headers: await authed(false), payload: { value: 'B' },
+      method: 'POST',
+      url: `/rest/field/custom/${f.id}/option`,
+      headers: await authed(false),
+      payload: { value: 'B' },
     });
     const anon = await app.inject({
-      method: 'POST', url: `/rest/field/custom/${f.id}/option`, payload: { value: 'B' },
+      method: 'POST',
+      url: `/rest/field/custom/${f.id}/option`,
+      payload: { value: 'B' },
     });
 
     expect([forbidden.statusCode, anon.statusCode]).toEqual([403, 401]);
@@ -401,7 +522,9 @@ describe('option routes', () => {
     const { f, o } = await mkSelect();
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/field/custom/${f.id}/option/${o.id}`, headers: await authed(true),
+      method: 'PUT',
+      url: `/rest/field/custom/${f.id}/option/${o.id}`,
+      headers: await authed(true),
       payload: { isActive: false, sortkey: 8 },
     });
 
@@ -413,20 +536,26 @@ describe('option routes', () => {
     const { f, o } = await mkSelect();
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/field/custom/${f.id}/option/${o.id}`, headers: await authed(true),
+      method: 'PUT',
+      url: `/rest/field/custom/${f.id}/option/${o.id}`,
+      headers: await authed(true),
       payload: { value: 'Z' },
     });
 
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual(envelope(400));
-    expect((await prisma.customFieldOption.findUniqueOrThrow({ where: { id: o.id } })).value).toBe('A');
+    expect((await prisma.customFieldOption.findUniqueOrThrow({ where: { id: o.id } })).value).toBe(
+      'A',
+    );
   });
 
   it('PUT returns 404 for an unknown option', async () => {
     const { f } = await mkSelect();
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/field/custom/${f.id}/option/999999`, headers: await authed(true),
+      method: 'PUT',
+      url: `/rest/field/custom/${f.id}/option/999999`,
+      headers: await authed(true),
       payload: { isActive: false },
     });
 
@@ -437,7 +566,9 @@ describe('option routes', () => {
     const { f, o } = await mkSelect();
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/field/custom/${f.id}/option/${o.id}`, headers: await authed(false),
+      method: 'PUT',
+      url: `/rest/field/custom/${f.id}/option/${o.id}`,
+      headers: await authed(false),
       payload: { isActive: false },
     });
 
@@ -448,7 +579,9 @@ describe('option routes', () => {
     const { f, o } = await mkSelect();
 
     const res = await app.inject({
-      method: 'DELETE', url: `/rest/field/custom/${f.id}/option/${o.id}`, headers: await authed(true),
+      method: 'DELETE',
+      url: `/rest/field/custom/${f.id}/option/${o.id}`,
+      headers: await authed(true),
     });
 
     expect(res.statusCode).toBe(204);
@@ -460,7 +593,9 @@ describe('option routes', () => {
     await useValue(f.id, o.id);
 
     const res = await app.inject({
-      method: 'DELETE', url: `/rest/field/custom/${f.id}/option/${o.id}`, headers: await authed(true),
+      method: 'DELETE',
+      url: `/rest/field/custom/${f.id}/option/${o.id}`,
+      headers: await authed(true),
     });
 
     expect(res.statusCode).toBe(409);
@@ -472,7 +607,9 @@ describe('option routes', () => {
     const { f, o } = await mkSelect();
 
     const res = await app.inject({
-      method: 'DELETE', url: `/rest/field/custom/${f.id}/option/${o.id}`, headers: await authed(false),
+      method: 'DELETE',
+      url: `/rest/field/custom/${f.id}/option/${o.id}`,
+      headers: await authed(false),
     });
 
     expect(res.statusCode).toBe(403);
@@ -492,11 +629,18 @@ describe('GET /rest/field/custom/applicable', () => {
     await prisma.customFieldProduct.create({ data: { fieldId: other.id, productId: p2.id } });
 
     const res = await app.inject({
-      method: 'GET', url: `/rest/field/custom/applicable?productId=${p1.id}`, headers: await authed(false),
+      method: 'GET',
+      url: `/rest/field/custom/applicable?productId=${p1.id}`,
+      headers: await authed(false),
     });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json().data.map((f: { name: string }) => f.name).sort()).toEqual(['cf_global', 'cf_p1']);
+    expect(
+      res
+        .json()
+        .data.map((f: { name: string }) => f.name)
+        .sort(),
+    ).toEqual(['cf_global', 'cf_p1']);
     expect(res.json().total).toBe(2);
   });
 
@@ -505,14 +649,20 @@ describe('GET /rest/field/custom/applicable', () => {
     await mkSelect();
 
     const res = await app.inject({
-      method: 'GET', url: `/rest/field/custom/applicable?productId=${p.id}`, headers: await authed(false),
+      method: 'GET',
+      url: `/rest/field/custom/applicable?productId=${p.id}`,
+      headers: await authed(false),
     });
 
     expect(res.json().data[0].options).toMatchObject([{ value: 'A' }]);
   });
 
   it('rejects a missing productId with 400 and the envelope', async () => {
-    const res = await app.inject({ method: 'GET', url: '/rest/field/custom/applicable', headers: await authed(false) });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/field/custom/applicable',
+      headers: await authed(false),
+    });
 
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual(envelope(400));
@@ -520,7 +670,9 @@ describe('GET /rest/field/custom/applicable', () => {
 
   it('rejects a non-numeric productId with 400', async () => {
     const res = await app.inject({
-      method: 'GET', url: '/rest/field/custom/applicable?productId=abc', headers: await authed(false),
+      method: 'GET',
+      url: '/rest/field/custom/applicable?productId=abc',
+      headers: await authed(false),
     });
 
     expect(res.statusCode).toBe(400);
@@ -532,7 +684,9 @@ describe('GET /rest/field/custom/applicable', () => {
     await setControl(hidden.id, group.id, { memberControl: 'Mandatory' });
 
     const res = await app.inject({
-      method: 'GET', url: `/rest/field/custom/applicable?productId=${hidden.id}`, headers: await authed(false),
+      method: 'GET',
+      url: `/rest/field/custom/applicable?productId=${hidden.id}`,
+      headers: await authed(false),
     });
 
     expect(res.statusCode).toBe(404);
@@ -541,7 +695,9 @@ describe('GET /rest/field/custom/applicable', () => {
 
   it('returns 404 for an unknown productId', async () => {
     const res = await app.inject({
-      method: 'GET', url: '/rest/field/custom/applicable?productId=999999', headers: await authed(false),
+      method: 'GET',
+      url: '/rest/field/custom/applicable?productId=999999',
+      headers: await authed(false),
     });
 
     expect(res.statusCode).toBe(404);
@@ -549,7 +705,10 @@ describe('GET /rest/field/custom/applicable', () => {
   });
 
   it('rejects an anonymous request with 401', async () => {
-    const res = await app.inject({ method: 'GET', url: '/rest/field/custom/applicable?productId=1' });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/field/custom/applicable?productId=1',
+    });
 
     expect(res.statusCode).toBe(401);
     expect(res.json()).toEqual(envelope(401));

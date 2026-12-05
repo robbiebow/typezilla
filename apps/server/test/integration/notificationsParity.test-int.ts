@@ -14,7 +14,10 @@ const QA = 'qa@x.io';
 /** A bug whose per-bug assignee and QA contact differ from the component default assignee. */
 async function seed(overrides: { assigneeEmail?: string; qaContactEmail?: string } = {}) {
   const tax = await createTaxonomy('1');
-  await prisma.component.update({ where: { id: tax.component.id }, data: { defaultAssignee: 'default@x.io' } });
+  await prisma.component.update({
+    where: { id: tax.component.id },
+    data: { defaultAssignee: 'default@x.io' },
+  });
   const bug = await prisma.bug.create({
     data: {
       productId: tax.product.id,

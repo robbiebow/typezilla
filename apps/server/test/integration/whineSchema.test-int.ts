@@ -33,25 +33,40 @@ describe('migration 24 (whining, scratch DB)', () => {
   let conn: Connection;
 
   const apply = async (names: string[]) => {
-    for (const d of names) await conn.query(readFileSync(`${MIGRATIONS_DIR}${d}/migration.sql`, 'utf8'));
+    for (const d of names)
+      await conn.query(readFileSync(`${MIGRATIONS_DIR}${d}/migration.sql`, 'utf8'));
   };
 
   beforeEach(async () => {
     const db = await startMysqlOnceForWorker();
-    const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+    const admin = await createConnection({
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+    });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.query(`CREATE DATABASE ${SCRATCH_DB}`);
     await admin.end();
     conn = await createConnection({
-      host: '127.0.0.1', port: db.port, user: db.username, password: '',
-      database: SCRATCH_DB, multipleStatements: true,
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+      database: SCRATCH_DB,
+      multipleStatements: true,
     });
   });
 
   afterEach(async () => {
     await conn.end();
     const db = await startMysqlOnceForWorker();
-    const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+    const admin = await createConnection({
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+    });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.end();
   });
@@ -66,7 +81,10 @@ describe('migration 24 (whining, scratch DB)', () => {
     await apply(all.filter((d) => d < FIRST_NEW));
     if (populate) await conn.query(POPULATE);
     const newer = all.filter((d) => d >= FIRST_NEW);
-    expect(newer.length, 'expected a migration directory starting with 20260101000024_').toBeGreaterThan(0);
+    expect(
+      newer.length,
+      'expected a migration directory starting with 20260101000024_',
+    ).toBeGreaterThan(0);
     await apply(newer);
   }
 
@@ -77,7 +95,13 @@ describe('migration 24 (whining, scratch DB)', () => {
        FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION`,
       [SCRATCH_DB, table],
     );
-    return rows as { name: string; type: string; columnType: string; len: number | null; nullable: string }[];
+    return rows as {
+      name: string;
+      type: string;
+      columnType: string;
+      len: number | null;
+      nullable: string;
+    }[];
   };
 
   /** Index name -> ordered column list, plus uniqueness. */
@@ -94,7 +118,9 @@ describe('migration 24 (whining, scratch DB)', () => {
     return Object.values(out);
   };
   const hasIndex = (idx: { cols: string[]; unique: boolean }[], cols: string[], unique?: boolean) =>
-    idx.some((i) => i.cols.join(',') === cols.join(',') && (unique === undefined || i.unique === unique));
+    idx.some(
+      (i) => i.cols.join(',') === cols.join(',') && (unique === undefined || i.unique === unique),
+    );
 
   const seedSchedule = async () => {
     await conn.query(
@@ -118,7 +144,9 @@ describe('migration 24 (whining, scratch DB)', () => {
       [SCRATCH_DB],
     );
     expect((rows as { name: string }[]).map((r) => r.name)).toEqual([
-      'WhineRecipient', 'WhineSchedule', 'WhineSchedulerState',
+      'WhineRecipient',
+      'WhineSchedule',
+      'WhineSchedulerState',
     ]);
   });
 
@@ -126,8 +154,23 @@ describe('migration 24 (whining, scratch DB)', () => {
     await migrateAll();
 
     expect((await columns('WhineSchedule')).map((c) => c.name)).toEqual([
-      'id', 'savedSearchId', 'createdByUserId', 'cadence', 'dayOfWeek', 'hourUtc', 'isActive', 'lastRunAt', 'createdAt',
-      'claimToken', 'completedAt', 'eventId', 'runDay', 'runTime', 'runNext', 'mailtoUserId', 'mailtoGroupId',
+      'id',
+      'savedSearchId',
+      'createdByUserId',
+      'cadence',
+      'dayOfWeek',
+      'hourUtc',
+      'isActive',
+      'lastRunAt',
+      'createdAt',
+      'claimToken',
+      'completedAt',
+      'eventId',
+      'runDay',
+      'runTime',
+      'runNext',
+      'mailtoUserId',
+      'mailtoGroupId',
     ]);
   });
 
@@ -142,7 +185,9 @@ describe('migration 24 (whining, scratch DB)', () => {
     await migrateAll(true);
 
     await expect(
-      conn.query("INSERT INTO WhineSchedule (savedSearchId, createdByUserId, cadence) VALUES (7, 1, 'monthly')"),
+      conn.query(
+        "INSERT INTO WhineSchedule (savedSearchId, createdByUserId, cadence) VALUES (7, 1, 'monthly')",
+      ),
     ).rejects.toThrow();
   });
 
@@ -154,14 +199,21 @@ describe('migration 24 (whining, scratch DB)', () => {
       'SELECT dayOfWeek, hourUtc, isActive, lastRunAt FROM WhineSchedule WHERE savedSearchId = 7',
     );
     const r = (rows as Record<string, unknown>[])[0]!;
-    expect([r.dayOfWeek, Number(r.hourUtc), Number(r.isActive), r.lastRunAt]).toEqual([null, 9, 1, null]);
+    expect([r.dayOfWeek, Number(r.hourUtc), Number(r.isActive), r.lastRunAt]).toEqual([
+      null,
+      9,
+      1,
+      null,
+    ]);
   });
 
   it('rejects a WhineSchedule for a nonexistent saved search (FK)', async () => {
     await migrateAll(true);
 
     await expect(
-      conn.query("INSERT INTO WhineSchedule (savedSearchId, createdByUserId, cadence) VALUES (99, 1, 'daily')"),
+      conn.query(
+        "INSERT INTO WhineSchedule (savedSearchId, createdByUserId, cadence) VALUES (99, 1, 'daily')",
+      ),
     ).rejects.toThrow();
   });
 
@@ -169,7 +221,9 @@ describe('migration 24 (whining, scratch DB)', () => {
     await migrateAll(true);
 
     await expect(
-      conn.query("INSERT INTO WhineSchedule (savedSearchId, createdByUserId, cadence) VALUES (7, 99, 'daily')"),
+      conn.query(
+        "INSERT INTO WhineSchedule (savedSearchId, createdByUserId, cadence) VALUES (7, 99, 'daily')",
+      ),
     ).rejects.toThrow();
   });
 
@@ -187,24 +241,32 @@ describe('migration 24 (whining, scratch DB)', () => {
     await seedSchedule();
     await conn.query("INSERT INTO WhineRecipient (scheduleId, email) VALUES (1, 'a@x.io')");
 
-    await expect(conn.query("INSERT INTO WhineRecipient (scheduleId, email) VALUES (1, 'a@x.io')")).rejects.toThrow(
-      /duplicate/i,
-    );
+    await expect(
+      conn.query("INSERT INTO WhineRecipient (scheduleId, email) VALUES (1, 'a@x.io')"),
+    ).rejects.toThrow(/duplicate/i);
   });
 
   it('rejects a WhineRecipient for a nonexistent schedule (FK)', async () => {
     await migrateAll(true);
 
-    await expect(conn.query("INSERT INTO WhineRecipient (scheduleId, email) VALUES (99, 'a@x.io')")).rejects.toThrow();
+    await expect(
+      conn.query("INSERT INTO WhineRecipient (scheduleId, email) VALUES (99, 'a@x.io')"),
+    ).rejects.toThrow();
   });
 
   it('gives WhineDelivery the per-recipient completion record columns with a composite primary key', async () => {
     await migrateAll(true);
 
-    expect((await columns('WhineDelivery')).map((c) => c.name)).toEqual(['scheduleId', 'email', 'completedAt']);
+    expect((await columns('WhineDelivery')).map((c) => c.name)).toEqual([
+      'scheduleId',
+      'email',
+      'completedAt',
+    ]);
     const email = (await columns('WhineDelivery')).find((c) => c.name === 'email')!;
     expect([email.type, Number(email.len)]).toEqual(['varchar', 255]);
-    expect((await columns('WhineDelivery')).find((c) => c.name === 'completedAt')!.nullable).toBe('NO');
+    expect((await columns('WhineDelivery')).find((c) => c.name === 'completedAt')!.nullable).toBe(
+      'NO',
+    );
     expect(hasIndex(await indexes('WhineDelivery'), ['scheduleId', 'email'], true)).toBe(true);
   });
 
@@ -221,7 +283,9 @@ describe('migration 24 (whining, scratch DB)', () => {
   it('cascades delivery records when the saved search is deleted', async () => {
     await migrateAll(true);
     await seedSchedule();
-    await conn.query("INSERT INTO WhineDelivery (scheduleId, email, completedAt) VALUES (1, 'a@x.io', NOW(3))");
+    await conn.query(
+      "INSERT INTO WhineDelivery (scheduleId, email, completedAt) VALUES (1, 'a@x.io', NOW(3))",
+    );
 
     await conn.query('DELETE FROM SavedSearch WHERE id = 7');
 
@@ -243,7 +307,9 @@ describe('migration 24 (whining, scratch DB)', () => {
     await migrateAll();
     await conn.query('INSERT INTO WhineSchedulerState (id) VALUES (1)');
 
-    await expect(conn.query('INSERT INTO WhineSchedulerState (id) VALUES (1)')).rejects.toThrow(/duplicate/i);
+    await expect(conn.query('INSERT INTO WhineSchedulerState (id) VALUES (1)')).rejects.toThrow(
+      /duplicate/i,
+    );
   });
 
   it('cascades schedules and recipients when the saved search is deleted', async () => {
@@ -255,7 +321,9 @@ describe('migration 24 (whining, scratch DB)', () => {
 
     const [s] = await conn.query('SELECT COUNT(*) AS n FROM WhineSchedule');
     const [r] = await conn.query('SELECT COUNT(*) AS n FROM WhineRecipient');
-    expect([Number((s as { n: number }[])[0]!.n), Number((r as { n: number }[])[0]!.n)]).toEqual([0, 0]);
+    expect([Number((s as { n: number }[])[0]!.n), Number((r as { n: number }[])[0]!.n)]).toEqual([
+      0, 0,
+    ]);
   });
 
   it('cascades schedules and recipients when the creating user is deleted', async () => {
@@ -267,7 +335,9 @@ describe('migration 24 (whining, scratch DB)', () => {
 
     const [s] = await conn.query('SELECT COUNT(*) AS n FROM WhineSchedule');
     const [r] = await conn.query('SELECT COUNT(*) AS n FROM WhineRecipient');
-    expect([Number((s as { n: number }[])[0]!.n), Number((r as { n: number }[])[0]!.n)]).toEqual([0, 0]);
+    expect([Number((s as { n: number }[])[0]!.n), Number((r as { n: number }[])[0]!.n)]).toEqual([
+      0, 0,
+    ]);
   });
 });
 
@@ -289,7 +359,11 @@ describe('whine Prisma models', () => {
     const back = await prisma.whineSchedule.findUniqueOrThrow({ where: { id: schedule.id } });
     const recipients = await prisma.whineRecipient.findMany({ where: { scheduleId: schedule.id } });
     expect([back.cadence, back.dayOfWeek, back.hourUtc, back.isActive, back.lastRunAt]).toEqual([
-      'daily', null, 14, true, null,
+      'daily',
+      null,
+      14,
+      true,
+      null,
     ]);
     expect(recipients.map((r: { email: string }) => r.email)).toEqual([user.email]);
     expect([state.lockedAt, state.lockedBy]).toEqual([null, null]);

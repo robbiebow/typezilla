@@ -39,15 +39,17 @@ vi.mock('../../src/repositories/systemParameterRepository', () => ({
   // Registry-backed getter: '' mimics an unset text parameter (registry default);
   // the timetrackinggroup names its 'timers' group (id 77) while state.timeGroup.
   getSystemParameterValue: vi.fn(async (name: string) =>
-    name === 'timetrackinggroup' && state.timeGroup ? 'timers' : ''),
+    name === 'timetrackinggroup' && state.timeGroup ? 'timers' : '',
+  ),
 }));
 vi.mock('../../src/repositories/userPreferenceRepository', () => ({
   getUserPreference: vi.fn(async (userId: number, name: string) => ({
-    value: name === 'bugmail_delivery'
-      ? (state.delivery[userId] ?? 'immediate')
-      : name === 'email_format'
-        ? (state.emailFormat[userId] ?? 'text_only')
-        : 'UTC',
+    value:
+      name === 'bugmail_delivery'
+        ? (state.delivery[userId] ?? 'immediate')
+        : name === 'email_format'
+          ? (state.emailFormat[userId] ?? 'text_only')
+          : 'UTC',
   })),
 }));
 vi.mock('../../src/db', () => {
@@ -85,9 +87,9 @@ vi.mock('../../src/db', () => {
           return row;
         }),
         groupBy: vi.fn(async () =>
-          [...new Set(state.digestRows.filter((r) => r.deliveredAt === null).map((r) => r.userId))].map(
-            (userId) => ({ userId }),
-          ),
+          [
+            ...new Set(state.digestRows.filter((r) => r.deliveredAt === null).map((r) => r.userId)),
+          ].map((userId) => ({ userId })),
         ),
         updateMany: vi.fn(async ({ where, data }: any) => {
           let count = 0;
@@ -103,19 +105,21 @@ vi.mock('../../src/db', () => {
         ),
       },
       bug: {
-        findUnique: vi.fn(async ({ where }: { where: { id: number } }) =>
-          state.bugs.get(where.id) ?? null),
+        findUnique: vi.fn(
+          async ({ where }: { where: { id: number } }) => state.bugs.get(where.id) ?? null,
+        ),
       },
       groupMember: {
         // Timetrackinggroup membership (direct memberships only in this mock).
         findMany: vi.fn(async ({ where }: any) =>
-          state.timeMembers.includes(where.userId) ? [{ groupId: 77 }] : []),
+          state.timeMembers.includes(where.userId) ? [{ groupId: 77 }] : [],
+        ),
         findFirst: vi.fn(async ({ where }: any) =>
-          state.insiders.has(where.userId) ? { id: 1, userId: where.userId } : null),
+          state.insiders.has(where.userId) ? { id: 1, userId: where.userId } : null,
+        ),
       },
       group: {
-        findUnique: vi.fn(async ({ where }: any) =>
-          where.name === 'timers' ? { id: 77 } : null),
+        findUnique: vi.fn(async ({ where }: any) => (where.name === 'timers' ? { id: 77 } : null)),
         findMany: vi.fn(async () => []),
       },
       groupInheritance: { findMany: vi.fn(async () => []) },
@@ -125,7 +129,8 @@ vi.mock('../../src/db', () => {
         findUnique: vi.fn(async ({ where }: any) =>
           where.email !== undefined
             ? find(where.email)
-            : state.users.find((user) => user.id === where.id) ?? null),
+            : (state.users.find((user) => user.id === where.id) ?? null),
+        ),
         findMany: vi.fn(async ({ where }: any) =>
           state.users.filter((user) =>
             (where.email.in as string[]).some(
@@ -172,7 +177,16 @@ function change(field: string, newValue: string, createdAt: Date) {
 
 const messagesTo = (email: string) =>
   sendMail.mock.calls
-    .map(([message]) => message as { to: string; text: string; subject?: string; html?: string; headers?: Record<string, string> })
+    .map(
+      ([message]) =>
+        message as {
+          to: string;
+          text: string;
+          subject?: string;
+          html?: string;
+          headers?: Record<string, string>;
+        },
+    )
     .filter((message) => message.to.toLowerCase() === email.toLowerCase());
 
 async function flushDigests() {
@@ -214,7 +228,12 @@ describe('per-user bugmail digest delivery', () => {
     arrangeBug(1);
     state.bugs.get(1).ccs = [{ email: immediateUser }];
 
-    await sendBugMail(1, actor, [change('summary', 'new-summary', new Date('2026-01-01T10:00:00Z'))], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [change('summary', 'new-summary', new Date('2026-01-01T10:00:00Z'))],
+      'FIELD_CHANGE',
+    );
 
     expect(messagesTo(immediateUser)).toHaveLength(1);
     expect(messagesTo(digestUser)).toHaveLength(0);
@@ -224,8 +243,18 @@ describe('per-user bugmail digest delivery', () => {
     arrangeBug(1, 'Later bug');
     arrangeBug(2, 'Earlier bug');
 
-    await sendBugMail(1, actor, [change('summary', 'later-change', new Date('2026-01-01T11:00:00Z'))], 'FIELD_CHANGE');
-    await sendBugMail(2, actor, [change('severity', 'earlier-change', new Date('2026-01-01T10:00:00Z'))], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [change('summary', 'later-change', new Date('2026-01-01T11:00:00Z'))],
+      'FIELD_CHANGE',
+    );
+    await sendBugMail(
+      2,
+      actor,
+      [change('severity', 'earlier-change', new Date('2026-01-01T10:00:00Z'))],
+      'FIELD_CHANGE',
+    );
     await flushDigests();
 
     const messages = messagesTo(digestUser);
@@ -240,10 +269,15 @@ describe('per-user bugmail digest delivery', () => {
   it('applies per-recipient change visibility before adding an entry to the digest', async () => {
     arrangeBug(1);
 
-    await sendBugMail(1, actor, [
-      { field: 'summary', oldValue: 'old', newValue: 'public-change', isPrivate: false },
-      { field: 'attachment', oldValue: null, newValue: 'secret-name', isPrivate: true },
-    ], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [
+        { field: 'summary', oldValue: 'old', newValue: 'public-change', isPrivate: false },
+        { field: 'attachment', oldValue: null, newValue: 'secret-name', isPrivate: true },
+      ],
+      'FIELD_CHANGE',
+    );
     await flushDigests();
 
     const messages = messagesTo(digestUser);
@@ -258,23 +292,36 @@ describe('per-user bugmail digest delivery', () => {
     state.bugs.get(1).ccs = [{ email: digestUser }];
     state.bugs.get(2).component.defaultAssignee = digestUser;
 
-    await sendBugMail(1, actor, [change('summary', 'first', new Date('2026-01-01T10:00:00Z'))], 'FIELD_CHANGE');
-    await sendBugMail(2, actor, [change('summary', 'second', new Date('2026-01-01T11:00:00Z'))], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [change('summary', 'first', new Date('2026-01-01T10:00:00Z'))],
+      'FIELD_CHANGE',
+    );
+    await sendBugMail(
+      2,
+      actor,
+      [change('summary', 'second', new Date('2026-01-01T11:00:00Z'))],
+      'FIELD_CHANGE',
+    );
     await flushDigests();
 
     expect(messagesTo(digestUser)).toHaveLength(1);
   });
 
-  it.each([100, 101])('sends flag event %s immediately instead of digesting it', async (eventType) => {
-    arrangeBug(1);
+  it.each([100, 101])(
+    'sends flag event %s immediately instead of digesting it',
+    async (eventType) => {
+      arrangeBug(1);
 
-    await sendBugMail(1, actor, [], eventType);
+      await sendBugMail(1, actor, [], eventType);
 
-    expect(getUserPreferenceMock).toHaveBeenCalledWith(1, 'bugmail_delivery');
-    expect(messagesTo(digestUser)).toHaveLength(1);
-    await flushDigests();
-    expect(messagesTo(digestUser)).toHaveLength(1);
-  });
+      expect(getUserPreferenceMock).toHaveBeenCalledWith(1, 'bugmail_delivery');
+      expect(messagesTo(digestUser)).toHaveLength(1);
+      await flushDigests();
+      expect(messagesTo(digestUser)).toHaveLength(1);
+    },
+  );
 });
 
 describe('flush failure isolation', () => {
@@ -284,7 +331,12 @@ describe('flush failure isolation', () => {
     arrangeBug(1);
     state.bugs.get(1).ccs = [{ email: secondDigestUser }];
 
-    await sendBugMail(1, actor, [change('summary', 'shared-change', new Date('2026-01-01T10:00:00Z'))], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [change('summary', 'shared-change', new Date('2026-01-01T10:00:00Z'))],
+      'FIELD_CHANGE',
+    );
     expect(sendMail).not.toHaveBeenCalled();
 
     // A failed send must not count as delivered; track successes only.
@@ -320,7 +372,12 @@ describe('flush-time visibility re-checks', () => {
   it('drops an entry whose bug became group-restricted before flush (no summary or change leak)', async () => {
     arrangeBug(1);
 
-    await sendBugMail(1, actor, [change('summary', 'restricted-later', new Date('2026-01-01T10:00:00Z'))], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [change('summary', 'restricted-later', new Date('2026-01-01T10:00:00Z'))],
+      'FIELD_CHANGE',
+    );
     state.bugs.get(1).groups = [{ group: { id: 99 } }];
 
     await flushDigests();
@@ -332,8 +389,18 @@ describe('flush-time visibility re-checks', () => {
     arrangeBug(1, 'Still visible');
     arrangeBug(2, 'Hidden now');
 
-    await sendBugMail(1, actor, [change('summary', 'still-visible', new Date('2026-01-01T10:00:00Z'))], 'FIELD_CHANGE');
-    await sendBugMail(2, actor, [change('summary', 'hidden-now', new Date('2026-01-01T11:00:00Z'))], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [change('summary', 'still-visible', new Date('2026-01-01T10:00:00Z'))],
+      'FIELD_CHANGE',
+    );
+    await sendBugMail(
+      2,
+      actor,
+      [change('summary', 'hidden-now', new Date('2026-01-01T11:00:00Z'))],
+      'FIELD_CHANGE',
+    );
     state.bugs.get(2).groups = [{ group: { id: 99 } }];
 
     await flushDigests();
@@ -348,7 +415,12 @@ describe('flush-time visibility re-checks', () => {
   it('drops an entry whose bug was deleted before flush', async () => {
     arrangeBug(1, 'Gone bug');
 
-    await sendBugMail(1, actor, [change('summary', 'gone-change', new Date('2026-01-01T10:00:00Z'))], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [change('summary', 'gone-change', new Date('2026-01-01T10:00:00Z'))],
+      'FIELD_CHANGE',
+    );
     state.bugs.delete(1);
 
     await flushDigests();
@@ -360,10 +432,15 @@ describe('flush-time visibility re-checks', () => {
     state.insiders = new Set([1]);
     arrangeBug(1);
 
-    await sendBugMail(1, actor, [
-      { field: 'attachment', oldValue: null, newValue: 'secret-file', isPrivate: true },
-      { field: 'summary', oldValue: 'old', newValue: 'public-change' },
-    ], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [
+        { field: 'attachment', oldValue: null, newValue: 'secret-file', isPrivate: true },
+        { field: 'summary', oldValue: 'old', newValue: 'public-change' },
+      ],
+      'FIELD_CHANGE',
+    );
     state.insiders = new Set();
 
     await flushDigests();
@@ -378,9 +455,12 @@ describe('flush-time visibility re-checks', () => {
     state.insiders = new Set([1]);
     arrangeBug(1);
 
-    await sendBugMail(1, actor, [
-      { field: 'attachment', oldValue: null, newValue: 'secret-file', isPrivate: true },
-    ], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [{ field: 'attachment', oldValue: null, newValue: 'secret-file', isPrivate: true }],
+      'FIELD_CHANGE',
+    );
     state.insiders = new Set();
 
     await flushDigests();
@@ -392,9 +472,13 @@ describe('flush-time visibility re-checks', () => {
     state.insiders = new Set([1]);
     arrangeBug(1);
 
-    await sendBugMail(1, actor, [
-      { field: 'longdescs.isprivate', oldValue: '0', newValue: '1', isPrivate: true },
-    ], 'COMMENT', 'secret note');
+    await sendBugMail(
+      1,
+      actor,
+      [{ field: 'longdescs.isprivate', oldValue: '0', newValue: '1', isPrivate: true }],
+      'COMMENT',
+      'secret note',
+    );
     state.insiders = new Set();
 
     await flushDigests();
@@ -407,10 +491,15 @@ describe('flush-time visibility re-checks', () => {
     state.timeMembers = [1]; // digestUser is a member at queue time
     arrangeBug(1);
 
-    await sendBugMail(1, actor, [
-      change('estimatedTime', '9.00', new Date('2026-01-01T10:00:00Z')),
-      change('summary', 'public-change', new Date('2026-01-01T11:00:00Z')),
-    ], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [
+        change('estimatedTime', '9.00', new Date('2026-01-01T10:00:00Z')),
+        change('summary', 'public-change', new Date('2026-01-01T11:00:00Z')),
+      ],
+      'FIELD_CHANGE',
+    );
     state.timeMembers = []; // membership is lost before the flush
 
     await flushDigests();
@@ -428,7 +517,12 @@ describe('flush-time visibility re-checks', () => {
     state.timeMembers = [1];
     arrangeBug(1);
 
-    await sendBugMail(1, actor, [change('estimatedTime', '9.00', new Date('2026-01-01T10:00:00Z'))], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [change('estimatedTime', '9.00', new Date('2026-01-01T10:00:00Z'))],
+      'FIELD_CHANGE',
+    );
     state.timeMembers = [];
 
     await flushDigests();
@@ -441,7 +535,12 @@ describe('digest composition', () => {
   it('uses the English subject with the recipient locale for a single entry', async () => {
     arrangeBug(1);
 
-    await sendBugMail(1, actor, [change('summary', 'only-change', new Date('2026-01-01T10:00:00Z'))], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [change('summary', 'only-change', new Date('2026-01-01T10:00:00Z'))],
+      'FIELD_CHANGE',
+    );
     await flushDigests();
 
     expect(messagesTo(digestUser)[0].subject).toBe('Bug digest (1 update)');
@@ -453,7 +552,12 @@ describe('digest composition', () => {
     arrangeBug(1);
     state.bugs.get(1).ccs = [{ email: htmlUser }];
 
-    await sendBugMail(1, actor, [change('summary', 'no-change', new Date('2026-01-01T10:00:00Z'))], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [change('summary', 'no-change', new Date('2026-01-01T10:00:00Z'))],
+      'FIELD_CHANGE',
+    );
     await flushDigests();
 
     expect(messagesTo(htmlUser)[0].subject).toBe('Feil-digest (1 endring)');
@@ -465,7 +569,12 @@ describe('digest composition', () => {
     arrangeBug(1);
     state.bugs.get(1).ccs = [{ email: htmlUser }];
 
-    await sendBugMail(1, actor, [change('summary', 'html-change', new Date('2026-01-01T10:00:00Z'))], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [change('summary', 'html-change', new Date('2026-01-01T10:00:00Z'))],
+      'FIELD_CHANGE',
+    );
     await flushDigests();
 
     const message = messagesTo(htmlUser)[0];
@@ -478,7 +587,12 @@ describe('digest composition', () => {
   it('adds X-Bugzilla headers when the digest covers a single bug', async () => {
     arrangeBug(1);
 
-    await sendBugMail(1, actor, [change('summary', 'header-change', new Date('2026-01-01T10:00:00Z'))], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [change('summary', 'header-change', new Date('2026-01-01T10:00:00Z'))],
+      'FIELD_CHANGE',
+    );
     await flushDigests();
 
     const message = messagesTo(digestUser)[0];
@@ -491,8 +605,18 @@ describe('digest composition', () => {
     arrangeBug(1);
     arrangeBug(2);
 
-    await sendBugMail(1, actor, [change('summary', 'one', new Date('2026-01-01T10:00:00Z'))], 'FIELD_CHANGE');
-    await sendBugMail(2, actor, [change('summary', 'two', new Date('2026-01-01T11:00:00Z'))], 'FIELD_CHANGE');
+    await sendBugMail(
+      1,
+      actor,
+      [change('summary', 'one', new Date('2026-01-01T10:00:00Z'))],
+      'FIELD_CHANGE',
+    );
+    await sendBugMail(
+      2,
+      actor,
+      [change('summary', 'two', new Date('2026-01-01T11:00:00Z'))],
+      'FIELD_CHANGE',
+    );
     await flushDigests();
 
     const message = messagesTo(digestUser)[0];

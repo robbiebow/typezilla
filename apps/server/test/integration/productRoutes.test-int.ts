@@ -2,7 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
-import { addToGroup, createApiKeyFor, createGroupRow, createTaxonomy, createUser } from '../helpers/fixtures';
+import {
+  addToGroup,
+  createApiKeyFor,
+  createGroupRow,
+  createTaxonomy,
+  createUser,
+} from '../helpers/fixtures';
 
 let app: ReturnType<typeof buildApp>;
 beforeEach(() => {
@@ -24,31 +30,47 @@ const envelope = (code: number) => ({ error: true, code, message: expect.any(Str
 describe('products', () => {
   it('lists products with components and versions', async () => {
     const t = await createTaxonomy();
-    const res = await app.inject({ method: 'GET', url: '/rest/product', headers: await authed(false) });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/product',
+      headers: await authed(false),
+    });
     expect(res.statusCode).toBe(200);
     const found = res.json().data.find((p: { id: number }) => p.id === t.product.id);
     expect(found.components).toHaveLength(1);
     expect(found.versions).toHaveLength(1);
   });
 
-  it('lists a product\'s milestones', async () => {
+  it("lists a product's milestones", async () => {
     const t = await createTaxonomy();
     await prisma.milestone.create({ data: { name: 'M-list', productId: t.product.id } });
-    const res = await app.inject({ method: 'GET', url: '/rest/product', headers: await authed(false) });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/product',
+      headers: await authed(false),
+    });
     const found = res.json().data.find((p: { id: number }) => p.id === t.product.id);
     expect(found.milestones).toMatchObject([{ name: 'M-list' }]);
   });
 
   it('lets an admin create a product', async () => {
     const headers = await authed(true);
-    const res = await app.inject({ method: 'POST', url: '/rest/product', headers, payload: { name: 'New' } });
+    const res = await app.inject({
+      method: 'POST',
+      url: '/rest/product',
+      headers,
+      payload: { name: 'New' },
+    });
     expect(res.statusCode).toBe(201);
     expect(res.json().name).toBe('New');
   });
 
   it('rejects a non-admin with 403', async () => {
     const res = await app.inject({
-      method: 'POST', url: '/rest/product', headers: await authed(false), payload: { name: 'Nope' },
+      method: 'POST',
+      url: '/rest/product',
+      headers: await authed(false),
+      payload: { name: 'Nope' },
     });
     expect(res.statusCode).toBe(403);
   });
@@ -56,7 +78,12 @@ describe('products', () => {
   it('rejects a duplicate name with 409', async () => {
     const headers = await authed(true);
     await app.inject({ method: 'POST', url: '/rest/product', headers, payload: { name: 'Dup' } });
-    const res = await app.inject({ method: 'POST', url: '/rest/product', headers, payload: { name: 'Dup' } });
+    const res = await app.inject({
+      method: 'POST',
+      url: '/rest/product',
+      headers,
+      payload: { name: 'Dup' },
+    });
     expect(res.statusCode).toBe(409);
   });
 });
@@ -67,21 +94,46 @@ describe('product group controls', () => {
     const group = await createGroupRow('secret');
     const headers = await authed(true);
     const put = await app.inject({
-      method: 'PUT', url: `/rest/product/${t.product.id}/group/${group.id}`, headers,
-      payload: { memberControl: 'Mandatory', otherControl: 'NA', entry: true, canConfirm: false, editBugs: true },
+      method: 'PUT',
+      url: `/rest/product/${t.product.id}/group/${group.id}`,
+      headers,
+      payload: {
+        memberControl: 'Mandatory',
+        otherControl: 'NA',
+        entry: true,
+        canConfirm: false,
+        editBugs: true,
+      },
     });
     expect(put.statusCode).toBe(200);
-    const res = await app.inject({ method: 'GET', url: `/rest/product/${t.product.id}/group`, headers });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/rest/product/${t.product.id}/group`,
+      headers,
+    });
     const row = res.json().data.find((g: { groupId: number }) => g.groupId === group.id);
-    expect(row).toMatchObject({ name: 'secret', memberControl: 'Mandatory', entry: true, editBugs: true });
+    expect(row).toMatchObject({
+      name: 'secret',
+      memberControl: 'Mandatory',
+      entry: true,
+      editBugs: true,
+    });
   });
 
   it('rejects a non-admin update with 403', async () => {
     const t = await createTaxonomy();
     const group = await createGroupRow('g2');
     const res = await app.inject({
-      method: 'PUT', url: `/rest/product/${t.product.id}/group/${group.id}`, headers: await authed(false),
-      payload: { memberControl: 'Shown', otherControl: 'NA', entry: false, canConfirm: false, editBugs: false },
+      method: 'PUT',
+      url: `/rest/product/${t.product.id}/group/${group.id}`,
+      headers: await authed(false),
+      payload: {
+        memberControl: 'Shown',
+        otherControl: 'NA',
+        entry: false,
+        canConfirm: false,
+        editBugs: false,
+      },
     });
     expect(res.statusCode).toBe(403);
   });
@@ -135,9 +187,10 @@ describe('product vote policy (hidden admin PUT /rest/product/:id)', () => {
       payload: { votesPerUser: 5, votesToConfirm: 3 },
     });
     expect(res.statusCode).toBe(403);
-    expect(
-      await prisma.product.findUniqueOrThrow({ where: { id: t.product.id } }),
-    ).toMatchObject({ votesPerUser: 0, votesToConfirm: 0 });
+    expect(await prisma.product.findUniqueOrThrow({ where: { id: t.product.id } })).toMatchObject({
+      votesPerUser: 0,
+      votesToConfirm: 0,
+    });
   });
 
   it('rejects a negative votesPerUser with 400', async () => {
@@ -277,7 +330,11 @@ describe('product vote policy (hidden admin PUT /rest/product/:id)', () => {
       where: { id: t.product.id },
       data: { votesPerUser: 4, votesToConfirm: 2 },
     });
-    const res = await app.inject({ method: 'GET', url: '/rest/product', headers: await authed(false) });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/product',
+      headers: await authed(false),
+    });
     const found = res.json().data.find((p: { id: number }) => p.id === t.product.id);
     expect(found).toMatchObject({ votesPerUser: 4, votesToConfirm: 2 });
   });

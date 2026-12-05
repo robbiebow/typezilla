@@ -53,7 +53,11 @@ export const USER_PREFERENCE_CATALOG = {
     legalValues: ['before_comments', 'after_comments'],
   },
   timezone: { label: 'Timezone', defaultValue: 'local', legalValues: ['local', 'UTC', 'GMT'] },
-  quicksearch_fulltext: { label: 'Quicksearch full text', defaultValue: 'on', legalValues: ['on', 'off'] },
+  quicksearch_fulltext: {
+    label: 'Quicksearch full text',
+    defaultValue: 'on',
+    legalValues: ['on', 'off'],
+  },
   email_format: { label: 'Email format', defaultValue: 'html', legalValues: ['html', 'text_only'] },
   bugmail_delivery: {
     label: 'Bugmail delivery',
@@ -61,8 +65,16 @@ export const USER_PREFERENCE_CATALOG = {
     legalValues: ['immediate', 'digest'],
   },
   requestee_cc: { label: 'Requestee CC', defaultValue: 'on', legalValues: ['on', 'off'] },
-  bugmail_new_prefix: { label: 'New bugmail prefix', defaultValue: 'on', legalValues: ['on', 'off'] },
-  possible_duplicates: { label: 'Possible duplicates', defaultValue: 'on', legalValues: ['on', 'off'] },
+  bugmail_new_prefix: {
+    label: 'New bugmail prefix',
+    defaultValue: 'on',
+    legalValues: ['on', 'off'],
+  },
+  possible_duplicates: {
+    label: 'Possible duplicates',
+    defaultValue: 'on',
+    legalValues: ['on', 'off'],
+  },
 } as const satisfies Record<string, UserPreferenceCatalogEntry>;
 
 export type UserPreferenceName = keyof typeof USER_PREFERENCE_CATALOG;
@@ -100,7 +112,9 @@ const buildRow = (
 ): UserPreferenceRow => {
   const entry = catalogEntry(name);
   // Disabled settings always expose the site default, never a stale stored value.
-  const value = definition.isActive ? (storedValue ?? definition.defaultValue) : definition.defaultValue;
+  const value = definition.isActive
+    ? (storedValue ?? definition.defaultValue)
+    : definition.defaultValue;
   return {
     name,
     value,
@@ -141,7 +155,10 @@ export async function listUserPreferences(userId: number): Promise<UserPreferenc
     return buildRow(
       name,
       stored.get(name) ?? null,
-      definition ?? { defaultValue: USER_PREFERENCE_CATALOG[name as UserPreferenceName].defaultValue, isActive: true },
+      definition ?? {
+        defaultValue: USER_PREFERENCE_CATALOG[name as UserPreferenceName].defaultValue,
+        isActive: true,
+      },
     );
   });
 }
@@ -152,7 +169,11 @@ export async function getUserPreference(userId: number, name: string): Promise<U
 }
 
 /** Writes the caller's value; disabled settings are forbidden, illegal values are rejected. */
-export async function setUserPreference(userId: number, name: string, value: string): Promise<UserPreferenceRow> {
+export async function setUserPreference(
+  userId: number,
+  name: string,
+  value: string,
+): Promise<UserPreferenceRow> {
   const entry = catalogEntry(name);
   const definition = await definitionOrThrow(name);
   if (!definition.isActive) throw new ForbiddenError('setting is disabled');
@@ -195,7 +216,10 @@ export async function saveUserPreferences(
 }
 
 /** Resets the caller's preference to the site default (removes the override). */
-export async function resetUserPreference(userId: number, name: string): Promise<UserPreferenceRow> {
+export async function resetUserPreference(
+  userId: number,
+  name: string,
+): Promise<UserPreferenceRow> {
   catalogEntry(name);
   await definitionOrThrow(name);
   await prisma.userSettingPreference.deleteMany({ where: { userId, name } });

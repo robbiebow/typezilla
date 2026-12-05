@@ -17,8 +17,26 @@ import { describe, expect, it } from 'vitest';
 import { customFieldsFromForm, type CustomFieldDef } from '../src/lib/customFields';
 
 const defs: CustomFieldDef[] = [
-  { id: 1, name: 'cf_text', label: 'Text', type: 'TEXT', isRequired: false, isActive: true, productIds: [], options: [] },
-  { id: 2, name: 'cf_due', label: 'Due', type: 'DATE', isRequired: false, isActive: true, productIds: [], options: [] },
+  {
+    id: 1,
+    name: 'cf_text',
+    label: 'Text',
+    type: 'TEXT',
+    isRequired: false,
+    isActive: true,
+    productIds: [],
+    options: [],
+  },
+  {
+    id: 2,
+    name: 'cf_due',
+    label: 'Due',
+    type: 'DATE',
+    isRequired: false,
+    isActive: true,
+    productIds: [],
+    options: [],
+  },
   {
     id: 3,
     name: 'cf_team',
@@ -42,7 +60,16 @@ const defs: CustomFieldDef[] = [
       { id: 42, value: 'Y', isActive: true },
     ],
   },
-  { id: 5, name: 'cf_flag', label: 'Flag', type: 'BOOLEAN', isRequired: false, isActive: true, productIds: [], options: [] },
+  {
+    id: 5,
+    name: 'cf_flag',
+    label: 'Flag',
+    type: 'BOOLEAN',
+    isRequired: false,
+    isActive: true,
+    productIds: [],
+    options: [],
+  },
 ];
 
 const form = (entries: Record<string, string>) => {
@@ -53,7 +80,9 @@ const form = (entries: Record<string, string>) => {
 
 describe('customFieldsFromForm: create mode (default, unchanged)', () => {
   it('sends only set values and omits empty inputs', () => {
-    expect(customFieldsFromForm(form({ cf_text: '', cf_due: '', cf_team: '', cf_tags: '' }), defs)).toEqual({});
+    expect(
+      customFieldsFromForm(form({ cf_text: '', cf_due: '', cf_team: '', cf_tags: '' }), defs),
+    ).toEqual({});
   });
 
   it('sends a checked boolean as true and omits an unchecked one', () => {
@@ -87,7 +116,9 @@ describe('customFieldsFromForm: update mode sends null for cleared inputs', () =
   });
 
   it('still sends the set values', () => {
-    expect(update(form({ cf_text: 'hi', cf_due: '2024-06-15', cf_team: 'A', cf_tags: 'X,Y' }))).toEqual({
+    expect(
+      update(form({ cf_text: 'hi', cf_due: '2024-06-15', cf_team: 'A', cf_tags: 'X,Y' })),
+    ).toEqual({
       cf_text: 'hi',
       cf_due: '2024-06-15',
       cf_team: 'A',

@@ -198,7 +198,13 @@ describe('parseBugzillaXml', () => {
 
   it('parses a minimal bug with empty optional fields', () => {
     const { bugs, comments, attachments, flags, cc, dependencies, keywords } = parse(MINIMAL);
-    expect(bugs[0]).toMatchObject({ bug_id: 1, qa_contact: null, status_whiteboard: null, alias: null, deadline: null });
+    expect(bugs[0]).toMatchObject({
+      bug_id: 1,
+      qa_contact: null,
+      status_whiteboard: null,
+      alias: null,
+      deadline: null,
+    });
     expect(comments).toEqual([]);
     expect(attachments).toEqual([]);
     expect(flags).toEqual([]);
@@ -216,7 +222,8 @@ describe('parseBugzillaXml', () => {
     }
     expect(error).toBeDefined();
     expect((error as { name?: string }).name).toBe('ZodError');
-    const issues = (error as { issues?: Array<{ path: (string | number)[]; message: string }> }).issues;
+    const issues = (error as { issues?: Array<{ path: (string | number)[]; message: string }> })
+      .issues;
     expect(Array.isArray(issues)).toBe(true);
     expect(issues!.length).toBeGreaterThan(0);
     expect(issues![0].path.length).toBeGreaterThan(0);
@@ -224,7 +231,10 @@ describe('parseBugzillaXml', () => {
   });
 
   it('throws a Zod-style error naming the path of an unknown entity inside a bug', () => {
-    const xml = MINIMAL.replace('<reporter>1</reporter>', '<reporter>1</reporter><wibble>1</wibble>');
+    const xml = MINIMAL.replace(
+      '<reporter>1</reporter>',
+      '<reporter>1</reporter><wibble>1</wibble>',
+    );
     let error: unknown;
     try {
       parse(xml);
@@ -232,7 +242,8 @@ describe('parseBugzillaXml', () => {
       error = e;
     }
     expect((error as { name?: string }).name).toBe('ZodError');
-    const issues = (error as { issues?: Array<{ path: (string | number)[]; message: string }> }).issues;
+    const issues = (error as { issues?: Array<{ path: (string | number)[]; message: string }> })
+      .issues;
     expect(issues!.some((i) => i.path.includes('wibble'))).toBe(true);
   });
 
@@ -245,7 +256,8 @@ describe('parseBugzillaXml', () => {
       error = e;
     }
     expect((error as { name?: string }).name).toBe('ZodError');
-    const issues = (error as { issues?: Array<{ path: (string | number)[]; message: string }> }).issues;
+    const issues = (error as { issues?: Array<{ path: (string | number)[]; message: string }> })
+      .issues;
     expect(issues!.some((i) => i.path.includes('gnat'))).toBe(true);
   });
 
@@ -258,7 +270,8 @@ describe('parseBugzillaXml', () => {
     } catch (e) {
       error = e;
     }
-    const issues = (error as { issues?: Array<{ path: (string | number)[]; message: string }> }).issues;
+    const issues = (error as { issues?: Array<{ path: (string | number)[]; message: string }> })
+      .issues;
     expect(issues!.length).toBeGreaterThanOrEqual(2);
     expect(issues!.some((i) => i.path.includes('bug_status'))).toBe(true);
     expect(issues!.some((i) => i.path.includes('short_desc'))).toBe(true);

@@ -17,14 +17,24 @@ import { ReportBuilder } from '../../../src/import/report';
 const lookups = { userEmail: (id: number) => (id === 5 ? 'sub@example.com' : null) };
 
 const row = (over: Partial<Record<string, unknown>> = {}) => ({
-  attach_id: 77, bug_id: 42, description: 'patch for login fix', mimetype: 'text/plain',
-  filename: 'a.patch', submitter_id: 5, creation_ts: new Date('2020-01-01T00:00:00Z'),
-  isobsolete: 0, isprivate: 0, ispatch: 0, ...over,
+  attach_id: 77,
+  bug_id: 42,
+  description: 'patch for login fix',
+  mimetype: 'text/plain',
+  filename: 'a.patch',
+  submitter_id: 5,
+  creation_ts: new Date('2020-01-01T00:00:00Z'),
+  isobsolete: 0,
+  isprivate: 0,
+  ispatch: 0,
+  ...over,
 });
 
 describe('mapAttachment description and flags', () => {
   it('maps attachments.description through to the attachment', () => {
-    expect(mapAttachment(row() as AttachmentRow, lookups)).toMatchObject({ description: 'patch for login fix' });
+    expect(mapAttachment(row() as AttachmentRow, lookups)).toMatchObject({
+      description: 'patch for login fix',
+    });
   });
 
   it('maps isprivate 0/1 to isPrivate', () => {
@@ -41,11 +51,17 @@ describe('mapAttachment description and flags', () => {
 describe('writeAttachment description, privacy and patch flags', () => {
   it('persists description, isPrivate and isPatch on the created attachment', async () => {
     const h = harness();
-    const result = await writeAttachment(h.ctx, input(h, row({ isprivate: 1, ispatch: 1 }) as AttachmentRow));
+    const result = await writeAttachment(
+      h.ctx,
+      input(h, row({ isprivate: 1, ispatch: 1 }) as AttachmentRow),
+    );
 
     expect(result).toBe('written');
     expect(h.created[0]).toMatchObject({
-      id: 77, description: 'patch for login fix', isPrivate: true, isPatch: true,
+      id: 77,
+      description: 'patch for login fix',
+      isPrivate: true,
+      isPatch: true,
     });
   });
 
@@ -65,9 +81,17 @@ function harness() {
     importMap: { findUnique: async () => null },
     $transaction: async (fn: (tx: unknown) => Promise<void>) =>
       fn({
-        attachment: { create: async ({ data }: { data: Record<string, unknown> }) => { created.push(data); } },
+        attachment: {
+          create: async ({ data }: { data: Record<string, unknown> }) => {
+            created.push(data);
+          },
+        },
         bugActivity: { updateMany: async () => ({ count: 0 }) },
-        importMap: { create: async ({ data }: { data: Record<string, unknown> }) => { maps.push(data); } },
+        importMap: {
+          create: async ({ data }: { data: Record<string, unknown> }) => {
+            maps.push(data);
+          },
+        },
       }),
   };
   return { ctx: { prisma, report } as unknown as WriterContext, report, created, maps };

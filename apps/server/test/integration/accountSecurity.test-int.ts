@@ -3,12 +3,7 @@ import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
 import { clearSentMails, getSentMails } from '../../src/notifications/transport';
 import { addComment } from '../../src/repositories/commentRepository';
-import {
-  createApiKeyFor,
-  createTaxonomy,
-  createUser,
-  loginAs,
-} from '../helpers/fixtures';
+import { createApiKeyFor, createTaxonomy, createUser, loginAs } from '../helpers/fixtures';
 
 /**
  * Integration tests for M1 task 10a (account security, first slice): realName

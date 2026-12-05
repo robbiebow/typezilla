@@ -119,7 +119,8 @@ export function toBugzillaAttachment(meta: Row): Row {
     summary: meta.description ?? '',
     creation_time: iso(meta.createdAt),
   };
-  if (meta.content !== undefined) out.data = Buffer.from(meta.content as Uint8Array).toString('base64');
+  if (meta.content !== undefined)
+    out.data = Buffer.from(meta.content as Uint8Array).toString('base64');
   return out;
 }
 
@@ -137,7 +138,10 @@ function toChange(row: Row): Row {
 export function toChanges(rows: Row[]): Record<string, { removed: unknown; added: unknown }> {
   const out: Record<string, { removed: unknown; added: unknown }> = {};
   for (const row of rows) {
-    out[bugzillaFieldName(String(row.field))] = { removed: row.oldValue ?? '', added: row.newValue ?? '' };
+    out[bugzillaFieldName(String(row.field))] = {
+      removed: row.oldValue ?? '',
+      added: row.newValue ?? '',
+    };
   }
   return out;
 }
@@ -223,9 +227,13 @@ export function applyFieldFilters<T extends Row>(
   include: string[] | undefined,
   exclude: string[] | undefined,
 ): Row {
-  let out: Row = isFullSelection(include) || include === undefined ? obj : projectFields(obj, include);
+  let out: Row =
+    isFullSelection(include) || include === undefined ? obj : projectFields(obj, include);
   if (exclude && exclude.length > 0) {
-    out = projectFields(out, Object.keys(out).filter((key) => !exclude.includes(key)));
+    out = projectFields(
+      out,
+      Object.keys(out).filter((key) => !exclude.includes(key)),
+    );
   }
   return out;
 }
@@ -255,20 +263,29 @@ export function applyFieldFiltersDeep<T extends Row>(
       }
     }
     out = Object.fromEntries(
-      Object.entries(obj).filter(([key]) => top.has(key)).map(([key, value]) => {
-        const sub = nested[key];
-        if (sub !== undefined && Array.isArray(value)) {
-          return [
-            key,
-            value.map((entry) => (entry !== null && typeof entry === 'object' ? projectFields(entry as Row, sub) : entry)),
-          ];
-        }
-        return [key, value];
-      }),
+      Object.entries(obj)
+        .filter(([key]) => top.has(key))
+        .map(([key, value]) => {
+          const sub = nested[key];
+          if (sub !== undefined && Array.isArray(value)) {
+            return [
+              key,
+              value.map((entry) =>
+                entry !== null && typeof entry === 'object'
+                  ? projectFields(entry as Row, sub)
+                  : entry,
+              ),
+            ];
+          }
+          return [key, value];
+        }),
     );
   }
   if (exclude && exclude.length > 0) {
-    out = projectFields(out, Object.keys(out).filter((key) => !exclude.includes(key)));
+    out = projectFields(
+      out,
+      Object.keys(out).filter((key) => !exclude.includes(key)),
+    );
   }
   return out;
 }
@@ -314,7 +331,9 @@ export function toBugzillaUser(user: Row): Row {
     id: user.id,
     name: user.email,
     email: user.email,
-    ...(user.real_name !== null && user.real_name !== undefined && user.real_name !== '' && { real_name: user.real_name }),
+    ...(user.real_name !== null &&
+      user.real_name !== undefined &&
+      user.real_name !== '' && { real_name: user.real_name }),
     can_login: user.isActive,
   };
 }
@@ -347,9 +366,7 @@ export function toBugzillaField(field: Row): Row {
     type: field.type,
     is_custom: true,
     is_active: field.isActive,
-    values: Array.isArray(field.options)
-      ? (field.options as Row[]).map((o) => o.value)
-      : [],
+    values: Array.isArray(field.options) ? (field.options as Row[]).map((o) => o.value) : [],
   };
 }
 

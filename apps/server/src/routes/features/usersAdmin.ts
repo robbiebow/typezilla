@@ -1,13 +1,13 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { requireAuth } from '../../middleware/auth';
-import {
-  getSetting,
-  listSettings,
-  setSettingDefault,
-} from '../../repositories/settingRepository';
+import { getSetting, listSettings, setSettingDefault } from '../../repositories/settingRepository';
 import { deleteUser, searchUsers, updateUser } from '../../repositories/userAdminRepository';
-import { adminDeleteWhine, adminUpdateWhine, listAllWhines } from '../../repositories/whineRepository';
+import {
+  adminDeleteWhine,
+  adminUpdateWhine,
+  listAllWhines,
+} from '../../repositories/whineRepository';
 import { parseId } from '../auth';
 import { HIDDEN, requireAdmin } from '../adminGuard';
 
@@ -48,7 +48,10 @@ const usersAdminRoutes: FastifyPluginAsync = async (app) => {
     data: await getSetting(request.params.name),
   }));
   app.put<{ Params: { name: string } }>('/rest/setting/:name', HIDDEN, async (request) => ({
-    data: await setSettingDefault(request.params.name, putSettingBody.parse(request.body).defaultValue),
+    data: await setSettingDefault(
+      request.params.name,
+      putSettingBody.parse(request.body).defaultValue,
+    ),
   }));
 
   app.get('/rest/whine-admin', HIDDEN, async () => {
@@ -58,10 +61,14 @@ const usersAdminRoutes: FastifyPluginAsync = async (app) => {
   app.patch<{ Params: { id: string } }>('/rest/whine-admin/:id', HIDDEN, async (request) =>
     adminUpdateWhine(parseId(request.params.id), patchWhineBody.parse(request.body)),
   );
-  app.delete<{ Params: { id: string } }>('/rest/whine-admin/:id', HIDDEN, async (request, reply) => {
-    await adminDeleteWhine(parseId(request.params.id));
-    return reply.code(204).send();
-  });
+  app.delete<{ Params: { id: string } }>(
+    '/rest/whine-admin/:id',
+    HIDDEN,
+    async (request, reply) => {
+      await adminDeleteWhine(parseId(request.params.id));
+      return reply.code(204).send();
+    },
+  );
 };
 
 export default usersAdminRoutes;

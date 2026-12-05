@@ -125,7 +125,10 @@ describe('LDAP password login enforces the same MFA policy as local login', () =
       expiresAt: new Date(),
     } as never);
 
-    const result = await provider.authenticate({ email: 'jdoe@example.com', password: 'password123' });
+    const result = await provider.authenticate({
+      email: 'jdoe@example.com',
+      password: 'password123',
+    });
 
     expect(prisma.session.create).toHaveBeenCalledTimes(1);
     expect(result.user).toMatchObject({ id: 13, email: 'jdoe@example.com' });

@@ -98,7 +98,11 @@ describe('auth provider dispatch through getAuthProvider (boot-selected)', () =>
     mocks.getAuthProvider.mockImplementation(() => provider);
     const app = buildApp();
     try {
-      const login = await app.inject({ method: 'POST', url: '/auth/login', payload: { email: 'fake@x.io', password: 'password123' } });
+      const login = await app.inject({
+        method: 'POST',
+        url: '/auth/login',
+        payload: { email: 'fake@x.io', password: 'password123' },
+      });
       expect(login.statusCode).toBe(200);
       expect(authenticate).toHaveBeenCalledTimes(1);
       expect(authenticate).toHaveBeenCalledWith({ email: 'fake@x.io', password: 'password123' });
@@ -217,13 +221,15 @@ describe('auth provider dispatch through getAuthProvider (boot-selected)', () =>
 
       const me = await app.inject({ method: 'GET', url: '/auth/me', cookies: { sid } });
       expect(me.statusCode).toBe(200);
-      expect(me.json()).toEqual({ id: expect.any(Number), email: 'ldap-user@x.io', realName: null });
+      expect(me.json()).toEqual({
+        id: expect.any(Number),
+        email: 'ldap-user@x.io',
+        realName: null,
+      });
 
       const logout = await app.inject({ method: 'POST', url: '/auth/logout', cookies: { sid } });
       expect(logout.statusCode).toBe(204);
-      expect(
-        await prisma.session.count({ where: { id: sid } }),
-      ).toBe(0);
+      expect(await prisma.session.count({ where: { id: sid } })).toBe(0);
     } finally {
       await app.close();
     }
@@ -263,7 +269,9 @@ describe('local behavior is preserved behind the provider seam', () => {
         payload: { email: 'local@x.io', password: 'password123' },
       });
       expect(login.statusCode).toBe(200);
-      expect(login.json()).toEqual({ user: { id: expect.any(Number), email: 'local@x.io', realName: null } });
+      expect(login.json()).toEqual({
+        user: { id: expect.any(Number), email: 'local@x.io', realName: null },
+      });
       expect(mocks.bind).not.toHaveBeenCalled();
     } finally {
       await app.close();

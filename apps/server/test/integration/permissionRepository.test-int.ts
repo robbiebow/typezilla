@@ -163,11 +163,15 @@ describe('getInsiderGroupId', () => {
 describe('listComments private filtering', () => {
   async function setup() {
     const bug = await createTaxonomy('1').then(insertBug);
-    await prisma.bugComment.create({ data: { bugId: bug.id, authorEmail: 'a@x.io', text: 'public' } });
+    await prisma.bugComment.create({
+      data: { bugId: bug.id, authorEmail: 'a@x.io', text: 'public' },
+    });
     await prisma.bugComment.create({
       data: { bugId: bug.id, authorEmail: 'a@x.io', text: 'secret', isPrivate: true },
     });
-    await prisma.bugComment.create({ data: { bugId: bug.id, authorEmail: 'a@x.io', text: 'public2' } });
+    await prisma.bugComment.create({
+      data: { bugId: bug.id, authorEmail: 'a@x.io', text: 'public2' },
+    });
     return bug;
   }
 

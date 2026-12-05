@@ -26,7 +26,10 @@ function totpAt(secret: string, step: number): string {
   const digest = createHmac('sha1', base32Decode(secret)).update(counter).digest();
   const offset = digest[digest.length - 1] & 0xf;
   const binary =
-    ((digest[offset] & 0x7f) << 24) | (digest[offset + 1] << 16) | (digest[offset + 2] << 8) | digest[offset + 3];
+    ((digest[offset] & 0x7f) << 24) |
+    (digest[offset + 1] << 16) |
+    (digest[offset + 2] << 8) |
+    digest[offset + 3];
   return String(binary % 10 ** 6).padStart(6, '0');
 }
 
@@ -93,7 +96,10 @@ describe('M1 security hardening — locked account has no password oracle', () =
     await lockUser(user);
 
     const rightPassword = await post('/auth/login', { email: user.email, password: user.password });
-    const wrongPassword = await post('/auth/login', { email: user.email, password: 'wrong-password' });
+    const wrongPassword = await post('/auth/login', {
+      email: user.email,
+      password: 'wrong-password',
+    });
 
     expect(rightPassword.statusCode).toBe(401);
     expect(wrongPassword.statusCode).toBe(401);
@@ -116,7 +122,10 @@ describe('M1 security hardening — locked account has no password oracle', () =
     const res = await post('/auth/login', { email: user.email, password: user.password });
 
     expect(res.statusCode).toBe(401);
-    const row = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { lockedUntil: true } });
+    const row = await prisma.user.findUniqueOrThrow({
+      where: { id: user.id },
+      select: { lockedUntil: true },
+    });
     expect(row.lockedUntil?.getTime()).toBeGreaterThan(T0);
   });
 });
@@ -165,13 +174,19 @@ describe('M1 security hardening — TOTP timestep replay', () => {
     const firstToken = await passwordLoginForMfa(user);
     // Consume a fresh timestep's code (the activation step is already burned):
     // the next step is still drift-valid at the frozen time.
-    const first = await post('/auth/mfa/verify', { mfaToken: firstToken, code: codeFor(secret, STEP + 1) });
+    const first = await post('/auth/mfa/verify', {
+      mfaToken: firstToken,
+      code: codeFor(secret, STEP + 1),
+    });
     expect(first.statusCode).toBe(200);
 
     // Still within the same 30s timestep: a fresh challenge must not accept the
     // already-used code again.
     const secondToken = await passwordLoginForMfa(user);
-    const replay = await post('/auth/mfa/verify', { mfaToken: secondToken, code: codeFor(secret, STEP + 1) });
+    const replay = await post('/auth/mfa/verify', {
+      mfaToken: secondToken,
+      code: codeFor(secret, STEP + 1),
+    });
 
     expect(replay.statusCode).toBe(401);
     expect(sidCookie(replay)).toBeUndefined();
@@ -181,18 +196,27 @@ describe('M1 security hardening — TOTP timestep replay', () => {
     const user = await createUser();
     const secret = await enrollAndActivate(user);
     const firstToken = await passwordLoginForMfa(user);
-    const first = await post('/auth/mfa/verify', { mfaToken: firstToken, code: codeFor(secret, STEP + 1) });
+    const first = await post('/auth/mfa/verify', {
+      mfaToken: firstToken,
+      code: codeFor(secret, STEP + 1),
+    });
     expect(first.statusCode).toBe(200);
 
     // Same step, fresh challenge: replay refused...
     const secondToken = await passwordLoginForMfa(user);
-    const replay = await post('/auth/mfa/verify', { mfaToken: secondToken, code: codeFor(secret, STEP + 1) });
+    const replay = await post('/auth/mfa/verify', {
+      mfaToken: secondToken,
+      code: codeFor(secret, STEP + 1),
+    });
     expect(replay.statusCode).toBe(401);
 
     // ...but the next timestep's genuine code works: only used timesteps are burned.
     vi.setSystemTime(T0 + STEP_MS + 1_000);
     const thirdToken = await passwordLoginForMfa(user);
-    const res = await post('/auth/mfa/verify', { mfaToken: thirdToken, code: codeFor(secret, STEP + 2) });
+    const res = await post('/auth/mfa/verify', {
+      mfaToken: thirdToken,
+      code: codeFor(secret, STEP + 2),
+    });
 
     expect(res.statusCode).toBe(200);
     const sid = sidCookie(res);

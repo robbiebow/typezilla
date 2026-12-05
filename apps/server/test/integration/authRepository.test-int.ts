@@ -2,11 +2,7 @@ import bcrypt from 'bcrypt';
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
 import { ConflictError, ValidationError } from '../../src/errors';
-import {
-  activateUser,
-  createApiKey,
-  registerUser,
-} from '../../src/repositories/authRepository';
+import { activateUser, createApiKey, registerUser } from '../../src/repositories/authRepository';
 import { createUser } from '../helpers/fixtures';
 
 const input = { email: 'new@x.io', password: 'password123' };

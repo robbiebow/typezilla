@@ -47,5 +47,8 @@ export function utcTimestamp(value: Date | string): string {
 
 /** `YYYYMMDDTHHMMSSZ`, the iCalendar UTC form. */
 export function icsTimestamp(value: Date | string): string {
-  return new Date(value).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  return new Date(value)
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}Z$/, 'Z');
 }

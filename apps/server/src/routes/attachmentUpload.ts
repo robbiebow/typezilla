@@ -17,7 +17,10 @@ export interface AttachmentUpload {
  * created. Shared by the multipart read and the JSON upload path so both
  * enforce the same gate.
  */
-export async function assertPrivateAttachmentAllowed(userId: number, isPrivate: boolean): Promise<void> {
+export async function assertPrivateAttachmentAllowed(
+  userId: number,
+  isPrivate: boolean,
+): Promise<void> {
   if (isPrivate && !(await isInsider(userId))) {
     throw new ForbiddenError('only insiders may create private attachments');
   }
@@ -33,7 +36,8 @@ export async function readAttachmentUpload(
   request: FastifyRequest,
   userId: number,
 ): Promise<AttachmentUpload> {
-  let upload: { filename: string; mimeType: string; content: Uint8Array<ArrayBuffer> } | null = null;
+  let upload: { filename: string; mimeType: string; content: Uint8Array<ArrayBuffer> } | null =
+    null;
   let isPrivate = false;
   let isPatch: boolean | undefined;
   let description: string | undefined;

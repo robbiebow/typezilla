@@ -19,7 +19,9 @@ interface GroupControl {
 function ControlSelect({ name, value }: { name: string; value: string }) {
   return (
     <select name={name} defaultValue={value} aria-label={name}>
-      {GROUP_CONTROLS.map((c) => <option key={c}>{c}</option>)}
+      {GROUP_CONTROLS.map((c) => (
+        <option key={c}>{c}</option>
+      ))}
     </select>
   );
 }
@@ -45,7 +47,15 @@ export default async function GroupControlsPage({
       <ErrorAlert message={error} />
       <table>
         <thead>
-          <tr><th>{t('admin.groupControls.group')}</th><th>{t('admin.groupControls.member')}</th><th>{t('admin.groupControls.other')}</th><th>{t('admin.groupControls.entry')}</th><th>{t('admin.groupControls.canConfirm')}</th><th>{t('admin.groupControls.editBugs')}</th><th /></tr>
+          <tr>
+            <th>{t('admin.groupControls.group')}</th>
+            <th>{t('admin.groupControls.member')}</th>
+            <th>{t('admin.groupControls.other')}</th>
+            <th>{t('admin.groupControls.entry')}</th>
+            <th>{t('admin.groupControls.canConfirm')}</th>
+            <th>{t('admin.groupControls.editBugs')}</th>
+            <th />
+          </tr>
         </thead>
         <tbody>
           {res.body.data.map((g) => (
@@ -55,9 +65,18 @@ export default async function GroupControlsPage({
                 <form action={saveGroupControlAction.bind(null, productId, g.groupId)}>
                   <ControlSelect name="memberControl" value={g.memberControl} />
                   <ControlSelect name="otherControl" value={g.otherControl} />
-                  <label><input type="checkbox" name="entry" defaultChecked={g.entry} /> {t('admin.groupControls.entry')}</label>
-                  <label><input type="checkbox" name="canConfirm" defaultChecked={g.canConfirm} /> {t('admin.groupControls.canConfirm')}</label>
-                  <label><input type="checkbox" name="editBugs" defaultChecked={g.editBugs} /> {t('admin.groupControls.editBugs')}</label>
+                  <label>
+                    <input type="checkbox" name="entry" defaultChecked={g.entry} />{' '}
+                    {t('admin.groupControls.entry')}
+                  </label>
+                  <label>
+                    <input type="checkbox" name="canConfirm" defaultChecked={g.canConfirm} />{' '}
+                    {t('admin.groupControls.canConfirm')}
+                  </label>
+                  <label>
+                    <input type="checkbox" name="editBugs" defaultChecked={g.editBugs} />{' '}
+                    {t('admin.groupControls.editBugs')}
+                  </label>
                   <button type="submit">{t('admin.groupControls.save')}</button>
                 </form>
               </td>

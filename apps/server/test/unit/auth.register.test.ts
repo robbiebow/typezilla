@@ -9,7 +9,11 @@ vi.mock('../../src/db', () => ({
 
 async function register(payload: unknown) {
   const app = buildApp();
-  const res = await app.inject({ method: 'POST', url: '/auth/register', payload: payload as object });
+  const res = await app.inject({
+    method: 'POST',
+    url: '/auth/register',
+    payload: payload as object,
+  });
   await app.close();
   return res;
 }

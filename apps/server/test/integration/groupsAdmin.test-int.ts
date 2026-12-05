@@ -62,7 +62,8 @@ async function authed(admin = false) {
   const user = await createUser();
   if (admin) {
     const group =
-      (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
     await addToGroup(user.id, group.id);
   }
   const { key } = await createApiKeyFor(user);
@@ -185,7 +186,9 @@ describe('bless rights and delegation on group membership routes', () => {
     const group = await createGroup('blessed-core');
     const { user: blessed } = await authed();
     const target = await createUser();
-    await prisma.groupMember.create({ data: { userId: blessed.id, groupId: group.id, isBless: true } });
+    await prisma.groupMember.create({
+      data: { userId: blessed.id, groupId: group.id, isBless: true },
+    });
     await addToGroup(target.id, group.id);
 
     const add = await app.inject({
@@ -209,7 +212,9 @@ describe('bless rights and delegation on group membership routes', () => {
     const group = await createGroup('blessed-remove');
     const { user: blessed } = await authed();
     const target = await createUser();
-    await prisma.groupMember.create({ data: { userId: blessed.id, groupId: group.id, isBless: true } });
+    await prisma.groupMember.create({
+      data: { userId: blessed.id, groupId: group.id, isBless: true },
+    });
     await addToGroup(target.id, group.id);
 
     const res = await app.inject({
@@ -219,7 +224,9 @@ describe('bless rights and delegation on group membership routes', () => {
     });
 
     expect(res.statusCode).toBe(204);
-    expect(await prisma.groupMember.count({ where: { groupId: group.id, userId: target.id } })).toBe(0);
+    expect(
+      await prisma.groupMember.count({ where: { groupId: group.id, userId: target.id } }),
+    ).toBe(0);
   });
 
   it('an admin may add and remove members of any group', async () => {
@@ -247,7 +254,9 @@ describe('bless rights and delegation on group membership routes', () => {
     const group = await createGroup('blessed-escalation');
     const { user: blessed, headers } = await authed();
     const deputy = await createUser();
-    await prisma.groupMember.create({ data: { userId: blessed.id, groupId: group.id, isBless: true } });
+    await prisma.groupMember.create({
+      data: { userId: blessed.id, groupId: group.id, isBless: true },
+    });
 
     const grant = await app.inject({
       method: 'POST',
@@ -282,7 +291,9 @@ describe('bless rights and delegation on group membership routes', () => {
   it('a blessed member cannot strip their own bless', async () => {
     const group = await createGroup('blessed-selfdemote');
     const { user: blessed, headers } = await authed();
-    await prisma.groupMember.create({ data: { userId: blessed.id, groupId: group.id, isBless: true } });
+    await prisma.groupMember.create({
+      data: { userId: blessed.id, groupId: group.id, isBless: true },
+    });
 
     const res = await app.inject({
       method: 'POST',
@@ -339,7 +350,9 @@ describe('bless rights and delegation on group membership routes', () => {
   it('keeps the unknown group / unknown user 404s for a blessed actor', async () => {
     const group = await createGroup('blessed-404');
     const { user: blessed, headers } = await authed();
-    await prisma.groupMember.create({ data: { userId: blessed.id, groupId: group.id, isBless: true } });
+    await prisma.groupMember.create({
+      data: { userId: blessed.id, groupId: group.id, isBless: true },
+    });
 
     const unknownGroup = await app.inject({
       method: 'POST',
@@ -371,7 +384,11 @@ describe('PUT /groups/:id admin group editing', () => {
       method: 'PUT',
       url: `/groups/${parent.id}`,
       headers,
-      payload: { description: 'contractors', userRegexp: '^put-.*@x\\.io$', memberGroupIds: [child.id] },
+      payload: {
+        description: 'contractors',
+        userRegexp: '^put-.*@x\\.io$',
+        memberGroupIds: [child.id],
+      },
     });
 
     expect(res.statusCode).toBe(200);
@@ -379,9 +396,11 @@ describe('PUT /groups/:id admin group editing', () => {
 
     const stored = await prisma.group.findUniqueOrThrow({ where: { id: parent.id } });
     expect(stored.userRegexp).toBe('^put-.*@x\\.io$');
-    expect(await prisma.groupInheritance.findUniqueOrThrow({
-      where: { groupId_memberGroupId: { groupId: parent.id, memberGroupId: child.id } },
-    })).toBeTruthy();
+    expect(
+      await prisma.groupInheritance.findUniqueOrThrow({
+        where: { groupId_memberGroupId: { groupId: parent.id, memberGroupId: child.id } },
+      }),
+    ).toBeTruthy();
 
     const ids = await getUserGroupIds(user.id);
     expect(new Set(ids)).toEqual(new Set([child.id, parent.id]));
@@ -457,7 +476,9 @@ describe('PUT /groups/:id admin group editing', () => {
 
     expect(res.statusCode).toBe(403);
     expect(res.json()).toEqual(envelope(403));
-    expect((await prisma.group.findUniqueOrThrow({ where: { id: group.id } })).name).toBe('put-plain');
+    expect((await prisma.group.findUniqueOrThrow({ where: { id: group.id } })).name).toBe(
+      'put-plain',
+    );
   });
 
   it('returns 404 for an unknown group but 200 for an existing one', async () => {

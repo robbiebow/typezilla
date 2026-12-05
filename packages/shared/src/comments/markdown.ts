@@ -109,7 +109,8 @@ function renderLinks(text: string): string {
       i = open + 1;
     } else {
       const label = text.slice(open + 1, closeBracket);
-      out += text.slice(i, open) + (SAFE_HREF.test(href) ? `<a href="${href}">${label}</a>` : label);
+      out +=
+        text.slice(i, open) + (SAFE_HREF.test(href) ? `<a href="${href}">${label}</a>` : label);
       i = close + 1;
     }
   }
@@ -126,7 +127,10 @@ function renderInline(text: string): string {
   out = renderLinks(out);
   out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
   out = out.replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
-  return out.replace(/\u0000(\d+)\u0000/g, (_match, index: string) => `<code>${codes[Number(index)]}</code>`);
+  return out.replace(
+    /\u0000(\d+)\u0000/g,
+    (_match, index: string) => `<code>${codes[Number(index)]}</code>`,
+  );
 }
 
 const LIST_LINE = /^[-*]\s+/;

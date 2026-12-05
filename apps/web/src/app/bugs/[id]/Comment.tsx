@@ -15,7 +15,12 @@ export interface CommentData {
 /** Plain comments render as escaped preformatted text; Markdown comments as sanitized HTML. */
 export function CommentBody({ text, isMarkdown }: { text: string; isMarkdown: boolean }) {
   if (!isMarkdown) return <pre>{text}</pre>;
-  return <div className="comment-markdown" dangerouslySetInnerHTML={{ __html: renderCommentMarkdown(text) }} />;
+  return (
+    <div
+      className="comment-markdown"
+      dangerouslySetInnerHTML={{ __html: renderCommentMarkdown(text) }}
+    />
+  );
 }
 
 export function Comment({
@@ -35,30 +40,46 @@ export function Comment({
   return (
     <article className="comment">
       <header>
-        {t('bug.commentMeta', { index: index + 1, author: comment.authorEmail, date: new Date(comment.createdAt).toISOString() })}
-        {' '}
-        <a className="comment-reply" href={`?reply=${index + 1}`}>{t('bug.reply')}</a>
+        {t('bug.commentMeta', {
+          index: index + 1,
+          author: comment.authorEmail,
+          date: new Date(comment.createdAt).toISOString(),
+        })}{' '}
+        <a className="comment-reply" href={`?reply=${index + 1}`}>
+          {t('bug.reply')}
+        </a>
       </header>
       <details open={!comment.collapsed}>
-        <summary>{t('bug.commentSummary', { index: index + 1, author: comment.authorEmail })}</summary>
+        <summary>
+          {t('bug.commentSummary', { index: index + 1, author: comment.authorEmail })}
+        </summary>
         <CommentBody text={comment.text} isMarkdown={comment.isMarkdown} />
         {tags.length > 0 && (
           <ul className="comment-tags">
             {tags.map((tag) => (
-              <li key={tag} className="tag-chip">{tag}</li>
+              <li key={tag} className="tag-chip">
+                {tag}
+              </li>
             ))}
           </ul>
         )}
       </details>
       {comment.canTag && (
-        <form className="comment-tag-editor" action={tagCommentAction.bind(null, bugId, comment.id)}>
-          <label>{t('bug.commentTags')} <input name="tags" value={tags.join(', ')} /></label>
+        <form
+          className="comment-tag-editor"
+          action={tagCommentAction.bind(null, bugId, comment.id)}
+        >
+          <label>
+            {t('bug.commentTags')} <input name="tags" value={tags.join(', ')} />
+          </label>
           <button type="submit">{t('bug.save')}</button>
         </form>
       )}
       {canEdit && (
         <form className="stack" action={editCommentAction.bind(null, bugId, comment.id)}>
-          <label>{t('bug.editLabel')} <textarea name="text" defaultValue={comment.text} /></label>
+          <label>
+            {t('bug.editLabel')} <textarea name="text" defaultValue={comment.text} />
+          </label>
           <button type="submit">{t('bug.save')}</button>
         </form>
       )}

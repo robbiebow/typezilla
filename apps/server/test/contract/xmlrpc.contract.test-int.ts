@@ -81,21 +81,32 @@ describe('Bugzilla 5.2 XML-RPC contract replay (offline fixtures)', () => {
 
         // Assert: transport, envelope, stable result fields, and Bugzilla fault codes.
         expect(response.statusCode, `${fixture.name} › ${case_.name}: status`).toBe(200);
-        expect(response.headers['content-type'], `${fixture.name} › ${case_.name}: content type`).toContain('text/xml');
+        expect(
+          response.headers['content-type'],
+          `${fixture.name} › ${case_.name}: content type`,
+        ).toContain('text/xml');
         const actual = decodeXmlRpcResponse(response.body);
         if (case_.expect.fault) {
-          expect(actual, `${fixture.name} › ${case_.name}: XML-RPC fault`).toEqual({ fault: case_.expect.fault });
+          expect(actual, `${fixture.name} › ${case_.name}: XML-RPC fault`).toEqual({
+            fault: case_.expect.fault,
+          });
         } else {
-          expect('result' in actual, `${fixture.name} › ${case_.name}: expected a result, got a fault`).toBe(true);
+          expect(
+            'result' in actual,
+            `${fixture.name} › ${case_.name}: expected a result, got a fault`,
+          ).toBe(true);
           if (!('result' in actual)) return;
           const normalizedActual = normalizeXmlRpcVolatile(actual.result);
           const normalizedExpected = normalizeXmlRpcVolatile(case_.expect.result);
           if (case_.expect.mode === 'exact') {
-            expect(normalizedActual, `${fixture.name} › ${case_.name}: result`).toEqual(normalizedExpected);
-          } else {
-            expect(normalizedActual, `${fixture.name} › ${case_.name}: result subset`).toMatchObject(
-              normalizedExpected as Record<string, unknown>,
+            expect(normalizedActual, `${fixture.name} › ${case_.name}: result`).toEqual(
+              normalizedExpected,
             );
+          } else {
+            expect(
+              normalizedActual,
+              `${fixture.name} › ${case_.name}: result subset`,
+            ).toMatchObject(normalizedExpected as Record<string, unknown>);
           }
         }
       });

@@ -89,10 +89,7 @@ function localBugUrl(id: number) {
   return `${URLBASE}/show_bug.cgi?id=${id}`;
 }
 
-function createPayload(
-  taxonomy: Awaited<ReturnType<typeof createTaxonomy>>,
-  seeAlso: string[],
-) {
+function createPayload(taxonomy: Awaited<ReturnType<typeof createTaxonomy>>, seeAlso: string[]) {
   return {
     summary: 'created with see also',
     productId: taxonomy.product.id,
@@ -141,7 +138,12 @@ describe('PUT see_also replacement', () => {
     const { actor, bug } = await editorFixture('dedupe');
 
     const res = await putBug(bug.id, actor, {
-      see_also: [URL_ONE, ' https://example.com/issues/1 ', 'https://EXAMPLE.com/issues/2', URL_TWO],
+      see_also: [
+        URL_ONE,
+        ' https://example.com/issues/1 ',
+        'https://EXAMPLE.com/issues/2',
+        URL_TWO,
+      ],
     });
 
     expect(res.statusCode).toBe(200);
@@ -154,7 +156,11 @@ describe('PUT see_also replacement', () => {
 
     const res = await putBug(bug.id, actor, {
       // A schemeless value takes the 5.2 default scheme, http://.
-      see_also: ['example.com/issues/3', ' https://example.com/issues/1 ', 'https://example.com/issues/2'],
+      see_also: [
+        'example.com/issues/3',
+        ' https://example.com/issues/1 ',
+        'https://example.com/issues/2',
+      ],
     });
 
     expect(res.statusCode).toBe(200);

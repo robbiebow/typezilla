@@ -70,7 +70,7 @@ export function isDefaultEnabled(relationship: number, event: number): boolean {
     return relationship === EMAIL_RELATIONSHIP.ANY;
   if (event === EMAIL_EVENT.CC) return relationship === EMAIL_RELATIONSHIP.REPORTER;
   if (relationship === EMAIL_RELATIONSHIP.ANY) return false;
-  return event >= 0 && event <= 11 || event === EMAIL_EVENT.UNCONFIRMED;
+  return (event >= 0 && event <= 11) || event === EMAIL_EVENT.UNCONFIRMED;
 }
 
 /**

@@ -113,7 +113,13 @@ export type M5Rows = { [K in keyof M5Input]?: M5Input[K] };
 
 /** Bugzilla weekday names (any case) -> the runtime ISO day (1=Mon .. 7=Sun). */
 const RUN_DAY_TO_ISO: Record<string, number> = {
-  mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6, sun: 7,
+  mon: 1,
+  tue: 2,
+  wed: 3,
+  thu: 4,
+  fri: 5,
+  sat: 6,
+  sun: 7,
 };
 
 /**
@@ -123,9 +129,11 @@ const RUN_DAY_TO_ISO: Record<string, number> = {
  * single-digit 8/9) and 'Last' (month end) — have no runtime cadence, so they fall
  * back to daily with `supported: false` and the writer warns UNSUPPORTED_CADENCE.
  */
-function runDayCadence(
-  runDay: string | null,
-): { cadence: 'daily' | 'weekly'; dayOfWeek: number | null; supported: boolean } {
+function runDayCadence(runDay: string | null): {
+  cadence: 'daily' | 'weekly';
+  dayOfWeek: number | null;
+  supported: boolean;
+} {
   const day = runDay === null ? '' : runDay.trim().toLowerCase();
   if (day === '' || day === 'all') return { cadence: 'daily', dayOfWeek: null, supported: true };
   const named = RUN_DAY_TO_ISO[day];
@@ -168,7 +176,9 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
       const userId = userMap.get(Number(row.user_id));
       if (userId === undefined) {
         report.warn({
-          code: 'ORPHAN_ROW', entity: 'emailPreference', sourceId: Number(row.user_id),
+          code: 'ORPHAN_ROW',
+          entity: 'emailPreference',
+          sourceId: Number(row.user_id),
           message: `email_setting cell ${row.relationship}:${row.event} references a user that was not imported`,
         });
         report.skipped('emailPreference');
@@ -193,7 +203,10 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
       }
     }
     if (cells.length > 0) {
-      const { count } = await prisma.emailPreference.createMany({ data: cells, skipDuplicates: true });
+      const { count } = await prisma.emailPreference.createMany({
+        data: cells,
+        skipDuplicates: true,
+      });
       report.written('emailPreference', count);
       report.skipped('emailPreference', cells.length - count);
     }
@@ -221,7 +234,10 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
       watches.push({ userId, componentId, flagRequestsOnly: false });
     }
     if (watches.length > 0) {
-      const { count } = await prisma.componentWatch.createMany({ data: watches, skipDuplicates: true });
+      const { count } = await prisma.componentWatch.createMany({
+        data: watches,
+        skipDuplicates: true,
+      });
       report.written('componentWatch', count);
       report.skipped('componentWatch', watches.length - count);
     }
@@ -236,7 +252,9 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
       const watchedId = userMap.get(Number(row.watched));
       if (watcherId === undefined || watchedId === undefined) {
         report.warn({
-          code: 'ORPHAN_ROW', entity: 'watchUser', sourceId: Number(row.watcher),
+          code: 'ORPHAN_ROW',
+          entity: 'watchUser',
+          sourceId: Number(row.watcher),
           message: `watch row references a watcher or watched user that was not imported`,
         });
         report.skipped('watchUser');
@@ -253,7 +271,9 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
 
   // --- Whine events ---
   const eventMap = await loadMap(prisma, 'whineEvent');
-  const eventOwnerById = new Map<number, number>(whineEvents.map((r) => [Number(r.id), Number(r.owner_userid)]));
+  const eventOwnerById = new Map<number, number>(
+    whineEvents.map((r) => [Number(r.id), Number(r.owner_userid)]),
+  );
   const eventOwnerTargetById = new Map<number, number>();
   for (const row of whineEvents) {
     const sourceId = Number(row.id);
@@ -272,7 +292,9 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
       const ownerId = userMap.get(Number(row.owner_userid));
       if (ownerId === undefined) {
         report.warn({
-          code: 'ORPHAN_ROW', entity: 'whineEvent', sourceId,
+          code: 'ORPHAN_ROW',
+          entity: 'whineEvent',
+          sourceId,
           message: `whine event ${sourceId} references an owner that was not imported`,
         });
         report.skipped('whineEvent');
@@ -316,8 +338,12 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
     groups.push(Number(row.group_id));
     userGroupsByUser.set(userId, groups);
   }
-  const sharedWithGroup = (ownerSourceId: number) => (query: NamedQueryRow): boolean =>
-    searchesSharedWith.get(Number(query.id))?.some((groupId) => userGroupsByUser.get(ownerSourceId)?.includes(groupId)) ?? false;
+  const sharedWithGroup =
+    (ownerSourceId: number) =>
+    (query: NamedQueryRow): boolean =>
+      searchesSharedWith
+        .get(Number(query.id))
+        ?.some((groupId) => userGroupsByUser.get(ownerSourceId)?.includes(groupId)) ?? false;
 
   if (whineQueries.length > 0) {
     report.read('whineQuery', whineQueries.length);
@@ -332,7 +358,9 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
       const eventId = eventMap.get(Number(row.eventid));
       if (eventId === undefined) {
         report.warn({
-          code: 'ORPHAN_ROW', entity: 'whineQuery', sourceId,
+          code: 'ORPHAN_ROW',
+          entity: 'whineQuery',
+          sourceId,
           message: `whine query ${sourceId} references an event that was not imported`,
         });
         report.skipped('whineQuery');
@@ -340,14 +368,21 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
       }
       const ownerSourceId = eventOwnerById.get(Number(row.eventid));
       // The owner's own search of that name wins over a group-shared one.
-      const match = ownerSourceId === undefined
-        ? undefined
-        : namedQueries.find((q) => q.name === row.query_name && Number(q.userid) === ownerSourceId)
-          ?? namedQueries.find((q) => q.name === row.query_name && sharedWithGroup(ownerSourceId)(q));
+      const match =
+        ownerSourceId === undefined
+          ? undefined
+          : (namedQueries.find(
+              (q) => q.name === row.query_name && Number(q.userid) === ownerSourceId,
+            ) ??
+            namedQueries.find(
+              (q) => q.name === row.query_name && sharedWithGroup(ownerSourceId)(q),
+            ));
       const savedSearchId = match ? savedSearchMap.get(Number(match.id)) : undefined;
       if (savedSearchId === undefined) {
         report.warn({
-          code: 'ORPHAN_ROW', entity: 'whineQuery', sourceId,
+          code: 'ORPHAN_ROW',
+          entity: 'whineQuery',
+          sourceId,
           message: `whine query ${sourceId} name '${row.query_name}' is not a saved search the event owner can see`,
         });
         report.skipped('whineQuery');
@@ -385,7 +420,9 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
       const eventId = eventMap.get(Number(row.eventid));
       if (eventId === undefined) {
         report.warn({
-          code: 'ORPHAN_ROW', entity: 'whineSchedule', sourceId,
+          code: 'ORPHAN_ROW',
+          entity: 'whineSchedule',
+          sourceId,
           message: `whine schedule ${sourceId} references an event that was not imported`,
         });
         report.skipped('whineSchedule');
@@ -395,7 +432,9 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
       const mailtoId = isGroup ? groupMap.get(Number(row.mailto)) : userMap.get(Number(row.mailto));
       if (mailtoId === undefined) {
         report.warn({
-          code: 'ORPHAN_ROW', entity: 'whineSchedule', sourceId,
+          code: 'ORPHAN_ROW',
+          entity: 'whineSchedule',
+          sourceId,
           message: `whine schedule ${sourceId} references a ${isGroup ? 'group' : 'user'} that was not imported`,
         });
         report.skipped('whineSchedule');
@@ -404,7 +443,9 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
       const createdByUserId = eventOwnerTargetById.get(Number(row.eventid));
       if (createdByUserId === undefined) {
         report.warn({
-          code: 'ORPHAN_ROW', entity: 'whineSchedule', sourceId,
+          code: 'ORPHAN_ROW',
+          entity: 'whineSchedule',
+          sourceId,
           message: `whine schedule ${sourceId} event owner was not imported`,
         });
         report.skipped('whineSchedule');
@@ -413,7 +454,9 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
       const { cadence, dayOfWeek, supported } = runDayCadence(row.run_day);
       if (!supported) {
         report.warn({
-          code: 'UNSUPPORTED_CADENCE', entity: 'whineSchedule', sourceId,
+          code: 'UNSUPPORTED_CADENCE',
+          entity: 'whineSchedule',
+          sourceId,
           message: `whine schedule ${sourceId} run_day '${row.run_day}' has no runtime cadence (interval, day-of-month or month end); imported as daily`,
         });
       }
@@ -433,7 +476,9 @@ export async function writeM5(ctx: WriterContext, input: M5Rows): Promise<void> 
             mailtoGroupId: isGroup ? mailtoId : null,
           },
         });
-        await tx.importMap.create({ data: { entity: 'whineSchedule', sourceId, targetId: saved.id } });
+        await tx.importMap.create({
+          data: { entity: 'whineSchedule', sourceId, targetId: saved.id },
+        });
         return saved;
       });
       scheduleMap.set(sourceId, created.id);

@@ -1,9 +1,13 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
 import { API, loginAs, PASSWORD, USER } from './helpers';
 
-async function apiLogin(playwright: { request: { newContext(o: object): Promise<APIRequestContext> } }) {
+async function apiLogin(playwright: {
+  request: { newContext(o: object): Promise<APIRequestContext> };
+}) {
   const api = await playwright.request.newContext({ baseURL: API });
-  expect((await api.post('/auth/login', { data: { email: USER, password: PASSWORD } })).ok()).toBeTruthy();
+  expect(
+    (await api.post('/auth/login', { data: { email: USER, password: PASSWORD } })).ok(),
+  ).toBeTruthy();
   return api;
 }
 

@@ -24,7 +24,11 @@ export async function createVersion(productId: number, input: SortableInput) {
   }
 }
 
-export async function updateVersion(productId: number, versionId: number, input: Partial<SortableInput>) {
+export async function updateVersion(
+  productId: number,
+  versionId: number,
+  input: Partial<SortableInput>,
+) {
   if (!(await prisma.version.findUnique({ where: { id: versionId, productId } }))) {
     await assertProduct(productId);
     throw new NotFoundError('version not found');

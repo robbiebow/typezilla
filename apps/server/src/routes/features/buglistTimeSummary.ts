@@ -21,7 +21,8 @@ function parseTimeSummaryChart(raw: string | undefined): BooleanChart | undefine
     throw new ValidationError('chart must be valid JSON');
   }
   const result = booleanChartSchema.safeParse(parsed);
-  if (!result.success) throw new ValidationError(result.error.issues[0]?.message ?? 'invalid chart');
+  if (!result.success)
+    throw new ValidationError(result.error.issues[0]?.message ?? 'invalid chart');
   return result.data;
 }
 
@@ -54,7 +55,9 @@ const buglistTimeSummaryRoutes: FastifyPluginAsync = async (app) => {
       remainingTime: row.remainingTime as number | null,
       actualTime: (row.actualTime as number | null) ?? 0,
     }));
-    return reply.type('text/html; charset=utf-8').send(buglistTimeSummaryHtml(bugs, all.truncated ? all.total : undefined));
+    return reply
+      .type('text/html; charset=utf-8')
+      .send(buglistTimeSummaryHtml(bugs, all.truncated ? all.total : undefined));
   });
 };
 

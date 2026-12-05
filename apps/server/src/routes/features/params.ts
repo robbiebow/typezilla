@@ -1,4 +1,11 @@
-import { isKnownParam, PARAM_NAMES, PARAM_PANELS, PARAM_REGISTRY, t, validateParameterValue } from '@typezilla/shared';
+import {
+  isKnownParam,
+  PARAM_NAMES,
+  PARAM_PANELS,
+  PARAM_REGISTRY,
+  t,
+  validateParameterValue,
+} from '@typezilla/shared';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../../db';

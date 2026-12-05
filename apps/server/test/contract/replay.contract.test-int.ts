@@ -16,7 +16,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildApp } from '../../src/app';
-import { addToGroup, createApiKeyFor, createGroupRow, createTaxonomy, createUser, insertBug } from '../helpers/fixtures';
+import {
+  addToGroup,
+  createApiKeyFor,
+  createGroupRow,
+  createTaxonomy,
+  createUser,
+  insertBug,
+} from '../helpers/fixtures';
 import { prisma } from '../../src/db';
 import { createAttachment } from '../../src/repositories/attachmentRepository';
 import { updateBug } from '../../src/repositories/bugRepository';
@@ -92,7 +99,9 @@ async function referenceTaxonomyTuple() {
 }
 
 async function grantAdmin(userId: number): Promise<void> {
-  const admin = (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+  const admin =
+    (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+    (await createGroupRow('admin'));
   await addToGroup(userId, admin.id);
 }
 
@@ -198,8 +207,14 @@ const SEEDS: Record<string, () => Promise<SeedContext>> = {
     // The recording creates two bugs (and their description comments) before the
     // recorded cases run, so comment ids are 1 (bug 1 description), 2 (bug 2
     // description) and 3 (the contract comment added by the case).
-    const bug1 = await insertBug(t, { summary: 'first contract bug', reporterEmail: CONTRACT_EMAIL });
-    const bug2 = await insertBug(t, { summary: 'second contract bug', reporterEmail: CONTRACT_EMAIL });
+    const bug1 = await insertBug(t, {
+      summary: 'first contract bug',
+      reporterEmail: CONTRACT_EMAIL,
+    });
+    const bug2 = await insertBug(t, {
+      summary: 'second contract bug',
+      reporterEmail: CONTRACT_EMAIL,
+    });
     await styleBug(bug1.id, CONTRACT_EMAIL);
     await styleBug(bug2.id, CONTRACT_EMAIL);
     await addComment(1, CONTRACT_EMAIL, 'first contract bug', false, undefined, ctx.userId);
@@ -210,8 +225,14 @@ const SEEDS: Record<string, () => Promise<SeedContext>> = {
     const ctx = await seedUser();
     await grantEditbugs(ctx.userId);
     const t = await referenceTaxonomyTuple();
-    const bug1 = await insertBug(t, { summary: 'first contract bug', reporterEmail: CONTRACT_EMAIL });
-    const bug2 = await insertBug(t, { summary: 'second contract bug', reporterEmail: CONTRACT_EMAIL });
+    const bug1 = await insertBug(t, {
+      summary: 'first contract bug',
+      reporterEmail: CONTRACT_EMAIL,
+    });
+    const bug2 = await insertBug(t, {
+      summary: 'second contract bug',
+      reporterEmail: CONTRACT_EMAIL,
+    });
     await styleBug(bug1.id, CONTRACT_EMAIL);
     await styleBug(bug2.id, CONTRACT_EMAIL);
     return ctx;
@@ -225,7 +246,9 @@ const SEEDS: Record<string, () => Promise<SeedContext>> = {
     }
     await addComment(1, CONTRACT_EMAIL, 'contract comment', false, undefined, ctx.userId);
     const taggers = await prisma.group.findUnique({ where: { name: 'editbugs' } });
-    await prisma.systemParameter.create({ data: { name: 'comment_taggers_group', value: 'editbugs' } });
+    await prisma.systemParameter.create({
+      data: { name: 'comment_taggers_group', value: 'editbugs' },
+    });
     return ctx;
   },
   'one-bug-comment-tagged': async () => {
@@ -289,7 +312,9 @@ describe('Bugzilla 5.2 contract replay (offline fixtures)', () => {
           if (case_.expect.mode === 'exact') {
             expect(actual, `${fixture.name} › ${case_.name}: body`).toEqual(expected);
           } else {
-            expect(actual, `${fixture.name} › ${case_.name}: body`).toMatchObject(expected as Record<string, unknown>);
+            expect(actual, `${fixture.name} › ${case_.name}: body`).toMatchObject(
+              expected as Record<string, unknown>,
+            );
           }
         }
       }

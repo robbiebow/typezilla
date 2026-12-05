@@ -40,7 +40,8 @@ vi.mock('../../src/db', () => {
       // 'timers' group (id 77); state.timeMembers holds its direct members.
       groupMember: {
         findMany: vi.fn(async ({ where }: any) =>
-          state.timeMembers.includes(where.userId) ? [{ groupId: 77 }] : []),
+          state.timeMembers.includes(where.userId) ? [{ groupId: 77 }] : [],
+        ),
       },
       group: {
         findUnique: vi.fn(async ({ where }: any) => (where.name === 'timers' ? { id: 77 } : null)),
@@ -50,15 +51,20 @@ vi.mock('../../src/db', () => {
       productGroupControl: { findMany: vi.fn(async () => []) },
       systemParameter: {
         findUnique: vi.fn(async ({ where }: any) =>
-          where.name === 'timetrackinggroup' ? { name: 'timetrackinggroup', value: 'timers' } : null),
+          where.name === 'timetrackinggroup'
+            ? { name: 'timetrackinggroup', value: 'timers' }
+            : null,
+        ),
       },
       user: {
         findUnique: vi.fn(async ({ where }: any) =>
-          where.email !== undefined ? find(where.email) : findById(where.id)),
+          where.email !== undefined ? find(where.email) : findById(where.id),
+        ),
         findMany: vi.fn(async ({ where }: any) =>
           state.users.filter((u) =>
             (where.email.in as string[]).some((e) => e.toLowerCase() === u.email.toLowerCase()),
-          )),
+          ),
+        ),
       },
     },
   };
@@ -79,8 +85,11 @@ const baseBug = () => ({
   ccs: [{ email: 'timer@x.io' }],
 });
 
-const change = (field: string, oldValue: string | null, newValue: string | null) =>
-  ({ field, oldValue, newValue });
+const change = (field: string, oldValue: string | null, newValue: string | null) => ({
+  field,
+  oldValue,
+  newValue,
+});
 
 const sentTo = () => sendMail.mock.calls.map(([m]) => (m as { to: string }).to).sort();
 const textTo = (to: string) =>

@@ -8,7 +8,14 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
-import { importAttachments, importThroughBugs, newCtx, readSource, writer, type Source } from '../helpers/importWriters';
+import {
+  importAttachments,
+  importThroughBugs,
+  newCtx,
+  readSource,
+  writer,
+  type Source,
+} from '../helpers/importWriters';
 
 let s: Source;
 beforeAll(async () => {
@@ -26,11 +33,29 @@ async function importAll() {
 async function inflateCounters() {
   const bug1 = (await prisma.bug.findUnique({ where: { id: 1 } }))!;
   await prisma.bug.create({
-    data: { id: 500, productId: bug1.productId, componentId: bug1.componentId, versionId: bug1.versionId, summary: 'x', status: 'CONFIRMED', reporterEmail: 'r@x.io' },
+    data: {
+      id: 500,
+      productId: bug1.productId,
+      componentId: bug1.componentId,
+      versionId: bug1.versionId,
+      summary: 'x',
+      status: 'CONFIRMED',
+      reporterEmail: 'r@x.io',
+    },
   });
-  await prisma.bugComment.create({ data: { id: 600, bugId: 500, authorEmail: 'r@x.io', text: 't' } });
+  await prisma.bugComment.create({
+    data: { id: 600, bugId: 500, authorEmail: 'r@x.io', text: 't' },
+  });
   await prisma.attachment.create({
-    data: { id: 700, bugId: 500, authorEmail: 'r@x.io', filename: 'f', mimeType: 'text/plain', size: 1, content: Buffer.from('x') },
+    data: {
+      id: 700,
+      bugId: 500,
+      authorEmail: 'r@x.io',
+      filename: 'f',
+      mimeType: 'text/plain',
+      size: 1,
+      content: Buffer.from('x'),
+    },
   });
   await prisma.attachment.delete({ where: { id: 700 } });
   await prisma.bugComment.delete({ where: { id: 600 } });
@@ -40,7 +65,14 @@ async function inflateCounters() {
 const newBug = async () => {
   const bug1 = (await prisma.bug.findUnique({ where: { id: 1 } }))!;
   return prisma.bug.create({
-    data: { productId: bug1.productId, componentId: bug1.componentId, versionId: bug1.versionId, summary: 'new', status: 'CONFIRMED', reporterEmail: 'r@x.io' },
+    data: {
+      productId: bug1.productId,
+      componentId: bug1.componentId,
+      versionId: bug1.versionId,
+      summary: 'new',
+      status: 'CONFIRMED',
+      reporterEmail: 'r@x.io',
+    },
   });
 };
 
@@ -60,7 +92,9 @@ describe('bumpAutoIncrement (task 27)', () => {
 
     await bump();
 
-    const c = await prisma.bugComment.create({ data: { bugId: 1, authorEmail: 'r@x.io', text: 't' } });
+    const c = await prisma.bugComment.create({
+      data: { bugId: 1, authorEmail: 'r@x.io', text: 't' },
+    });
     expect(c.id).toBe(7);
   });
 
@@ -71,7 +105,14 @@ describe('bumpAutoIncrement (task 27)', () => {
     await bump();
 
     const a = await prisma.attachment.create({
-      data: { bugId: 1, authorEmail: 'r@x.io', filename: 'f', mimeType: 'text/plain', size: 1, content: Buffer.from('x') },
+      data: {
+        bugId: 1,
+        authorEmail: 'r@x.io',
+        filename: 'f',
+        mimeType: 'text/plain',
+        size: 1,
+        content: Buffer.from('x'),
+      },
     });
     expect(a.id).toBe(3);
   });

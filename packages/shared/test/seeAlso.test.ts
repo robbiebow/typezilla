@@ -63,18 +63,19 @@ describe('See Also common URL rules', () => {
   });
 
   it('provides a replacement schema that accepts URL string arrays and rejects non-URL entries', () => {
-    expect(seeAlsoReplacementSchema.safeParse([
-      'https://example.com/one',
-      'https://example.com/two',
-    ]).success).toBe(true);
-    expect(seeAlsoReplacementSchema.safeParse([
-      'https://example.com/one',
-      'not a url',
-    ]).success).toBe(false);
+    expect(
+      seeAlsoReplacementSchema.safeParse(['https://example.com/one', 'https://example.com/two'])
+        .success,
+    ).toBe(true);
+    expect(
+      seeAlsoReplacementSchema.safeParse(['https://example.com/one', 'not a url']).success,
+    ).toBe(false);
   });
 
   it('provides a mutation body schema that accepts an object containing a URL', () => {
-    expect(seeAlsoMutationBodySchema.safeParse({ url: 'https://example.com/issue' }).success).toBe(true);
+    expect(seeAlsoMutationBodySchema.safeParse({ url: 'https://example.com/issue' }).success).toBe(
+      true,
+    );
   });
 
   it('re-exports the same bindings from the package root', async () => {
@@ -87,7 +88,9 @@ describe('See Also common URL rules', () => {
 
 describe('See Also tracker classification and normalization', () => {
   it('normalizes Bugzilla show_bug.cgi URLs to only their positive numeric id', () => {
-    expect(normalizeSeeAlsoUrl('https://bz.example.com/bugzilla/show_bug.cgi?id=42&foo=bar#c3')).toEqual({
+    expect(
+      normalizeSeeAlsoUrl('https://bz.example.com/bugzilla/show_bug.cgi?id=42&foo=bar#c3'),
+    ).toEqual({
       tracker: 'Bugzilla',
       url: 'https://bz.example.com/bugzilla/show_bug.cgi?id=42',
     });
@@ -128,9 +131,11 @@ describe('See Also tracker classification and normalization', () => {
   });
 
   it('normalizes SourceForge tracker URLs while preserving detail query parameters', () => {
-    expect(normalizeSeeAlsoUrl(
-      'https://sourceforge.net/tracker/?func=detail&aid=11&group_id=22&atid=33#comment',
-    )).toEqual({
+    expect(
+      normalizeSeeAlsoUrl(
+        'https://sourceforge.net/tracker/?func=detail&aid=11&group_id=22&atid=33#comment',
+      ),
+    ).toEqual({
       tracker: 'SourceForge',
       url: 'https://sourceforge.net/tracker/?func=detail&aid=11&group_id=22&atid=33',
     });
@@ -151,9 +156,12 @@ describe('See Also tracker classification and normalization', () => {
     'https://code.google.com/p/project/issues/detail',
     'https://rt.example.com/Ticket/Display.html?id=nope',
     'https://sourceforge.net/tracker/?func=detail&aid=11&group_id=22',
-  ])('rejects the incomplete known-tracker URL %s instead of classifying it as Generic', (input) => {
-    expectSeeAlsoUrlError(input, 'invalid');
-  });
+  ])(
+    'rejects the incomplete known-tracker URL %s instead of classifying it as Generic',
+    (input) => {
+      expectSeeAlsoUrlError(input, 'invalid');
+    },
+  );
 });
 
 describe('See Also local bugs', () => {
@@ -165,10 +173,9 @@ describe('See Also local bugs', () => {
   );
 
   it('returns the id when origin and path exactly match the local show_bug.cgi URL', () => {
-    expect(localBugIdFromUrl(
-      'http://localhost:3000/show_bug.cgi?id=7',
-      'http://localhost:3000',
-    )).toBe(7);
+    expect(
+      localBugIdFromUrl('http://localhost:3000/show_bug.cgi?id=7', 'http://localhost:3000'),
+    ).toBe(7);
   });
 
   it.each([

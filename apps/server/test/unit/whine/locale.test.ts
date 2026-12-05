@@ -30,7 +30,11 @@ vi.mock('../../../src/db', () => ({
     savedSearch: { findUnique: vi.fn(async () => ({ id: 7, name: 'My Search' })) },
     user: {
       findMany: vi.fn(
-        async ({ where }: { where: { OR?: ({ email?: { in: string[] }; id?: { in: number[] } })[] } }) =>
+        async ({
+          where,
+        }: {
+          where: { OR?: { email?: { in: string[] }; id?: { in: number[] } }[] };
+        }) =>
           state.users.filter((u) =>
             (where.OR ?? []).some(
               (o) => (o.email?.in ?? []).includes(u.email) || (o.id?.in ?? []).includes(u.id),

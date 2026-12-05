@@ -75,10 +75,7 @@ function classifyTracker(url: URL): NormalizedSeeAlsoUrl {
     return { tracker: 'Jira', url: `${url.origin}${url.pathname}` };
   }
   // Google Code: /p/<project>/issues/detail?id=<id>, canonical scheme HTTP.
-  if (
-    url.hostname === 'code.google.com' &&
-    /^\/p\/[^/]+\/issues\/detail$/.test(url.pathname)
-  ) {
+  if (url.hostname === 'code.google.com' && /^\/p\/[^/]+\/issues\/detail$/.test(url.pathname)) {
     const id = positiveInt(url.searchParams.get('id'));
     if (id === null) invalid('Google Code URL must have a positive numeric id');
     return {

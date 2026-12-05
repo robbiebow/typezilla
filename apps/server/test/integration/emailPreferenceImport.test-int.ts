@@ -60,7 +60,12 @@ describe('writeM5 email_setting materialization (real repository)', () => {
       .map(({ relationship, event }) => `${relationship}:${event}`)
       .filter((key) => !enabled.has(key))
       .sort();
-    expect(carolCells.filter((c) => !c.enabled).map((c) => c.event).sort()).toEqual(expectedOptOuts);
+    expect(
+      carolCells
+        .filter((c) => !c.enabled)
+        .map((c) => c.event)
+        .sort(),
+    ).toEqual(expectedOptOuts);
 
     // The runtime suppresses exactly the opted-out cells (and the default-off ones)...
     expect(await getPreferencesForUsers([carol.id], 2, 0)).toEqual(new Set([carol.id]));
@@ -116,7 +121,9 @@ describe('imported opt-out end to end', () => {
 
     await updateBug(bug.id, { summary: 'Crash on save (renamed)' }, ACTOR);
 
-    const to = getSentMails().map((m) => String(m.to)).sort();
+    const to = getSentMails()
+      .map((m) => String(m.to))
+      .sort();
     expect(to).toEqual(['reporter@x.io', native.email].sort());
   });
 
@@ -146,7 +153,9 @@ describe('imported opt-out end to end', () => {
 
     await updateBug(bug.id, { summary: 'New crash (renamed)' }, ACTOR);
 
-    const to = getSentMails().map((m) => String(m.to)).sort();
+    const to = getSentMails()
+      .map((m) => String(m.to))
+      .sort();
     expect(to).toEqual(['reporter@x.io', native.email].sort());
   });
 });

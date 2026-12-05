@@ -22,20 +22,24 @@ describe('Bugzilla 5.2 quicksearch comparison operators', () => {
 
   it('parses comma-separated values as alternatives without splitting quoted commas', () => {
     expect(parseQuickSearch('status:NEW,RESOLVED summary:"crash, reboot"')).toEqual([
-      { any: [
-        { field: 'status', value: 'NEW' },
-        { field: 'status', value: 'RESOLVED' },
-      ] },
+      {
+        any: [
+          { field: 'status', value: 'NEW' },
+          { field: 'status', value: 'RESOLVED' },
+        ],
+      },
       { field: 'summary', value: 'crash, reboot' },
     ]);
   });
 
   it('parses comma-separated fields as alternatives', () => {
     expect(parseQuickSearch('product,component:Desktop')).toEqual([
-      { any: [
-        { field: 'product', value: 'Desktop' },
-        { field: 'component', value: 'Desktop' },
-      ] },
+      {
+        any: [
+          { field: 'product', value: 'Desktop' },
+          { field: 'component', value: 'Desktop' },
+        ],
+      },
     ]);
   });
 });
@@ -43,10 +47,12 @@ describe('Bugzilla 5.2 quicksearch comparison operators', () => {
 describe('Bugzilla 5.2 quicksearch boolean grammar', () => {
   it('gives OR higher precedence than implicit AND', () => {
     expect(parseQuickSearch('summary:alpha OR summary:beta status:NEW')).toEqual([
-      { any: [
-        { field: 'summary', value: 'alpha' },
-        { field: 'summary', value: 'beta' },
-      ] },
+      {
+        any: [
+          { field: 'summary', value: 'alpha' },
+          { field: 'summary', value: 'beta' },
+        ],
+      },
       { field: 'status', value: 'NEW' },
     ]);
   });
@@ -59,23 +65,21 @@ describe('Bugzilla 5.2 quicksearch boolean grammar', () => {
   });
 
   it.each(['NOT status:NEW', '-status:NEW'])('negates the following term in %s', (query) => {
-    expect(parseQuickSearch(query)).toEqual([
-      { field: 'status', value: 'NEW', negated: true },
-    ]);
+    expect(parseQuickSearch(query)).toEqual([{ field: 'status', value: 'NEW', negated: true }]);
   });
 
   it('cancels double NOT', () => {
-    expect(parseQuickSearch('NOT NOT status:NEW')).toEqual([
-      { field: 'status', value: 'NEW' },
-    ]);
+    expect(parseQuickSearch('NOT NOT status:NEW')).toEqual([{ field: 'status', value: 'NEW' }]);
   });
 
   it('applies NOT independently to each OR operand', () => {
     expect(parseQuickSearch('NOT status:NEW OR status:RESOLVED')).toEqual([
-      { any: [
-        { field: 'status', value: 'NEW', negated: true },
-        { field: 'status', value: 'RESOLVED' },
-      ] },
+      {
+        any: [
+          { field: 'status', value: 'NEW', negated: true },
+          { field: 'status', value: 'RESOLVED' },
+        ],
+      },
     ]);
   });
 });
@@ -121,14 +125,24 @@ describe('Bugzilla 5.2 quicksearch shorthand forms', () => {
   it.each([
     ['#crash', { field: 'summary', value: 'crash' }],
     ['@dev@example.com', { field: 'assigned_to', value: 'dev@example.com' }],
-    [':Desktop', { any: [
-      { field: 'product', value: 'Desktop' },
-      { field: 'component', value: 'Desktop' },
-    ] }],
-    ['[urgent', { any: [
-      { field: 'summary', value: 'urgent' },
-      { field: 'whiteboard', value: 'urgent' },
-    ] }],
+    [
+      ':Desktop',
+      {
+        any: [
+          { field: 'product', value: 'Desktop' },
+          { field: 'component', value: 'Desktop' },
+        ],
+      },
+    ],
+    [
+      '[urgent',
+      {
+        any: [
+          { field: 'summary', value: 'urgent' },
+          { field: 'whiteboard', value: 'urgent' },
+        ],
+      },
+    ],
     ['!regression', { field: 'keywords', operator: 'anywords', value: 'regression' }],
   ])('parses the special-first-character form %s', (query, clause) => {
     expect(parseQuickSearch(query)).toEqual([clause]);
@@ -161,22 +175,26 @@ describe('Bugzilla 5.2 quicksearch shorthand forms', () => {
 
   it('recognizes OPEN as a status shorthand that expands to real statuses', () => {
     expect(parseQuickSearch('OPEN')).toEqual([
-      { field: 'status', operator: 'anyexact', value: 'UNCONFIRMED,CONFIRMED,IN_PROGRESS,REOPENED' },
+      {
+        field: 'status',
+        operator: 'anyexact',
+        value: 'UNCONFIRMED,CONFIRMED,IN_PROGRESS,REOPENED',
+      },
     ]);
   });
 
   it('recognizes ALL without adding a status filter', () => {
-    expect(parseQuickSearch('ALL summary:crash')).toEqual([
-      { field: 'summary', value: 'crash' },
-    ]);
+    expect(parseQuickSearch('ALL summary:crash')).toEqual([{ field: 'summary', value: 'crash' }]);
   });
 
   it('adds URL matching alongside the default summary matching for URL-like words', () => {
     expect(parseQuickSearch('https://example.com/path')).toEqual([
-      { any: [
-        { field: 'summary', value: 'https://example.com/path' },
-        { field: 'url', value: 'https://example.com/path' },
-      ] },
+      {
+        any: [
+          { field: 'summary', value: 'https://example.com/path' },
+          { field: 'url', value: 'https://example.com/path' },
+        ],
+      },
     ]);
   });
 });

@@ -1,10 +1,6 @@
 import { prisma } from '../db';
 import { NotFoundError } from '../errors';
-import {
-  canViewBug,
-  getInsiderGroupId,
-  getVisibleProductIds,
-} from './permissionRepository';
+import { canViewBug, getInsiderGroupId, getVisibleProductIds } from './permissionRepository';
 import { isTimeTrackingMember, sumBugCommentWorkTime } from './timeTrackingRepository';
 import type {
   XmlExportAttachment,
@@ -139,28 +135,51 @@ export async function loadBugExport(
   const [product, component, version, milestone] = await Promise.all([
     prisma.product.findUnique({
       where: { id: bug.productId },
-      select: { name: true, classificationId: true, classification: { select: { id: true, name: true } } },
+      select: {
+        name: true,
+        classificationId: true,
+        classification: { select: { id: true, name: true } },
+      },
     }),
     prisma.component.findUnique({ where: { id: bug.componentId }, select: { name: true } }),
     prisma.version.findUnique({ where: { id: bug.versionId }, select: { name: true } }),
     bug.targetMilestoneId
-      ? prisma.milestone.findUnique({ where: { id: bug.targetMilestoneId }, select: { name: true } })
+      ? prisma.milestone.findUnique({
+          where: { id: bug.targetMilestoneId },
+          select: { name: true },
+        })
       : Promise.resolve(null),
   ]);
 
-  const [comments, attachments, ccs, keywords, seeAlso, dependsonRows, blockedRows, bugFlags, bugGroups, bugCustomValues] =
-    await Promise.all([
-      prisma.bugComment.findMany({ where: { bugId: bug.id }, orderBy: { id: 'asc' } }),
-      prisma.attachment.findMany({ where: { bugId: bug.id }, orderBy: { id: 'asc' } }),
-      prisma.bugCc.findMany({ where: { bugId: bug.id } }),
-      prisma.bugKeyword.findMany({ where: { bugId: bug.id }, include: { keyword: true } }),
-      prisma.bugSeeAlso.findMany({ where: { bugId: bug.id }, orderBy: { id: 'asc' } }),
-      prisma.bugDependency.findMany({ where: { blocksId: bug.id } }),
-      prisma.bugDependency.findMany({ where: { blockerId: bug.id } }),
-      prisma.flag.findMany({ where: { bugId: bug.id, attachmentId: null }, include: { flagType: true } }),
-      prisma.bugGroup.findMany({ where: { bugId: bug.id }, include: { group: true } }),
-      prisma.bugCustomValue.findMany({ where: { bugId: bug.id }, include: { field: true, option: true } }),
-    ]);
+  const [
+    comments,
+    attachments,
+    ccs,
+    keywords,
+    seeAlso,
+    dependsonRows,
+    blockedRows,
+    bugFlags,
+    bugGroups,
+    bugCustomValues,
+  ] = await Promise.all([
+    prisma.bugComment.findMany({ where: { bugId: bug.id }, orderBy: { id: 'asc' } }),
+    prisma.attachment.findMany({ where: { bugId: bug.id }, orderBy: { id: 'asc' } }),
+    prisma.bugCc.findMany({ where: { bugId: bug.id } }),
+    prisma.bugKeyword.findMany({ where: { bugId: bug.id }, include: { keyword: true } }),
+    prisma.bugSeeAlso.findMany({ where: { bugId: bug.id }, orderBy: { id: 'asc' } }),
+    prisma.bugDependency.findMany({ where: { blocksId: bug.id } }),
+    prisma.bugDependency.findMany({ where: { blockerId: bug.id } }),
+    prisma.flag.findMany({
+      where: { bugId: bug.id, attachmentId: null },
+      include: { flagType: true },
+    }),
+    prisma.bugGroup.findMany({ where: { bugId: bug.id }, include: { group: true } }),
+    prisma.bugCustomValue.findMany({
+      where: { bugId: bug.id },
+      include: { field: true, option: true },
+    }),
+  ]);
 
   const orderedComments = comments as CommentRow[];
   // Bugzilla numbers comments by their position in the full (unfiltered) list;
@@ -168,8 +187,11 @@ export async function loadBugExport(
   const commentCountById = new Map<number, number>();
   orderedComments.forEach((c, i) => commentCountById.set(c.id, i));
   const visibleComments = orderedComments.filter((c) => insider || !c.isPrivate);
-  const visibleAttachmentRows = (attachments as AttachmentRow[]).filter((a) => insider || !a.isPrivate);
-  const timeTrackingMember = viewerUserId === undefined ? false : await isTimeTrackingMember(viewerUserId);
+  const visibleAttachmentRows = (attachments as AttachmentRow[]).filter(
+    (a) => insider || !a.isPrivate,
+  );
+  const timeTrackingMember =
+    viewerUserId === undefined ? false : await isTimeTrackingMember(viewerUserId);
   const visibleAttachIds = visibleAttachmentRows.map((a) => a.id);
   const attachmentFlags =
     visibleAttachIds.length === 0
@@ -237,14 +259,16 @@ export async function loadBugExport(
     flags: flagsByAttachment.get(a.id) ?? [],
   });
 
-  const customFields = (bugCustomValues as Array<{
-    field: { name: string; sortkey?: number; isActive?: boolean };
-    value: string | null;
-    valueText: string | null;
-    valueDate: Date | null;
-    valueInt: number | null;
-    option: { value: string } | null;
-  }>)
+  const customFields = (
+    bugCustomValues as Array<{
+      field: { name: string; sortkey?: number; isActive?: boolean };
+      value: string | null;
+      valueText: string | null;
+      valueDate: Date | null;
+      valueInt: number | null;
+      option: { value: string } | null;
+    }>
+  )
     .filter((v) => v.field && v.field.isActive !== false)
     .map((v) => {
       const candidates = [
@@ -252,7 +276,11 @@ export async function loadBugExport(
         v.valueText,
         v.value,
         v.valueInt !== null && v.valueInt !== undefined ? String(v.valueInt) : null,
-        v.valueDate ? (v.valueDate instanceof Date ? v.valueDate : new Date(v.valueDate)).toISOString().slice(0, 10) : null,
+        v.valueDate
+          ? (v.valueDate instanceof Date ? v.valueDate : new Date(v.valueDate))
+              .toISOString()
+              .slice(0, 10)
+          : null,
       ];
       const text = candidates.find((c) => c !== null && c !== undefined && c !== '') ?? '';
       const value = text;
@@ -301,14 +329,22 @@ export async function loadBugExport(
     reporter: bug.reporterEmail,
     reporterName: nameByEmail.get(bug.reporterEmail) ?? '',
     assignedTo: bug.assigneeEmail ?? '',
-    assignedToName: bug.assigneeEmail ? nameByEmail.get(bug.assigneeEmail) ?? '' : '',
+    assignedToName: bug.assigneeEmail ? (nameByEmail.get(bug.assigneeEmail) ?? '') : '',
     cc: (ccs as { email: string }[]).map((c) => c.email),
-    estimatedTime: timeTrackingMember ? (bug.estimatedTime != null ? Number(bug.estimatedTime) : 0) : null,
-    remainingTime: timeTrackingMember ? (bug.remainingTime != null ? Number(bug.remainingTime) : 0) : null,
+    estimatedTime: timeTrackingMember
+      ? bug.estimatedTime != null
+        ? Number(bug.estimatedTime)
+        : 0
+      : null,
+    remainingTime: timeTrackingMember
+      ? bug.remainingTime != null
+        ? Number(bug.remainingTime)
+        : 0
+      : null,
     actualTime: timeTrackingMember ? (actualTime ?? 0) : null,
     deadline: formatDateOnly(bug.deadline),
     qaContact: bug.qaContactEmail ?? null,
-    qaContactName: bug.qaContactEmail ? nameByEmail.get(bug.qaContactEmail) ?? '' : '',
+    qaContactName: bug.qaContactEmail ? (nameByEmail.get(bug.qaContactEmail) ?? '') : '',
     votes: bug.votesTotal ?? null,
     groups: (bugGroups as { group: { id: number; name: string } }[]).map((g) => ({
       id: g.group.id,

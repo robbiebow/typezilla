@@ -113,7 +113,11 @@ describe('M2 end-to-end: register, activate, login, api key, group, revoke, logo
       headers: { cookie },
     });
     expect(revoked.statusCode).toBe(204);
-    const afterRevoke = await app.inject({ method: 'GET', url: '/auth/me', headers: apiKeyHeaders });
+    const afterRevoke = await app.inject({
+      method: 'GET',
+      url: '/auth/me',
+      headers: apiKeyHeaders,
+    });
     expect(afterRevoke.statusCode).toBe(401);
 
     const logout = await app.inject({ method: 'POST', url: '/auth/logout', headers: { cookie } });

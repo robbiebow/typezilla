@@ -38,7 +38,11 @@ export function CustomFieldInputs({
               <textarea name={f.name} defaultValue={current == null ? '' : String(current)} />
             )}
             {f.type === 'BUG_ID' && (
-              <input type="number" name={f.name} defaultValue={current == null ? '' : String(current)} />
+              <input
+                type="number"
+                name={f.name}
+                defaultValue={current == null ? '' : String(current)}
+              />
             )}
             {f.type === 'BUG_URLS' && (
               <textarea
@@ -71,7 +75,11 @@ export function CustomFieldInputs({
               />
             )}
             {f.type === 'DATE' && (
-              <input type="date" name={f.name} defaultValue={current == null ? '' : String(current)} />
+              <input
+                type="date"
+                name={f.name}
+                defaultValue={current == null ? '' : String(current)}
+              />
             )}
             {f.type === 'BOOLEAN' && (
               <>

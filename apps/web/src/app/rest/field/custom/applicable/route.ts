@@ -7,6 +7,8 @@ import { api } from '../../../../../lib/api';
  */
 export async function GET(request: Request) {
   const productId = new URL(request.url).searchParams.get('productId');
-  const res = await api(`/rest/field/custom/applicable?productId=${encodeURIComponent(productId ?? '')}`);
+  const res = await api(
+    `/rest/field/custom/applicable?productId=${encodeURIComponent(productId ?? '')}`,
+  );
   return NextResponse.json(res.body, { status: res.status });
 }

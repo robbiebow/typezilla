@@ -21,21 +21,23 @@ describe('createProductSchema', () => {
 describe('votePolicySchema', () => {
   it('accepts policy fields at the 32-bit integer limit', () => {
     expect(
-      votePolicySchema.safeParse({ votesPerUser: 2147483647, votesToConfirm: 2147483647 })
-        .success,
+      votePolicySchema.safeParse({ votesPerUser: 2147483647, votesToConfirm: 2147483647 }).success,
     ).toBe(true);
     expect(createProductSchema.safeParse({ name: 'Max', votesPerUser: 2147483647 }).success).toBe(
       true,
     );
   });
 
-  it.each(['votesPerUser', 'votesToConfirm'])('rejects %s above the 32-bit integer limit', (key) => {
-    expect(votePolicySchema.safeParse({ [key]: 2147483648 }).success).toBe(false);
-    expect(votePolicySchema.safeParse({ [key]: 9007199254740993 }).success).toBe(false);
-    expect(createProductSchema.safeParse({ name: 'Over', [key]: 2147483648 }).success).toBe(
-      false,
-    );
-  });
+  it.each(['votesPerUser', 'votesToConfirm'])(
+    'rejects %s above the 32-bit integer limit',
+    (key) => {
+      expect(votePolicySchema.safeParse({ [key]: 2147483648 }).success).toBe(false);
+      expect(votePolicySchema.safeParse({ [key]: 9007199254740993 }).success).toBe(false);
+      expect(createProductSchema.safeParse({ name: 'Over', [key]: 2147483648 }).success).toBe(
+        false,
+      );
+    },
+  );
 
   it('rejects an empty policy update', () => {
     expect(votePolicySchema.safeParse({}).success).toBe(false);
@@ -74,7 +76,9 @@ describe('productGroupControlSchema', () => {
     expect(productGroupControlSchema.safeParse(valid).success).toBe(true);
   });
   it('rejects an unknown memberControl value', () => {
-    expect(productGroupControlSchema.safeParse({ ...valid, memberControl: 'OWNER' }).success).toBe(false);
+    expect(productGroupControlSchema.safeParse({ ...valid, memberControl: 'OWNER' }).success).toBe(
+      false,
+    );
   });
   it('rejects a missing field', () => {
     const { entry: _, ...rest } = valid;

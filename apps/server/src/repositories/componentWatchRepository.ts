@@ -64,7 +64,8 @@ export async function getComponentWatchers(componentIds: number[]): Promise<Comp
   const seen = new Map<string, ComponentWatcherRef>();
   for (const row of rows) {
     const key = row.user.email.toLowerCase();
-    if (!seen.has(key)) seen.set(key, { email: row.user.email, flagRequestsOnly: row.flagRequestsOnly });
+    if (!seen.has(key))
+      seen.set(key, { email: row.user.email, flagRequestsOnly: row.flagRequestsOnly });
   }
   return [...seen.values()];
 }

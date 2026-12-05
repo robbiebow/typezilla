@@ -44,7 +44,10 @@ test.beforeAll(async () => {
        ON DUPLICATE KEY UPDATE userId = userId`,
       [USER],
     );
-    await conn.query('INSERT INTO ProductGroupControl (productId, groupId, editBugs) SELECT 1, id, 1 FROM `Group` WHERE name = ? ON DUPLICATE KEY UPDATE editBugs = 1', ['editbugs']);
+    await conn.query(
+      'INSERT INTO ProductGroupControl (productId, groupId, editBugs) SELECT 1, id, 1 FROM `Group` WHERE name = ? ON DUPLICATE KEY UPDATE editBugs = 1',
+      ['editbugs'],
+    );
   } finally {
     await conn.end();
   }
@@ -58,12 +61,17 @@ test.afterAll(async () => {
       // Order matters: BugActivity rows can reference BugComment (attachId),
       // and BugDependency references bugs on both ends; delete the dependents first.
       await conn.query(`DELETE FROM BugActivity WHERE bugId IN (${placeholders})`, bugIds);
-      await conn.query(`DELETE FROM BugDependency WHERE blockerId IN (${placeholders}) OR blocksId IN (${placeholders})`, [...bugIds, ...bugIds]);
+      await conn.query(
+        `DELETE FROM BugDependency WHERE blockerId IN (${placeholders}) OR blocksId IN (${placeholders})`,
+        [...bugIds, ...bugIds],
+      );
       await conn.query(`DELETE FROM BugComment WHERE bugId IN (${placeholders})`, bugIds);
       await conn.query(`DELETE FROM BugKeyword WHERE bugId IN (${placeholders})`, bugIds);
       await conn.query(`DELETE FROM Bug WHERE id IN (${placeholders})`, bugIds);
     }
-    await conn.query("DELETE FROM ProductGroupControl WHERE productId = 1 AND groupId IN (SELECT id FROM `Group` WHERE name = 'editbugs')");
+    await conn.query(
+      "DELETE FROM ProductGroupControl WHERE productId = 1 AND groupId IN (SELECT id FROM `Group` WHERE name = 'editbugs')",
+    );
     await conn.query(
       "DELETE gm FROM GroupMember gm JOIN User u ON u.id = gm.userId JOIN `Group` g ON g.id = gm.groupId WHERE u.email = ? AND g.name = 'editbugs'",
       [USER],
@@ -73,7 +81,9 @@ test.afterAll(async () => {
   }
 });
 
-test('mass change updates only selected bugs, adds shared history, and preserves buglist query state', async ({ page }) => {
+test('mass change updates only selected bugs, adds shared history, and preserves buglist query state', async ({
+  page,
+}) => {
   await loginAs(page, USER);
   const first = await createBug(page, 'Mass change selected A');
   const second = await createBug(page, 'Mass change selected B');
@@ -103,7 +113,9 @@ test('mass change updates only selected bugs, adds shared history, and preserves
   for (const id of [first, second]) {
     await page.goto(`/bugs/${id}`);
     await expect(page.getByText('P1', { exact: true }).first()).toBeVisible();
-    await expect(page.locator('pre', { hasText: 'bulk triage from browser' }).first()).toBeVisible();
+    await expect(
+      page.locator('pre', { hasText: 'bulk triage from browser' }).first(),
+    ).toBeVisible();
     await expect(page.getByText('priority', { exact: false }).first()).toBeVisible();
   }
   await page.goto(`/bugs/${unselected}`);

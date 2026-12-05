@@ -46,7 +46,10 @@ export async function runSanityChecks(): Promise<SanityProblem[]> {
   const duplicates = await bugIdsWhere({
     OR: [
       { resolution: 'DUPLICATE', duplicateOfId: null },
-      { duplicateOfId: { not: null }, OR: [{ resolution: null }, { resolution: { not: 'DUPLICATE' } }] },
+      {
+        duplicateOfId: { not: null },
+        OR: [{ resolution: null }, { resolution: { not: 'DUPLICATE' } }],
+      },
     ],
   });
   if (duplicates.length > 0) {

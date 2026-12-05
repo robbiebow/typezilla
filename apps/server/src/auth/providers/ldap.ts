@@ -31,7 +31,10 @@ export const ldapConfigSchema = z.object({
   url: z.string().min(1),
   bindDnTemplate: z
     .string()
-    .refine((template) => template.includes('{email}'), 'bind DN template must contain an {email} placeholder'),
+    .refine(
+      (template) => template.includes('{email}'),
+      'bind DN template must contain an {email} placeholder',
+    ),
   emailAttribute: z.string().min(1).default('mail'),
   groupAttribute: z.string().min(1).default('memberOf'),
   roleMap: z.record(z.string(), z.string()).default({}),
@@ -94,7 +97,9 @@ export class LdapAuthProvider {
     const parsed = ldapConfigSchema.safeParse(config);
     if (!parsed.success) {
       throw new ValidationError(
-        parsed.error.issues.map((issue) => `${issue.path.join('.') || 'config'}: ${issue.message}`).join('; '),
+        parsed.error.issues
+          .map((issue) => `${issue.path.join('.') || 'config'}: ${issue.message}`)
+          .join('; '),
       );
     }
     this.config = parsed.data;
@@ -118,13 +123,23 @@ export class LdapAuthProvider {
       const bindOptions = overrides.startTls ? { startTls: true } : undefined;
       if (overrides.bindDn) {
         // Service account first; its connection is released, the user bind below is what verifies the password.
-        await bind(url, overrides.bindDn, overrides.bindPassword ?? '', ...(bindOptions ? [bindOptions] : []));
+        await bind(
+          url,
+          overrides.bindDn,
+          overrides.bindPassword ?? '',
+          ...(bindOptions ? [bindOptions] : []),
+        );
         unbind(url, overrides.bindDn);
       }
       await bind(url, dn, password, ...(bindOptions ? [bindOptions] : []));
-      const attributes = [emailAttribute, groupAttribute, ...(filter ? filterAttributes(filter) : [])];
+      const attributes = [
+        emailAttribute,
+        groupAttribute,
+        ...(filter ? filterAttributes(filter) : []),
+      ];
       entries = await search(url, dn, [...new Set(attributes)]);
-      if (filter && !entries.every((entry) => matchesFilter(filter, entry))) throw new Error('filtered');
+      if (filter && !entries.every((entry) => matchesFilter(filter, entry)))
+        throw new Error('filtered');
     } catch {
       throw new UnauthorizedError(INVALID_CREDENTIALS);
     }
@@ -133,8 +148,7 @@ export class LdapAuthProvider {
     if (!accountEmail) throw new UnauthorizedError(INVALID_CREDENTIALS);
 
     const groups = attributeList(entry, groupAttribute);
-    const role =
-      Object.entries(roleMap).find(([group]) => groups.includes(group))?.[1] ?? 'USER';
+    const role = Object.entries(roleMap).find(([group]) => groups.includes(group))?.[1] ?? 'USER';
     return signInDirectoryAccount({ email: accountEmail, provider: AUTH_PROVIDER_LDAP, role });
   }
 
@@ -145,7 +159,8 @@ export class LdapAuthProvider {
    */
   private userDn(email: string, overrides: LdapOverrides): string {
     const escaped = escapeDnValue(email);
-    if (overrides.baseDn) return `${overrides.uidAttribute ?? 'uid'}=${escaped},${overrides.baseDn}`;
+    if (overrides.baseDn)
+      return `${overrides.uidAttribute ?? 'uid'}=${escaped},${overrides.baseDn}`;
     const template = overrides.uidAttribute
       ? this.config.bindDnTemplate.replace(/^[^=,]+=/, `${overrides.uidAttribute}=`)
       : this.config.bindDnTemplate;

@@ -51,7 +51,8 @@ async function authed(admin: boolean) {
   const user = await createUser();
   if (admin) {
     const group =
-      (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
     await addToGroup(user.id, group.id);
   }
   const { key } = await createApiKeyFor(user);
@@ -159,12 +160,15 @@ describe('field value repository', () => {
     ['priority', { priority: 'P9' }, 'P9'],
     ['platform', { hardware: 'SPARC' }, 'SPARC'],
     ['os', { os: 'BeOS' }, 'BeOS'],
-  ])('rejects deleting an in-use %s value with ConflictError', async (field, bugOverrides, value) => {
-    const row = await createFieldValue(field, { value });
-    await makeBug(bugOverrides as Parameters<typeof insertBug>[1]);
+  ])(
+    'rejects deleting an in-use %s value with ConflictError',
+    async (field, bugOverrides, value) => {
+      const row = await createFieldValue(field, { value });
+      await makeBug(bugOverrides as Parameters<typeof insertBug>[1]);
 
-    await expect(deleteFieldValue(field, row.id)).rejects.toBeInstanceOf(ConflictError);
-  });
+      await expect(deleteFieldValue(field, row.id)).rejects.toBeInstanceOf(ConflictError);
+    },
+  );
 
   it('rejects deleting a value another value depends on for visibility', async () => {
     const controller = await createFieldValue('severity', { value: 'blocker' });
@@ -204,7 +208,11 @@ describe('field value admin routes', () => {
     await createFieldValue('os', { value: 'Windows', sortkey: 20 });
     await createFieldValue('os', { value: 'Linux', sortkey: 10 });
 
-    const res = await app.inject({ method: 'GET', url: '/rest/field-value/os', headers: await authed(false) });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/field-value/os',
+      headers: await authed(false),
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.json().total).toBe(2);

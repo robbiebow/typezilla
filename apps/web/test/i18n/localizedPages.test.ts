@@ -49,7 +49,12 @@ describe('spot-checked pages use the web i18n module', () => {
 describe('spot-checked pages have no raw user-visible literals', () => {
   it('login page renders headings, labels and messages via t()', () => {
     const source = src('app/login/page.tsx');
-    for (const literal of ['>Log in<', '>Email <', '>Password <', 'Account activated. You can log in now.']) {
+    for (const literal of [
+      '>Log in<',
+      '>Email <',
+      '>Password <',
+      'Account activated. You can log in now.',
+    ]) {
       expect(source).not.toContain(literal);
     }
     expect(source).toMatch(/t\('login\./);
@@ -57,7 +62,17 @@ describe('spot-checked pages have no raw user-visible literals', () => {
 
   it('bug view page renders field labels and section headings via t()', () => {
     const source = src('app/bugs/[id]/page.tsx');
-    for (const literal of ['<dt>Status</dt>', '<dt>Votes</dt>', '<dt>Severity</dt>', '<dt>Priority</dt>', '<dt>Reporter</dt>', '>Comments<', '>Attachments<', '>Save changes<', '>Add comment<']) {
+    for (const literal of [
+      '<dt>Status</dt>',
+      '<dt>Votes</dt>',
+      '<dt>Severity</dt>',
+      '<dt>Priority</dt>',
+      '<dt>Reporter</dt>',
+      '>Comments<',
+      '>Attachments<',
+      '>Save changes<',
+      '>Add comment<',
+    ]) {
       expect(source).not.toContain(literal);
     }
     expect(source).toMatch(/t\('bug\./);
@@ -65,7 +80,14 @@ describe('spot-checked pages have no raw user-visible literals', () => {
 
   it('admin products page renders table headers and buttons via t()', () => {
     const source = src('app/admin/products/page.tsx');
-    for (const literal of ['>Products<', '<th>Name</th>', '<th>Controls</th>', '>Save vote policy<', '>Create product<', '>New product<']) {
+    for (const literal of [
+      '>Products<',
+      '<th>Name</th>',
+      '<th>Controls</th>',
+      '>Save vote policy<',
+      '>Create product<',
+      '>New product<',
+    ]) {
       expect(source).not.toContain(literal);
     }
     expect(source).toMatch(/t\('admin\./);

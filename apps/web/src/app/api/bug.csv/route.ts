@@ -12,7 +12,8 @@ export async function GET(request: Request) {
     status: res.status,
     headers: {
       'content-type': res.headers.get('content-type') ?? 'text/csv; charset=utf-8',
-      'content-disposition': res.headers.get('content-disposition') ?? 'attachment; filename="bugs.csv"',
+      'content-disposition':
+        res.headers.get('content-disposition') ?? 'attachment; filename="bugs.csv"',
     },
   });
 }

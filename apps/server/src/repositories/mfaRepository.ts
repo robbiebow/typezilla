@@ -29,14 +29,19 @@ const activelyLocked = (lockedUntil: Date | null) =>
   lockedUntil !== null && lockedUntil.getTime() > Date.now();
 
 /** Row filter matching a user row only while no active per-user MFA lock is held. */
-const lockFilter = () => ({ OR: [{ mfaLockedUntil: null }, { mfaLockedUntil: { lte: new Date() } }] });
+const lockFilter = () => ({
+  OR: [{ mfaLockedUntil: null }, { mfaLockedUntil: { lte: new Date() } }],
+});
 
 /** Generates 8 single-use recovery codes in the XXXX-XXXX format. */
 export async function generateRecoveryCodes(): Promise<string[]> {
   const codes = new Set<string>();
   while (codes.size < RECOVERY_CODE_COUNT) {
     const part = () =>
-      Array.from({ length: 4 }, () => RECOVERY_CODE_ALPHABET[randomInt(RECOVERY_CODE_ALPHABET.length)]).join('');
+      Array.from(
+        { length: 4 },
+        () => RECOVERY_CODE_ALPHABET[randomInt(RECOVERY_CODE_ALPHABET.length)],
+      ).join('');
     codes.add(`${part()}-${part()}`);
   }
   return [...codes];
@@ -87,7 +92,8 @@ async function challengeUser(userId: number): Promise<AuthUser> {
     where: { id: userId },
     select: { id: true, email: true, realName: true, isActive: true, disabledText: true },
   });
-  if (!user || !user.isActive || user.disabledText) throw new UnauthorizedError('invalid or expired mfa token');
+  if (!user || !user.isActive || user.disabledText)
+    throw new UnauthorizedError('invalid or expired mfa token');
   return { id: user.id, email: user.email, realName: user.realName };
 }
 
@@ -274,7 +280,8 @@ export async function redeemRecoveryCode(mfaToken: string, code: string): Promis
   });
   let reserved = false;
   if (validCode === null) {
-    if (!(await reserveMfaAttempt(userId, mfaToken))) throw new UnauthorizedError('invalid mfa code');
+    if (!(await reserveMfaAttempt(userId, mfaToken)))
+      throw new UnauthorizedError('invalid mfa code');
     reserved = true;
   }
   // Single-use redemption: the code claim, challenge consumption, counter reset
@@ -333,7 +340,9 @@ export async function resolveEnrollmentActor(
       select: {
         createdAt: true,
         expiresAt: true,
-        user: { select: { id: true, email: true, realName: true, isActive: true, disabledText: true } },
+        user: {
+          select: { id: true, email: true, realName: true, isActive: true, disabledText: true },
+        },
       },
     });
     if (
@@ -355,8 +364,13 @@ export async function resolveEnrollmentActor(
 }
 
 /** The user's current MFA status for the profile UI. */
-export async function getMfaStatus(userId: number): Promise<{ enrolled: boolean; pending: boolean }> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { mfaSecret: true, mfaPendingSecret: true } });
+export async function getMfaStatus(
+  userId: number,
+): Promise<{ enrolled: boolean; pending: boolean }> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { mfaSecret: true, mfaPendingSecret: true },
+  });
   if (!user) throw new NotFoundError('user not found');
   return { enrolled: user.mfaSecret !== null, pending: user.mfaPendingSecret !== null };
 }

@@ -17,7 +17,8 @@ import { MysqlSourceReader } from '../../src/import/source/mysqlReader';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const loadRun = (): Promise<any> => import(/* @vite-ignore */ '../../src/import/run');
-export const loadPreflight = (): Promise<any> => import(/* @vite-ignore */ '../../src/import/preflight');
+export const loadPreflight = (): Promise<any> =>
+  import(/* @vite-ignore */ '../../src/import/preflight');
 export const loadCli = (): Promise<any> => import(/* @vite-ignore */ '../../src/import/cli');
 
 export const importOptions = (over: Record<string, unknown> = {}) => ({
@@ -38,7 +39,9 @@ export async function runFixtureImport(
   wrap: (reader: MysqlSourceReader) => unknown = (r) => r,
 ): Promise<any> {
   const { runImport } = await loadRun();
-  const reader = new MysqlSourceReader(config, { charset: (over.sourceCharset as any) ?? 'utf8mb4' });
+  const reader = new MysqlSourceReader(config, {
+    charset: (over.sourceCharset as any) ?? 'utf8mb4',
+  });
   await reader.open();
   try {
     return await runImport({ source: wrap(reader), prisma, options: importOptions(over) });
@@ -69,14 +72,23 @@ const tableNames = async (): Promise<string[]> => {
 export async function tableCounts(): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
   for (const t of await tableNames()) {
-    const rows = await prisma.$queryRawUnsafe<{ c: bigint }[]>(`SELECT COUNT(*) AS c FROM \`${t}\``);
+    const rows = await prisma.$queryRawUnsafe<{ c: bigint }[]>(
+      `SELECT COUNT(*) AS c FROM \`${t}\``,
+    );
     out[t] = Number(rows[0]!.c);
   }
   return out;
 }
 
 /** Tables whose timestamps the importer takes from the source (frozen). Others use now() and are stripped. */
-const FROZEN = new Set(['Bug', 'BugComment', 'Attachment', 'BugActivity', 'Flag', 'BugCustomValue']);
+const FROZEN = new Set([
+  'Bug',
+  'BugComment',
+  'Attachment',
+  'BugActivity',
+  'Flag',
+  'BugCustomValue',
+]);
 
 /** Normalized dump of every application table: rows sorted, bytes as hex, volatile dates removed. */
 export async function snapshotTarget(): Promise<Record<string, unknown[]>> {

@@ -139,11 +139,14 @@ type El = { name: string; attrs: Record<string, string>; children: (El | string)
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
 function decode(value: string): string {
-  return value.replace(/&(?:#(\d+)|#x([0-9a-fA-F]+)|(amp|lt|gt|quot|apos));/g, (m, dec, hex, name) => {
-    if (dec !== undefined) return String.fromCodePoint(Number(dec));
-    if (hex !== undefined) return String.fromCodePoint(parseInt(hex, 16));
-    return ENTITIES[name as string] ?? m;
-  });
+  return value.replace(
+    /&(?:#(\d+)|#x([0-9a-fA-F]+)|(amp|lt|gt|quot|apos));/g,
+    (m, dec, hex, name) => {
+      if (dec !== undefined) return String.fromCodePoint(Number(dec));
+      if (hex !== undefined) return String.fromCodePoint(parseInt(hex, 16));
+      return ENTITIES[name as string] ?? m;
+    },
+  );
 }
 
 /** Index of the `>` that closes the tag opened at `lt`, honouring quoted attribute values. */
@@ -219,7 +222,12 @@ function buildTree(src: string): { root: El | null; issues: Issue[] } {
       const name = end === -1 ? src.slice(lt + 2).trim() : src.slice(lt + 2, end).trim();
       const open = stack[stack.length - 1];
       if (open === undefined || open.name !== name) {
-        issues.push(issue(openPath(), `unexpected closing tag </${name}>${open ? `, expected </${open.name}>` : ''}`));
+        issues.push(
+          issue(
+            openPath(),
+            `unexpected closing tag </${name}>${open ? `, expected </${open.name}>` : ''}`,
+          ),
+        );
         return { root, issues };
       }
       stack.pop();
@@ -242,7 +250,11 @@ function buildTree(src: string): { root: El | null; issues: Issue[] } {
         issues.push(issue(openPath(), `invalid start tag <${raw}>`));
         return { root, issues };
       }
-      const el: El = { name: name[1]!, attrs: parseAttrs(body.slice(name[0].length)), children: [] };
+      const el: El = {
+        name: name[1]!,
+        attrs: parseAttrs(body.slice(name[0].length)),
+        children: [],
+      };
       if (stack.length === 0) {
         if (root === null) root = el;
         else issues.push(issue([el.name], `unexpected top-level element <${el.name}>`));
@@ -292,11 +304,21 @@ function fields(
 function literalUtc(value: string): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})$/.exec(value);
   if (m === null) return null;
-  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6])));
+  return new Date(
+    Date.UTC(
+      Number(m[1]),
+      Number(m[2]) - 1,
+      Number(m[3]),
+      Number(m[4]),
+      Number(m[5]),
+      Number(m[6]),
+    ),
+  );
 }
 
 function makeAccessors(f: Fields, base: Path, issues: Issue[]) {
-  const missing = (name: string) => issues.push(issue(base.concat(name), `missing required field <${name}>`));
+  const missing = (name: string) =>
+    issues.push(issue(base.concat(name), `missing required field <${name}>`));
   const invalid = (name: string, value: string, want: string) =>
     issues.push(issue(base.concat(name), `invalid ${want} for <${name}>: "${value}"`));
   return {
@@ -360,17 +382,50 @@ function makeAccessors(f: Fields, base: Path, issues: Issue[]) {
 }
 
 const BUG_SCALARS = new Set([
-  'bug_id', 'assigned_to', 'bug_status', 'resolution', 'short_desc', 'op_sys', 'rep_platform', 'priority',
-  'bug_severity', 'product_id', 'component_id', 'version', 'target_milestone', 'reporter', 'qa_contact',
-  'status_whiteboard', 'everconfirmed', 'deadline', 'alias', 'creation_ts', 'delta_ts',
-  'cc', 'dependson', 'blocked', 'keywords',
+  'bug_id',
+  'assigned_to',
+  'bug_status',
+  'resolution',
+  'short_desc',
+  'op_sys',
+  'rep_platform',
+  'priority',
+  'bug_severity',
+  'product_id',
+  'component_id',
+  'version',
+  'target_milestone',
+  'reporter',
+  'qa_contact',
+  'status_whiteboard',
+  'everconfirmed',
+  'deadline',
+  'alias',
+  'creation_ts',
+  'delta_ts',
+  'cc',
+  'dependson',
+  'blocked',
+  'keywords',
 ]);
 const COMMENT_SCALARS = new Set(['comment_id', 'who', 'bug_when', 'thetext', 'type']);
 const ATTACHMENT_SCALARS = new Set([
-  'attach_id', 'description', 'mimetype', 'filename', 'submitter_id', 'creation_ts', 'isobsolete', 'isprivate',
+  'attach_id',
+  'description',
+  'mimetype',
+  'filename',
+  'submitter_id',
+  'creation_ts',
+  'isobsolete',
+  'isprivate',
 ]);
 const FLAG_SCALARS = new Set([
-  'type_id', 'status', 'creation_date', 'modification_date', 'setter_id', 'requestee_id',
+  'type_id',
+  'status',
+  'creation_date',
+  'modification_date',
+  'setter_id',
+  'requestee_id',
 ]);
 
 const BUG_CONTAINERS = new Set(['long_desc', 'attachment', 'flag']);
@@ -384,7 +439,9 @@ function parseComment(el: El, bugId: number, base: Path, issues: Issue[]): Comme
   // `isprivate` is an attribute on <long_desc>; 0 matches the Bugzilla column default.
   const isprivate = el.attrs.isprivate;
   if (isprivate !== undefined && !/^\d+$/.test(isprivate))
-    issues.push(issue(base.concat('isprivate'), `invalid integer for isprivate attribute: "${isprivate}"`));
+    issues.push(
+      issue(base.concat('isprivate'), `invalid integer for isprivate attribute: "${isprivate}"`),
+    );
   return {
     comment_id: a.reqInt('comment_id'),
     bug_id: bugId,
@@ -392,17 +449,25 @@ function parseComment(el: El, bugId: number, base: Path, issues: Issue[]): Comme
     bug_when: a.reqDate('bug_when'),
     thetext: a.reqStr('thetext'),
     isprivate: isprivate !== undefined && /^\d+$/.test(isprivate) ? Number(isprivate) : 0,
-    type: f.scalars.has('type') ? a.optInt('type') ?? 0 : 0,
+    type: f.scalars.has('type') ? (a.optInt('type') ?? 0) : 0,
   };
 }
 
-function parseFlag(el: El, bugId: number, attachId: number | null, base: Path, issues: Issue[]): FlagRow {
+function parseFlag(
+  el: El,
+  bugId: number,
+  attachId: number | null,
+  base: Path,
+  issues: Issue[],
+): FlagRow {
   const f = fields(el, base, issues, FLAG_SCALARS, FLAG_CONTAINERS);
   const a = makeAccessors(f, base, issues);
   const rawId = el.attrs.id;
   let id = 0;
-  if (rawId === undefined || rawId === '') issues.push(issue(base.concat('id'), `missing required attribute id on <flag>`));
-  else if (!/^\d+$/.test(rawId)) issues.push(issue(base.concat('id'), `invalid integer for flag id: "${rawId}"`));
+  if (rawId === undefined || rawId === '')
+    issues.push(issue(base.concat('id'), `missing required attribute id on <flag>`));
+  else if (!/^\d+$/.test(rawId))
+    issues.push(issue(base.concat('id'), `invalid integer for flag id: "${rawId}"`));
   else id = Number(rawId);
   return {
     id,
@@ -417,12 +482,19 @@ function parseFlag(el: El, bugId: number, attachId: number | null, base: Path, i
   };
 }
 
-function parseAttachment(el: El, bugId: number, base: Path, issues: Issue[], flags: FlagRow[]): AttachmentRow {
+function parseAttachment(
+  el: El,
+  bugId: number,
+  base: Path,
+  issues: Issue[],
+  flags: FlagRow[],
+): AttachmentRow {
   const f = fields(el, base, issues, ATTACHMENT_SCALARS, ATTACHMENT_CONTAINERS);
   const a = makeAccessors(f, base, issues);
   const attachId = a.reqInt('attach_id');
   for (const child of f.order)
-    if (child.name === 'flag') flags.push(parseFlag(child, bugId, attachId, base.concat('flag'), issues));
+    if (child.name === 'flag')
+      flags.push(parseFlag(child, bugId, attachId, base.concat('flag'), issues));
   return {
     attach_id: attachId,
     bug_id: bugId,
@@ -432,8 +504,8 @@ function parseAttachment(el: El, bugId: number, base: Path, issues: Issue[], fla
     submitter_id: a.reqInt('submitter_id'),
     creation_ts: a.reqDate('creation_ts'),
     // 0 matches the Bugzilla column defaults when the elements are absent.
-    isobsolete: f.scalars.has('isobsolete') ? a.optInt('isobsolete') ?? 0 : 0,
-    isprivate: f.scalars.has('isprivate') ? a.optInt('isprivate') ?? 0 : 0,
+    isobsolete: f.scalars.has('isobsolete') ? (a.optInt('isobsolete') ?? 0) : 0,
+    isprivate: f.scalars.has('isprivate') ? (a.optInt('isprivate') ?? 0) : 0,
   };
 }
 
@@ -461,24 +533,42 @@ function parseBug(el: El, index: number, issues: Issue[]): ParsedBug {
         flags.push(parseFlag(child, bugId, null, childBase, issues));
         break;
       case 'cc': {
-        const who = literalInt(child.children.filter((c): c is string => typeof c === 'string').join('').trim());
+        const who = literalInt(
+          child.children
+            .filter((c): c is string => typeof c === 'string')
+            .join('')
+            .trim(),
+        );
         if (who === null) issues.push(issue(childBase, 'invalid integer for <cc>'));
         else cc.push({ bug_id: bugId, who });
         break;
       }
       case 'dependson':
       case 'blocked': {
-        const value = literalInt(child.children.filter((c): c is string => typeof c === 'string').join('').trim());
+        const value = literalInt(
+          child.children
+            .filter((c): c is string => typeof c === 'string')
+            .join('')
+            .trim(),
+        );
         if (value === null) issues.push(issue(childBase, `invalid integer for <${child.name}>`));
         else if (child.name === 'dependson') dependencies.push({ blocked: null, dependson: value });
         else dependencies.push({ blocked: value, dependson: null });
         break;
       }
       case 'keywords': {
-        const name = child.children.filter((c): c is string => typeof c === 'string').join('').trim();
+        const name = child.children
+          .filter((c): c is string => typeof c === 'string')
+          .join('')
+          .trim();
         const keywordid = DEFAULT_KEYWORD_IDS[name];
         if (keywordid === undefined)
-          issues.push(issue(childBase, `unknown keyword "${name}" (known: ${Object.keys(DEFAULT_KEYWORD_IDS).join(', ')})`));
+          issues.push(
+            issue(
+              childBase,
+              `unknown keyword "${name}" (known: ${Object.keys(DEFAULT_KEYWORD_IDS).join(', ')})`,
+            ),
+          );
         else keywords.push({ bug_id: bugId, keywordid });
         break;
       }
@@ -552,7 +642,15 @@ export function parseBugzillaXmlByBug(xml: string): ParsedBug[] {
 
 /** Parses a Bugzilla XML export into flat M2 raw source rows (see the module docs). */
 export function parseBugzillaXml(xml: string): ParsedBugzillaXml {
-  const out: ParsedBugzillaXml = { bugs: [], comments: [], attachments: [], flags: [], cc: [], dependencies: [], keywords: [] };
+  const out: ParsedBugzillaXml = {
+    bugs: [],
+    comments: [],
+    attachments: [],
+    flags: [],
+    cc: [],
+    dependencies: [],
+    keywords: [],
+  };
   for (const b of parseBugzillaXmlByBug(xml)) {
     out.bugs.push(b.bug);
     out.comments.push(...b.comments);
@@ -669,7 +767,10 @@ export type BugzillaDtdDocument = {
 };
 
 function dtdText(el: El): string {
-  return el.children.filter((c): c is string => typeof c === 'string').join('').trim();
+  return el.children
+    .filter((c): c is string => typeof c === 'string')
+    .join('')
+    .trim();
 }
 
 /** Parses a DTD timestamp: zone-less as literal UTC, `+HHMM`/`+HH:MM` offsets honoured. */
@@ -677,16 +778,27 @@ export function parseDtdDate(value: string): Date | null {
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (dateOnly !== null)
     return new Date(Date.UTC(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3])));
-  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\s*([+-])(\d{2}):?(\d{2}))?$/.exec(value);
+  const m =
+    /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(?:\s*([+-])(\d{2}):?(\d{2}))?$/.exec(
+      value,
+    );
   if (m === null) return null;
-  const utc = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6]));
+  const utc = Date.UTC(
+    Number(m[1]),
+    Number(m[2]) - 1,
+    Number(m[3]),
+    Number(m[4]),
+    Number(m[5]),
+    Number(m[6]),
+  );
   if (m[7] === undefined) return new Date(utc);
   const offset = (Number(m[8]) * 60 + Number(m[9])) * 60000 * (m[7] === '+' ? 1 : -1);
   return new Date(utc - offset);
 }
 
 function dtdChild(parent: El, name: string): El | null {
-  for (const child of parent.children) if (typeof child !== 'string' && child.name === name) return child;
+  for (const child of parent.children)
+    if (typeof child !== 'string' && child.name === name) return child;
   return null;
 }
 
@@ -716,8 +828,10 @@ function dtdInt(value: string, base: Path, name: string, issues: Issue[]): numbe
 
 function parseAccessibleAttr(value: string, path: Path, issues: Issue[]): boolean {
   const trimmed = value.trim();
-  if (trimmed === '1' || trimmed.toLowerCase() === 'true' || trimmed.toLowerCase() === 'yes') return true;
-  if (trimmed === '0' || trimmed.toLowerCase() === 'false' || trimmed.toLowerCase() === 'no') return false;
+  if (trimmed === '1' || trimmed.toLowerCase() === 'true' || trimmed.toLowerCase() === 'yes')
+    return true;
+  if (trimmed === '0' || trimmed.toLowerCase() === 'false' || trimmed.toLowerCase() === 'no')
+    return false;
   if (trimmed === '') return true;
   issues.push(issue(path, `invalid boolean for <accessor>: "${value}"`));
   return true;
@@ -770,7 +884,12 @@ function dtdOptDate(parent: El, name: string, base: Path, issues: Issue[]): Date
   return d;
 }
 
-function dtdPerson(el: El | null, base: Path, issues: Issue[], name: string): BugzillaDtdPerson | null {
+function dtdPerson(
+  el: El | null,
+  base: Path,
+  issues: Issue[],
+  name: string,
+): BugzillaDtdPerson | null {
   if (el === null) return null;
   const email = dtdText(el);
   if (email === '') {
@@ -788,7 +907,8 @@ function dtdReqPerson(el: El | null, base: Path, issues: Issue[], name: string):
 }
 
 function parseDtdFlag(el: El, base: Path, issues: Issue[]): BugzillaDtdFlag {
-  const missing = (attr: string) => issues.push(issue(base.concat(attr), `missing required attribute ${attr} on <flag>`));
+  const missing = (attr: string) =>
+    issues.push(issue(base.concat(attr), `missing required attribute ${attr} on <flag>`));
   const name = el.attrs.name?.trim() ?? '';
   if (name === '') missing('name');
   const id = el.attrs.id?.trim() ?? '';
@@ -836,12 +956,36 @@ function parseDtdAttachment(el: El, base: Path, issues: Issue[]): BugzillaDtdAtt
     if (typeof child === 'string') continue;
     if (child.name === 'flag') flags.push(parseDtdFlag(child, base.concat('flag'), issues));
     else if (child.name === 'token') continue;
-    else if (['attachid', 'date', 'delta_ts', 'desc', 'filename', 'type', 'size', 'attacher', 'data'].includes(child.name)) continue;
+    else if (
+      [
+        'attachid',
+        'date',
+        'delta_ts',
+        'desc',
+        'filename',
+        'type',
+        'size',
+        'attacher',
+        'data',
+      ].includes(child.name)
+    )
+      continue;
     else issues.push(issue(base.concat(child.name), `unknown element <${child.name}>`));
   }
   return {
-    id, date, deltaTs, description, filename, mimeType, size, attacher,
-    isPatch, isObsolete, isPrivate, data, flags,
+    id,
+    date,
+    deltaTs,
+    description,
+    filename,
+    mimeType,
+    size,
+    attacher,
+    isPatch,
+    isObsolete,
+    isPrivate,
+    data,
+    flags,
   };
 }
 
@@ -854,16 +998,25 @@ function parseDtdComment(el: El, base: Path, issues: Issue[]): BugzillaDtdCommen
   const when = dtdReqDate(el, 'bug_when', base, issues);
   const workTime = dtdOptStr(el, 'work_time');
   const textEl = dtdChild(el, 'thetext');
-  const text = textEl === null ? '' : textEl.children.filter((c): c is string => typeof c === 'string').join('');
-  if (textEl === null) issues.push(issue(base.concat('thetext'), `missing required field <thetext>`));
+  const text =
+    textEl === null
+      ? ''
+      : textEl.children.filter((c): c is string => typeof c === 'string').join('');
+  if (textEl === null)
+    issues.push(issue(base.concat('thetext'), `missing required field <thetext>`));
   const isprivate = (el.attrs.isprivate ?? '').trim();
   const isPrivate = isprivate === '1';
   // Unknown elements inside a long_desc are rejected.
   for (const child of el.children) {
     if (typeof child === 'string') continue;
     if (
-      child.name !== 'commentid' && child.name !== 'comment_count' && child.name !== 'attachid' &&
-      child.name !== 'who' && child.name !== 'bug_when' && child.name !== 'work_time' && child.name !== 'thetext'
+      child.name !== 'commentid' &&
+      child.name !== 'comment_count' &&
+      child.name !== 'attachid' &&
+      child.name !== 'who' &&
+      child.name !== 'bug_when' &&
+      child.name !== 'work_time' &&
+      child.name !== 'thetext'
     )
       issues.push(issue(base.concat(child.name), `unknown element <${child.name}>`));
   }
@@ -942,7 +1095,8 @@ function parseDtdBug(el: El, index: number, issues: Issue[]): BugzillaDtdBug {
       }
       case 'group': {
         const gid = (child.attrs.id ?? '').trim();
-        if (gid === '') issues.push(issue(childBase.concat('id'), `missing required attribute id on <group>`));
+        if (gid === '')
+          issues.push(issue(childBase.concat('id'), `missing required attribute id on <group>`));
         groups.push({ id: gid, name: dtdText(child) });
         break;
       }
@@ -956,13 +1110,26 @@ function parseDtdBug(el: El, index: number, issues: Issue[]): BugzillaDtdBug {
         attachments.push(parseDtdAttachment(child, childBase, issues));
         break;
       case 'reporter_accessible':
-        reporterAccessible = parseAccessibleAttr(dtdText(child), childBase.concat('reporter_accessible'), issues);
+        reporterAccessible = parseAccessibleAttr(
+          dtdText(child),
+          childBase.concat('reporter_accessible'),
+          issues,
+        );
         break;
       case 'cclist_accessible':
-        cclistAccessible = parseAccessibleAttr(dtdText(child), childBase.concat('cclist_accessible'), issues);
+        cclistAccessible = parseAccessibleAttr(
+          dtdText(child),
+          childBase.concat('cclist_accessible'),
+          issues,
+        );
         break;
       case 'classification_id':
-        classificationId = dtdInt(dtdText(child), childBase.concat('classification_id'), 'classification_id', issues);
+        classificationId = dtdInt(
+          dtdText(child),
+          childBase.concat('classification_id'),
+          'classification_id',
+          issues,
+        );
         break;
       case 'classification':
         classification = dtdText(child);
@@ -971,13 +1138,39 @@ function parseDtdBug(el: El, index: number, issues: Issue[]): BugzillaDtdBug {
       case 'token':
         break;
       default:
-        if (child.name.startsWith('cf_')) customFields.push({ name: child.name, value: dtdText(child) });
-        else if ([
-          'bug_id', 'creation_ts', 'short_desc', 'delta_ts', 'product', 'component', 'version', 'rep_platform',
-          'op_sys', 'bug_status', 'resolution', 'dup_id', 'bug_file_loc', 'status_whiteboard', 'priority',
-          'bug_severity', 'target_milestone', 'everconfirmed', 'reporter', 'assigned_to', 'qa_contact',
-          'estimated_time', 'remaining_time', 'actual_time', 'deadline', 'votes',
-        ].includes(child.name)) break;
+        if (child.name.startsWith('cf_'))
+          customFields.push({ name: child.name, value: dtdText(child) });
+        else if (
+          [
+            'bug_id',
+            'creation_ts',
+            'short_desc',
+            'delta_ts',
+            'product',
+            'component',
+            'version',
+            'rep_platform',
+            'op_sys',
+            'bug_status',
+            'resolution',
+            'dup_id',
+            'bug_file_loc',
+            'status_whiteboard',
+            'priority',
+            'bug_severity',
+            'target_milestone',
+            'everconfirmed',
+            'reporter',
+            'assigned_to',
+            'qa_contact',
+            'estimated_time',
+            'remaining_time',
+            'actual_time',
+            'deadline',
+            'votes',
+          ].includes(child.name)
+        )
+          break;
         else issues.push(issue(childBase, `unknown element <${child.name}>`));
         break;
     }
@@ -1064,9 +1257,18 @@ export function parseBugzillaDtdXml(xml: string): BugzillaDtdDocument {
     urlbase = (root.attrs.urlbase ?? '').trim();
     maintainer = (root.attrs.maintainer ?? '').trim();
     exporter = root.attrs.exporter === undefined ? null : root.attrs.exporter.trim();
-    if (version === '') issues.push(issue(['bugzilla', 'version'], `missing required attribute version on <bugzilla>`));
-    if (urlbase === '') issues.push(issue(['bugzilla', 'urlbase'], `missing required attribute urlbase on <bugzilla>`));
-    if (maintainer === '') issues.push(issue(['bugzilla', 'maintainer'], `missing required attribute maintainer on <bugzilla>`));
+    if (version === '')
+      issues.push(
+        issue(['bugzilla', 'version'], `missing required attribute version on <bugzilla>`),
+      );
+    if (urlbase === '')
+      issues.push(
+        issue(['bugzilla', 'urlbase'], `missing required attribute urlbase on <bugzilla>`),
+      );
+    if (maintainer === '')
+      issues.push(
+        issue(['bugzilla', 'maintainer'], `missing required attribute maintainer on <bugzilla>`),
+      );
     for (const child of root.children) {
       if (typeof child === 'string') continue;
       if (child.name !== 'bug') {

@@ -55,11 +55,15 @@ vi.mock('../../../src/import/writers/attachments', () => ({
   },
 }));
 vi.mock('../../../src/import/writers/flags', () => ({ writeFlags: async () => stage('flags') }));
-vi.mock('../../../src/import/writers/relations', () => ({ writeRelations: async () => stage('relations') }));
+vi.mock('../../../src/import/writers/relations', () => ({
+  writeRelations: async () => stage('relations'),
+}));
 vi.mock('../../../src/import/writers/savedSearches', () => ({
   writeSavedSearches: async () => stage('savedSearches'),
 }));
-vi.mock('../../../src/import/writers/autoIncrement', () => ({ bumpAutoIncrement: async () => stage('autoIncrement') }));
+vi.mock('../../../src/import/writers/autoIncrement', () => ({
+  bumpAutoIncrement: async () => stage('autoIncrement'),
+}));
 
 /** Any model/method resolves to []: dry-run may consult the target but the unit test has no database. */
 const lenientPrisma = (): any =>
@@ -93,8 +97,17 @@ describe('runImport stage order', () => {
     await run();
 
     expect(h.calls).toEqual([
-      'preflight', 'users', 'taxonomy', 'groupControls', 'bugs',
-      'attachment', 'attachment', 'flags', 'relations', 'savedSearches', 'autoIncrement',
+      'preflight',
+      'users',
+      'taxonomy',
+      'groupControls',
+      'bugs',
+      'attachment',
+      'attachment',
+      'flags',
+      'relations',
+      'savedSearches',
+      'autoIncrement',
     ]);
   });
 
@@ -113,14 +126,21 @@ describe('runImport stage order', () => {
   it('writes bugs in batches of options.batchSize', async () => {
     await run({ batchSize: 2 });
 
-    expect((h.bugInput as any[]).map((i) => i.bugs.map((b: any) => b.bug_id))).toEqual([[1, 2], [3]]);
+    expect((h.bugInput as any[]).map((i) => i.bugs.map((b: any) => b.bug_id))).toEqual([
+      [1, 2],
+      [3],
+    ]);
   });
 
   it('gives the bug writer userEmail and fieldName lookups built from profiles and fielddefs', async () => {
     await run();
     const { lookups } = h.bugInput[0] as any;
 
-    expect([lookups.userEmail(1), lookups.userEmail(99), lookups.fieldName(1)]).toEqual(['a@x.io', null, 'bug_status']);
+    expect([lookups.userEmail(1), lookups.userEmail(99), lookups.fieldName(1)]).toEqual([
+      'a@x.io',
+      null,
+      'bug_status',
+    ]);
   });
 
   it('passes the insider group name from the options to the users writer', async () => {
@@ -141,13 +161,19 @@ describe('runImport failure handling', () => {
   it('rejects with an ImportStageError naming the failed stage and keeping the cause message', async () => {
     h.fail = 'flags';
 
-    await expect(run()).rejects.toMatchObject({ name: 'ImportStageError', stage: 'flags', message: expect.stringContaining('boom in flags') });
+    await expect(run()).rejects.toMatchObject({
+      name: 'ImportStageError',
+      stage: 'flags',
+      message: expect.stringContaining('boom in flags'),
+    });
   });
 
   it('attaches the report so far to the stage error', async () => {
     h.fail = 'bugs';
 
-    await expect(run()).rejects.toMatchObject({ report: { dryRun: false, entities: { user: { written: 2 } } } });
+    await expect(run()).rejects.toMatchObject({
+      report: { dryRun: false, entities: { user: { written: 2 } } },
+    });
   });
 
   it('never bumps auto-increment after a failed stage', async () => {
@@ -170,7 +196,11 @@ describe('runImport preflight handling', () => {
   });
 
   it('copies preflight warnings into report.warnings', async () => {
-    h.preflight = { ok: true, failures: [], warnings: [{ code: 'CHARSET_MISMATCH', message: 'latin1 vs utf8mb4' }] };
+    h.preflight = {
+      ok: true,
+      failures: [],
+      warnings: [{ code: 'CHARSET_MISMATCH', message: 'latin1 vs utf8mb4' }],
+    };
     const report = await run();
 
     expect(report.warningCounts.CHARSET_MISMATCH).toBe(1);
@@ -187,7 +217,10 @@ describe('runImport dry-run', () => {
   it('reports dryRun=true and the number of rows read', async () => {
     const report = await run({ dryRun: true });
 
-    expect(report).toMatchObject({ dryRun: true, entities: { bug: { read: 3, written: 0 }, attachment: { read: 2, written: 0 } } });
+    expect(report).toMatchObject({
+      dryRun: true,
+      entities: { bug: { read: 3, written: 0 }, attachment: { read: 2, written: 0 } },
+    });
   });
 
   it('resolves (does not throw) when preflight fails and lists the blockers on the report', async () => {

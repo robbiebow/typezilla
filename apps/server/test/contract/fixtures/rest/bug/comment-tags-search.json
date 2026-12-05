@@ -14,9 +14,7 @@
       "expect": {
         "status": 200,
         "mode": "exact",
-        "body": [
-          "contract-tag"
-        ]
+        "body": ["contract-tag"]
       }
     }
   ]

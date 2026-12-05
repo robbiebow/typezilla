@@ -20,8 +20,12 @@ export default async function RegisterPage({ searchParams }: { searchParams: Sea
       <h1>{t('register.title')}</h1>
       <ErrorAlert message={error} />
       <form action={registerAction} className="stack">
-        <label>{t('register.email')} <input name="email" type="email" required /></label>
-        <label>{t('register.password')} <input name="password" type="password" required minLength={8} /></label>
+        <label>
+          {t('register.email')} <input name="email" type="email" required />
+        </label>
+        <label>
+          {t('register.password')} <input name="password" type="password" required minLength={8} />
+        </label>
         <button type="submit">{t('register.submit')}</button>
       </form>
     </>

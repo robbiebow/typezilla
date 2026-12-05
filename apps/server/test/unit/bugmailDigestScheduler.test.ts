@@ -31,7 +31,7 @@ describe('startBugDigestScheduler', () => {
     expect(spy).not.toHaveBeenCalled();
   });
 
-  it('starts an unref\'d interval when explicitly enabled', () => {
+  it("starts an unref'd interval when explicitly enabled", () => {
     const unref = vi.fn();
     const spy = vi
       .spyOn(globalThis, 'setInterval')

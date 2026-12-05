@@ -22,7 +22,8 @@ let firstReport: any;
 const src = async <T = Record<string, unknown>>(sql: string): Promise<T[]> =>
   (await source.query(sql))[0] as T[];
 const targetId = async (entity: string, sourceId: number) =>
-  (await prisma.importMap.findUniqueOrThrow({ where: { entity_sourceId: { entity, sourceId } } })).targetId;
+  (await prisma.importMap.findUniqueOrThrow({ where: { entity_sourceId: { entity, sourceId } } }))
+    .targetId;
 
 beforeAll(async () => {
   const db = await startMysqlOnceForWorker();
@@ -40,7 +41,10 @@ beforeAll(async () => {
     await connection.query(`DROP DATABASE IF EXISTS ${name}`);
     await connection.query(`CREATE DATABASE ${name}`);
   });
-  await admin(async (connection) => void (await connection.query(readFileSync(SQL_PATH, 'utf8'))), name);
+  await admin(
+    async (connection) => void (await connection.query(readFileSync(SQL_PATH, 'utf8'))),
+    name,
+  );
   config = { ...base, database: name };
   source = await createConnection({ ...config, timezone: 'Z' });
 });
@@ -53,7 +57,10 @@ afterAll(async () => {
   await source?.end().catch(() => undefined);
   if (config) {
     const connection = await createConnection({
-      host: '127.0.0.1', port: config.port, user: config.user, password: '',
+      host: '127.0.0.1',
+      port: config.port,
+      user: config.user,
+      password: '',
     });
     try {
       await connection.query(`DROP DATABASE IF EXISTS ${config.database}`);
@@ -70,14 +77,16 @@ describe('M5 real-dump email_setting import', () => {
     );
 
     for (const row of rows) {
-      expect(await target.emailPreference.findUnique({
-        where: {
-          userId_event: {
-            userId: await targetId('user', row.user_id),
-            event: `${row.relationship}:${row.event}`,
+      expect(
+        await target.emailPreference.findUnique({
+          where: {
+            userId_event: {
+              userId: await targetId('user', row.user_id),
+              event: `${row.relationship}:${row.event}`,
+            },
           },
-        },
-      })).toMatchObject({ enabled: true });
+        }),
+      ).toMatchObject({ enabled: true });
     }
 
     // An absent default-enabled cell is the user's opt-out of a 5.2 default;
@@ -93,48 +102,70 @@ describe('M5 real-dump email_setting import', () => {
     }
     const optOuts = importedUserSourceIds.reduce((sum, sourceId) => {
       const have = cellsByUser.get(sourceId);
-      return sum + defaultEnabledCells().filter(({ relationship, event }) => !have?.has(`${relationship}:${event}`)).length;
+      return (
+        sum +
+        defaultEnabledCells().filter(
+          ({ relationship, event }) => !have?.has(`${relationship}:${event}`),
+        ).length
+      );
     }, 0);
 
-    expect(firstReport.entities.emailPreference).toMatchObject({ read: rows.length, written: rows.length + optOuts });
+    expect(firstReport.entities.emailPreference).toMatchObject({
+      read: rows.length,
+      written: rows.length + optOuts,
+    });
   });
 });
 
 describe('M5 real-dump complete whine import', () => {
   it('persists the event subject, body, empty-result policy and owner', async () => {
-    expect(await target.whineEvent.findUniqueOrThrow({ where: { id: await targetId('whineEvent', 3) } }))
-      .toMatchObject({
-        ownerUserId: await targetId('user', 4),
-        subject: 'Seed weekly whine',
-        body: 'Seed whine body',
-        mailIfNoBugs: false,
-      });
+    expect(
+      await target.whineEvent.findUniqueOrThrow({ where: { id: await targetId('whineEvent', 3) } }),
+    ).toMatchObject({
+      ownerUserId: await targetId('user', 4),
+      subject: 'Seed weekly whine',
+      body: 'Seed whine body',
+      mailIfNoBugs: false,
+    });
   });
 
-  it('persists the query fields and attaches the event owner\'s imported saved search', async () => {
-    expect(await target.whineQuery.findUniqueOrThrow({ where: { id: await targetId('whineQuery', 3) } }))
-      .toMatchObject({
-        eventId: await targetId('whineEvent', 3),
-        savedSearchId: await targetId('savedSearch', 1),
-        sortKey: 0,
-        oneEmailPerBug: false,
-        title: 'Open seed bugs',
-      });
+  it("persists the query fields and attaches the event owner's imported saved search", async () => {
+    expect(
+      await target.whineQuery.findUniqueOrThrow({ where: { id: await targetId('whineQuery', 3) } }),
+    ).toMatchObject({
+      eventId: await targetId('whineEvent', 3),
+      savedSearchId: await targetId('savedSearch', 1),
+      sortKey: 0,
+      oneEmailPerBug: false,
+      title: 'Open seed bugs',
+    });
   });
 
   it('persists both schedules verbatim with distinct user and group recipients', async () => {
-    expect(await target.whineSchedule.findUniqueOrThrow({ where: { id: await targetId('whineSchedule', 5) } }))
-      .toMatchObject({
-        eventId: await targetId('whineEvent', 3),
-        runDay: 'Sun', runTime: '02:00', runNext: new Date('2020-06-21T02:00:00.000Z'),
-        mailtoUserId: await targetId('user', 5), mailtoGroupId: null,
-      });
-    expect(await target.whineSchedule.findUniqueOrThrow({ where: { id: await targetId('whineSchedule', 6) } }))
-      .toMatchObject({
-        eventId: await targetId('whineEvent', 3),
-        runDay: 'Sun', runTime: '02:00', runNext: new Date('2020-06-21T02:00:00.000Z'),
-        mailtoUserId: null, mailtoGroupId: await targetId('group', 8),
-      });
+    expect(
+      await target.whineSchedule.findUniqueOrThrow({
+        where: { id: await targetId('whineSchedule', 5) },
+      }),
+    ).toMatchObject({
+      eventId: await targetId('whineEvent', 3),
+      runDay: 'Sun',
+      runTime: '02:00',
+      runNext: new Date('2020-06-21T02:00:00.000Z'),
+      mailtoUserId: await targetId('user', 5),
+      mailtoGroupId: null,
+    });
+    expect(
+      await target.whineSchedule.findUniqueOrThrow({
+        where: { id: await targetId('whineSchedule', 6) },
+      }),
+    ).toMatchObject({
+      eventId: await targetId('whineEvent', 3),
+      runDay: 'Sun',
+      runTime: '02:00',
+      runNext: new Date('2020-06-21T02:00:00.000Z'),
+      mailtoUserId: null,
+      mailtoGroupId: await targetId('group', 8),
+    });
   });
 });
 
@@ -145,12 +176,16 @@ describe('M5 migration contract (schema/migration reconciliation)', () => {
        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ComponentWatch'
          AND COLUMN_NAME = 'componentId' AND INDEX_NAME <> 'PRIMARY'`,
     );
-    expect(idx.length, 'ComponentWatch needs a non-primary index on componentId').toBeGreaterThan(0);
+    expect(idx.length, 'ComponentWatch needs a non-primary index on componentId').toBeGreaterThan(
+      0,
+    );
     const col = await prisma.$queryRawUnsafe<{ def: string | null }[]>(
       `SELECT COLUMN_DEFAULT AS def FROM information_schema.COLUMNS
        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'WhineQuery' AND COLUMN_NAME = 'title'`,
     );
-    expect(col[0]?.def, "WhineQuery.title must default to the empty string in the migration").toBe('');
+    expect(col[0]?.def, 'WhineQuery.title must default to the empty string in the migration').toBe(
+      '',
+    );
   });
 
   it('declares the same ComponentWatch index and WhineQuery title default in schema.prisma', () => {
@@ -176,8 +211,11 @@ describe('M5 migration contract (schema/migration reconciliation)', () => {
     await prisma.groupMember.deleteMany({ where: { userId: recipient } });
     await prisma.user.delete({ where: { id: recipient } });
 
-    expect(await target.whineSchedule.findUnique({ where: { id: scheduleId } }))
-      .toMatchObject({ eventId: await targetId('whineEvent', 3), mailtoUserId: null, mailtoGroupId: null });
+    expect(await target.whineSchedule.findUnique({ where: { id: scheduleId } })).toMatchObject({
+      eventId: await targetId('whineEvent', 3),
+      mailtoUserId: null,
+      mailtoGroupId: null,
+    });
   });
 });
 

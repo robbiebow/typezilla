@@ -75,7 +75,10 @@ describe('runReport repository', () => {
     await insertBug(t, { summary: 'rep row', status: 'NEW' });
     await insertBug(t, { summary: 'rep row', status: 'RESOLVED' });
 
-    const report = await runReport(user.id, { groupBy: 'status', chart: asChart('summary', 'rep row') });
+    const report = await runReport(user.id, {
+      groupBy: 'status',
+      chart: asChart('summary', 'rep row'),
+    });
 
     expect(report).toEqual({
       groupBy: 'status',
@@ -176,8 +179,14 @@ describe('runReport repository', () => {
     const t = await createTaxonomy('repasg'); // component default assignee a@x.io
     const kept = await insertBug(t, { summary: 'repasg row' });
     const moved = await insertBug(t, { summary: 'repasg row' });
-    await prisma.bug.update({ where: { id: kept.id }, data: { assigneeEmail: t.component.defaultAssignee } });
-    await prisma.bug.update({ where: { id: moved.id }, data: { assigneeEmail: t.component.defaultAssignee } });
+    await prisma.bug.update({
+      where: { id: kept.id },
+      data: { assigneeEmail: t.component.defaultAssignee },
+    });
+    await prisma.bug.update({
+      where: { id: moved.id },
+      data: { assigneeEmail: t.component.defaultAssignee },
+    });
     await prisma.bug.update({ where: { id: moved.id }, data: { assigneeEmail: 'new@x.io' } }); // reassigned
 
     const report = await runReport(user.id, { groupBy: 'assignee', quicksearch: 'repasg row' });

@@ -23,8 +23,10 @@ export async function resolveUser(request: FastifyRequest): Promise<AuthUser | n
     return match?.[1] ? resolveApiKeyUser(match[1]) : null;
   }
   const query = request.query as Record<string, unknown> | undefined;
-  const bugzillaKey = request.headers['x-bugzilla-api-key'] ?? query?.Bugzilla_api_key ?? query?.Bugzilla_token;
-  if (typeof bugzillaKey === 'string' && bugzillaKey.length > 0) return resolveApiKeyUser(bugzillaKey);
+  const bugzillaKey =
+    request.headers['x-bugzilla-api-key'] ?? query?.Bugzilla_api_key ?? query?.Bugzilla_token;
+  if (typeof bugzillaKey === 'string' && bugzillaKey.length > 0)
+    return resolveApiKeyUser(bugzillaKey);
   const sid = request.cookies?.sid;
   const sessionUser = sid ? await request.server.authProvider.resolveSessionUser(sid) : null;
   // Env auth is a no-op unless user_info_class is explicitly set to Env.

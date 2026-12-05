@@ -54,16 +54,25 @@ type Row = Record<string, unknown>;
 
 /** The real Bugzilla 5.2 fielddefs columns in schema order. */
 const FIELDDEFS_52_COLUMNS = [
-  'id', 'name', 'type', 'custom', 'description', 'long_desc', 'mailhead', 'sortkey', 'obsolete',
-  'enter_bug', 'buglist', 'visibility_field_id', 'value_field_id', 'reverse_desc',
-  'is_mandatory', 'is_numeric',
+  'id',
+  'name',
+  'type',
+  'custom',
+  'description',
+  'long_desc',
+  'mailhead',
+  'sortkey',
+  'obsolete',
+  'enter_bug',
+  'buglist',
+  'visibility_field_id',
+  'value_field_id',
+  'reverse_desc',
+  'is_mandatory',
+  'is_numeric',
 ];
 
-function stubSource(o: {
-  fielddefs: Row[];
-  bugColumns?: string[];
-  bugValues?: Row[];
-}) {
+function stubSource(o: { fielddefs: Row[]; bugColumns?: string[]; bugValues?: Row[] }) {
   const columns = [
     ...FIELDDEFS_52_COLUMNS.map((column) => ({ table: 'fielddefs', column, charset: null })),
     ...(o.bugColumns ?? []).map((column) => ({ table: 'bugs', column, charset: null })),
@@ -91,10 +100,25 @@ function stubSource(o: {
 }
 
 /** One 5.2 fielddefs row for a custom field, in the 16-column column order. */
-const fielddefsRow = (over: Partial<Record<(typeof FIELDDEFS_52_COLUMNS)[number], unknown>>): Row => ({
-  id: 60, name: 'cf_x', type: 1, custom: 1, description: 'X', long_desc: '', mailhead: 0, sortkey: 100,
-  obsolete: 0, enter_bug: 0, buglist: 0, visibility_field_id: null, value_field_id: null,
-  reverse_desc: null, is_mandatory: 0, is_numeric: 0,
+const fielddefsRow = (
+  over: Partial<Record<(typeof FIELDDEFS_52_COLUMNS)[number], unknown>>,
+): Row => ({
+  id: 60,
+  name: 'cf_x',
+  type: 1,
+  custom: 1,
+  description: 'X',
+  long_desc: '',
+  mailhead: 0,
+  sortkey: 100,
+  obsolete: 0,
+  enter_bug: 0,
+  buglist: 0,
+  visibility_field_id: null,
+  value_field_id: null,
+  reverse_desc: null,
+  is_mandatory: 0,
+  is_numeric: 0,
   ...over,
 });
 
@@ -131,7 +155,12 @@ describe('planCustomFields with 5.2 fielddefs attributes', () => {
     );
 
     expect(plan.definitions).toHaveLength(1);
-    expect(plan.definitions[0]).toMatchObject({ name: 'cf_x', enterBug: true, isMailhead: true, isBuglist: true });
+    expect(plan.definitions[0]).toMatchObject({
+      name: 'cf_x',
+      enterBug: true,
+      isMailhead: true,
+      isBuglist: true,
+    });
   });
 
   it('imports 0 and absent attribute values as false', async () => {
@@ -144,7 +173,11 @@ describe('planCustomFields with 5.2 fielddefs attributes', () => {
       }),
     );
 
-    expect(plan.definitions[0]).toMatchObject({ enterBug: false, isMailhead: false, isBuglist: false });
+    expect(plan.definitions[0]).toMatchObject({
+      enterBug: false,
+      isMailhead: false,
+      isBuglist: false,
+    });
   });
 
   it('carries visibility_field_id and value_field_id as source ids', async () => {
@@ -202,7 +235,11 @@ describe('writeCustomFields records custom-field option id mappings', () => {
         },
       },
       importMap: {
-        create: async ({ data }: { data: { entity: string; sourceId: number; targetId: number } }) => {
+        create: async ({
+          data,
+        }: {
+          data: { entity: string; sourceId: number; targetId: number };
+        }) => {
           maps.push(data);
           return data;
         },
@@ -217,7 +254,12 @@ describe('writeCustomFields records custom-field option id mappings', () => {
           where,
         }: {
           where: { entity_sourceId: { entity: string; sourceId: number } };
-        }) => maps.find((m) => m.entity === where.entity_sourceId.entity && m.sourceId === where.entity_sourceId.sourceId) ?? null,
+        }) =>
+          maps.find(
+            (m) =>
+              m.entity === where.entity_sourceId.entity &&
+              m.sourceId === where.entity_sourceId.sourceId,
+          ) ?? null,
       },
       $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
     };
@@ -228,10 +270,20 @@ describe('writeCustomFields records custom-field option id mappings', () => {
     ({ value, sortkey: 0, sourceId }) as unknown as MergedOption;
 
   const plan = (over: Partial<CustomFieldPlan>): CustomFieldPlan => ({
-    name: 'cf_a', type: 'TEXT', label: 'cf_a', description: null, sortkey: 0,
-    isRequired: false, isActive: true, sourceId: 1, options: [],
-    enterBug: false, isMailhead: false, isBuglist: false,
-    visibilityFieldId: null, valueFieldId: null,
+    name: 'cf_a',
+    type: 'TEXT',
+    label: 'cf_a',
+    description: null,
+    sortkey: 0,
+    isRequired: false,
+    isActive: true,
+    sourceId: 1,
+    options: [],
+    enterBug: false,
+    isMailhead: false,
+    isBuglist: false,
+    visibilityFieldId: null,
+    valueFieldId: null,
     ...over,
   });
 
@@ -239,15 +291,14 @@ describe('writeCustomFields records custom-field option id mappings', () => {
     const db = fakeDb();
     const { writeCustomFields } = await loadWriter();
     const report = new ReportBuilder({ dryRun: false });
-    await writeCustomFields(
-      { prisma: db.prisma, report } as never,
-      [
-        plan({
-          name: 'cf_ctrl', type: 'SELECT', sourceId: 60,
-          options: [option('one', 7), option('two', 8)],
-        }),
-      ],
-    );
+    await writeCustomFields({ prisma: db.prisma, report } as never, [
+      plan({
+        name: 'cf_ctrl',
+        type: 'SELECT',
+        sourceId: 60,
+        options: [option('one', 7), option('two', 8)],
+      }),
+    ]);
 
     // Option ids are unique only within a source field's value table; the mapping key uses
     // the source field id (60), scoped by the entity string.
@@ -255,7 +306,6 @@ describe('writeCustomFields records custom-field option id mappings', () => {
     expect(db.maps).toContainEqual({ entity: 'customfieldoption:60', sourceId: 8, targetId: 501 });
     expect(report.build().warnings.map((w) => w.code)).not.toContain('ORPHAN_ROW');
   });
-
 });
 
 /* ---------------------- C. writer passes the attributes ---------------------- */
@@ -274,9 +324,15 @@ describe('writeCustomFields with 5.2 attributes', () => {
           return field;
         },
       },
-      customFieldOption: { createMany: async ({ data }: { data: unknown[] }) => ({ count: data.length }) },
+      customFieldOption: {
+        createMany: async ({ data }: { data: unknown[] }) => ({ count: data.length }),
+      },
       importMap: {
-        create: async ({ data }: { data: { entity: string; sourceId: number; targetId: number } }) => {
+        create: async ({
+          data,
+        }: {
+          data: { entity: string; sourceId: number; targetId: number };
+        }) => {
           maps.push(data);
           return data;
         },
@@ -306,10 +362,20 @@ describe('writeCustomFields with 5.2 attributes', () => {
   }
 
   const plan = (over: Partial<CustomFieldPlan>): CustomFieldPlan => ({
-    name: 'cf_a', type: 'TEXT', label: 'cf_a', description: null, sortkey: 0,
-    isRequired: false, isActive: true, sourceId: 1, options: [],
-    enterBug: false, isMailhead: false, isBuglist: false,
-    visibilityFieldId: null, valueFieldId: null,
+    name: 'cf_a',
+    type: 'TEXT',
+    label: 'cf_a',
+    description: null,
+    sortkey: 0,
+    isRequired: false,
+    isActive: true,
+    sourceId: 1,
+    options: [],
+    enterBug: false,
+    isMailhead: false,
+    isBuglist: false,
+    visibilityFieldId: null,
+    valueFieldId: null,
     ...over,
   });
 
@@ -320,15 +386,25 @@ describe('writeCustomFields with 5.2 attributes', () => {
     ]);
     const { writeCustomFields } = await loadWriter();
     const report = new ReportBuilder({ dryRun: false });
-    await writeCustomFields(
-      { prisma: db.prisma, report } as never,
-      [plan({ name: 'cf_a', enterBug: true, isMailhead: true, isBuglist: true, visibilityFieldId: 65, valueFieldId: 3 })],
-    );
+    await writeCustomFields({ prisma: db.prisma, report } as never, [
+      plan({
+        name: 'cf_a',
+        enterBug: true,
+        isMailhead: true,
+        isBuglist: true,
+        visibilityFieldId: 65,
+        valueFieldId: 3,
+      }),
+    ]);
 
     expect(db.fields).toHaveLength(1);
     expect(db.fields[0]!.data).toMatchObject({
-      name: 'cf_a', enterBug: true, isMailhead: true, isBuglist: true,
-      visibilityFieldId: 901, valueFieldId: 911,
+      name: 'cf_a',
+      enterBug: true,
+      isMailhead: true,
+      isBuglist: true,
+      visibilityFieldId: 901,
+      valueFieldId: 911,
     });
   });
 
@@ -336,10 +412,9 @@ describe('writeCustomFields with 5.2 attributes', () => {
     const db = fakeDb(); // no import mapping for source ids 65 / 3
     const { writeCustomFields } = await loadWriter();
     const report = new ReportBuilder({ dryRun: false });
-    await writeCustomFields(
-      { prisma: db.prisma, report } as never,
-      [plan({ name: 'cf_a', visibilityFieldId: 65, valueFieldId: 3 })],
-    );
+    await writeCustomFields({ prisma: db.prisma, report } as never, [
+      plan({ name: 'cf_a', visibilityFieldId: 65, valueFieldId: 3 }),
+    ]);
 
     expect(db.fields).toHaveLength(1);
     expect(db.fields[0]!.data).toMatchObject({ visibilityFieldId: null, valueFieldId: null });

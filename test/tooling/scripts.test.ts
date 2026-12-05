@@ -8,12 +8,17 @@ const packageJson = JSON.parse(
 const { scripts } = packageJson;
 
 describe('root tooling scripts', () => {
-  it.each(['format', 'format:check', 'lint', 'lint:fix', 'test:contract', 'test:contract:clients', 'test:fidelity'])(
-    'exposes the %s script',
-    (scriptName) => {
-      expect(scripts[scriptName]).toEqual(expect.any(String));
-    },
-  );
+  it.each([
+    'format',
+    'format:check',
+    'lint',
+    'lint:fix',
+    'test:contract',
+    'test:contract:clients',
+    'test:fidelity',
+  ])('exposes the %s script', (scriptName) => {
+    expect(scripts[scriptName]).toEqual(expect.any(String));
+  });
 
   it('makes format write changes', () => {
     expect(scripts.format).toEqual(expect.stringContaining('--write'));
@@ -30,7 +35,11 @@ describe('root tooling scripts', () => {
   });
 
   it('opts into and selects only the real-client contract suite', () => {
-    expect(scripts['test:contract:clients']).toEqual(expect.stringContaining('TYPEZILLA_REAL_CLIENTS=1'));
-    expect(scripts['test:contract:clients']).toContain('test/contract/clients/realClients.contract.test-int.ts');
+    expect(scripts['test:contract:clients']).toEqual(
+      expect.stringContaining('TYPEZILLA_REAL_CLIENTS=1'),
+    );
+    expect(scripts['test:contract:clients']).toContain(
+      'test/contract/clients/realClients.contract.test-int.ts',
+    );
   });
 });

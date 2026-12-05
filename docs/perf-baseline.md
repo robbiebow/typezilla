@@ -13,15 +13,15 @@ one measured run. Counts are rows/entries returned by that run.
 
 ## Results
 
-| Path | Before fixes | After fixes | Rows |
-|---|---:|---:|---:|
-| `GET /rest/bug?quicksearch=Crash&limit=50` | 200 ms | 205 ms | 50 |
-| `listBugs` boolean chart (`status=CONFIRMED` + `severity=critical`) | 200 ms | 194 ms | 50 |
-| `GET /rest/bug?quicksearch=Deadlock` (comment text) | 390 ms | 406 ms | 0 |
-| `runReport groupBy=status` + quicksearch | 265 ms | 251 ms | 2 groups |
-| `GET /rest/bug.csv` (10k cap) | 351 ms | 354 ms | 10,000 |
-| `GET /rest/buglist/atom` (limit 50) | 201 ms | 194 ms | 50 |
-| `GET /rest/buglist/long` (10k cap, all comments/attachments) | **66,870 ms** | **8,842 ms** | 10,000 |
+| Path                                                                |  Before fixes |  After fixes |     Rows |
+| ------------------------------------------------------------------- | ------------: | -----------: | -------: |
+| `GET /rest/bug?quicksearch=Crash&limit=50`                          |        200 ms |       205 ms |       50 |
+| `listBugs` boolean chart (`status=CONFIRMED` + `severity=critical`) |        200 ms |       194 ms |       50 |
+| `GET /rest/bug?quicksearch=Deadlock` (comment text)                 |        390 ms |       406 ms |        0 |
+| `runReport groupBy=status` + quicksearch                            |        265 ms |       251 ms | 2 groups |
+| `GET /rest/bug.csv` (10k cap)                                       |        351 ms |       354 ms |   10,000 |
+| `GET /rest/buglist/atom` (limit 50)                                 |        201 ms |       194 ms |       50 |
+| `GET /rest/buglist/long` (10k cap, all comments/attachments)        | **66,870 ms** | **8,842 ms** |   10,000 |
 
 ## Finding and fix (task 117)
 

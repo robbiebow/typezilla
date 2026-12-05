@@ -64,7 +64,8 @@ export function parseLdapFilter(input: string): LdapFilter {
       if (!/^[A-Za-z][A-Za-z0-9.;-]*$/.test(attr)) fail();
       pos = end;
       if (raw === '*') result = { op: 'present', attr };
-      else if (raw.includes('*')) result = { op: 'substring', attr, parts: raw.split('*').map(unescapeValue) };
+      else if (raw.includes('*'))
+        result = { op: 'substring', attr, parts: raw.split('*').map(unescapeValue) };
       else result = { op: 'equals', attr, value: unescapeValue(raw) };
     }
     if (input[pos] !== ')') fail();

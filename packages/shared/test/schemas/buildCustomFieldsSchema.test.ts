@@ -251,7 +251,10 @@ describe('buildCustomFieldsSchema: required fields cannot be cleared in update m
   });
 
   it('accepts update input that sets the required fields', () => {
-    expect(update(defs).safeParse({ cf_req_text: 'x', cf_req_multi: ['X'], cf_req_due: '2024-06-15' }).success).toBe(true);
+    expect(
+      update(defs).safeParse({ cf_req_text: 'x', cf_req_multi: ['X'], cf_req_due: '2024-06-15' })
+        .success,
+    ).toBe(true);
   });
 });
 
@@ -314,7 +317,9 @@ describe('buildCustomFieldsSchema: stored option values in update mode (deactiva
   });
 
   it('accepts a stored inactive value kept in a MULTI_SELECT list', () => {
-    expect(updateWith({ cf_tags: ['X', 'Z'] }).safeParse({ cf_tags: ['X', 'Z'] }).success).toBe(true);
+    expect(updateWith({ cf_tags: ['X', 'Z'] }).safeParse({ cf_tags: ['X', 'Z'] }).success).toBe(
+      true,
+    );
   });
 
   it('accepts clearing a stored inactive value', () => {

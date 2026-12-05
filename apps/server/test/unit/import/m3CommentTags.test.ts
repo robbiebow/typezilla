@@ -55,15 +55,16 @@ describe('longdescs_tags source columns and mapCommentTags', () => {
     const { mapCommentTags } = await loadCommentTransform();
     const { list, warn } = warnings();
 
-    const mapped = mapCommentTags([
-      { comment_id: 42, tag: '' },
-      { comment_id: 43, tag: 'valid' },
-    ], warn);
+    const mapped = mapCommentTags(
+      [
+        { comment_id: 42, tag: '' },
+        { comment_id: 43, tag: 'valid' },
+      ],
+      warn,
+    );
 
     expect(mapped).toEqual([{ commentId: 43, tag: 'valid' }]);
-    expect(list).toEqual([
-      expect.objectContaining({ code: 'COMMENT_TAG_EMPTY', sourceId: 42 }),
-    ]);
+    expect(list).toEqual([expect.objectContaining({ code: 'COMMENT_TAG_EMPTY', sourceId: 42 })]);
   });
 });
 
@@ -90,12 +91,15 @@ describe('writeCommentTags mapped rows', () => {
     const report = new ReportBuilder({ dryRun: false });
     const { writeCommentTags } = await loadCommentTagsWriter();
 
-    await writeCommentTags({ prisma, report } as never, {
-      rows: [
-        { commentId: 42, tag: 'regression' },
-        { commentId: 43, tag: 'needs-info' },
-      ],
-    } as never);
+    await writeCommentTags(
+      { prisma, report } as never,
+      {
+        rows: [
+          { commentId: 42, tag: 'regression' },
+          { commentId: 43, tag: 'needs-info' },
+        ],
+      } as never,
+    );
 
     expect(createManyCalls).toEqual([
       {
@@ -127,9 +131,12 @@ describe('writeCommentTags orphan rows', () => {
     const report = new ReportBuilder({ dryRun: false });
     const { writeCommentTags } = await loadCommentTagsWriter();
 
-    await writeCommentTags({ prisma, report } as never, {
-      rows: [{ commentId: 999, tag: 'orphaned' }],
-    } as never);
+    await writeCommentTags(
+      { prisma, report } as never,
+      {
+        rows: [{ commentId: 999, tag: 'orphaned' }],
+      } as never,
+    );
 
     expect(createManyCalls).toEqual([]);
     expect(report.build()).toMatchObject({

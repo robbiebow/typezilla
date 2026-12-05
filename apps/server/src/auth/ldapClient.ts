@@ -145,9 +145,12 @@ class Connection {
 
   /** RFC 4511 StartTLS: extended request, then wrap the same socket in TLS (certificate verified). */
   private async upgradeToTls(host: string): Promise<void> {
-    this.write(ldapMessage(1, tlv(EXTENDED_REQUEST, tlv(0x80, Buffer.from(START_TLS_OID, 'utf8')))));
+    this.write(
+      ldapMessage(1, tlv(EXTENDED_REQUEST, tlv(0x80, Buffer.from(START_TLS_OID, 'utf8')))),
+    );
     const response = await this.read();
-    if (response.tag !== EXTENDED_RESPONSE || resultCode(response) !== 0) throw new Error('LDAP StartTLS failed');
+    if (response.tag !== EXTENDED_RESPONSE || resultCode(response) !== 0)
+      throw new Error('LDAP StartTLS failed');
     const plain = this.socket;
     plain.removeAllListeners();
     plain.on('error', () => undefined);
@@ -175,7 +178,8 @@ class Connection {
     if (this.failure) return;
     this.failure = err;
     this.socket.destroy();
-    while (this.waiters.length > 0) this.waiters.shift()!({ tag: -1, content: Buffer.alloc(0), size: 0 });
+    while (this.waiters.length > 0)
+      this.waiters.shift()!({ tag: -1, content: Buffer.alloc(0), size: 0 });
   }
 
   write(message: Buffer): void {
@@ -185,7 +189,9 @@ class Connection {
   read(): Promise<Tlv> {
     return new Promise<Tlv>((resolve, reject) => {
       if (this.failure) return reject(this.failure);
-      this.waiters.push((message) => (message.tag === -1 ? reject(this.failure!) : resolve(message)));
+      this.waiters.push((message) =>
+        message.tag === -1 ? reject(this.failure!) : resolve(message),
+      );
       this.drain();
     });
   }
@@ -211,7 +217,10 @@ export async function bind(
 ): Promise<void> {
   const conn = await Connection.open(url, options.startTls === true);
   try {
-    const request = tlv(BIND_REQUEST, Buffer.concat([integer(3), octetString(dn), tlv(0x80, Buffer.from(password, 'utf8'))]));
+    const request = tlv(
+      BIND_REQUEST,
+      Buffer.concat([integer(3), octetString(dn), tlv(0x80, Buffer.from(password, 'utf8'))]),
+    );
     conn.write(ldapMessage(1, request));
     const response = await conn.read();
     if (response.tag !== BIND_RESPONSE || resultCode(response) !== 0) {
@@ -272,7 +281,9 @@ export async function search(
         const entry: Record<string, unknown> = {};
         for (const attribute of parseChildren(attributeSet?.content ?? Buffer.alloc(0))) {
           const [type, values] = parseChildren(attribute.content);
-          const vals = parseChildren(values?.content ?? Buffer.alloc(0)).map((v) => v.content.toString('utf8'));
+          const vals = parseChildren(values?.content ?? Buffer.alloc(0)).map((v) =>
+            v.content.toString('utf8'),
+          );
           const attributeName = type!.content.toString('utf8');
           entry[attributeName] = vals.length === 1 ? vals[0] : vals;
         }

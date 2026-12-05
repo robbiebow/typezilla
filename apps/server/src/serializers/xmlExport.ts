@@ -183,7 +183,8 @@ export function serializeBugExport(data: XmlExportData): string {
   out.push('    ' + el('op_sys', bug.os));
   out.push('    ' + el('bug_status', bug.status));
   if (bug.resolution) out.push('    ' + el('resolution', bug.resolution));
-  if (bug.dupId !== null && bug.dupId !== undefined) out.push('    ' + el('dup_id', String(bug.dupId)));
+  if (bug.dupId !== null && bug.dupId !== undefined)
+    out.push('    ' + el('dup_id', String(bug.dupId)));
   for (const see of bug.seeAlso) out.push('    ' + el('see_also', see));
   if (bug.bugFileLoc) out.push('    ' + el('bug_file_loc', bug.bugFileLoc));
   if (bug.whiteboard) out.push('    ' + el('status_whiteboard', bug.whiteboard));
@@ -197,16 +198,20 @@ export function serializeBugExport(data: XmlExportData): string {
   out.push('    ' + personTag('reporter', bug.reporter, bug.reporterName));
   out.push('    ' + personTag('assigned_to', bug.assignedTo, bug.assignedToName));
   for (const cc of bug.cc) out.push('    ' + el('cc', cc));
-  if (bug.estimatedTime !== null && bug.estimatedTime !== undefined) out.push('    ' + el('estimated_time', formatTime(bug.estimatedTime)));
-  if (bug.remainingTime !== null && bug.remainingTime !== undefined) out.push('    ' + el('remaining_time', formatTime(bug.remainingTime)));
-  if (bug.actualTime !== null && bug.actualTime !== undefined) out.push('    ' + el('actual_time', formatTime(bug.actualTime)));
+  if (bug.estimatedTime !== null && bug.estimatedTime !== undefined)
+    out.push('    ' + el('estimated_time', formatTime(bug.estimatedTime)));
+  if (bug.remainingTime !== null && bug.remainingTime !== undefined)
+    out.push('    ' + el('remaining_time', formatTime(bug.remainingTime)));
+  if (bug.actualTime !== null && bug.actualTime !== undefined)
+    out.push('    ' + el('actual_time', formatTime(bug.actualTime)));
   if (bug.deadline) out.push('    ' + el('deadline', formatDate(bug.deadline)));
   if (bug.qaContact) out.push('    ' + personTag('qa_contact', bug.qaContact, bug.qaContactName));
   for (const cf of customFields) {
     if (!cf.value) continue;
     out.push('    ' + el(cf.name, cf.value));
   }
-  if (bug.votes !== null && bug.votes !== undefined) out.push('    ' + el('votes', String(bug.votes)));
+  if (bug.votes !== null && bug.votes !== undefined)
+    out.push('    ' + el('votes', String(bug.votes)));
   for (const g of bug.groups) out.push(`    <group id="${g.id}">${escapeXml(g.name)}</group>`);
   for (const flag of bug.flags) out.push('    ' + flagTag(flag));
   if (bug.commentSortOrder) out.push('    ' + el('comment_sort_order', bug.commentSortOrder));
@@ -226,7 +231,9 @@ export function serializeBugExport(data: XmlExportData): string {
     out.push('    </long_desc>');
   }
   for (const a of attachments) {
-    out.push(`    <attachment isobsolete="${boolAttr(a.isObsolete)}" ispatch="${boolAttr(a.isPatch)}" isprivate="${boolAttr(a.isPrivate)}">`);
+    out.push(
+      `    <attachment isobsolete="${boolAttr(a.isObsolete)}" ispatch="${boolAttr(a.isPatch)}" isprivate="${boolAttr(a.isPrivate)}">`,
+    );
     out.push('      ' + el('attachid', String(a.id)));
     out.push('      ' + el('date', formatTimestamp(a.when)));
     out.push('      ' + el('delta_ts', formatTimestamp(a.deltaTs)));

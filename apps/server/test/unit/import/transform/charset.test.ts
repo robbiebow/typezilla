@@ -15,7 +15,9 @@ describe('decodeText', () => {
   });
 
   it('decodes UTF-8 bytes stored in latin1 columns from a Buffer', () => {
-    expect(decodeText(Buffer.from([0x63, 0x61, 0x66, 0xc3, 0xa9]), 'latin1-utf8-bytes')).toBe('café');
+    expect(decodeText(Buffer.from([0x63, 0x61, 0x66, 0xc3, 0xa9]), 'latin1-utf8-bytes')).toBe(
+      'café',
+    );
   });
 
   it('repairs a mojibake string read as latin1 in latin1-utf8-bytes mode', () => {

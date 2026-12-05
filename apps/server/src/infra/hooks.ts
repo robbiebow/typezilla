@@ -15,14 +15,16 @@ const HSTS_MAX_AGE = 'max-age=31536000';
 export function registerInfraEffects(app: FastifyInstance): void {
   app.addHook('onRequest', (request, _reply, done) => {
     if (request.method !== 'GET' || request.routeOptions.url !== '/rest/bug') return done();
-    loadInfraParams(request).then(
-      (p) => {
-        const shadow = shadowClientFor({ host: p.shadowdbhost, port: p.shadowdbport, socket: p.shadowdbsock, database: p.shadowdb });
-        if (shadow) runWithShadow(shadow, done);
-        else done();
-      },
-      done,
-    );
+    loadInfraParams(request).then((p) => {
+      const shadow = shadowClientFor({
+        host: p.shadowdbhost,
+        port: p.shadowdbport,
+        socket: p.shadowdbsock,
+        database: p.shadowdb,
+      });
+      if (shadow) runWithShadow(shadow, done);
+      else done();
+    }, done);
   });
 
   app.addHook('onResponse', async (request) => {
@@ -44,7 +46,10 @@ export function registerInfraEffects(app: FastifyInstance): void {
     const sts = params.strict_transport_security;
     const https = request.protocol === 'https' || request.headers['x-forwarded-proto'] === 'https';
     if (https && sts !== 'off' && sts !== '') {
-      reply.header('strict-transport-security', sts === 'include_subdomains' ? `${HSTS_MAX_AGE}; includeSubDomains` : HSTS_MAX_AGE);
+      reply.header(
+        'strict-transport-security',
+        sts === 'include_subdomains' ? `${HSTS_MAX_AGE}; includeSubDomains` : HSTS_MAX_AGE,
+      );
     }
     return payload;
   });

@@ -27,9 +27,15 @@ import { authenticateCompat, createLoginToken } from '../services/authService';
 export const BUGZILLA_VERSION = '5.2';
 
 /** Bugzilla "You must log in before using this part of Bugzilla." */
-export const FAULT_LOGIN_REQUIRED = { code: 410, string: 'You must log in before using this part of Bugzilla.' };
+export const FAULT_LOGIN_REQUIRED = {
+  code: 410,
+  string: 'You must log in before using this part of Bugzilla.',
+};
 /** Bugzilla "The login or password you entered is not valid." */
-export const FAULT_INVALID_LOGIN = { code: 300, string: 'The login or password you entered is not valid.' };
+export const FAULT_INVALID_LOGIN = {
+  code: 300,
+  string: 'The login or password you entered is not valid.',
+};
 
 /** A method-level failure: the route wraps it in a 200 `<fault>` envelope. */
 export class XmlRpcFaultError extends Error {
@@ -44,13 +50,17 @@ export class XmlRpcFaultError extends Error {
 // ── XML encoding ─────────────────────────────────────────────────────────────
 
 function escapeXml(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&apos;',
-  })[char]!);
+  return value.replace(
+    /[&<>"']/g,
+    (char) =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&apos;',
+      })[char]!,
+  );
 }
 
 function encodeValue(value: unknown): string {
@@ -67,7 +77,9 @@ function encodeValue(value: unknown): string {
   }
   if (typeof value === 'object') {
     const members = Object.entries(value)
-      .map(([name, entry]) => `<member><name>${escapeXml(name)}</name>${encodeValue(entry)}</member>`)
+      .map(
+        ([name, entry]) => `<member><name>${escapeXml(name)}</name>${encodeValue(entry)}</member>`,
+      )
       .join('');
     return `<value><struct>${members}</struct></value>`;
   }
@@ -113,11 +125,15 @@ function parseXml(xml: string): XmlNode {
     if (token.startsWith('<?') || token.startsWith('<!--')) continue;
     if (token.startsWith('</')) {
       const name = token.slice(2, -1).trim();
-      if (stack.length === 1 || parent.name !== name) throw new Error(`Mismatched XML closing tag: ${name}`);
+      if (stack.length === 1 || parent.name !== name)
+        throw new Error(`Mismatched XML closing tag: ${name}`);
       stack.pop();
     } else if (token.startsWith('<')) {
       const selfClosing = token.endsWith('/>');
-      const name = token.slice(1, selfClosing ? -2 : -1).trim().split(/\s/, 1)[0]!;
+      const name = token
+        .slice(1, selfClosing ? -2 : -1)
+        .trim()
+        .split(/\s/, 1)[0]!;
       const node: XmlNode = { name, children: [], text: '' };
       parent.children.push(node);
       if (!selfClosing) stack.push(node);
@@ -154,13 +170,15 @@ function decodeValue(node: XmlNode): unknown {
       return null;
     case 'array':
       return requiredChild(typed, 'data').children.map((entry) => {
-        if (entry.name !== 'value') throw new Error(`Expected <value> in array, got <${entry.name}>`);
+        if (entry.name !== 'value')
+          throw new Error(`Expected <value> in array, got <${entry.name}>`);
         return decodeValue(entry);
       });
     case 'struct': {
       const result: Record<string, unknown> = {};
       for (const member of typed.children) {
-        if (member.name !== 'member') throw new Error(`Expected <member> in struct, got <${member.name}>`);
+        if (member.name !== 'member')
+          throw new Error(`Expected <member> in struct, got <${member.name}>`);
         result[requiredChild(member, 'name').text] = decodeValue(requiredChild(member, 'value'));
       }
       return result;
@@ -183,12 +201,15 @@ export function decodeXmlRpcCall(body: string): XmlRpcCall {
   } catch {
     throw new XmlRpcFaultError(400, 'The XML-RPC request could not be parsed.');
   }
-  if (root.name !== 'methodCall') throw new XmlRpcFaultError(400, `Expected a methodCall, got ${root.name}.`);
+  if (root.name !== 'methodCall')
+    throw new XmlRpcFaultError(400, `Expected a methodCall, got ${root.name}.`);
   const method = requiredChild(root, 'methodName').text;
   const paramsNode = root.children.find((entry) => entry.name === 'params');
   const paramNodes = paramsNode?.children.filter((entry) => entry.name === 'param') ?? [];
   if (paramNodes.length === 0) return { method, params: {} };
-  const struct = requiredChild(paramNodes[0]!, 'value').children.find((entry) => entry.name === 'struct');
+  const struct = requiredChild(paramNodes[0]!, 'value').children.find(
+    (entry) => entry.name === 'struct',
+  );
   if (!struct) throw new XmlRpcFaultError(400, 'The parameters must be a single struct.');
   const params: Record<string, unknown> = {};
   for (const member of struct.children) {
@@ -250,7 +271,11 @@ async function userLogin(
   provider?: AuthProvider,
 ): Promise<unknown> {
   const login =
-    typeof params.login === 'string' ? params.login : typeof params.Bugzilla_login === 'string' ? params.Bugzilla_login : '';
+    typeof params.login === 'string'
+      ? params.login
+      : typeof params.Bugzilla_login === 'string'
+        ? params.Bugzilla_login
+        : '';
   const password = typeof params.password === 'string' ? params.password : '';
   if (!login || !password) {
     throw new XmlRpcFaultError(50, 'The function requires a login and password argument.');
@@ -292,20 +317,28 @@ async function userGet(params: Record<string, unknown>, user: AuthUser | null): 
         : await prisma.user.findUnique({ where: { id: key }, select });
     if (!row || seen.has(row.id)) continue;
     seen.add(row.id);
-    users.push({ id: row.id, name: row.email, email: row.email, real_name: row.realName ?? '', can_login: row.isActive });
+    users.push({
+      id: row.id,
+      name: row.email,
+      email: row.email,
+      real_name: row.realName ?? '',
+      can_login: row.isActive,
+    });
   }
   const include = stringArray(params.include_fields);
   const exclude = stringArray(params.exclude_fields);
-  const projected = include || exclude
-    ? users.map((u) => applyFieldFilters(u, include, exclude))
-    : users;
+  const projected =
+    include || exclude ? users.map((u) => applyFieldFilters(u, include, exclude)) : users;
   return { users: projected };
 }
 
 async function bugGet(params: Record<string, unknown>, user: AuthUser | null): Promise<unknown> {
   const ids = intArray(params.ids);
   if (!Array.isArray(params.ids)) {
-    throw new XmlRpcFaultError(50, 'The function requires a ids argument, and that argument was not set.');
+    throw new XmlRpcFaultError(
+      50,
+      'The function requires a ids argument, and that argument was not set.',
+    );
   }
   const permissive = params.permissive === true;
   const include = stringArray(params.include_fields);
@@ -314,10 +347,16 @@ async function bugGet(params: Record<string, unknown>, user: AuthUser | null): P
   const faults: Record<string, unknown>[] = [];
   for (const id of ids) {
     try {
-      const { bugs: [bug] } = await getBug(user ?? ANONYMOUS, String(id), {});
+      const {
+        bugs: [bug],
+      } = await getBug(user ?? ANONYMOUS, String(id), {});
       // Bugzilla reports an unresolved bug's resolution as '', not null.
       if (bug.resolution === null) bug.resolution = '';
-      bugs.push(include || exclude ? (applyFieldFilters(bug, include, exclude) as Record<string, unknown>) : bug);
+      bugs.push(
+        include || exclude
+          ? (applyFieldFilters(bug, include, exclude) as Record<string, unknown>)
+          : bug,
+      );
     } catch (err) {
       if (!(err instanceof NotFoundError)) throw err;
       if (permissive) {
@@ -343,17 +382,25 @@ async function bugSearch(params: Record<string, unknown>, user: AuthUser | null)
 async function bugUpdate(params: Record<string, unknown>, user: AuthUser | null): Promise<unknown> {
   const caller = loginRequired(user);
   if (!Array.isArray(params.ids)) {
-    throw new XmlRpcFaultError(50, 'The function requires a ids argument, and that argument was not set.');
+    throw new XmlRpcFaultError(
+      50,
+      'The function requires a ids argument, and that argument was not set.',
+    );
   }
   const bugs: Record<string, unknown>[] = [];
   for (const id of intArray(params.ids)) {
-    const { bugs: [updated] } = await updateBug(caller, String(id), params);
+    const {
+      bugs: [updated],
+    } = await updateBug(caller, String(id), params);
     bugs.push(updated);
   }
   return { bugs };
 }
 
-async function bugAddComment(params: Record<string, unknown>, user: AuthUser | null): Promise<unknown> {
+async function bugAddComment(
+  params: Record<string, unknown>,
+  user: AuthUser | null,
+): Promise<unknown> {
   const caller = loginRequired(user);
   if (typeof params.id !== 'number' && typeof params.id !== 'string') {
     throw new XmlRpcFaultError(50, 'The function requires an id argument.');
@@ -364,10 +411,16 @@ async function bugAddComment(params: Record<string, unknown>, user: AuthUser | n
   });
 }
 
-async function bugComments(params: Record<string, unknown>, user: AuthUser | null): Promise<unknown> {
+async function bugComments(
+  params: Record<string, unknown>,
+  user: AuthUser | null,
+): Promise<unknown> {
   const caller = loginRequired(user);
   if (!Array.isArray(params.ids)) {
-    throw new XmlRpcFaultError(50, 'The function requires a ids argument, and that argument was not set.');
+    throw new XmlRpcFaultError(
+      50,
+      'The function requires a ids argument, and that argument was not set.',
+    );
   }
   const include = stringArray(params.include_fields);
   const exclude = stringArray(params.exclude_fields);
@@ -375,9 +428,12 @@ async function bugComments(params: Record<string, unknown>, user: AuthUser | nul
   for (const id of intArray(params.ids)) {
     const { bugs: wrapped } = await listBugComments(caller, String(id));
     const entry = wrapped[String(id)] as { comments: Record<string, unknown>[] };
-    bugs[String(id)] = include || exclude
-      ? { comments: entry.comments.map((comment) => applyFieldFilters(comment, include, exclude)) }
-      : entry;
+    bugs[String(id)] =
+      include || exclude
+        ? {
+            comments: entry.comments.map((comment) => applyFieldFilters(comment, include, exclude)),
+          }
+        : entry;
   }
   return { bugs, comments: {} };
 }

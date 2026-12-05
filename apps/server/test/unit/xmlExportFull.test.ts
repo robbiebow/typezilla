@@ -383,9 +383,7 @@ describe('serializeBugExport Bugzilla 5.2 document', () => {
   it('serializes attachment metadata, exact base64 bytes, and nested flags without a token', () => {
     const xml = serialize(makeData());
 
-    expect(xml).toMatch(
-      /<attachment\s+isobsolete="1"\s+ispatch="1"\s+isprivate="1"\s*>/,
-    );
+    expect(xml).toMatch(/<attachment\s+isobsolete="1"\s+ispatch="1"\s+isprivate="1"\s*>/);
     expect(xml).toContain('<attachid>900</attachid>');
     expect(xml).toContain('<date>2024-01-05 06:07:08 +0000</date>');
     expect(xml).toContain('<delta_ts>2024-01-06 07:08:09 +0000</delta_ts>');
@@ -394,7 +392,9 @@ describe('serializeBugExport Bugzilla 5.2 document', () => {
     expect(xml).toContain('<type>text/x-diff</type>');
     expect(xml).toContain('<size>11</size>');
     expect(xml).toContain('<attacher name="Ada Attacher">attacher@example.test</attacher>');
-    expect(xml).toContain(`<data encoding="base64">${Buffer.from('hello world').toString('base64')}</data>`);
+    expect(xml).toContain(
+      `<data encoding="base64">${Buffer.from('hello world').toString('base64')}</data>`,
+    );
     expect(xml).toContain('name="attachment-review"');
     expect(xml).not.toContain('<token>');
   });
@@ -557,7 +557,9 @@ describe('serializeBugExport Bugzilla 5.2 document', () => {
     expect(xml).toContain('exporter="export@example.test"');
     expect(xml).toContain('<short_desc>bad &lt;summary&gt; &amp; text</short_desc>');
     expect(xml).toContain('name="Rita &quot;R&quot; &amp; &lt;Admin&gt;"');
-    expect(xml).toContain('<thetext>bad &lt;/thetext&gt;&lt;script&gt;alert(1)&lt;/script&gt;</thetext>');
+    expect(xml).toContain(
+      '<thetext>bad &lt;/thetext&gt;&lt;script&gt;alert(1)&lt;/script&gt;</thetext>',
+    );
     expect(xml).toContain('<filename>bad &lt;file&gt; &amp; name</filename>');
     expect(xml).toContain('<cf_note>bad &lt;value&gt; &amp; more</cf_note>');
     expect(xml).not.toContain('<script>');

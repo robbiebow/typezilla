@@ -17,7 +17,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
-import { createGroupRow, createTaxonomy, createUser, insertBug, setControl } from '../helpers/fixtures';
+import {
+  createGroupRow,
+  createTaxonomy,
+  createUser,
+  insertBug,
+  setControl,
+} from '../helpers/fixtures';
 
 let app: ReturnType<typeof buildApp>;
 beforeEach(() => {
@@ -126,11 +132,17 @@ describe('bug list feeds — shared rules', () => {
   it('applies the normal visibility gate', async () => {
     const group = await createGroupRow('feed-secret');
     const t = await createTaxonomy('feed3');
-    await setControl(t.product.id, group.id, { memberControl: 'Mandatory', otherControl: 'Mandatory' });
+    await setControl(t.product.id, group.id, {
+      memberControl: 'Mandatory',
+      otherControl: 'Mandatory',
+    });
     await insertBug(t, { summary: 'hidden feed bug' });
 
     for (const format of ['atom', 'ics', 'rdf']) {
-      const res = await app.inject({ method: 'GET', url: `/rest/buglist/${format}?quicksearch=hidden` });
+      const res = await app.inject({
+        method: 'GET',
+        url: `/rest/buglist/${format}?quicksearch=hidden`,
+      });
       expect(res.statusCode, format).toBe(200);
       expect(res.body, format).not.toContain('hidden feed bug');
     }
@@ -148,7 +160,10 @@ describe('bug list feeds — shared rules', () => {
       },
     });
 
-    const res = await app.inject({ method: 'GET', url: `/rest/buglist/atom?savedSearchId=${saved.id}` });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/rest/buglist/atom?savedSearchId=${saved.id}`,
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.body).toContain(`Bug ${hit.id} -`);
@@ -157,6 +172,8 @@ describe('bug list feeds — shared rules', () => {
 
   it('rejects an unknown format with 404 and an invalid chart with 400', async () => {
     expect((await app.inject({ method: 'GET', url: '/rest/buglist/xml' })).statusCode).toBe(404);
-    expect((await app.inject({ method: 'GET', url: '/rest/buglist/atom?chart=nope' })).statusCode).toBe(400);
+    expect(
+      (await app.inject({ method: 'GET', url: '/rest/buglist/atom?chart=nope' })).statusCode,
+    ).toBe(400);
   });
 });

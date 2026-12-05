@@ -123,9 +123,21 @@ describe('native taxonomy updates and atomic validation', () => {
       fixture.move,
     );
     expect(await taxonomyActivity(fixture.bug.id)).toEqual([
-      { field: 'productId', oldValue: fixture.source.product.name, newValue: fixture.target.product.name },
-      { field: 'componentId', oldValue: fixture.source.component.name, newValue: fixture.target.component.name },
-      { field: 'versionId', oldValue: fixture.source.version.name, newValue: fixture.target.version.name },
+      {
+        field: 'productId',
+        oldValue: fixture.source.product.name,
+        newValue: fixture.target.product.name,
+      },
+      {
+        field: 'componentId',
+        oldValue: fixture.source.component.name,
+        newValue: fixture.target.component.name,
+      },
+      {
+        field: 'versionId',
+        oldValue: fixture.source.version.name,
+        newValue: fixture.target.version.name,
+      },
     ]);
   });
 
@@ -139,9 +151,21 @@ describe('native taxonomy updates and atomic validation', () => {
     // verbatim (field product/component/version -> productId/componentId/
     // versionId). Native moves must record the same name values.
     expect(await taxonomyActivity(fixture.bug.id)).toEqual([
-      { field: 'productId', oldValue: fixture.source.product.name, newValue: fixture.target.product.name },
-      { field: 'componentId', oldValue: fixture.source.component.name, newValue: fixture.target.component.name },
-      { field: 'versionId', oldValue: fixture.source.version.name, newValue: fixture.target.version.name },
+      {
+        field: 'productId',
+        oldValue: fixture.source.product.name,
+        newValue: fixture.target.product.name,
+      },
+      {
+        field: 'componentId',
+        oldValue: fixture.source.component.name,
+        newValue: fixture.target.component.name,
+      },
+      {
+        field: 'versionId',
+        oldValue: fixture.source.version.name,
+        newValue: fixture.target.version.name,
+      },
     ]);
   });
 
@@ -157,7 +181,9 @@ describe('native taxonomy updates and atomic validation', () => {
     const res = await putBug(fixture, fixture.move);
 
     expect(res.statusCode).toBe(200);
-    expect(await prisma.bugActivity.count({ where: { bugId: fixture.bug.id } })).toBe(activityBefore);
+    expect(await prisma.bugActivity.count({ where: { bugId: fixture.bug.id } })).toBe(
+      activityBefore,
+    );
     expect(getSentMails()).toEqual([]);
   });
 
@@ -165,8 +191,9 @@ describe('native taxonomy updates and atomic validation', () => {
     const res = await app.inject({ method: 'GET', url: '/documentation/json' });
 
     expect(res.statusCode).toBe(200);
-    const properties = res.json().paths['/rest/bug/{id}'].put.requestBody.content['application/json']
-      .schema.properties;
+    const properties =
+      res.json().paths['/rest/bug/{id}'].put.requestBody.content['application/json'].schema
+        .properties;
     expect(properties).toMatchObject({
       productId: { type: 'integer' },
       componentId: { type: 'integer' },
@@ -186,7 +213,10 @@ describe('native taxonomy updates and atomic validation', () => {
       },
       data: { editBugs: false, entry: false },
     });
-    await setControl(fixture.target.product.id, targetOnlyEditors.id, { editBugs: true, entry: true });
+    await setControl(fixture.target.product.id, targetOnlyEditors.id, {
+      editBugs: true,
+      entry: true,
+    });
 
     const res = await putBug(fixture, { componentId: component.id, versionId: version.id });
 
@@ -201,7 +231,10 @@ describe('native taxonomy updates and atomic validation', () => {
   it.each([
     ['a missing product', (f: MoveFixture) => ({ ...f.move, productId: 999_999 })],
     ['a missing component', (f: MoveFixture) => ({ ...f.move, componentId: 999_999 })],
-    ['a foreign component', (f: MoveFixture) => ({ ...f.move, componentId: f.source.component.id })],
+    [
+      'a foreign component',
+      (f: MoveFixture) => ({ ...f.move, componentId: f.source.component.id }),
+    ],
     ['a missing version', (f: MoveFixture) => ({ ...f.move, versionId: 999_999 })],
     ['a foreign version', (f: MoveFixture) => ({ ...f.move, versionId: f.source.version.id })],
   ])('returns 400 for %s in the effective tuple and writes nothing', async (_label, payload) => {
@@ -224,7 +257,10 @@ describe('native taxonomy updates and atomic validation', () => {
     const milestone = await prisma.milestone.create({
       data: { productId: fixture.source.product.id, name: 'Source only' },
     });
-    await prisma.bug.update({ where: { id: fixture.bug.id }, data: { targetMilestoneId: milestone.id } });
+    await prisma.bug.update({
+      where: { id: fixture.bug.id },
+      data: { targetMilestoneId: milestone.id },
+    });
     const cc = await prisma.bugCc.create({
       data: { bugId: fixture.bug.id, email: 'existing-cc@x.io' },
     });
@@ -320,7 +356,9 @@ describe('move authorization and automatic group reconciliation', () => {
     const fixture = await moveFixture('target-edit-denied');
     const targetEditors = await createGroupRow('target-edit-only');
     await prisma.productGroupControl.update({
-      where: { productId_groupId: { productId: fixture.target.product.id, groupId: fixture.editors.id } },
+      where: {
+        productId_groupId: { productId: fixture.target.product.id, groupId: fixture.editors.id },
+      },
       data: { editBugs: false },
     });
     await setControl(fixture.target.product.id, targetEditors.id, { editBugs: true });
@@ -339,7 +377,8 @@ describe('move authorization and automatic group reconciliation', () => {
     const sourceOnly = await createGroupRow('move-source-only');
     const retained = await createGroupRow('move-retained');
     const mandatory = await createGroupRow('move-target-mandatory');
-    for (const group of [sourceOnly, retained, mandatory]) await addToGroup(fixture.actor.id, group.id);
+    for (const group of [sourceOnly, retained, mandatory])
+      await addToGroup(fixture.actor.id, group.id);
     await setControl(fixture.source.product.id, sourceOnly.id, { memberControl: 'Open' });
     await setControl(fixture.source.product.id, retained.id, { memberControl: 'Open' });
     await setControl(fixture.target.product.id, retained.id, { memberControl: 'Open' });
@@ -355,13 +394,17 @@ describe('move authorization and automatic group reconciliation', () => {
 
     expect(res.statusCode).toBe(200);
     expect(await groupNames(fixture.bug.id)).toEqual(['move-retained', 'move-target-mandatory']);
-    expect(await prisma.bugActivity.findMany({
-      where: { bugId: fixture.bug.id, field: 'bug_group' },
-      select: { oldValue: true, newValue: true },
-    })).toEqual([{
-      oldValue: 'move-retained,move-source-only',
-      newValue: 'move-retained,move-target-mandatory',
-    }]);
+    expect(
+      await prisma.bugActivity.findMany({
+        where: { bugId: fixture.bug.id, field: 'bug_group' },
+        select: { oldValue: true, newValue: true },
+      }),
+    ).toEqual([
+      {
+        oldValue: 'move-retained,move-source-only',
+        newValue: 'move-retained,move-target-mandatory',
+      },
+    ]);
   });
 
   it('leaves every group join untouched when a move is rejected', async () => {
@@ -370,7 +413,9 @@ describe('move authorization and automatic group reconciliation', () => {
     await prisma.bugGroup.create({ data: { bugId: fixture.bug.id, groupId: sourceOnly.id } });
     const targetEditors = await createGroupRow('rejected-target-editors');
     await prisma.productGroupControl.update({
-      where: { productId_groupId: { productId: fixture.target.product.id, groupId: fixture.editors.id } },
+      where: {
+        productId_groupId: { productId: fixture.target.product.id, groupId: fixture.editors.id },
+      },
       data: { editBugs: false },
     });
     await setControl(fixture.target.product.id, targetEditors.id, { editBugs: true });
@@ -430,9 +475,13 @@ describe('move authorization and automatic group reconciliation', () => {
     ]) {
       expect(recipients.filter((recipient) => recipient === email)).toHaveLength(1);
     }
-    expect(mail.some((message) => String(message.text).includes(
-      `componentId: ${fixture.source.component.name} → ${fixture.target.component.name}`,
-    ))).toBe(true);
+    expect(
+      mail.some((message) =>
+        String(message.text).includes(
+          `componentId: ${fixture.source.component.name} → ${fixture.target.component.name}`,
+        ),
+      ),
+    ).toBe(true);
   });
 });
 
@@ -454,28 +503,50 @@ describe('duplicate side effects, target safety, and close guards', () => {
         isPrivate: false,
       },
     ]);
-    expect(await comments(fixture.targetBug.id)).toEqual([{
-      authorEmail: fixture.actor.email,
-      text: `*** Bug ${fixture.bug.id} has been marked as a duplicate of this bug. ***`,
-      isPrivate: false,
-    }]);
-    expect(await prisma.bugCc.findMany({
-      where: { bugId: fixture.targetBug.id },
-      select: { email: true },
-    })).toEqual([{ email: fixture.reporter.email }]);
-    expect(await prisma.bugActivity.findMany({
-      where: { bugId: fixture.targetBug.id },
-      select: { field: true, oldValue: true, newValue: true },
-    })).toEqual([{ field: 'cc', oldValue: null, newValue: fixture.reporter.email }]);
-    expect((await prisma.bugActivity.findMany({
-      where: { bugId: fixture.bug.id },
-      select: { field: true },
-    })).map((row) => row.field).sort()).toEqual(['duplicateOfId', 'resolution', 'status']);
+    expect(await comments(fixture.targetBug.id)).toEqual([
+      {
+        authorEmail: fixture.actor.email,
+        text: `*** Bug ${fixture.bug.id} has been marked as a duplicate of this bug. ***`,
+        isPrivate: false,
+      },
+    ]);
+    expect(
+      await prisma.bugCc.findMany({
+        where: { bugId: fixture.targetBug.id },
+        select: { email: true },
+      }),
+    ).toEqual([{ email: fixture.reporter.email }]);
+    expect(
+      await prisma.bugActivity.findMany({
+        where: { bugId: fixture.targetBug.id },
+        select: { field: true, oldValue: true, newValue: true },
+      }),
+    ).toEqual([{ field: 'cc', oldValue: null, newValue: fixture.reporter.email }]);
+    expect(
+      (
+        await prisma.bugActivity.findMany({
+          where: { bugId: fixture.bug.id },
+          select: { field: true },
+        })
+      )
+        .map((row) => row.field)
+        .sort(),
+    ).toEqual(['duplicateOfId', 'resolution', 'status']);
     const mail = getSentMails();
-    expect(mail.some((message) => String(message.subject).includes(`[Bug ${fixture.bug.id}]`) &&
-      String(message.subject).includes('(changed)'))).toBe(true);
-    expect(mail.some((message) => String(message.subject).includes(`[Bug ${fixture.targetBug.id}]`) &&
-      String(message.subject).includes('(comment)'))).toBe(true);
+    expect(
+      mail.some(
+        (message) =>
+          String(message.subject).includes(`[Bug ${fixture.bug.id}]`) &&
+          String(message.subject).includes('(changed)'),
+      ),
+    ).toBe(true);
+    expect(
+      mail.some(
+        (message) =>
+          String(message.subject).includes(`[Bug ${fixture.targetBug.id}]`) &&
+          String(message.subject).includes('(comment)'),
+      ),
+    ).toBe(true);
   });
 
   it('rejects a duplicate with an open blocker without comments, CC, activity, or mail, then permits it after the blocker resolves', async () => {
@@ -495,10 +566,17 @@ describe('duplicate side effects, target safety, and close guards', () => {
     expect(await prisma.bugActivity.count()).toBe(0);
     expect(getSentMails()).toEqual([]);
     expect(await prisma.bug.findUniqueOrThrow({ where: { id: fixture.bug.id } })).toMatchObject({
-      status: 'UNCONFIRMED', resolution: null, duplicateOfId: null,
+      status: 'UNCONFIRMED',
+      resolution: null,
+      duplicateOfId: null,
     });
 
-    await updateBug(blocker.id, { status: 'RESOLVED', resolution: 'FIXED' }, fixture.actor.email, fixture.actor.id);
+    await updateBug(
+      blocker.id,
+      { status: 'RESOLVED', resolution: 'FIXED' },
+      fixture.actor.email,
+      fixture.actor.id,
+    );
     clearSentMails();
     const accepted = await putBug(fixture, duplicatePayload(fixture.targetBug.id));
 
@@ -539,16 +617,22 @@ describe('duplicate side effects, target safety, and close guards', () => {
 
   it('does not duplicate CC or CC activity for an already-CC’d source reporter', async () => {
     const fixture = await duplicateFixture('duplicate-existing-cc');
-    await prisma.bugCc.create({ data: { bugId: fixture.targetBug.id, email: fixture.reporter.email } });
+    await prisma.bugCc.create({
+      data: { bugId: fixture.targetBug.id, email: fixture.reporter.email },
+    });
 
     const res = await putBug(fixture, duplicatePayload(fixture.targetBug.id));
 
     expect(res.statusCode).toBe(200);
     expect(await comments(fixture.targetBug.id)).toHaveLength(1);
-    expect(await prisma.bugCc.count({
-      where: { bugId: fixture.targetBug.id, email: fixture.reporter.email },
-    })).toBe(1);
-    expect(await prisma.bugActivity.count({ where: { bugId: fixture.targetBug.id, field: 'cc' } })).toBe(0);
+    expect(
+      await prisma.bugCc.count({
+        where: { bugId: fixture.targetBug.id, email: fixture.reporter.email },
+      }),
+    ).toBe(1);
+    expect(
+      await prisma.bugActivity.count({ where: { bugId: fixture.targetBug.id, field: 'cc' } }),
+    ).toBe(0);
   });
 
   it('does not CC the source reporter when they already report the target', async () => {
@@ -563,7 +647,9 @@ describe('duplicate side effects, target safety, and close guards', () => {
     expect(res.statusCode).toBe(200);
     expect(await comments(fixture.targetBug.id)).toHaveLength(1);
     expect(await prisma.bugCc.count({ where: { bugId: fixture.targetBug.id } })).toBe(0);
-    expect(await prisma.bugActivity.count({ where: { bugId: fixture.targetBug.id, field: 'cc' } })).toBe(0);
+    expect(
+      await prisma.bugActivity.count({ where: { bugId: fixture.targetBug.id, field: 'cc' } }),
+    ).toBe(0);
   });
 
   it('does not CC an unregistered source reporter', async () => {
@@ -587,10 +673,14 @@ describe('duplicate side effects, target safety, and close guards', () => {
 
     expect(res.statusCode).toBe(200);
     expect(await comments(fixture.targetBug.id)).toHaveLength(1);
-    expect(await prisma.bugCc.count({
-      where: { bugId: fixture.targetBug.id, email: fixture.reporter.email },
-    })).toBe(0);
-    expect(await prisma.bugActivity.count({ where: { bugId: fixture.targetBug.id, field: 'cc' } })).toBe(0);
+    expect(
+      await prisma.bugCc.count({
+        where: { bugId: fixture.targetBug.id, email: fixture.reporter.email },
+      }),
+    ).toBe(0);
+    expect(
+      await prisma.bugActivity.count({ where: { bugId: fixture.targetBug.id, field: 'cc' } }),
+    ).toBe(0);
   });
 
   it('returns 404 duplicate target not found for an actor-invisible target without any artifacts', async () => {
@@ -626,8 +716,12 @@ describe('duplicate side effects, target safety, and close guards', () => {
     expect(await prisma.bug.findUniqueOrThrow({ where: { id: fixture.bug.id } })).toMatchObject({
       duplicateOfId: fixture.targetBug.id,
     });
-    expect(await prisma.bug.findUniqueOrThrow({ where: { id: fixture.targetBug.id } })).toMatchObject({
-      status: 'UNCONFIRMED', resolution: null, duplicateOfId: null,
+    expect(
+      await prisma.bug.findUniqueOrThrow({ where: { id: fixture.targetBug.id } }),
+    ).toMatchObject({
+      status: 'UNCONFIRMED',
+      resolution: null,
+      duplicateOfId: null,
     });
     expect(await comments(fixture.targetBug.id)).toHaveLength(1);
     expect(getSentMails()).toEqual([]);
@@ -637,12 +731,17 @@ describe('duplicate side effects, target safety, and close guards', () => {
     const fixture = await moveFixture('manual-moved');
 
     const res = await putBug(fixture, {
-      status: 'RESOLVED', resolution: 'MOVED', summary: 'must roll back', comment: 'must not persist',
+      status: 'RESOLVED',
+      resolution: 'MOVED',
+      summary: 'must roll back',
+      comment: 'must not persist',
     });
 
     expect(res.statusCode).toBe(409);
     expect(await prisma.bug.findUniqueOrThrow({ where: { id: fixture.bug.id } })).toMatchObject({
-      status: 'UNCONFIRMED', resolution: null, summary: 'manual-moved original summary',
+      status: 'UNCONFIRMED',
+      resolution: null,
+      summary: 'manual-moved original summary',
     });
     expect(await comments(fixture.bug.id)).toEqual([]);
     expect(await prisma.bugActivity.count()).toBe(0);
@@ -672,7 +771,9 @@ describe('product move custom-field validation', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(await prisma.bug.findUniqueOrThrow({ where: { id: fixture.bug.id } })).toMatchObject(fixture.move);
+    expect(await prisma.bug.findUniqueOrThrow({ where: { id: fixture.bug.id } })).toMatchObject(
+      fixture.move,
+    );
     const value = await prisma.bugCustomValue.findFirst({
       where: { bugId: fixture.bug.id, field: { name: 'cf_move_target_only' } },
     });

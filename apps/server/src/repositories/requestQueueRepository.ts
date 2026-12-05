@@ -69,7 +69,10 @@ function groupKey(row: RequestRow, group: RequestGroup): string {
  * Rows are ordered by the grouping key then creation time, so a client renders one
  * table per group without re-sorting.
  */
-export async function listRequests(viewer: Viewer, query: RequestQueueQuery): Promise<RequestQueue> {
+export async function listRequests(
+  viewer: Viewer,
+  query: RequestQueueQuery,
+): Promise<RequestQueue> {
   const group = query.group ?? 'requestee';
   const status = query.status ?? '?';
   if (!isRequestGroup(group) || !isRequestStatus(status)) {
@@ -89,7 +92,11 @@ export async function listRequests(viewer: Viewer, query: RequestQueueQuery): Pr
 
   const requesterWhere = query.requester ? { setterEmail: query.requester } : null;
   const requesteeWhere =
-    query.requestee === '-' ? { requesteeEmail: null } : query.requestee ? { requesteeEmail: query.requestee } : null;
+    query.requestee === '-'
+      ? { requesteeEmail: null }
+      : query.requestee
+        ? { requesteeEmail: query.requestee }
+        : null;
   if (query.doUnion && requesterWhere && requesteeWhere) {
     and.push({ OR: [requesterWhere, requesteeWhere] });
   } else {

@@ -90,8 +90,12 @@ describe('writeTaxonomy (task 21)', () => {
     await importTaxonomy(newCtx(), s);
 
     const gadgets = await prisma.product.findUnique({ where: { name: 'Gadgets' } });
-    const version = await prisma.version.findFirst({ where: { productId: gadgets!.id, name: '2.0' } });
-    const milestone = await prisma.milestone.findFirst({ where: { productId: gadgets!.id, name: 'M1' } });
+    const version = await prisma.version.findFirst({
+      where: { productId: gadgets!.id, name: '2.0' },
+    });
+    const milestone = await prisma.milestone.findFirst({
+      where: { productId: gadgets!.id, name: 'M1' },
+    });
     expect(version).not.toBeNull();
     expect(milestone).not.toBeNull();
     expect((await mapRow('version', 2))!.targetId).toBe(version!.id);
@@ -133,15 +137,25 @@ describe('writeTaxonomy (task 21)', () => {
   it('second call does not duplicate any taxonomy row', async () => {
     await importTaxonomy(newCtx(), s);
     const before = await Promise.all([
-      prisma.product.count(), prisma.component.count(), prisma.version.count(), prisma.milestone.count(),
-      prisma.keyword.count(), prisma.componentCc.count(), prisma.importMap.count(),
+      prisma.product.count(),
+      prisma.component.count(),
+      prisma.version.count(),
+      prisma.milestone.count(),
+      prisma.keyword.count(),
+      prisma.componentCc.count(),
+      prisma.importMap.count(),
     ]);
 
     await importTaxonomy(newCtx(), s);
 
     const after = await Promise.all([
-      prisma.product.count(), prisma.component.count(), prisma.version.count(), prisma.milestone.count(),
-      prisma.keyword.count(), prisma.componentCc.count(), prisma.importMap.count(),
+      prisma.product.count(),
+      prisma.component.count(),
+      prisma.version.count(),
+      prisma.milestone.count(),
+      prisma.keyword.count(),
+      prisma.componentCc.count(),
+      prisma.importMap.count(),
     ]);
     expect(after).toEqual(before);
   });
@@ -182,13 +196,20 @@ describe('writeGroupControls', () => {
     const row = await prisma.productGroupControl.findUnique({
       where: { productId_groupId: { productId: gadgets!.id, groupId: insider!.id } },
     });
-    expect(row).toMatchObject({ memberControl: 'Open', otherControl: 'Mandatory', entry: true, canConfirm: true });
+    expect(row).toMatchObject({
+      memberControl: 'Open',
+      otherControl: 'Mandatory',
+      entry: true,
+      canConfirm: true,
+    });
   });
 
   it('warns STRICTER_CONTROL for the Mandatory product and CANEDIT_IGNORED for canedit', async () => {
     const ctx = await importControls();
 
-    expect(warningCodes(ctx)).toEqual(expect.arrayContaining(['STRICTER_CONTROL', 'CANEDIT_IGNORED']));
+    expect(warningCodes(ctx)).toEqual(
+      expect.arrayContaining(['STRICTER_CONTROL', 'CANEDIT_IGNORED']),
+    );
   });
 
   it('second call writes no control rows and does not duplicate them', async () => {

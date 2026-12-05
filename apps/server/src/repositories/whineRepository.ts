@@ -44,13 +44,16 @@ export async function createWhine(userId: number, input: CreateWhineInput) {
   const primary = await getSavedSearch(input.savedSearchId, userId);
 
   // Additional searches follow the same access rules; de-duplicated, primary excluded.
-  const extraSearchIds = [...new Set((input.savedSearchIds ?? []).filter((id) => id !== input.savedSearchId))];
+  const extraSearchIds = [
+    ...new Set((input.savedSearchIds ?? []).filter((id) => id !== input.savedSearchId)),
+  ];
   const extraSearches: { id: number; name: string }[] = [];
   for (const id of extraSearchIds) extraSearches.push(await getSavedSearch(id, userId));
 
   // Recipient groups must exist; a runtime schedule carries a single one.
   const groupIds = [...new Set(input.recipientGroupIds ?? [])];
-  if (groupIds.length > 1) throw new ValidationError('a whine may have at most one recipient group');
+  if (groupIds.length > 1)
+    throw new ValidationError('a whine may have at most one recipient group');
   let mailtoGroupId: number | null = null;
   if (groupIds.length === 1) {
     const group = await prisma.group.findUnique({ where: { id: groupIds[0] } });
@@ -185,7 +188,10 @@ export async function listAllWhines() {
 }
 
 /** editwhines: patches any owner's schedule (callers enforce admin). */
-export async function adminUpdateWhine(id: number, input: { isActive?: boolean; hourUtc?: number }) {
+export async function adminUpdateWhine(
+  id: number,
+  input: { isActive?: boolean; hourUtc?: number },
+) {
   if (!(await prisma.whineSchedule.findUnique({ where: { id }, select: { id: true } })))
     throw new NotFoundError('whine not found');
   const schedule = await prisma.whineSchedule.update({

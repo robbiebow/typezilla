@@ -14,7 +14,15 @@ const storage = new AsyncLocalStorage<PrismaClient>();
 const clients = new Map<string, PrismaClient>();
 
 /** Models read from the shadow database; everything else (users, sessions, params...) stays on primary. */
-const SHADOW_MODELS = new Set(['bug', 'product', 'component', 'version', 'classification', 'productGroupControl', '$transaction']);
+const SHADOW_MODELS = new Set([
+  'bug',
+  'product',
+  'component',
+  'version',
+  'classification',
+  'productGroupControl',
+  '$transaction',
+]);
 
 /** The shadow client for `config`, or null when no shadow database is named. Credentials come from DATABASE_URL. */
 export function shadowClientFor(config: ShadowConfig): PrismaClient | null {

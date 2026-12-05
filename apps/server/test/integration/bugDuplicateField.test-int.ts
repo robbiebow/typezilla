@@ -7,7 +7,10 @@ import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
 import { createTaxonomy, insertBug } from '../helpers/fixtures';
 
-async function insertDuplicate(t: Awaited<ReturnType<typeof createTaxonomy>>, duplicateOfId: number) {
+async function insertDuplicate(
+  t: Awaited<ReturnType<typeof createTaxonomy>>,
+  duplicateOfId: number,
+) {
   return prisma.bug.create({
     data: {
       productId: t.product.id,

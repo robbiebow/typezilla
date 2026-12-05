@@ -17,10 +17,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
-import {
-  createAttachment,
-  updateAttachment,
-} from '../../src/repositories/attachmentRepository';
+import { createAttachment, updateAttachment } from '../../src/repositories/attachmentRepository';
 import { addComment } from '../../src/repositories/commentRepository';
 import {
   addToGroup,

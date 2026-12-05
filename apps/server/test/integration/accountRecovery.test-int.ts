@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
 import { clearSentMails, getSentMails } from '../../src/notifications/transport';
-import { addToGroup, createGroupRow, createUser, loginAs, type TestUser } from '../helpers/fixtures';
+import {
+  addToGroup,
+  createGroupRow,
+  createUser,
+  loginAs,
+  type TestUser,
+} from '../helpers/fixtures';
 
 /**
  * Integration tests for M1 task 10b (account recovery): login lockout after a
@@ -97,7 +103,8 @@ function mailTo(email: string) {
 /** Puts a user in the `admin` group and returns their session cookie. */
 async function loginAsAdmin(user: TestUser) {
   const admin =
-    (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+    (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+    (await createGroupRow('admin'));
   await addToGroup(user.id, admin.id);
   const res = await login(user.email, user.password);
   expect(res.statusCode).toBe(200);
@@ -211,8 +218,9 @@ describe('email change', () => {
   const NEW = 'new-email@x.io';
 
   async function changeEmail(user: TestUser, newEmail = NEW, password?: string) {
-    const cookie = `sid=${(await login(user.email, user.password)).cookies
-      .find((c) => c.name === 'sid')!.value}`;
+    const cookie = `sid=${
+      (await login(user.email, user.password)).cookies.find((c) => c.name === 'sid')!.value
+    }`;
     return post('/auth/email/change', { password: password ?? user.password, newEmail }, cookie);
   }
 
@@ -355,7 +363,10 @@ describe('forgotten password', () => {
   });
 
   it('returns 400 for an unknown reset token', async () => {
-    const res = await post('/auth/reset-password', { token: 'f'.repeat(64), password: 'new-password-9' });
+    const res = await post('/auth/reset-password', {
+      token: 'f'.repeat(64),
+      password: 'new-password-9',
+    });
 
     expect(res.statusCode).toBe(400);
   });
@@ -368,7 +379,10 @@ describe('confirmed sign-up', () => {
    * pins the relation to login rather than duplicating the activation suite.
    */
   it('refuses login with the standard 401 envelope until /auth/activate confirms the email', async () => {
-    const reg = await post('/auth/register', { email: 'signup-confirm@x.io', password: 'password123' });
+    const reg = await post('/auth/register', {
+      email: 'signup-confirm@x.io',
+      password: 'password123',
+    });
     expect(reg.statusCode).toBe(201);
     const { activationToken } = reg.json() as { activationToken: string };
 

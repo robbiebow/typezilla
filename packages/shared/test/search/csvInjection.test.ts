@@ -30,7 +30,7 @@ describe('bugsToCSV CSV-injection escaping', () => {
   });
 
   it("prefixes ' before a value starting with CR (still RFC-4180 quoted)", () => {
-    expect(bugsToCSV([{ s: '\rfoo' }], ['s'])).toBe("s\r\n\"'\rfoo\"");
+    expect(bugsToCSV([{ s: '\rfoo' }], ['s'])).toBe('s\r\n"\'\rfoo"');
   });
 
   it('leaves safe values unchanged', () => {

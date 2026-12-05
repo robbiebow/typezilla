@@ -27,7 +27,10 @@ function totpAt(secret: string, step: number): string {
   const digest = createHmac('sha1', base32Decode(secret)).update(counter).digest();
   const offset = digest[digest.length - 1] & 0xf;
   const binary =
-    ((digest[offset] & 0x7f) << 24) | (digest[offset + 1] << 16) | (digest[offset + 2] << 8) | digest[offset + 3];
+    ((digest[offset] & 0x7f) << 24) |
+    (digest[offset + 1] << 16) |
+    (digest[offset + 2] << 8) |
+    digest[offset + 3];
   return String(binary % 10 ** 6).padStart(6, '0');
 }
 
@@ -244,7 +247,10 @@ describe('M1 MFA — single-use recovery codes', () => {
   it('each recovery code is independent (a second code still works)', async () => {
     const user = await createUser();
     const { recoveryCodes } = await enrollAndActivate(user);
-    await post('/auth/mfa/recovery', { mfaToken: await passwordLoginForMfa(user), code: recoveryCodes[0] });
+    await post('/auth/mfa/recovery', {
+      mfaToken: await passwordLoginForMfa(user),
+      code: recoveryCodes[0],
+    });
 
     const res = await post('/auth/mfa/recovery', {
       mfaToken: await passwordLoginForMfa(user),

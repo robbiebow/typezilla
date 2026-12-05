@@ -25,19 +25,21 @@ describe('guided bug descriptions', () => {
       additionalInformation: 'Firefox on Linux',
     });
 
-    expect(result).toBe([
-      'Steps to reproduce:',
-      'Open the bug and press Save',
-      '',
-      'Actual results:',
-      'Nothing happens',
-      '',
-      'Expected results:',
-      'The bug is saved',
-      '',
-      'Additional information:',
-      'Firefox on Linux',
-    ].join('\n'));
+    expect(result).toBe(
+      [
+        'Steps to reproduce:',
+        'Open the bug and press Save',
+        '',
+        'Actual results:',
+        'Nothing happens',
+        '',
+        'Expected results:',
+        'The bug is saved',
+        '',
+        'Additional information:',
+        'Firefox on Linux',
+      ].join('\n'),
+    );
     expect(result).not.toContain('<');
   });
 

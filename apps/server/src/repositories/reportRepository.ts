@@ -51,7 +51,10 @@ function customGroupValue(def: CustomFieldView, rows: CustomValueRow[]): string 
   const mine = rows.filter((r) => r.fieldId === def.id);
   switch (def.type) {
     case 'MULTI_SELECT':
-      return mine.map((r) => r.option?.value ?? '').filter(Boolean).sort();
+      return mine
+        .map((r) => r.option?.value ?? '')
+        .filter(Boolean)
+        .sort();
     case 'BOOLEAN':
       return mine[0] ? (mine[0].value === '1' ? 'true' : 'false') : '';
     default:
@@ -67,7 +70,10 @@ function customGroupValue(def: CustomFieldView, rows: CustomValueRow[]): string 
 export function buildReportSelect(
   defs: CustomFieldView[],
   groupBy: string,
-): { select: Prisma.BugSelect; groupValues: (row: Record<string, unknown>) => string | string[] | null } {
+): {
+  select: Prisma.BugSelect;
+  groupValues: (row: Record<string, unknown>) => string | string[] | null;
+} {
   const select: Prisma.BugSelect = {};
   let groupValues: (row: Record<string, unknown>) => string | string[] | null;
   const def = defs.find((d) => d.name === groupBy);
@@ -91,7 +97,7 @@ export function buildReportSelect(
     groupValues = (row) => (row.component as { name: string }).name;
   } else if (groupBy === 'assignee') {
     select.assigneeEmail = true;
-    groupValues = (row) => ((row.assigneeEmail as string | null) ?? '');
+    groupValues = (row) => (row.assigneeEmail as string | null) ?? '';
   } else if (groupBy === 'target_milestone') {
     select.targetMilestone = { select: { name: true } };
     groupValues = (row) => (row.targetMilestone as { name: string } | null)?.name ?? '';
@@ -180,17 +186,24 @@ function customAxisExtractor(def: CustomFieldView) {
   };
 }
 
-function makeAxisExtractor(name: string, defs: CustomFieldView[]): (row: Record<string, unknown>) => string[] {
+function makeAxisExtractor(
+  name: string,
+  defs: CustomFieldView[],
+): (row: Record<string, unknown>) => string[] {
   const def = defs.find((d) => d.name === name);
   if (def) return customAxisExtractor(def);
   switch (name) {
-    case 'product': return (row) => [(row.product as { name: string }).name];
-    case 'component': return (row) => [(row.component as { name: string }).name];
-    case 'assignee': return (row) => [((row.assigneeEmail as string | null) ?? '')];
-    case 'target_milestone': return (row) => [((row.targetMilestone as { name: string } | null)?.name) ?? ''];
+    case 'product':
+      return (row) => [(row.product as { name: string }).name];
+    case 'component':
+      return (row) => [(row.component as { name: string }).name];
+    case 'assignee':
+      return (row) => [(row.assigneeEmail as string | null) ?? ''];
+    case 'target_milestone':
+      return (row) => [(row.targetMilestone as { name: string } | null)?.name ?? ''];
     default: {
       const column = SCALAR_GROUP_COLUMNS[name];
-      return (row) => [((row[column] as string | null) ?? '')];
+      return (row) => [(row[column] as string | null) ?? ''];
     }
   }
 }
@@ -200,7 +213,10 @@ function combinedReportSelect(defs: CustomFieldView[], axes: string[]): Prisma.B
   const customIds: number[] = [];
   for (const name of axes) {
     const def = defs.find((d) => d.name === name);
-    if (def) { customIds.push(def.id); continue; }
+    if (def) {
+      customIds.push(def.id);
+      continue;
+    }
     if (name === 'product') select.product = { select: { name: true } };
     else if (name === 'component') select.component = { select: { name: true } };
     else if (name === 'assignee') select.assigneeEmail = true;
@@ -247,8 +263,7 @@ export async function runTabularReport(userId: number, input: TabularInput): Pro
 
   const axes = [input.row, input.column, input.page].filter((a): a is string => a !== undefined);
   if (axes.length === 0) throw new ValidationError('row is required');
-  if (new Set(axes).size !== axes.length)
-    throw new ValidationError('dimensions must be distinct');
+  if (new Set(axes).size !== axes.length) throw new ValidationError('dimensions must be distinct');
 
   const sources = [
     input.chart !== undefined,
@@ -325,7 +340,9 @@ export async function runTabularReport(userId: number, input: TabularInput): Pro
       cells.push(cellRow);
       rowTotals.push(rowTotal);
     }
-    const columnTotals: number[] = colValues.map((_, j) => cells.reduce((sum, row) => sum + row[j], 0));
+    const columnTotals: number[] = colValues.map((_, j) =>
+      cells.reduce((sum, row) => sum + row[j], 0),
+    );
     const pageTotal = pageBugs.get(pageValue) ?? 0;
     return {
       value: pageExtractor ? pageValue : null,

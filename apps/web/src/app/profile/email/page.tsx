@@ -70,7 +70,9 @@ export default async function ProfileEmailPage({ searchParams }: { searchParams:
             <tr>
               <th scope="col"></th>
               {ROLE_COLUMNS.map((relationship) => (
-                <th key={relationship} scope="col">{t(ROLE_KEYS[relationship])}</th>
+                <th key={relationship} scope="col">
+                  {t(ROLE_KEYS[relationship])}
+                </th>
               ))}
             </tr>
           </thead>
@@ -121,7 +123,9 @@ export default async function ProfileEmailPage({ searchParams }: { searchParams:
                 defaultValue={setting.value}
               >
                 {setting.legalValues.map((value) => (
-                  <option key={value} value={value}>{value}</option>
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
                 ))}
               </select>
             </div>

@@ -16,7 +16,11 @@ test('create a bug, see comment 1, add a comment', async ({ page }) => {
   await expect(page.locator('pre', { hasText: 'First comment body' }).first()).toBeVisible();
 
   // Use the add-comment form specifically; the page also has per-comment edit textareas.
-  await page.getByRole('button', { name: 'Add comment' }).locator('..').getByRole('textbox').fill('A follow-up comment');
+  await page
+    .getByRole('button', { name: 'Add comment' })
+    .locator('..')
+    .getByRole('textbox')
+    .fill('A follow-up comment');
   await page.getByRole('button', { name: 'Add comment' }).click();
   // Comment text is displayed in <pre> elements; also appears in edit textareas, so scope to <pre>.
   await expect(page.locator('pre', { hasText: 'A follow-up comment' }).first()).toBeVisible();

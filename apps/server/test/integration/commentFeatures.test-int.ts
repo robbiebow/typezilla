@@ -99,19 +99,22 @@ describe('native Markdown comment contract', () => {
     expect(listed.json().data[0]).toMatchObject({ id: created.json().id, isMarkdown: true });
   });
 
-  it.each(['true', 1, null])('rejects invalid create isMarkdown value %j without writing a comment', async (value) => {
-    const author = await actor();
-    const bug = await makeBug();
+  it.each(['true', 1, null])(
+    'rejects invalid create isMarkdown value %j without writing a comment',
+    async (value) => {
+      const author = await actor();
+      const bug = await makeBug();
 
-    const response = await request('POST', `/rest/bug/${bug.id}/comment`, author.headers, {
-      text: 'must not persist',
-      isMarkdown: value,
-    });
+      const response = await request('POST', `/rest/bug/${bug.id}/comment`, author.headers, {
+        text: 'must not persist',
+        isMarkdown: value,
+      });
 
-    expect(response.statusCode).toBe(400);
-    expect(response.json()).toEqual(envelope(400));
-    expect(await prisma.bugComment.count({ where: { bugId: bug.id } })).toBe(0);
-  });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toEqual(envelope(400));
+      expect(await prisma.bugComment.count({ where: { bugId: bug.id } })).toBe(0);
+    },
+  );
 
   it('adds a backward-compatible default-false column for existing rows', async () => {
     const bug = await makeBug();
@@ -176,7 +179,9 @@ describe('native Markdown comment contract', () => {
 
     expect(response.statusCode).toBe(400);
     expect(response.json()).toEqual(envelope(400));
-    expect((await prisma.bugComment.findUniqueOrThrow({ where: { id: original.id } })).text).toBe('original');
+    expect((await prisma.bugComment.findUniqueOrThrow({ where: { id: original.id } })).text).toBe(
+      'original',
+    );
   });
 
   it('preserves member-visible workTime on a Markdown edit response', async () => {
@@ -236,7 +241,9 @@ describe('tag moderation, authorization, and activity', () => {
 
     const untagged = await createComment(bug.id, viewer.user.email, { text: 'no tags' });
     const withEmpty = await request('GET', `/rest/bug/${bug.id}/comment`, viewer.headers);
-    expect(withEmpty.json().data.find((row: { id: number }) => row.id === untagged.id)).toMatchObject({
+    expect(
+      withEmpty.json().data.find((row: { id: number }) => row.id === untagged.id),
+    ).toMatchObject({
       tags: [],
       collapsed: false,
       canTag: false,
@@ -275,52 +282,66 @@ describe('tag moderation, authorization, and activity', () => {
     expect(response.json().data[0]).toMatchObject({ tags: [], canTag: true });
   });
 
-  it.each(['spam', 'obsolete'])('matches configured collapse tag %s case-insensitively', async (tag) => {
-    const viewer = await actor();
-    await enableTagging();
-    await setSystemParameter('collapsed_comment_tags', ' SpAm , ObSoLeTe ');
-    const bug = await makeBug();
-    const original = await createComment(bug.id, viewer.user.email);
-    await prisma.bugCommentTag.create({ data: { commentId: original.id, tag: tag.toUpperCase() } });
+  it.each(['spam', 'obsolete'])(
+    'matches configured collapse tag %s case-insensitively',
+    async (tag) => {
+      const viewer = await actor();
+      await enableTagging();
+      await setSystemParameter('collapsed_comment_tags', ' SpAm , ObSoLeTe ');
+      const bug = await makeBug();
+      const original = await createComment(bug.id, viewer.user.email);
+      await prisma.bugCommentTag.create({
+        data: { commentId: original.id, tag: tag.toUpperCase() },
+      });
 
-    const response = await request('GET', `/rest/bug/${bug.id}/comment`, viewer.headers);
+      const response = await request('GET', `/rest/bug/${bug.id}/comment`, viewer.headers);
 
-    expect(response.json().data[0]).toMatchObject({ tags: [tag.toUpperCase()], collapsed: true });
-  });
+      expect(response.json().data[0]).toMatchObject({ tags: [tag.toUpperCase()], collapsed: true });
+    },
+  );
 
   it.each([
     { patch: { text: 'cross-bug edit' }, initialTags: [] as string[] },
     { patch: { tags: ['spam'] }, initialTags: ['keep'] },
-  ])('returns 404 for a comment from another bug and changes nothing: $patch', async ({ patch, initialTags }) => {
-    const editor = await actor('cross-bug-editor@example.com');
-    await enableTagging(editor.user);
-    const visibleBug = await makeBug('visible-bug');
-    const otherBug = await makeBug('other-bug');
-    const foreignComment = await createComment(otherBug.id, editor.user.email);
-    for (const tag of initialTags) {
-      await prisma.bugCommentTag.create({ data: { commentId: foreignComment.id, tag } });
-    }
+  ])(
+    'returns 404 for a comment from another bug and changes nothing: $patch',
+    async ({ patch, initialTags }) => {
+      const editor = await actor('cross-bug-editor@example.com');
+      await enableTagging(editor.user);
+      const visibleBug = await makeBug('visible-bug');
+      const otherBug = await makeBug('other-bug');
+      const foreignComment = await createComment(otherBug.id, editor.user.email);
+      for (const tag of initialTags) {
+        await prisma.bugCommentTag.create({ data: { commentId: foreignComment.id, tag } });
+      }
 
-    const response = await request(
-      'PUT',
-      `/rest/bug/${visibleBug.id}/comment/${foreignComment.id}`,
-      editor.headers,
-      patch,
-    );
+      const response = await request(
+        'PUT',
+        `/rest/bug/${visibleBug.id}/comment/${foreignComment.id}`,
+        editor.headers,
+        patch,
+      );
 
-    expect(response.statusCode).toBe(404);
-    expect(response.json()).toEqual(envelope(404));
-    expect((await prisma.bugComment.findUniqueOrThrow({ where: { id: foreignComment.id } })).text).toBe('original');
-    expect((await tagsFor(foreignComment.id)).map((row) => row.tag)).toEqual(initialTags);
-    expect(await prisma.bugActivity.count({ where: { bugId: otherBug.id, field: 'comment_tag' } })).toBe(0);
-  });
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toEqual(envelope(404));
+      expect(
+        (await prisma.bugComment.findUniqueOrThrow({ where: { id: foreignComment.id } })).text,
+      ).toBe('original');
+      expect((await tagsFor(foreignComment.id)).map((row) => row.tag)).toEqual(initialTags);
+      expect(
+        await prisma.bugActivity.count({ where: { bugId: otherBug.id, field: 'comment_tag' } }),
+      ).toBe(0);
+    },
+  );
 
   it('returns 404 instead of letting a non-insider tagger modify a private comment', async () => {
     const tagger = await actor('non-insider-tagger@example.com');
     await enableTagging(tagger.user);
     await createGroupRow('insider');
     const bug = await makeBug();
-    const privateComment = await createComment(bug.id, 'private-author@example.com', { isPrivate: true });
+    const privateComment = await createComment(bug.id, 'private-author@example.com', {
+      isPrivate: true,
+    });
     await prisma.bugCommentTag.create({ data: { commentId: privateComment.id, tag: 'keep' } });
 
     const response = await request(
@@ -333,7 +354,9 @@ describe('tag moderation, authorization, and activity', () => {
     expect(response.statusCode).toBe(404);
     expect(response.json()).toEqual(envelope(404));
     expect((await tagsFor(privateComment.id)).map((row) => row.tag)).toEqual(['keep']);
-    expect(await prisma.bugActivity.count({ where: { bugId: bug.id, field: 'comment_tag' } })).toBe(0);
+    expect(await prisma.bugActivity.count({ where: { bugId: bug.id, field: 'comment_tag' } })).toBe(
+      0,
+    );
   });
 
   it('records only actual additions and removals when a tagger retags another author’s public comment', async () => {
@@ -354,12 +377,9 @@ describe('tag moderation, authorization, and activity', () => {
       tagger.headers,
       { tags: ['keep', 'add'] },
     );
-    await request(
-      'PUT',
-      `/rest/bug/${bug.id}/comment/${original.id}`,
-      tagger.headers,
-      { tags: ['keep', 'add'] },
-    );
+    await request('PUT', `/rest/bug/${bug.id}/comment/${original.id}`, tagger.headers, {
+      tags: ['keep', 'add'],
+    });
     const activity = await prisma.bugActivity.findMany({
       where: { bugId: bug.id, field: 'comment_tag' },
       select: { actorEmail: true, oldValue: true, newValue: true, isPrivate: true },
@@ -368,10 +388,12 @@ describe('tag moderation, authorization, and activity', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ tags: ['keep', 'add'] });
     expect(activity).toHaveLength(2);
-    expect(activity).toEqual(expect.arrayContaining([
-      { actorEmail: tagger.user.email, oldValue: 'remove', newValue: null, isPrivate: false },
-      { actorEmail: tagger.user.email, oldValue: null, newValue: 'add', isPrivate: false },
-    ]));
+    expect(activity).toEqual(
+      expect.arrayContaining([
+        { actorEmail: tagger.user.email, oldValue: 'remove', newValue: null, isPrivate: false },
+        { actorEmail: tagger.user.email, oldValue: null, newValue: 'add', isPrivate: false },
+      ]),
+    );
   });
 
   it('marks private-comment tag activity private so history is insider-only', async () => {
@@ -381,7 +403,9 @@ describe('tag moderation, authorization, and activity', () => {
     const insiderGroup = await createGroupRow('insider');
     await addToGroup(insider.user.id, insiderGroup.id);
     const bug = await makeBug();
-    const privateComment = await createComment(bug.id, 'private-author@example.com', { isPrivate: true });
+    const privateComment = await createComment(bug.id, 'private-author@example.com', {
+      isPrivate: true,
+    });
 
     const edited = await request(
       'PUT',
@@ -393,10 +417,14 @@ describe('tag moderation, authorization, and activity', () => {
     const insiderHistory = await request('GET', `/rest/bug/${bug.id}/history`, insider.headers);
 
     expect(edited.statusCode).toBe(200);
-    expect(outsiderHistory.json().data.filter((row: { field: string }) => row.field === 'comment_tag')).toEqual([]);
-    expect(insiderHistory.json().data).toEqual(expect.arrayContaining([
-      expect.objectContaining({ field: 'comment_tag', oldValue: null, newValue: 'obsolete' }),
-    ]));
+    expect(
+      outsiderHistory.json().data.filter((row: { field: string }) => row.field === 'comment_tag'),
+    ).toEqual([]);
+    expect(insiderHistory.json().data).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ field: 'comment_tag', oldValue: null, newValue: 'obsolete' }),
+      ]),
+    );
   });
 });
 
@@ -406,7 +434,10 @@ describe('Bugzilla compatibility comment output', () => {
     await setSystemParameter('comment_taggers_group', '');
     const bug = await makeBug();
     const publicComment = await createComment(bug.id, viewer.user.email, { text: 'public' });
-    const privateComment = await createComment(bug.id, viewer.user.email, { text: 'private', isPrivate: true });
+    const privateComment = await createComment(bug.id, viewer.user.email, {
+      text: 'private',
+      isPrivate: true,
+    });
     await prisma.bugCommentTag.createMany({
       data: [
         { commentId: publicComment.id, tag: 'spam' },

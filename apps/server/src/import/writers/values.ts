@@ -2,7 +2,10 @@ import type { MappedFieldValue } from '../transform/values';
 import type { WriterContext } from './context';
 
 /** Creates FieldValue rows by their (field, value) natural key; existing rows count as skipped. */
-export async function writeFieldValues(ctx: WriterContext, rows: MappedFieldValue[]): Promise<void> {
+export async function writeFieldValues(
+  ctx: WriterContext,
+  rows: MappedFieldValue[],
+): Promise<void> {
   const { prisma, report } = ctx;
   for (const row of rows) {
     const { field, value } = row;
@@ -22,7 +25,11 @@ export async function writeWorkflowTransitions(
   const { prisma, report } = ctx;
   for (const row of rows) {
     const { fromStatus, toStatus } = row;
-    if (await prisma.workflowTransition.findUnique({ where: { fromStatus_toStatus: { fromStatus, toStatus } } })) {
+    if (
+      await prisma.workflowTransition.findUnique({
+        where: { fromStatus_toStatus: { fromStatus, toStatus } },
+      })
+    ) {
       report.skipped('workflowTransition');
       continue;
     }

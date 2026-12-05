@@ -5,6 +5,7 @@ Read alongside `001-typezilla-rebuild.md` (M2 section) and `002-m0-m1-implementa
 ## Scope
 
 **In (M2):**
+
 - `User` model: email (unique), passwordHash, isActive, createdAt
 - `ActivationToken` model: token (unique), userId, expiresAt, usedAt — single-use email-confirmation tokens
 - `Session` model: id (uuid/cuid), userId, createdAt, expiresAt

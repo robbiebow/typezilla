@@ -17,7 +17,14 @@ export interface AtomFeedInput {
  * Bugzilla's `list.atom.tmpl` (product, component, assignee, reporter, status,
  * resolution, priority, severity); every value is XML-escaped.
  */
-export function atomFeed({ bugs, title, alternateUrl, selfUrl, baseUrl, now }: AtomFeedInput): string {
+export function atomFeed({
+  bugs,
+  title,
+  alternateUrl,
+  selfUrl,
+  baseUrl,
+  now,
+}: AtomFeedInput): string {
   const updated =
     bugs.length > 0
       ? utcTimestamp(

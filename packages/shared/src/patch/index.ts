@@ -94,7 +94,8 @@ export function parsePatch(patch: string): ParsedPatch {
       const duplicate = result.some(
         (other) => other.oldPath === file.oldPath && other.newPath === file.newPath,
       );
-      if (duplicate) throw new Error(`duplicate file declaration in patch: ${file.oldPath || file.newPath}`);
+      if (duplicate)
+        throw new Error(`duplicate file declaration in patch: ${file.oldPath || file.newPath}`);
       result.push(file);
     }
     current = null;
@@ -103,7 +104,14 @@ export function parsePatch(patch: string): ParsedPatch {
   const beginFile = (): FileState => {
     pushFile();
     const state: FileState = {
-      file: { oldPath: '', newPath: '', oldRevision: null, newRevision: null, isBinary: false, hunks: [] },
+      file: {
+        oldPath: '',
+        newPath: '',
+        oldRevision: null,
+        newRevision: null,
+        isBinary: false,
+        hunks: [],
+      },
       minusSeen: false,
       plusSeen: false,
       hasHunks: false,
@@ -122,7 +130,8 @@ export function parsePatch(patch: string): ParsedPatch {
     const git = /^diff --git (\S+) (\S+)$/.exec(line);
     if (git) {
       const existing = currentFileState();
-      const fresh = existing !== null && !existing.minusSeen && !existing.plusSeen && !existing.hasHunks;
+      const fresh =
+        existing !== null && !existing.minusSeen && !existing.plusSeen && !existing.hasHunks;
       const state = fresh ? existing : beginFile();
       state.file.oldPath = displayPath(git[1]!);
       state.file.newPath = displayPath(git[2]!);
@@ -142,7 +151,8 @@ export function parsePatch(patch: string): ParsedPatch {
     }
     if (line.startsWith('--- ')) {
       const existing = currentFileState();
-      const state = existing === null || existing.minusSeen || existing.hasHunks ? beginFile() : existing;
+      const state =
+        existing === null || existing.minusSeen || existing.hasHunks ? beginFile() : existing;
       state.file.oldPath = displayPath(line.slice(4));
       state.minusSeen = true;
       continue;
@@ -192,7 +202,8 @@ export function parsePatch(patch: string): ParsedPatch {
       }
       if (line.startsWith('\\')) {
         const previous = hunk.lines[hunk.lines.length - 1];
-        if (previous === undefined) throw new Error('malformed patch: no-newline marker without a preceding line');
+        if (previous === undefined)
+          throw new Error('malformed patch: no-newline marker without a preceding line');
         previous.noNewline = true;
         continue;
       }
@@ -264,7 +275,10 @@ details { margin: 0.75rem 0; }
  * string (description, paths, revisions, hunk lines, warnings) is escaped;
  * empty patch content renders as an empty diff.
  */
-export function renderPatchHtml(patch: string, options: RenderPatchHtmlOptions = {}): RenderedPatch {
+export function renderPatchHtml(
+  patch: string,
+  options: RenderPatchHtmlOptions = {},
+): RenderedPatch {
   const parsed = patch === '' ? { files: [] } : parsePatch(patch);
   const showHeaders = options.headers !== false;
   const detailsTag = options.collapsed ? '<details>' : '<details open>';
@@ -272,7 +286,9 @@ export function renderPatchHtml(patch: string, options: RenderPatchHtmlOptions =
   const parts: string[] = [];
   if (options.description !== undefined) parts.push(`<h1>${escapeHtml(options.description)}</h1>`);
   if (options.warnings && options.warnings.length > 0) {
-    parts.push(`<div class="warnings">${options.warnings.map((warning) => `<p>${escapeHtml(warning)}</p>`).join('')}</div>`);
+    parts.push(
+      `<div class="warnings">${options.warnings.map((warning) => `<p>${escapeHtml(warning)}</p>`).join('')}</div>`,
+    );
   }
   parts.push('<div class="diff">');
   for (const file of parsed.files) {
@@ -284,11 +300,15 @@ export function renderPatchHtml(patch: string, options: RenderPatchHtmlOptions =
         file.oldRevision !== null && file.newRevision !== null
           ? `\nindex ${escapeHtml(file.oldRevision)}..${escapeHtml(file.newRevision)}`
           : '';
-      body.push(`<pre class="hdr">--- a/${escapeHtml(oldDisplay)}\n+++ b/${escapeHtml(newDisplay)}${indexLine}</pre>`);
+      body.push(
+        `<pre class="hdr">--- a/${escapeHtml(oldDisplay)}\n+++ b/${escapeHtml(newDisplay)}${indexLine}</pre>`,
+      );
     }
     for (const hunk of file.hunks) {
       if (showHeaders) {
-        body.push(`<pre class="hdr">${escapeHtml(hunkHeader(hunk.oldStart, hunk.oldCount, hunk.newStart, hunk.newCount))}</pre>`);
+        body.push(
+          `<pre class="hdr">${escapeHtml(hunkHeader(hunk.oldStart, hunk.oldCount, hunk.newStart, hunk.newCount))}</pre>`,
+        );
       }
       const lineHtml = hunk.lines
         .map((line) => {
@@ -299,7 +319,9 @@ export function renderPatchHtml(patch: string, options: RenderPatchHtmlOptions =
         .join('\n');
       body.push(`<pre class="hunk">${lineHtml}</pre>`);
     }
-    parts.push(`${detailsTag}<summary>${escapeHtml(newDisplay)}</summary>\n${body.join('\n')}\n</details>`);
+    parts.push(
+      `${detailsTag}<summary>${escapeHtml(newDisplay)}</summary>\n${body.join('\n')}\n</details>`,
+    );
   }
   parts.push('</div>');
 
@@ -318,10 +340,21 @@ export function renderPatchHtml(patch: string, options: RenderPatchHtmlOptions =
     '</html>',
   ].join('\n');
 
-  return { html, headers: { 'content-security-policy': PATCH_CONTENT_SECURITY_POLICY, 'x-content-type-options': 'nosniff' } };
+  return {
+    html,
+    headers: {
+      'content-security-policy': PATCH_CONTENT_SECURITY_POLICY,
+      'x-content-type-options': 'nosniff',
+    },
+  };
 }
 
-function hunkHeader(oldStart: number, oldCount: number, newStart: number, newCount: number): string {
+function hunkHeader(
+  oldStart: number,
+  oldCount: number,
+  newStart: number,
+  newCount: number,
+): string {
   const range = (start: number, count: number) => (count === 1 ? `${start}` : `${start},${count}`);
   return `@@ -${range(oldStart, oldCount)} +${range(newStart, newCount)} @@`;
 }
@@ -404,7 +437,8 @@ export function interdiffPatches(
   const oldByFile = new Map(oldParsed.files.map((file) => [fileKey(file), file]));
   const newByFile = new Map(newParsed.files.map((file) => [fileKey(file), file]));
   const oldKeys = new Set(oldByFile.keys());
-  const filesDiffer = oldKeys.size !== newByFile.size || [...oldKeys].some((key) => !newByFile.has(key));
+  const filesDiffer =
+    oldKeys.size !== newByFile.size || [...oldKeys].some((key) => !newByFile.has(key));
   if (filesDiffer) return { diff: '', warnings: ['interdiff1'] };
 
   const warnings: string[] = [];
@@ -448,7 +482,9 @@ export function interdiffPatches(
 
   const diff = chunks.join('');
   if (byteLength(diff) > maxOutputBytes) {
-    throw new PatchBudgetError(`interdiff output exceeds the byte budget of ${maxOutputBytes} bytes`);
+    throw new PatchBudgetError(
+      `interdiff output exceeds the byte budget of ${maxOutputBytes} bytes`,
+    );
   }
   return { diff, warnings };
 }
@@ -459,7 +495,11 @@ export function interdiffPatches(
  * addition (new only), or a paired deletion+addition (differing).
  */
 function diffPostImages(oldLines: Map<number, string>, newLines: Map<number, string>): string[] {
-  interface Op { kind: 'ctx' | 'del' | 'add'; text: string; num: number }
+  interface Op {
+    kind: 'ctx' | 'del' | 'add';
+    text: string;
+    num: number;
+  }
   const ops: Op[] = [];
   const nums = [...new Set([...oldLines.keys(), ...newLines.keys()])].sort((a, b) => a - b);
   for (const num of nums) {
@@ -499,7 +539,9 @@ function diffPostImages(oldLines: Map<number, string>, newLines: Map<number, str
     const newStart = newOps[0]?.num ?? slice[0]!.num;
     out.push(hunkHeader(oldStart, oldOps.length, newStart, newOps.length));
     for (const op of slice) {
-      out.push(op.kind === 'ctx' ? ` ${op.text}` : op.kind === 'add' ? `+${op.text}` : `-${op.text}`);
+      out.push(
+        op.kind === 'ctx' ? ` ${op.text}` : op.kind === 'add' ? `+${op.text}` : `-${op.text}`,
+      );
     }
   }
   return out;
@@ -517,6 +559,9 @@ export function quotePatchAsComment(patch: string): string {
   const normalized = patch.replace(/\r\n/g, '\n');
   const endsWithNewline = normalized.endsWith('\n');
   const body = endsWithNewline ? normalized.slice(0, -1) : normalized;
-  const quoted = body.split('\n').map((line) => `> ${line}`).join('\n');
+  const quoted = body
+    .split('\n')
+    .map((line) => `> ${line}`)
+    .join('\n');
   return endsWithNewline ? `${quoted}\n` : quoted;
 }

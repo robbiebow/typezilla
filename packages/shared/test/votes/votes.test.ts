@@ -1,4 +1,10 @@
-import { canCast, castVoteSchema, exceedsBudget, remainingBudget, shouldAutoConfirm } from '@typezilla/shared';
+import {
+  canCast,
+  castVoteSchema,
+  exceedsBudget,
+  remainingBudget,
+  shouldAutoConfirm,
+} from '@typezilla/shared';
 import { describe, expect, it } from 'vitest';
 
 describe('castVoteSchema', () => {

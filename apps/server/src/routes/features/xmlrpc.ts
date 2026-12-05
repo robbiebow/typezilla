@@ -26,21 +26,29 @@ import { HIDDEN } from '../adminGuard';
  */
 const xmlrpcRoutes: FastifyPluginAsync = async (app) => {
   // Fastify's default parsers reject XML content types; the endpoint needs the raw string.
-  app.addContentTypeParser(['text/xml', 'application/xml'], { parseAs: 'string' }, (_request, body, done) =>
-    done(null, body),
+  app.addContentTypeParser(
+    ['text/xml', 'application/xml'],
+    { parseAs: 'string' },
+    (_request, body, done) => done(null, body),
   );
 
   app.post('/xmlrpc.cgi', HIDDEN, async (request, reply) => {
     const body =
-      typeof request.body === 'string' ? request.body : Buffer.from(request.body as Uint8Array).toString('utf8');
+      typeof request.body === 'string'
+        ? request.body
+        : Buffer.from(request.body as Uint8Array).toString('utf8');
     let user: AuthUser | null = request.user ?? null;
     try {
       const call = decodeXmlRpcCall(body);
       // Bugzilla also accepts the login token inside the params struct, for
       // clients that cannot set a cookie or header (e.g. `Bugzilla_token`).
-      const token = typeof call.params.Bugzilla_token === 'string' ? call.params.Bugzilla_token : undefined;
+      const token =
+        typeof call.params.Bugzilla_token === 'string' ? call.params.Bugzilla_token : undefined;
       if (token !== undefined) user = await resolveApiKeyUser(token);
-      if (typeof call.params.Bugzilla_login === 'string' && typeof call.params.Bugzilla_password === 'string') {
+      if (
+        typeof call.params.Bugzilla_login === 'string' &&
+        typeof call.params.Bugzilla_password === 'string'
+      ) {
         try {
           const { user: authed } = await authenticateCompat(
             {
@@ -54,7 +62,12 @@ const xmlrpcRoutes: FastifyPluginAsync = async (app) => {
           throw new XmlRpcFaultError(300, 'The login or password you entered is not valid.');
         }
       }
-      const result = await dispatchXmlRpc(call.method, call.params, user, request.server.authProvider);
+      const result = await dispatchXmlRpc(
+        call.method,
+        call.params,
+        user,
+        request.server.authProvider,
+      );
       // User.logout invalidates the token it was called with (Bugzilla's
       // logout destroys the session); a credentials-only logout has no token.
       if (call.method === 'User.logout' && token !== undefined) await revokeApiKeyByValue(token);
@@ -66,7 +79,9 @@ const xmlrpcRoutes: FastifyPluginAsync = async (app) => {
       else if (err instanceof NotFoundError || err instanceof UnauthorizedError)
         fault = { code: 500, string: err.message };
       else fault = { code: 500, string: 'Internal server error' };
-      return reply.header('content-type', 'text/xml').send(encodeXmlRpcFault(fault.code, fault.string));
+      return reply
+        .header('content-type', 'text/xml')
+        .send(encodeXmlRpcFault(fault.code, fault.string));
     }
   });
 };

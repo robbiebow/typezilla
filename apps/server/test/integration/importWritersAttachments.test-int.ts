@@ -44,7 +44,11 @@ const write = async (id: number, over: Record<string, unknown> = {}, ctx = newCt
     ...over,
   }) as Promise<'written' | 'skipped'>;
 };
-const counts = () => Promise.all([prisma.attachment.count(), prisma.importMap.count({ where: { entity: 'attachment' } })]);
+const counts = () =>
+  Promise.all([
+    prisma.attachment.count(),
+    prisma.importMap.count({ where: { entity: 'attachment' } }),
+  ]);
 
 describe('writeAttachment (task 24)', () => {
   it('preserves the exact bytes, including NUL and high bytes', async () => {
@@ -64,8 +68,12 @@ describe('writeAttachment (task 24)', () => {
 
     const a = await prisma.attachment.findUnique({ where: { id: 2 } });
     expect(a).toMatchObject({
-      bugId: 3, filename: 'dump.bin', mimeType: 'application/octet-stream', size: 9,
-      authorEmail: 'alice@example.com', isObsolete: true,
+      bugId: 3,
+      filename: 'dump.bin',
+      mimeType: 'application/octet-stream',
+      size: 9,
+      authorEmail: 'alice@example.com',
+      isObsolete: true,
     });
   });
 
@@ -75,7 +83,11 @@ describe('writeAttachment (task 24)', () => {
     await write(1);
 
     const a = await prisma.attachment.findUnique({ where: { id: 1 } });
-    expect([a!.isObsolete, a!.authorEmail, a!.content.toString()]).toEqual([false, 'bob@example.com', 'hello']);
+    expect([a!.isObsolete, a!.authorEmail, a!.content.toString()]).toEqual([
+      false,
+      'bob@example.com',
+      'hello',
+    ]);
   });
 
   it('records the attachment in ImportMap with source id = target id', async () => {
@@ -83,7 +95,9 @@ describe('writeAttachment (task 24)', () => {
 
     await write(2);
 
-    const m = await prisma.importMap.findUnique({ where: { entity_sourceId: { entity: 'attachment', sourceId: 2 } } });
+    const m = await prisma.importMap.findUnique({
+      where: { entity_sourceId: { entity: 'attachment', sourceId: 2 } },
+    });
     expect(m!.targetId).toBe(2);
   });
 
@@ -124,7 +138,9 @@ describe('writeAttachment (task 24)', () => {
 
     await importAttachments(newCtx(), s);
 
-    expect((await prisma.attachment.findMany({ orderBy: { id: 'asc' } })).map((a) => a.id)).toEqual([1, 2]);
+    expect((await prisma.attachment.findMany({ orderBy: { id: 'asc' } })).map((a) => a.id)).toEqual(
+      [1, 2],
+    );
   });
 
   it('leaves no Attachment or ImportMap row when the blob fetch fails', async () => {
@@ -132,9 +148,13 @@ describe('writeAttachment (task 24)', () => {
     await write(1); // proves the writer works; the failing write below must add nothing
     const before = await counts();
 
-    await expect(write(2, { fetchBlob: async () => { throw new Error('packet too large'); } })).rejects.toThrow(
-      'packet too large',
-    );
+    await expect(
+      write(2, {
+        fetchBlob: async () => {
+          throw new Error('packet too large');
+        },
+      }),
+    ).rejects.toThrow('packet too large');
 
     expect(await counts()).toEqual(before);
   });

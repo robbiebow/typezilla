@@ -22,7 +22,9 @@ const ACTOR = 'header-actor@x.io';
 const sentTo = (email: string) =>
   getSentMails().find((m) => String(m.to).toLowerCase() === email.toLowerCase()) as any;
 const header = (message: any, name: string) =>
-  Object.entries(message?.headers ?? {}).find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1];
+  Object.entries(message?.headers ?? {}).find(
+    ([key]) => key.toLowerCase() === name.toLowerCase(),
+  )?.[1];
 
 beforeEach(() => {
   clearSentMails();

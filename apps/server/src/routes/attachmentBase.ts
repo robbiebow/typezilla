@@ -35,7 +35,9 @@ function splitHost(host: string): { hostname: string; port: string | null } {
     const end = host.indexOf(']');
     if (end === -1) return { hostname: host, port: null };
     const rest = host.slice(end + 1);
-    return rest.startsWith(':') ? { hostname: host.slice(0, end + 1), port: rest.slice(1) } : { hostname: host, port: null };
+    return rest.startsWith(':')
+      ? { hostname: host.slice(0, end + 1), port: rest.slice(1) }
+      : { hostname: host, port: null };
   }
   const idx = host.lastIndexOf(':');
   if (idx > 0 && /^\d+$/.test(host.slice(idx + 1))) {
@@ -78,8 +80,10 @@ export function validAttachmentBase(config: AttachmentBaseConfig): URL | null {
   if (url.username !== '' || url.password !== '') return null;
   if (url.hostname === '') return null;
   const base = stripTrailingSlash(raw);
-  if (stripTrailingSlash(config.urlbase) !== '' && base === stripTrailingSlash(config.urlbase)) return null;
-  if (stripTrailingSlash(config.sslbase) !== '' && base === stripTrailingSlash(config.sslbase)) return null;
+  if (stripTrailingSlash(config.urlbase) !== '' && base === stripTrailingSlash(config.urlbase))
+    return null;
+  if (stripTrailingSlash(config.sslbase) !== '' && base === stripTrailingSlash(config.sslbase))
+    return null;
   return url;
 }
 

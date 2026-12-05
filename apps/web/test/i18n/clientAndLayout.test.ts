@@ -33,7 +33,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const src = (rel: string) => readFileSync(join(here, '../../src', rel), 'utf8');
 
 /** Raw argument text of every `t(...)` call in a source file. */
-const tCalls = (source: string): string[] => [...source.matchAll(/\bt\(([^)]*)\)/g)].map((m) => m[1]!);
+const tCalls = (source: string): string[] =>
+  [...source.matchAll(/\bt\(([^)]*)\)/g)].map((m) => m[1]!);
 
 describe('root layout resolves locale/t from lib/i18n', () => {
   it('imports getT and getLocale from lib/i18n', () => {
@@ -58,7 +59,15 @@ describe('root layout has no raw user-visible literals', () => {
 
   it('renders nav, log in/out and register strings via t()', () => {
     const source = src('app/layout.tsx');
-    for (const literal of ['>Bugs<', '>New bug<', '>Profile<', '>Saved searches<', '>Log out<', '>Log in<', '>Register<']) {
+    for (const literal of [
+      '>Bugs<',
+      '>New bug<',
+      '>Profile<',
+      '>Saved searches<',
+      '>Log out<',
+      '>Log in<',
+      '>Register<',
+    ]) {
       expect(source).not.toContain(literal);
     }
     expect(source).toMatch(/t\(item\.labelKey\)/);
@@ -67,17 +76,25 @@ describe('root layout has no raw user-visible literals', () => {
 
   it('renders admin nav links via catalog keys from the nav registry', () => {
     const source = src('app/layout.tsx');
-    for (const literal of ['>Products<', '>Flag types<', '>Keywords<', '>Custom fields<', '>Users<']) {
+    for (const literal of [
+      '>Products<',
+      '>Flag types<',
+      '>Keywords<',
+      '>Custom fields<',
+      '>Users<',
+    ]) {
       expect(source).not.toContain(literal);
     }
     expect(source).toMatch(/t\(item\.labelKey\)/);
-    expect(labelKeys).toEqual(expect.arrayContaining([
-      'admin.products.heading',
-      'admin.flagTypes.heading',
-      'admin.keywords.heading',
-      'admin.customFields.heading',
-      'admin.users.heading',
-    ]));
+    expect(labelKeys).toEqual(
+      expect.arrayContaining([
+        'admin.products.heading',
+        'admin.flagTypes.heading',
+        'admin.keywords.heading',
+        'admin.customFields.heading',
+        'admin.users.heading',
+      ]),
+    );
   });
 
   it('renders the impersonation banner via t()', () => {
@@ -102,7 +119,16 @@ describe('BugForm (client) localizes via a client-safe t and locale prop', () =>
 
   it('has no raw label, placeholder or button literals', () => {
     const source = src('app/bugs/new/BugForm.tsx');
-    for (const literal of ['Product', 'Component', 'Version', 'Summary', 'Description', 'Alias', 'Keywords', 'Create bug']) {
+    for (const literal of [
+      'Product',
+      'Component',
+      'Version',
+      'Summary',
+      'Description',
+      'Alias',
+      'Keywords',
+      'Create bug',
+    ]) {
       expect(source).not.toMatch(new RegExp(`>\\s*${literal}\\s*<`));
     }
     expect(source).not.toContain('comma-separated');

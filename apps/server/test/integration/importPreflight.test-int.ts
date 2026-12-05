@@ -14,7 +14,13 @@ import { prisma } from '../../src/db';
 import { MysqlSourceReader } from '../../src/import/source/mysqlReader';
 import { fakeSource, fullColumns } from '../helpers/fakeSource';
 import { createTaxonomy, insertBug } from '../helpers/fixtures';
-import { fixtureSql, importOptions, loadPreflight, loadRun, tableCounts } from '../helpers/importRun';
+import {
+  fixtureSql,
+  importOptions,
+  loadPreflight,
+  loadRun,
+  tableCounts,
+} from '../helpers/importRun';
 import { loadBugzillaFixture } from '../helpers/bugzillaFixture';
 
 const preflight = async (source: unknown, over: Record<string, unknown> = {}) => {
@@ -26,14 +32,24 @@ const issue = (r: any, kind: 'failures' | 'warnings', code: string, entity?: str
 
 describe('preflight id collisions', () => {
   it('reports no failure when the target is empty', async () => {
-    const r = await preflight(fakeSource({ tables: { bugs: [{ bug_id: 1 }], longdescs: [{ comment_id: 1, bug_id: 1 }], attachments: [{ attach_id: 1, bug_id: 1 }] } }));
+    const r = await preflight(
+      fakeSource({
+        tables: {
+          bugs: [{ bug_id: 1 }],
+          longdescs: [{ comment_id: 1, bug_id: 1 }],
+          attachments: [{ attach_id: 1, bug_id: 1 }],
+        },
+      }),
+    );
 
     expect([r.ok, r.failures]).toEqual([true, []]);
   });
 
   it('fails with the colliding bug ids when a source bug id exists in the target without an ImportMap row', async () => {
     await prisma.bug.create({ data: { ...(await bugData()), id: 2 } });
-    const r = await preflight(fakeSource({ tables: { bugs: [{ bug_id: 1 }, { bug_id: 2 }, { bug_id: 3 }] } }));
+    const r = await preflight(
+      fakeSource({ tables: { bugs: [{ bug_id: 1 }, { bug_id: 2 }, { bug_id: 3 }] } }),
+    );
 
     expect(r.ok).toBe(false);
     expect(issue(r, 'failures', 'ID_COLLISION', 'bug')).toMatchObject({ ids: [2] });
@@ -50,7 +66,16 @@ describe('preflight id collisions', () => {
   it('fails with the colliding comment ids', async () => {
     const { id: bugId } = await insertBug(await createTaxonomy());
     await prisma.bugComment.create({ data: { id: 5, bugId, authorEmail: 'a@x.io', text: 't' } });
-    const r = await preflight(fakeSource({ tables: { longdescs: [{ comment_id: 5, bug_id: 1 }, { comment_id: 6, bug_id: 1 }] } }));
+    const r = await preflight(
+      fakeSource({
+        tables: {
+          longdescs: [
+            { comment_id: 5, bug_id: 1 },
+            { comment_id: 6, bug_id: 1 },
+          ],
+        },
+      }),
+    );
 
     expect(issue(r, 'failures', 'ID_COLLISION', 'comment')).toMatchObject({ ids: [5] });
   });
@@ -58,9 +83,26 @@ describe('preflight id collisions', () => {
   it('fails with the colliding attachment ids', async () => {
     const { id: bugId } = await insertBug(await createTaxonomy());
     await prisma.attachment.create({
-      data: { id: 7, bugId, authorEmail: 'a@x.io', filename: 'f', mimeType: 'text/plain', size: 1, content: new Uint8Array([1]) },
+      data: {
+        id: 7,
+        bugId,
+        authorEmail: 'a@x.io',
+        filename: 'f',
+        mimeType: 'text/plain',
+        size: 1,
+        content: new Uint8Array([1]),
+      },
     });
-    const r = await preflight(fakeSource({ tables: { attachments: [{ attach_id: 7, bug_id: 1 }, { attach_id: 8, bug_id: 1 }] } }));
+    const r = await preflight(
+      fakeSource({
+        tables: {
+          attachments: [
+            { attach_id: 7, bug_id: 1 },
+            { attach_id: 8, bug_id: 1 },
+          ],
+        },
+      }),
+    );
 
     expect(issue(r, 'failures', 'ID_COLLISION', 'attachment')).toMatchObject({ ids: [7] });
   });
@@ -69,14 +111,22 @@ describe('preflight id collisions', () => {
     const data = await bugData();
     await prisma.bug.create({ data: { ...data, id: 1 } });
     await prisma.bug.create({ data: { ...data, id: 3 } });
-    const r = await preflight(fakeSource({ tables: { bugs: [{ bug_id: 1 }, { bug_id: 2 }, { bug_id: 3 }] } }));
+    const r = await preflight(
+      fakeSource({ tables: { bugs: [{ bug_id: 1 }, { bug_id: 2 }, { bug_id: 3 }] } }),
+    );
 
     expect(issue(r, 'failures', 'ID_COLLISION', 'bug').ids).toEqual([1, 3]);
   });
 });
 
 describe('preflight bug_group_map', () => {
-  const groups = { bug_group_map: [{ bug_id: 2, group_id: 3 }, { bug_id: 1, group_id: 3 }, { bug_id: 1, group_id: 4 }] };
+  const groups = {
+    bug_group_map: [
+      { bug_id: 2, group_id: 3 },
+      { bug_id: 1, group_id: 3 },
+      { bug_id: 1, group_id: 4 },
+    ],
+  };
 
   it('is ok with bug_group_map rows: they import as BugGroup, with or without the legacy flag', async () => {
     for (const over of [{}, { allowUnmappedBugGroups: true }]) {
@@ -92,7 +142,9 @@ describe('preflight bug_group_map', () => {
   it('reports nothing when bug_group_map is empty', async () => {
     const r = await preflight(fakeSource());
 
-    expect(issue(r, 'failures', 'UNMAPPED_BUG_GROUPS') ?? issue(r, 'warnings', 'UNMAPPED_BUG_GROUPS')).toBeUndefined();
+    expect(
+      issue(r, 'failures', 'UNMAPPED_BUG_GROUPS') ?? issue(r, 'warnings', 'UNMAPPED_BUG_GROUPS'),
+    ).toBeUndefined();
   });
 });
 
@@ -110,7 +162,10 @@ describe('preflight source schema', () => {
     const columns = fullColumns().filter((c) => !(c.table === 'bugs' && c.column === 'short_desc'));
     const r = await preflight(fakeSource({ columns }));
 
-    expect(issue(r, 'failures', 'MISSING_SOURCE_COLUMN')).toMatchObject({ table: 'bugs', column: 'short_desc' });
+    expect(issue(r, 'failures', 'MISSING_SOURCE_COLUMN')).toMatchObject({
+      table: 'bugs',
+      column: 'short_desc',
+    });
   });
 
   it('accepts the Bugzilla 5.2 bugs_aliases table in place of the bugs.alias column', async () => {
@@ -130,7 +185,9 @@ describe('preflight source schema', () => {
   });
 
   it('does not report a missing column for a table that is missing entirely', async () => {
-    const r = await preflight(fakeSource({ columns: fullColumns().filter((c) => c.table !== 'flags') }));
+    const r = await preflight(
+      fakeSource({ columns: fullColumns().filter((c) => c.table !== 'flags') }),
+    );
 
     expect(issue(r, 'failures', 'MISSING_SOURCE_COLUMN')).toBeUndefined();
   });
@@ -172,7 +229,10 @@ describe('preflight source schema', () => {
     try {
       const r = await preflight(reader);
 
-      expect(issue(r, 'failures', 'MISSING_SOURCE_COLUMN')).toMatchObject({ table: 'bugs', column: 'alias' });
+      expect(issue(r, 'failures', 'MISSING_SOURCE_COLUMN')).toMatchObject({
+        table: 'bugs',
+        column: 'alias',
+      });
     } finally {
       await reader.close();
       await fixture.drop();
@@ -184,11 +244,15 @@ describe('preflight charset and packet warnings', () => {
   const cols = (charset: string) => ({ columns: fullColumns(charset) });
 
   it('does not warn when utf8mb4 columns match --source-charset utf8mb4', async () => {
-    expect(issue(await preflight(fakeSource(cols('utf8mb4'))), 'warnings', 'CHARSET_MISMATCH')).toBeUndefined();
+    expect(
+      issue(await preflight(fakeSource(cols('utf8mb4'))), 'warnings', 'CHARSET_MISMATCH'),
+    ).toBeUndefined();
   });
 
   it('warns when latin1 columns are read with --source-charset utf8mb4', async () => {
-    expect(issue(await preflight(fakeSource(cols('latin1'))), 'warnings', 'CHARSET_MISMATCH')).toBeDefined();
+    expect(
+      issue(await preflight(fakeSource(cols('latin1'))), 'warnings', 'CHARSET_MISMATCH'),
+    ).toBeDefined();
   });
 
   it('does not warn when latin1 columns are read with --source-charset latin1', async () => {
@@ -216,13 +280,17 @@ describe('preflight charset and packet warnings', () => {
   });
 
   it('warns when max_allowed_packet is below --max-attachment-mb', async () => {
-    const r = await preflight(fakeSource({ maxAllowedPacket: 1024 * 1024 }), { maxAttachmentMb: 64 });
+    const r = await preflight(fakeSource({ maxAllowedPacket: 1024 * 1024 }), {
+      maxAttachmentMb: 64,
+    });
 
     expect(issue(r, 'warnings', 'MAX_ALLOWED_PACKET_LOW')).toBeDefined();
   });
 
   it('does not warn when max_allowed_packet covers --max-attachment-mb', async () => {
-    const r = await preflight(fakeSource({ maxAllowedPacket: 128 * 1024 * 1024 }), { maxAttachmentMb: 64 });
+    const r = await preflight(fakeSource({ maxAllowedPacket: 128 * 1024 * 1024 }), {
+      maxAttachmentMb: 64,
+    });
 
     expect(issue(r, 'warnings', 'MAX_ALLOWED_PACKET_LOW')).toBeUndefined();
   });
@@ -235,7 +303,11 @@ describe('runImport with failing preflight', () => {
     const { runImport } = await loadRun();
 
     await expect(
-      runImport({ source: fakeSource({ tables: { bugs: [{ bug_id: 2 }] } }), prisma, options: importOptions() }),
+      runImport({
+        source: fakeSource({ tables: { bugs: [{ bug_id: 2 }] } }),
+        prisma,
+        options: importOptions(),
+      }),
     ).rejects.toMatchObject({ name: 'PreflightError' });
     expect(await tableCounts()).toEqual(before);
   });
@@ -244,7 +316,11 @@ describe('runImport with failing preflight', () => {
 async function bugData() {
   const t = await createTaxonomy();
   return {
-    productId: t.product.id, componentId: t.component.id, versionId: t.version.id,
-    summary: 's', status: 'UNCONFIRMED', reporterEmail: 'r@x.io',
+    productId: t.product.id,
+    componentId: t.component.id,
+    versionId: t.version.id,
+    summary: 's',
+    status: 'UNCONFIRMED',
+    reporterEmail: 'r@x.io',
   };
 }

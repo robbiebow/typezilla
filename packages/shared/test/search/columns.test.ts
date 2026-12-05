@@ -13,10 +13,29 @@ import { COLUMNS, DEFAULT_COLUMNS, SORTABLE_COLUMNS } from '@typezilla/shared';
 describe('shared bug columns', () => {
   it('exports COLUMNS as the full selectable column list', () => {
     expect(COLUMNS).toEqual([
-      'id', 'summary', 'status', 'priority', 'severity', 'resolution', 'createdAt', 'updatedAt',
-      'assigneeEmail', 'qaContactEmail', 'alias', 'whiteboard', 'targetMilestoneId', 'deadline',
-      'everconfirmed', 'votes', 'assignee', 'product', 'component', 'keywords',
-      'estimatedTime', 'remainingTime', 'actualTime',
+      'id',
+      'summary',
+      'status',
+      'priority',
+      'severity',
+      'resolution',
+      'createdAt',
+      'updatedAt',
+      'assigneeEmail',
+      'qaContactEmail',
+      'alias',
+      'whiteboard',
+      'targetMilestoneId',
+      'deadline',
+      'everconfirmed',
+      'votes',
+      'assignee',
+      'product',
+      'component',
+      'keywords',
+      'estimatedTime',
+      'remainingTime',
+      'actualTime',
     ]);
   });
 
@@ -25,7 +44,9 @@ describe('shared bug columns', () => {
   });
 
   it('makes all three time columns sortable', () => {
-    expect(SORTABLE_COLUMNS).toEqual(expect.arrayContaining(['estimatedTime', 'remainingTime', 'actualTime']));
+    expect(SORTABLE_COLUMNS).toEqual(
+      expect.arrayContaining(['estimatedTime', 'remainingTime', 'actualTime']),
+    );
   });
 
   it('keeps every sortable column selectable (SORTABLE_COLUMNS ⊆ COLUMNS)', () => {

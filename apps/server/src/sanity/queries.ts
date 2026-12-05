@@ -78,5 +78,9 @@ export async function findMissingGroupControls(): Promise<MissingControl[]> {
     WHERE NOT EXISTS (
       SELECT 1 FROM ProductGroupControl pgc WHERE pgc.productId = b.productId AND pgc.groupId = bg.group_id)
     ORDER BY bg.bug_id`;
-  return rows.map((r) => ({ bugId: Number(r.bugId), productId: Number(r.productId), groupId: Number(r.groupId) }));
+  return rows.map((r) => ({
+    bugId: Number(r.bugId),
+    productId: Number(r.productId),
+    groupId: Number(r.groupId),
+  }));
 }

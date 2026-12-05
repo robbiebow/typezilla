@@ -22,7 +22,9 @@ export type InfraParams = Record<(typeof INFRA_PARAMS)[number], string>;
 const perRequest = new WeakMap<object, Promise<InfraParams>>();
 
 async function readInfraParams(): Promise<InfraParams> {
-  const rows = await prisma.systemParameter.findMany({ where: { name: { in: [...INFRA_PARAMS] } } });
+  const rows = await prisma.systemParameter.findMany({
+    where: { name: { in: [...INFRA_PARAMS] } },
+  });
   const stored = new Map(rows.map((row) => [row.name, row.value]));
   return Object.fromEntries(
     INFRA_PARAMS.map((name) => [name, stored.get(name) ?? String(PARAM_REGISTRY[name].default)]),

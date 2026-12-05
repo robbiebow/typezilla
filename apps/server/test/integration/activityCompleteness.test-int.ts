@@ -13,7 +13,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
-import { createAttachment, markObsolete, unmarkObsolete } from '../../src/repositories/attachmentRepository';
+import {
+  createAttachment,
+  markObsolete,
+  unmarkObsolete,
+} from '../../src/repositories/attachmentRepository';
 import { addCc, removeCc } from '../../src/repositories/bugCcRepository';
 import { addComment } from '../../src/repositories/commentRepository';
 import { addDependency, removeDependency } from '../../src/repositories/dependencyRepository';
@@ -21,7 +25,10 @@ import { createTaxonomy, createUser, insertBug } from '../helpers/fixtures';
 
 const ACTOR = 'actor@x.io';
 const rows = (bugId: number, field?: string) =>
-  prisma.bugActivity.findMany({ where: { bugId, ...(field ? { field } : {}) }, orderBy: { id: 'asc' } });
+  prisma.bugActivity.findMany({
+    where: { bugId, ...(field ? { field } : {}) },
+    orderBy: { id: 'asc' },
+  });
 const count = (bugId: number) => prisma.bugActivity.count({ where: { bugId } });
 
 async function makeBugs(n: number) {
@@ -39,7 +46,12 @@ describe('CC activity', () => {
 
     const r = await rows(bug.id, 'cc');
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ actorEmail: ACTOR, oldValue: null, newValue: 'c@x.io', attachId: null });
+    expect(r[0]).toMatchObject({
+      actorEmail: ACTOR,
+      oldValue: null,
+      newValue: 'c@x.io',
+      attachId: null,
+    });
   });
 
   it('writes no row when the CC already exists', async () => {
@@ -133,12 +145,19 @@ describe('attachment activity', () => {
     const [bug] = await makeBugs(1);
 
     const id = await createAttachment(bug.id, ACTOR, {
-      filename: 'trace.txt', mimeType: 'text/plain', content: Buffer.from('hello'),
+      filename: 'trace.txt',
+      mimeType: 'text/plain',
+      content: Buffer.from('hello'),
     } as Parameters<typeof createAttachment>[2]);
 
     const r = await rows(bug.id, 'attachment');
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ actorEmail: ACTOR, oldValue: null, newValue: 'trace.txt', attachId: id });
+    expect(r[0]).toMatchObject({
+      actorEmail: ACTOR,
+      oldValue: null,
+      newValue: 'trace.txt',
+      attachId: id,
+    });
   });
 });
 
@@ -147,7 +166,9 @@ describe('attachment obsolete activity', () => {
     const [bug] = await makeBugs(1);
     const user = await createUser({ email: 'toggler@x.io' });
     const id = await createAttachment(bug.id, user.email, {
-      filename: 'a.txt', mimeType: 'text/plain', content: Buffer.from('x'),
+      filename: 'a.txt',
+      mimeType: 'text/plain',
+      content: Buffer.from('x'),
     } as Parameters<typeof createAttachment>[2]);
     return { bug, user, id };
   }
@@ -159,7 +180,12 @@ describe('attachment obsolete activity', () => {
 
     const r = await rows(bug.id, 'attachment.isobsolete');
     expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ actorEmail: user.email, oldValue: '0', newValue: '1', attachId: id });
+    expect(r[0]).toMatchObject({
+      actorEmail: user.email,
+      oldValue: '0',
+      newValue: '1',
+      attachId: id,
+    });
   });
 
   it("writes an 'attachment.isobsolete' row (1 -> 0) with attachId when restored", async () => {
@@ -170,7 +196,12 @@ describe('attachment obsolete activity', () => {
 
     const r = await rows(bug.id, 'attachment.isobsolete');
     expect(r).toHaveLength(2);
-    expect(r[1]).toMatchObject({ actorEmail: user.email, oldValue: '1', newValue: '0', attachId: id });
+    expect(r[1]).toMatchObject({
+      actorEmail: user.email,
+      oldValue: '1',
+      newValue: '0',
+      attachId: id,
+    });
   });
 });
 

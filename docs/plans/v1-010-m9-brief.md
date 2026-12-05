@@ -7,6 +7,7 @@ Read alongside `001-typezilla-rebuild.md` (M9 section) and prior briefs for conv
 **In (M9):**
 
 ### Next.js app setup in `apps/web/`
+
 - Install: `next@^16.4.2`, `react@^19.3.1`, `react-dom@^19.3.1`, `@typezilla/shared` (workspace)
 - `next.config.ts`, `tsconfig.json` (extends `../../tsconfig.base.json`, `moduleResolution: bundler`)
 - `src/app/layout.tsx` (root layout, minimal global CSS), `src/lib/api.ts` (typed API client calling `API_URL` env var → apps/server)
@@ -22,6 +23,7 @@ Read alongside `001-typezilla-rebuild.md` (M9 section) and prior briefs for conv
   - `/admin/products/:id/groups` — group controls for a product
 
 ### Playwright e2e tests (`apps/web/e2e/`)
+
 - `playwright.config.ts`: two `webServer` entries — one starts apps/server (`tsx src/server.ts`), one starts `next dev` for apps/web. Both are started by globalSetup which also starts mysql-memory-server and runs Prisma migrations.
 - `globalSetup.ts`: starts mysql-memory-server, sets `DATABASE_URL`, runs `prisma migrate deploy`, seeds via `runSeed()`, starts apps/server on port 3001, writes port to process.env for cleanup in globalTeardown.
 - Test files:
@@ -33,20 +35,24 @@ Read alongside `001-typezilla-rebuild.md` (M9 section) and prior briefs for conv
 **Out (M9):** full admin console (custom fields, flag type admin, user management, workflow config), responsive/accessible polish, theming, i18n (post-v1).
 
 ## New packages in apps/web
+
 - `next`, `react`, `react-dom`, `@typezilla/shared` (workspace)
 - `@playwright/test` (devDep)
 
 ## Environment variables for apps/web
+
 - `API_URL` — URL of apps/server (default `http://localhost:3001`)
 - `AUTH_SECRET` — secret for cookie signing (any string in dev)
 
 ## Playwright setup notes
+
 - Install Playwright browsers: `corepack pnpm exec playwright install chromium --with-deps`
 - Run e2e: `corepack pnpm --filter @typezilla/web exec playwright test` (separate from unit/integration suites)
 - Unit/integration suites (`corepack pnpm test`, `corepack pnpm test:integration`) must remain unaffected by M9 changes
 - The `globalSetup.ts` re-uses `apps/server/test/helpers/db.ts` `startMysqlOnce()` pattern for MySQL bootstrap
 
 ## Conventions
+
 - Server actions: use `fetch` to `process.env.API_URL` (no direct Prisma in apps/web — clean separation)
 - Zod schemas from `@typezilla/shared` validate forms client-side before submit
 - Minimal styling: CSS modules, no Tailwind (keep it movable)

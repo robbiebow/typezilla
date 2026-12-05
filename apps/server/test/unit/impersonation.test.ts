@@ -89,9 +89,8 @@ beforeEach(() => {
     if (where.id === impersonationSession.id) return impersonationSession;
     return null;
   });
-  db.prisma.user.findUnique.mockImplementation(
-    async ({ where }: { where: { email?: string } }) =>
-      where.email === TARGET.email ? TARGET : where.email === ADMIN.email ? ADMIN : null,
+  db.prisma.user.findUnique.mockImplementation(async ({ where }: { where: { email?: string } }) =>
+    where.email === TARGET.email ? TARGET : where.email === ADMIN.email ? ADMIN : null,
   );
   db.prisma.session.create.mockResolvedValue({});
 });
@@ -123,8 +122,8 @@ describe('POST /auth/impersonate (unit)', () => {
   it('rejects a non-admin with a 403 envelope', async () => {
     // A real, active, non-admin session.
     const plebSession = { ...adminSession, user: { id: 3, email: 'pleb@x.io', isActive: true } };
-    db.prisma.session.findUnique.mockImplementation(
-      async ({ where }: { where: { id: string } }) => (where.id === plebSession.id ? plebSession : null),
+    db.prisma.session.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
+      where.id === plebSession.id ? plebSession : null,
     );
 
     const res = await inject('POST', '/auth/impersonate', {
@@ -195,11 +194,13 @@ describe('POST /auth/impersonate/stop (unit)', () => {
   const restorableSession = { ...impersonationSession, actorSessionId: adminSession.id };
 
   const mockSessions = (actorSession: object | null) => {
-    db.prisma.session.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => {
-      if (where.id === restorableSession.id) return restorableSession;
-      if (where.id === adminSession.id) return actorSession;
-      return null;
-    });
+    db.prisma.session.findUnique.mockImplementation(
+      async ({ where }: { where: { id: string } }) => {
+        if (where.id === restorableSession.id) return restorableSession;
+        if (where.id === adminSession.id) return actorSession;
+        return null;
+      },
+    );
   };
 
   it('requires authentication', async () => {
@@ -225,7 +226,9 @@ describe('POST /auth/impersonate/stop (unit)', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json().user).toEqual({ id: ADMIN.id, email: ADMIN.email });
     // The impersonation session is deleted...
-    expect(db.prisma.session.deleteMany).toHaveBeenCalledWith({ where: { id: restorableSession.id } });
+    expect(db.prisma.session.deleteMany).toHaveBeenCalledWith({
+      where: { id: restorableSession.id },
+    });
     // ...and the admin's own session is back in the sid cookie.
     expect(res.cookies.find((c) => c.name === 'sid')?.value).toBe(adminSession.id);
   });
@@ -251,7 +254,9 @@ describe('POST /auth/impersonate/stop (unit)', () => {
     expect(res.statusCode).toBe(401);
     expect(res.json()).toEqual({ error: true, code: 401, message: expect.any(String) });
     // The impersonation always ends, but no session is restored into the cookie.
-    expect(db.prisma.session.deleteMany).toHaveBeenCalledWith({ where: { id: restorableSession.id } });
+    expect(db.prisma.session.deleteMany).toHaveBeenCalledWith({
+      where: { id: restorableSession.id },
+    });
     expect(res.cookies.find((c) => c.name === 'sid')).toBeUndefined();
   });
 });
@@ -331,8 +336,7 @@ describe('bug mutations while impersonating (unit)', () => {
     expect(res.statusCode).toBe(200);
 
     expect(db.prisma.bugActivity.create).toHaveBeenCalled();
-    const entry = db.prisma.bugActivity.create.mock.calls[0][0]
-      .data as Record<string, unknown>;
+    const entry = db.prisma.bugActivity.create.mock.calls[0][0].data as Record<string, unknown>;
     // The activity is stamped with the acting admin, not the impersonated target.
     expect(entry.actorEmail).toBe(ADMIN.email);
     expect(entry.bugId).toBe(5);

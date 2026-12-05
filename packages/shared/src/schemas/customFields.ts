@@ -3,9 +3,21 @@ import { z } from 'zod';
 /** Bugzilla-style custom field name: `cf_` plus 1-60 lowercase letters, digits or underscores. */
 export const customFieldNameSchema = z
   .string()
-  .regex(/^cf_[a-z0-9_]{1,60}$/, 'name must be cf_ followed by 1-60 lowercase letters, digits or underscores');
+  .regex(
+    /^cf_[a-z0-9_]{1,60}$/,
+    'name must be cf_ followed by 1-60 lowercase letters, digits or underscores',
+  );
 
-export const CUSTOM_FIELD_TYPES = ['TEXT', 'LARGE_TEXT', 'SELECT', 'MULTI_SELECT', 'DATE', 'BOOLEAN', 'BUG_ID', 'BUG_URLS'] as const;
+export const CUSTOM_FIELD_TYPES = [
+  'TEXT',
+  'LARGE_TEXT',
+  'SELECT',
+  'MULTI_SELECT',
+  'DATE',
+  'BOOLEAN',
+  'BUG_ID',
+  'BUG_URLS',
+] as const;
 export const customFieldTypeSchema = z.enum(CUSTOM_FIELD_TYPES);
 export type CustomFieldType = z.infer<typeof customFieldTypeSchema>;
 
@@ -41,9 +53,12 @@ export const customFieldInputSchema = z
     options: z.array(customFieldOptionInputSchema).optional(),
   })
   .strict()
-  .refine((v) => !SELECT_TYPES.includes(v.type) || (v.options !== undefined && v.options.length > 0), {
-    message: 'options are required for select types',
-  })
+  .refine(
+    (v) => !SELECT_TYPES.includes(v.type) || (v.options !== undefined && v.options.length > 0),
+    {
+      message: 'options are required for select types',
+    },
+  )
   .refine((v) => SELECT_TYPES.includes(v.type) || v.options === undefined, {
     message: 'options are not allowed for this type',
   });
@@ -74,7 +89,9 @@ const isoDay = z.string().refine((v) => {
 
 /** Enum of the ACTIVE option values plus any values already stored on the bug; a field with none rejects every value. */
 function optionValueSchema(def: FieldDef, extraAllowed: string[] = []) {
-  const values = [...new Set([...def.options.filter((o) => o.isActive).map((o) => o.value), ...extraAllowed])];
+  const values = [
+    ...new Set([...def.options.filter((o) => o.isActive).map((o) => o.value), ...extraAllowed]),
+  ];
   if (values.length === 0) return z.string().refine(() => false, 'no active options');
   return z.enum(values as [string, ...string[]]);
 }
@@ -129,7 +146,8 @@ function fieldValueSchema(
 function isClear(def: FieldDef, value: unknown): boolean {
   if (value === null) return true;
   if (def.type === 'TEXT' || def.type === 'LARGE_TEXT') return value === '';
-  if (def.type === 'MULTI_SELECT' || def.type === 'BUG_URLS') return Array.isArray(value) && value.length === 0;
+  if (def.type === 'MULTI_SELECT' || def.type === 'BUG_URLS')
+    return Array.isArray(value) && value.length === 0;
   return false;
 }
 
@@ -153,7 +171,9 @@ export function buildCustomFieldsSchema(
   const storedOptions = (name: string): string[] => {
     if (opts.mode !== 'update') return [];
     const v = opts.stored?.[name];
-    return (Array.isArray(v) ? v : v == null ? [] : [v]).filter((x): x is string => typeof x === 'string');
+    return (Array.isArray(v) ? v : v == null ? [] : [v]).filter(
+      (x): x is string => typeof x === 'string',
+    );
   };
   for (const def of defs) {
     const applicable = def.productIds.length === 0 || def.productIds.includes(opts.productId);
@@ -165,7 +185,10 @@ export function buildCustomFieldsSchema(
       continue;
     }
     const required = opts.mode === 'create' && def.isRequired;
-    const value = fieldValueSchema(def, { nonEmpty: required, extraOptions: storedOptions(def.name) });
+    const value = fieldValueSchema(def, {
+      nonEmpty: required,
+      extraOptions: storedOptions(def.name),
+    });
     shape[def.name] = required
       ? value
       : def.isRequired

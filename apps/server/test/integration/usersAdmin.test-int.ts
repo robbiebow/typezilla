@@ -65,7 +65,8 @@ async function authed(admin = false) {
   const user = await createUser();
   if (admin) {
     const group =
-      (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
     await addToGroup(user.id, group.id);
   }
   const { key } = await createApiKeyFor(user);
@@ -76,7 +77,11 @@ const chart: BooleanChart = [[{ field: 'status', operator: 'equals', value: 'NEW
 
 async function makeWhineFor(user: { id: number; email: string }) {
   const saved = await createSavedSearch(user.id, 'search', chart);
-  return createWhine(user.id, { savedSearchId: saved.id, recipients: [user.email], cadence: 'daily' });
+  return createWhine(user.id, {
+    savedSearchId: saved.id,
+    recipients: [user.email],
+    cadence: 'daily',
+  });
 }
 
 describe('editusers: GET /rest/user-admin search', () => {
@@ -102,7 +107,11 @@ describe('editusers: GET /rest/user-admin search', () => {
     const bob = await createUser({ email: 'bob@example.com' });
     await loginAs(app, alice);
 
-    const res = await app.inject({ method: 'GET', url: '/rest/user-admin?search=EDITUSERS', headers });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/user-admin?search=EDITUSERS',
+      headers,
+    });
 
     expect(res.statusCode).toBe(200);
     const body = res.json();
@@ -134,7 +143,11 @@ describe('editusers: PATCH /rest/user-admin/:id', () => {
     });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ id: target.id, email: 'renamed@example.com', isActive: false });
+    expect(res.json()).toMatchObject({
+      id: target.id,
+      email: 'renamed@example.com',
+      isActive: false,
+    });
     const stored = await prisma.user.findUniqueOrThrow({ where: { id: target.id } });
     expect(stored.email).toBe('renamed@example.com');
     expect(stored.isActive).toBe(false);
@@ -217,7 +230,11 @@ describe('editusers: DELETE /rest/user-admin/:id delete safety', () => {
     const target = await createUser({ email: 'reporter@example.com' });
     await insertBug(await createTaxonomy('del'), { reporterEmail: target.email });
 
-    const res = await app.inject({ method: 'DELETE', url: `/rest/user-admin/${target.id}`, headers });
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/rest/user-admin/${target.id}`,
+      headers,
+    });
 
     expect(res.statusCode).toBe(409);
     expect(res.json()).toEqual(envelope(409));
@@ -229,7 +246,11 @@ describe('editusers: DELETE /rest/user-admin/:id delete safety', () => {
     const target = await createUser({ email: 'assignee@example.com' });
     await insertBug(await createTaxonomy('del2'), { assigneeEmail: target.email });
 
-    const res = await app.inject({ method: 'DELETE', url: `/rest/user-admin/${target.id}`, headers });
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/rest/user-admin/${target.id}`,
+      headers,
+    });
 
     expect(res.statusCode).toBe(409);
     expect(await prisma.user.count({ where: { id: target.id } })).toBe(1);
@@ -240,11 +261,17 @@ describe('editusers: DELETE /rest/user-admin/:id delete safety', () => {
     const target = await createUser();
     const { key } = await createApiKeyFor(target);
     expect(key).toBeTruthy();
-    await prisma.session.create({ data: { id: 'del-sid', userId: target.id, expiresAt: new Date() } });
+    await prisma.session.create({
+      data: { id: 'del-sid', userId: target.id, expiresAt: new Date() },
+    });
     const group = await createGroupRow('del-members');
     await addToGroup(target.id, group.id);
 
-    const res = await app.inject({ method: 'DELETE', url: `/rest/user-admin/${target.id}`, headers });
+    const res = await app.inject({
+      method: 'DELETE',
+      url: `/rest/user-admin/${target.id}`,
+      headers,
+    });
 
     expect(res.statusCode).toBe(204);
     expect(await prisma.user.count({ where: { id: target.id } })).toBe(0);
@@ -259,12 +286,22 @@ describe('editusers: DELETE /rest/user-admin/:id delete safety', () => {
     const target = await createUser();
 
     expect(
-      (await app.inject({ method: 'DELETE', url: '/rest/user-admin/999999', headers: admin.headers }))
-        .statusCode,
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: '/rest/user-admin/999999',
+          headers: admin.headers,
+        })
+      ).statusCode,
     ).toBe(404);
     expect(
-      (await app.inject({ method: 'DELETE', url: `/rest/user-admin/${target.id}`, headers: plain.headers }))
-        .statusCode,
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: `/rest/user-admin/${target.id}`,
+          headers: plain.headers,
+        })
+      ).statusCode,
     ).toBe(403);
     expect(await prisma.user.count({ where: { id: target.id } })).toBe(1);
   });
@@ -277,7 +314,9 @@ describe('editusers: last-seen tracking', () => {
 
     await loginAs(app, user);
 
-    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).lastSeenAt).toBeInstanceOf(Date);
+    expect(
+      (await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).lastSeenAt,
+    ).toBeInstanceOf(Date);
   });
 });
 
@@ -307,7 +346,9 @@ describe('editsettings', () => {
     const { headers } = await authed();
 
     expect((await app.inject({ method: 'GET', url: '/rest/setting' })).statusCode).toBe(401);
-    expect((await app.inject({ method: 'GET', url: '/rest/setting', headers })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'GET', url: '/rest/setting', headers })).statusCode).toBe(
+      403,
+    );
   });
 
   it('GET /rest/setting/:name returns one definition and 404 for an unknown name', async () => {
@@ -382,8 +423,16 @@ describe('editwhines: /rest/whine-admin', () => {
     const admin = await authed(true);
     const plain = await authed();
 
-    const asAdmin = await app.inject({ method: 'GET', url: '/rest/whine-admin', headers: admin.headers });
-    const asPlain = await app.inject({ method: 'GET', url: '/rest/whine-admin', headers: plain.headers });
+    const asAdmin = await app.inject({
+      method: 'GET',
+      url: '/rest/whine-admin',
+      headers: admin.headers,
+    });
+    const asPlain = await app.inject({
+      method: 'GET',
+      url: '/rest/whine-admin',
+      headers: plain.headers,
+    });
     const anon = await app.inject({ method: 'GET', url: '/rest/whine-admin' });
 
     expect(asAdmin.statusCode).toBe(200);
@@ -429,25 +478,31 @@ describe('editwhines: /rest/whine-admin', () => {
     const plain = await authed();
 
     expect(
-      (await app.inject({
-        method: 'DELETE',
-        url: '/rest/whine-admin/999999',
-        headers: admin.headers,
-      })).statusCode,
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: '/rest/whine-admin/999999',
+          headers: admin.headers,
+        })
+      ).statusCode,
     ).toBe(404);
     expect(
-      (await app.inject({
-        method: 'DELETE',
-        url: `/rest/whine-admin/${whine.id}`,
-        headers: plain.headers,
-      })).statusCode,
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: `/rest/whine-admin/${whine.id}`,
+          headers: plain.headers,
+        })
+      ).statusCode,
     ).toBe(403);
     expect(
-      (await app.inject({
-        method: 'DELETE',
-        url: `/rest/whine-admin/${whine.id}`,
-        headers: admin.headers,
-      })).statusCode,
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: `/rest/whine-admin/${whine.id}`,
+          headers: admin.headers,
+        })
+      ).statusCode,
     ).toBe(204);
     expect(await prisma.whineSchedule.count({ where: { id: whine.id } })).toBe(0);
   });

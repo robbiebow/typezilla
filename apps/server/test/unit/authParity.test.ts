@@ -96,7 +96,11 @@ describe('JSON-RPC transport provider propagation', () => {
     };
 
     const response = await processJsonRpc(
-      { method: 'User.login', params: [{ login: 'json@example.com', password: 'password123' }], id: 1 },
+      {
+        method: 'User.login',
+        params: [{ login: 'json@example.com', password: 'password123' }],
+        id: 1,
+      },
       provider,
     );
 

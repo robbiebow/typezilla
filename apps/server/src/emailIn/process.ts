@@ -74,7 +74,10 @@ function bugIdFromField(value: string | undefined): number | null {
 }
 
 /** Resolves `@assigned_to` to a registered user's email, else 400. */
-async function resolveAssignee(tx: TxClient, value: string | undefined): Promise<string | undefined> {
+async function resolveAssignee(
+  tx: TxClient,
+  value: string | undefined,
+): Promise<string | undefined> {
   if (value === undefined) return undefined;
   const email = await resolveUserEmail(value);
   if (!email.includes('@')) throw new ValidationError('invalid @assigned_to: not an email address');
@@ -199,7 +202,9 @@ export async function processEmailMessage(input: {
       throw new ValidationError(`message body exceeds the limit of ${Math.floor(limit / 1024)} KB`);
     for (const att of msg.attachments)
       if (att.content.length > limit)
-        throw new ValidationError(`attachment size exceeds the limit of ${Math.floor(limit / 1024)} KB`);
+        throw new ValidationError(
+          `attachment size exceeds the limit of ${Math.floor(limit / 1024)} KB`,
+        );
   }
 
   for (const name of Object.keys(msg.fields)) {
@@ -273,7 +278,9 @@ export async function processEmailMessage(input: {
         });
         bugId = bug.id;
         created = true;
-        changes.push(...(await applyCcs(tx, bugId, actor.email, msg.fields.cc, msg.fields.removecc)));
+        changes.push(
+          ...(await applyCcs(tx, bugId, actor.email, msg.fields.cc, msg.fields.removecc)),
+        );
       } else {
         const bug = await tx.bug.findUnique({
           where: { id: bugRef },
@@ -290,7 +297,8 @@ export async function processEmailMessage(input: {
           getUserGroupIds(actor.id),
           getProductControls(bug.productId),
         ]);
-        if (!canEditBug(groupIds, controls)) throw new ForbiddenError('not allowed to edit this bug');
+        if (!canEditBug(groupIds, controls))
+          throw new ForbiddenError('not allowed to edit this bug');
         if (msg.fields.product !== undefined)
           throw new ValidationError('product cannot be changed by email');
 
@@ -334,7 +342,14 @@ export async function processEmailMessage(input: {
         if (assignee !== undefined && assignee !== bug.assigneeEmail) {
           data.assigneeEmail = assignee;
           changes.push(
-            await recordActivity(tx, bugId, actor.email, 'assigned_to', bug.assigneeEmail, assignee),
+            await recordActivity(
+              tx,
+              bugId,
+              actor.email,
+              'assigned_to',
+              bug.assigneeEmail,
+              assignee,
+            ),
           );
         }
         if (msg.fields.component?.[0] !== undefined) {
@@ -346,7 +361,14 @@ export async function processEmailMessage(input: {
           if (component.id !== bug.componentId) {
             data.componentId = component.id;
             changes.push(
-              await recordActivity(tx, bugId, actor.email, 'component', oldComponent?.name, component.name),
+              await recordActivity(
+                tx,
+                bugId,
+                actor.email,
+                'component',
+                oldComponent?.name,
+                component.name,
+              ),
             );
           }
         }
@@ -359,12 +381,21 @@ export async function processEmailMessage(input: {
           if (version.id !== bug.versionId) {
             data.versionId = version.id;
             changes.push(
-              await recordActivity(tx, bugId, actor.email, 'version', oldVersion?.name, version.name),
+              await recordActivity(
+                tx,
+                bugId,
+                actor.email,
+                'version',
+                oldVersion?.name,
+                version.name,
+              ),
             );
           }
         }
         if (Object.keys(data).length > 0) await tx.bug.update({ where: { id: bugId }, data });
-        changes.push(...(await applyCcs(tx, bugId, actor.email, msg.fields.cc, msg.fields.removecc)));
+        changes.push(
+          ...(await applyCcs(tx, bugId, actor.email, msg.fields.cc, msg.fields.removecc)),
+        );
       }
 
       if (msg.comment) {
@@ -386,7 +417,16 @@ export async function processEmailMessage(input: {
             isPatch: false,
           },
         });
-        await recordActivity(tx, bugId, actor.email, 'attachment', null, att.filename, created.id, isPrivate);
+        await recordActivity(
+          tx,
+          bugId,
+          actor.email,
+          'attachment',
+          null,
+          att.filename,
+          created.id,
+          isPrivate,
+        );
         // Bugzilla-style creation comment, private iff the attachment is private,
         // explicitly linked to the attachment it announces.
         await tx.bugComment.create({
@@ -430,21 +470,40 @@ export async function processEmailMessage(input: {
   // watch, actor exclusion) is sendBugMail's, like every other call site.
   if (result.created) {
     // The new-bug mail carries the message body as its comment text.
-    await sendBugMail(result.id, actor.email, [], EMAIL_EVENT.BUG_CREATED, result.comment ?? undefined).catch(
-      (err: unknown) =>
-        console.error('[bugmail] failed to send new-bug notification for bug %d: %s', result.id, err),
+    await sendBugMail(
+      result.id,
+      actor.email,
+      [],
+      EMAIL_EVENT.BUG_CREATED,
+      result.comment ?? undefined,
+    ).catch((err: unknown) =>
+      console.error('[bugmail] failed to send new-bug notification for bug %d: %s', result.id, err),
     );
   } else {
     if (result.changes.length > 0) {
-      await sendBugMail(result.id, actor.email, result.changes, 'FIELD_CHANGE', undefined, result.oldBug).catch(
-        (err: unknown) =>
-          console.error('[bugmail] failed to send field-change notification for bug %d: %s', result.id, err),
+      await sendBugMail(
+        result.id,
+        actor.email,
+        result.changes,
+        'FIELD_CHANGE',
+        undefined,
+        result.oldBug,
+      ).catch((err: unknown) =>
+        console.error(
+          '[bugmail] failed to send field-change notification for bug %d: %s',
+          result.id,
+          err,
+        ),
       );
     }
     if (result.comment !== null) {
       await sendBugMail(result.id, actor.email, [], 'COMMENT', result.comment).catch(
         (err: unknown) =>
-          console.error('[bugmail] failed to send comment notification for bug %d: %s', result.id, err),
+          console.error(
+            '[bugmail] failed to send comment notification for bug %d: %s',
+            result.id,
+            err,
+          ),
       );
     }
   }
@@ -456,7 +515,11 @@ export async function processEmailMessage(input: {
       [{ field: 'attachment', oldValue: null, newValue: att.filename, isPrivate: att.isPrivate }],
       'ATTACHMENT',
     ).catch((err: unknown) =>
-      console.error('[bugmail] failed to send attachment notification for bug %d: %s', result.id, err),
+      console.error(
+        '[bugmail] failed to send attachment notification for bug %d: %s',
+        result.id,
+        err,
+      ),
     );
   }
   return { id: result.id, created: result.created, duplicate: false };

@@ -13,8 +13,12 @@ import {
 } from '../helpers/fixtures';
 
 let app: ReturnType<typeof buildApp>;
-beforeEach(() => { app = buildApp(); });
-afterEach(async () => { await app.close(); });
+beforeEach(() => {
+  app = buildApp();
+});
+afterEach(async () => {
+  await app.close();
+});
 
 async function fixture(suffix = 'midair') {
   const taxonomy = await createTaxonomy(suffix);
@@ -34,7 +38,11 @@ async function version(bugId: number, headers: { authorization: string }) {
   return res.json() as { delta_ts: string; updateToken: string };
 }
 
-async function put(bugId: number, headers: { authorization: string }, payload: Record<string, unknown>) {
+async function put(
+  bugId: number,
+  headers: { authorization: string },
+  payload: Record<string, unknown>,
+) {
   return app.inject({ method: 'PUT', url: `/rest/bug/${bugId}`, headers, payload });
 }
 
@@ -45,24 +53,61 @@ describe('getBugVersion high-water values', () => {
     // Insertion order is NOT newest-first in either table.
     await prisma.bugActivity.createMany({
       data: [
-        { bugId: f.bug.id, actorEmail: 'a@x.io', field: 'severity', newValue: 'minor', createdAt: new Date('2025-01-01T00:00:00Z') },
-        { bugId: f.bug.id, actorEmail: 'b@x.io', field: 'priority', newValue: 'P1', createdAt: new Date('2025-01-03T00:00:00Z') },
-        { bugId: f.bug.id, actorEmail: 'c@x.io', field: 'whiteboard', newValue: 'wb', createdAt: new Date('2025-01-02T00:00:00Z') },
+        {
+          bugId: f.bug.id,
+          actorEmail: 'a@x.io',
+          field: 'severity',
+          newValue: 'minor',
+          createdAt: new Date('2025-01-01T00:00:00Z'),
+        },
+        {
+          bugId: f.bug.id,
+          actorEmail: 'b@x.io',
+          field: 'priority',
+          newValue: 'P1',
+          createdAt: new Date('2025-01-03T00:00:00Z'),
+        },
+        {
+          bugId: f.bug.id,
+          actorEmail: 'c@x.io',
+          field: 'whiteboard',
+          newValue: 'wb',
+          createdAt: new Date('2025-01-02T00:00:00Z'),
+        },
       ],
     });
     await prisma.bugComment.createMany({
       data: [
-        { bugId: f.bug.id, authorEmail: 'a@x.io', text: 'first', createdAt: new Date('2025-01-04T00:00:00Z') },
-        { bugId: f.bug.id, authorEmail: 'b@x.io', text: 'second', createdAt: new Date('2025-01-05T00:00:00Z') },
+        {
+          bugId: f.bug.id,
+          authorEmail: 'a@x.io',
+          text: 'first',
+          createdAt: new Date('2025-01-04T00:00:00Z'),
+        },
+        {
+          bugId: f.bug.id,
+          authorEmail: 'b@x.io',
+          text: 'second',
+          createdAt: new Date('2025-01-05T00:00:00Z'),
+        },
       ],
     });
     // The bug row is older than its history: delta_ts must come from history.
-    await prisma.bug.update({ where: { id: f.bug.id }, data: { updatedAt: new Date('2025-01-01T12:00:00Z') } });
+    await prisma.bug.update({
+      where: { id: f.bug.id },
+      data: { updatedAt: new Date('2025-01-01T12:00:00Z') },
+    });
 
     const version = await getBugVersion(f.bug.id);
 
-    const activities = await prisma.bugActivity.findMany({ where: { bugId: f.bug.id }, orderBy: { id: 'asc' } });
-    const comments = await prisma.bugComment.findMany({ where: { bugId: f.bug.id }, orderBy: { id: 'asc' } });
+    const activities = await prisma.bugActivity.findMany({
+      where: { bugId: f.bug.id },
+      orderBy: { id: 'asc' },
+    });
+    const comments = await prisma.bugComment.findMany({
+      where: { bugId: f.bug.id },
+      orderBy: { id: 'asc' },
+    });
     expect(version.deltaTs).toBe('2025-01-05T00:00:00.000Z');
     expect(version.activityId).toBe(activities[activities.length - 1].id);
     expect(version.commentId).toBe(comments[comments.length - 1].id);
@@ -89,9 +134,19 @@ describe('credential-bound bug versions', () => {
 
     await put(f.bug.id, f.headers, { summary: 'scalar edit' });
     const scalar = await version(f.bug.id, f.headers);
-    await app.inject({ method: 'POST', url: `/rest/bug/${f.bug.id}/comment`, headers: f.headers, payload: { text: 'new comment' } });
+    await app.inject({
+      method: 'POST',
+      url: `/rest/bug/${f.bug.id}/comment`,
+      headers: f.headers,
+      payload: { text: 'new comment' },
+    });
     const commented = await version(f.bug.id, f.headers);
-    await app.inject({ method: 'POST', url: `/rest/bug/${f.bug.id}/cc`, headers: f.headers, payload: { email: 'cc@x.io' } });
+    await app.inject({
+      method: 'POST',
+      url: `/rest/bug/${f.bug.id}/cc`,
+      headers: f.headers,
+      payload: { email: 'cc@x.io' },
+    });
     const cc = await version(f.bug.id, f.headers);
 
     expect(scalar.updateToken).not.toBe(initial.updateToken);
@@ -108,16 +163,34 @@ describe('credential-bound bug versions', () => {
     const other = await createUser({ email: 'version-other@x.io' });
     const { key } = await createApiKeyFor(other);
 
-    const deltaOnly = await put(f.bug.id, f.headers, { priority: 'P1', delta_ts: current.delta_ts });
-    const tokenOnly = await put(f.bug.id, f.headers, { priority: 'P1', token: current.updateToken });
-    const tampered = await put(f.bug.id, f.headers, { priority: 'P1', delta_ts: current.delta_ts, token: `${current.updateToken}x` });
-    const crossSession = await put(f.bug.id, { authorization: `ApiKey ${key}` }, { priority: 'P1', delta_ts: current.delta_ts, token: current.updateToken });
+    const deltaOnly = await put(f.bug.id, f.headers, {
+      priority: 'P1',
+      delta_ts: current.delta_ts,
+    });
+    const tokenOnly = await put(f.bug.id, f.headers, {
+      priority: 'P1',
+      token: current.updateToken,
+    });
+    const tampered = await put(f.bug.id, f.headers, {
+      priority: 'P1',
+      delta_ts: current.delta_ts,
+      token: `${current.updateToken}x`,
+    });
+    const crossSession = await put(
+      f.bug.id,
+      { authorization: `ApiKey ${key}` },
+      { priority: 'P1', delta_ts: current.delta_ts, token: current.updateToken },
+    );
 
     expect(deltaOnly.statusCode).toBe(400);
     expect(tokenOnly.statusCode).toBe(400);
     for (const res of [tampered, crossSession]) {
       expect(res.statusCode).toBe(403);
-      expect(res.json()).toEqual({ error: true, code: 'invalid_token', message: 'invalid or expired form token' });
+      expect(res.json()).toEqual({
+        error: true,
+        code: 'invalid_token',
+        message: 'invalid or expired form token',
+      });
     }
     expect((await prisma.bug.findUniqueOrThrow({ where: { id: f.bug.id } })).priority).toBe('P3');
   });
@@ -128,9 +201,18 @@ describe('stale update conflicts', () => {
     const f = await fixture('midair-public');
     const stale = await version(f.bug.id, f.headers);
     await put(f.bug.id, f.headers, { summary: 'someone else edited this' });
-    await app.inject({ method: 'POST', url: `/rest/bug/${f.bug.id}/comment`, headers: f.headers, payload: { text: 'public intervening comment' } });
+    await app.inject({
+      method: 'POST',
+      url: `/rest/bug/${f.bug.id}/comment`,
+      headers: f.headers,
+      payload: { text: 'public intervening comment' },
+    });
 
-    const res = await put(f.bug.id, f.headers, { priority: 'P1', delta_ts: stale.delta_ts, token: stale.updateToken });
+    const res = await put(f.bug.id, f.headers, {
+      priority: 'P1',
+      delta_ts: stale.delta_ts,
+      token: stale.updateToken,
+    });
 
     expect(res.statusCode).toBe(409);
     expect(res.json()).toMatchObject({
@@ -139,13 +221,21 @@ describe('stale update conflicts', () => {
       message: 'bug changed while you were editing it',
       delta_ts: expect.any(String),
       token: expect.any(String),
-      activity: [expect.objectContaining({ field: 'summary', newValue: 'someone else edited this' })],
+      activity: [
+        expect.objectContaining({ field: 'summary', newValue: 'someone else edited this' }),
+      ],
       comments: [expect.objectContaining({ text: 'public intervening comment' })],
     });
     expect((await prisma.bug.findUniqueOrThrow({ where: { id: f.bug.id } })).priority).toBe('P3');
-    expect(await prisma.bugActivity.count({ where: { bugId: f.bug.id, field: 'priority' } })).toBe(0);
+    expect(await prisma.bugActivity.count({ where: { bugId: f.bug.id, field: 'priority' } })).toBe(
+      0,
+    );
 
-    const retry = await put(f.bug.id, f.headers, { priority: 'P1', delta_ts: res.json().delta_ts, token: res.json().token });
+    const retry = await put(f.bug.id, f.headers, {
+      priority: 'P1',
+      delta_ts: res.json().delta_ts,
+      token: res.json().token,
+    });
     expect(retry.statusCode).toBe(200);
   });
 
@@ -164,7 +254,11 @@ describe('stale update conflicts', () => {
       },
     });
 
-    const res = await put(f.bug.id, f.headers, { priority: 'P1', delta_ts: stale.delta_ts, token: stale.updateToken });
+    const res = await put(f.bug.id, f.headers, {
+      priority: 'P1',
+      delta_ts: stale.delta_ts,
+      token: stale.updateToken,
+    });
 
     expect(res.statusCode).toBe(409);
     expect((await prisma.bug.findUniqueOrThrow({ where: { id: f.bug.id } })).priority).toBe('P3');
@@ -173,12 +267,25 @@ describe('stale update conflicts', () => {
   it('merges CC-only activity silently with a versioned update', async () => {
     const f = await fixture('midair-cc');
     const stale = await version(f.bug.id, f.headers);
-    await app.inject({ method: 'POST', url: `/rest/bug/${f.bug.id}/cc`, headers: f.headers, payload: { email: 'silent@x.io' } });
+    await app.inject({
+      method: 'POST',
+      url: `/rest/bug/${f.bug.id}/cc`,
+      headers: f.headers,
+      payload: { email: 'silent@x.io' },
+    });
 
-    const res = await put(f.bug.id, f.headers, { priority: 'P1', delta_ts: stale.delta_ts, token: stale.updateToken });
+    const res = await put(f.bug.id, f.headers, {
+      priority: 'P1',
+      delta_ts: stale.delta_ts,
+      token: stale.updateToken,
+    });
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ priority: 'P1', delta_ts: expect.any(String), updateToken: expect.any(String) });
+    expect(res.json()).toMatchObject({
+      priority: 'P1',
+      delta_ts: expect.any(String),
+      updateToken: expect.any(String),
+    });
   });
 });
 
@@ -187,13 +294,29 @@ describe('mid-air privacy redaction', () => {
     const f = await fixture('midair-private');
     const stale = await version(f.bug.id, f.headers);
     await prisma.bugComment.create({
-      data: { bugId: f.bug.id, authorEmail: 'insider@x.io', text: 'TOP SECRET COMMENT', isPrivate: true, workTime: '8.25' },
+      data: {
+        bugId: f.bug.id,
+        authorEmail: 'insider@x.io',
+        text: 'TOP SECRET COMMENT',
+        isPrivate: true,
+        workTime: '8.25',
+      },
     });
     await prisma.bugActivity.create({
-      data: { bugId: f.bug.id, actorEmail: 'insider@x.io', field: 'attachment', newValue: 'secret-file.txt', isPrivate: true },
+      data: {
+        bugId: f.bug.id,
+        actorEmail: 'insider@x.io',
+        field: 'attachment',
+        newValue: 'secret-file.txt',
+        isPrivate: true,
+      },
     });
 
-    const res = await put(f.bug.id, f.headers, { priority: 'P1', delta_ts: stale.delta_ts, token: stale.updateToken });
+    const res = await put(f.bug.id, f.headers, {
+      priority: 'P1',
+      delta_ts: stale.delta_ts,
+      token: stale.updateToken,
+    });
 
     expect(res.statusCode).toBe(409);
     expect(res.json()).toMatchObject({ code: 'midair_collision', activity: [], comments: [] });
@@ -248,12 +371,16 @@ describe('stale update race (transactional re-check)', () => {
       message: 'bug changed while you were editing it',
       delta_ts: expect.any(String),
       token: expect.any(String),
-      activity: [expect.objectContaining({ field: 'summary', newValue: 'committed while you waited' })],
+      activity: [
+        expect.objectContaining({ field: 'summary', newValue: 'committed while you waited' }),
+      ],
       comments: [],
     });
     // No side effects from the stale update.
     expect((await prisma.bug.findUniqueOrThrow({ where: { id: f.bug.id } })).priority).toBe('P3');
-    expect(await prisma.bugActivity.count({ where: { bugId: f.bug.id, field: 'priority' } })).toBe(0);
+    expect(await prisma.bugActivity.count({ where: { bugId: f.bug.id, field: 'priority' } })).toBe(
+      0,
+    );
 
     // Rebasing with the fresh version from the 409 succeeds.
     const retry = await put(f.bug.id, f.headers, {

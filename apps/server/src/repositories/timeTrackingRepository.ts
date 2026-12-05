@@ -7,12 +7,7 @@
  * parameter (strict membership: a blank or unknown group hides it from
  * everyone).
  */
-import {
-  groupRows,
-  validateGroupBy,
-  type BooleanChart,
-  type Condition,
-} from '@typezilla/shared';
+import { groupRows, validateGroupBy, type BooleanChart, type Condition } from '@typezilla/shared';
 import { prisma } from '../db';
 import { Prisma } from '../generated/prisma/client';
 import { ForbiddenError, ValidationError } from '../errors';
@@ -33,8 +28,12 @@ export async function isTimeTrackingMember(userId: number): Promise<boolean> {
  * fields plus the snake_case names an import may keep verbatim.
  */
 export const TIME_ACTIVITY_FIELDS: ReadonlySet<string> = new Set([
-  'estimatedTime', 'remainingTime', 'workTime',
-  'estimated_time', 'remaining_time', 'work_time',
+  'estimatedTime',
+  'remainingTime',
+  'workTime',
+  'estimated_time',
+  'remaining_time',
+  'work_time',
 ]);
 
 /** True for an activity/change field that carries time data. */
@@ -60,9 +59,7 @@ export async function redactTimeActivity<T extends { field: string }>(
  * (`12.34` → '12.34', `0` → '0.00'); null/undefined pass through so an
  * omitted input stays omitted and an explicit null clears the column.
  */
-export function toTimeStorage(
-  value: number | null | undefined,
-): string | null | undefined {
+export function toTimeStorage(value: number | null | undefined): string | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;
   return value.toFixed(2);
@@ -97,10 +94,14 @@ export async function sumBugCommentWorkTimes(bugIds: number[]): Promise<Map<numb
  * Adds `actualTime` (summed comment work) to a bug response, or redacts all
  * three time fields to null for non-members of `timetrackinggroup`.
  */
-export async function withTimeTracking<T extends { id: number; estimatedTime: number | null; remainingTime: number | null }>(
+export async function withTimeTracking<
+  T extends { id: number; estimatedTime: number | null; remainingTime: number | null },
+>(
   bug: T,
   userId: number,
-): Promise<T & { estimatedTime: number | null; remainingTime: number | null; actualTime: number | null }> {
+): Promise<
+  T & { estimatedTime: number | null; remainingTime: number | null; actualTime: number | null }
+> {
   if (!(await isTimeTrackingMember(userId))) {
     return { ...bug, estimatedTime: null, remainingTime: null, actualTime: null };
   }
@@ -117,7 +118,11 @@ const PREDICATE_OPERATOR_SQL: Record<string, string> = {
   greaterThanEq: '>=',
 };
 
-export type TimePredicate = { field: string; operator: keyof typeof PREDICATE_OPERATOR_SQL; value: number };
+export type TimePredicate = {
+  field: string;
+  operator: keyof typeof PREDICATE_OPERATOR_SQL;
+  value: number;
+};
 
 /** The stored (or derived) column expression a time predicate is evaluated against. */
 const PREDICATE_EXPRESSION: Record<string, string> = {
@@ -155,7 +160,9 @@ export async function timeMatchingIds(predicates: TimePredicate[]): Promise<numb
   // non-negative decimals, so the clause is safe to inline as raw SQL.
   const whereSql = Prisma.raw(
     predicates
-      .map((p) => `${PREDICATE_EXPRESSION[p.field]} ${PREDICATE_OPERATOR_SQL[p.operator]} ${p.value}`)
+      .map(
+        (p) => `${PREDICATE_EXPRESSION[p.field]} ${PREDICATE_OPERATOR_SQL[p.operator]} ${p.value}`,
+      )
       .join(' OR '),
   );
   const rows = await prisma.$queryRaw<{ id: number }[]>`
@@ -186,7 +193,10 @@ export type TimeReport = {
   groups: TimeReportGroup[];
 };
 
-type TimeRow = { id: number; estimatedTime: string | null; remainingTime: string | null } & Record<string, unknown>;
+type TimeRow = { id: number; estimatedTime: string | null; remainingTime: string | null } & Record<
+  string,
+  unknown
+>;
 
 /** The group values one row contributes, mirroring `groupRows`' expansion. */
 function expandedGroupValues(row: string | string[] | null | undefined): string[] {
@@ -231,10 +241,20 @@ export async function runTimeReport(userId: number, input: ReportInput): Promise
   const where = await compileBugWhere(userId, { quickSearch: input.quicksearch, chart });
 
   const { select: groupSelect, groupValues } = buildReportSelect(defs, input.groupBy);
-  const select = { id: true, estimatedTime: true, remainingTime: true, ...groupSelect } as Prisma.BugSelect;
+  const select = {
+    id: true,
+    estimatedTime: true,
+    remainingTime: true,
+    ...groupSelect,
+  } as Prisma.BugSelect;
 
   const [rows, total] = await prisma.$transaction([
-    prisma.bug.findMany<Prisma.BugFindManyArgs>({ where, select, orderBy: { id: 'asc' }, take: REPORT_ROW_CAP }),
+    prisma.bug.findMany<Prisma.BugFindManyArgs>({
+      where,
+      select,
+      orderBy: { id: 'asc' },
+      take: REPORT_ROW_CAP,
+    }),
     prisma.bug.count({ where }),
   ]);
 
@@ -245,7 +265,12 @@ export async function runTimeReport(userId: number, input: ReportInput): Promise
     const value = groupValues(row as Record<string, unknown>);
     values.push(value);
     for (const key of expandedGroupValues(value)) {
-      const groupSums = byValue.get(key) ?? { count: 0, estimatedTime: 0, remainingTime: 0, actualTime: 0 };
+      const groupSums = byValue.get(key) ?? {
+        count: 0,
+        estimatedTime: 0,
+        remainingTime: 0,
+        actualTime: 0,
+      };
       groupSums.count += 1;
       groupSums.estimatedTime += timeNumber(row.estimatedTime) ?? 0;
       groupSums.remainingTime += timeNumber(row.remainingTime) ?? 0;

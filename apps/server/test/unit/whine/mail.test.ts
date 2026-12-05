@@ -29,13 +29,16 @@ const base = {
 describe('buildWhineMail', () => {
   it('puts the search name and bug count in the subject', async () => {
     const { buildWhineMail } = await load();
-    expect(buildWhineMail({ ...base, total: 3, rows: rows(3) }).subject).toBe('[Whine] Open crashes (3 bugs)');
+    expect(buildWhineMail({ ...base, total: 3, rows: rows(3) }).subject).toBe(
+      '[Whine] Open crashes (3 bugs)',
+    );
   });
 
   it('links to the saved search with the configured web URL', async () => {
     const { buildWhineMail } = await load();
-    expect(buildWhineMail({ ...base, total: 1, rows: rows(1) }).text)
-      .toContain('https://bz.example.com/saved-searches/7/run');
+    expect(buildWhineMail({ ...base, total: 1, rows: rows(1) }).text).toContain(
+      'https://bz.example.com/saved-searches/7/run',
+    );
   });
 
   it('lists the rows with id, status, priority and summary', async () => {

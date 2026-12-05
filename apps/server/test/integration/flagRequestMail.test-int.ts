@@ -55,7 +55,9 @@ describe('flag request mail', () => {
     const mails = mailsTo('asker@x.io');
     expect(mails).toHaveLength(1);
     expect(mails[0].text).toContain('flag:review');
-    expect(await prisma.flag.findUnique({ where: { id: pending.id } })).toMatchObject({ status: '+' });
+    expect(await prisma.flag.findUnique({ where: { id: pending.id } })).toMatchObject({
+      status: '+',
+    });
   });
 
   it('does not re-mail the requestee when the request is granted', async () => {

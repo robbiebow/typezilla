@@ -10,7 +10,9 @@ const NEEDLE = 'feed journey sentinel';
 
 test.beforeAll(async ({ playwright }) => {
   const api = await playwright.request.newContext({ baseURL: API });
-  expect((await api.post('/auth/login', { data: { email: USER, password: PASSWORD } })).ok()).toBeTruthy();
+  expect(
+    (await api.post('/auth/login', { data: { email: USER, password: PASSWORD } })).ok(),
+  ).toBeTruthy();
   const bug = await api.post('/rest/bug', {
     data: { summary: NEEDLE, productId: 1, componentId: 1, versionId: 1, reporterEmail: USER },
   });
@@ -26,7 +28,9 @@ test('serves the Atom, iCal and RDF feeds for the current search', async ({ page
   await expect(page.getByRole('link', { name: 'iCalendar' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'RDF' })).toBeVisible();
 
-  const atom = await page.request.get(`/api/buglist/atom?quicksearch=${encodeURIComponent(NEEDLE)}`);
+  const atom = await page.request.get(
+    `/api/buglist/atom?quicksearch=${encodeURIComponent(NEEDLE)}`,
+  );
   expect(atom.ok()).toBeTruthy();
   expect(atom.headers()['content-type']).toContain('application/atom+xml');
   expect(await atom.text()).toContain(NEEDLE);
@@ -47,12 +51,23 @@ test('serves the Atom, iCal and RDF feeds for the current search', async ({ page
 // generic bug-list behavior, including toggling the votes sort column.
 // ---------------------------------------------------------------------------
 
-test('bug list ignores unsupported sort and its direction parameter', async ({ page, playwright }) => {
+test('bug list ignores unsupported sort and its direction parameter', async ({
+  page,
+  playwright,
+}) => {
   const api = await playwright.request.newContext({ baseURL: API });
-  expect((await api.post('/auth/login', { data: { email: USER, password: PASSWORD } })).ok()).toBeTruthy();
+  expect(
+    (await api.post('/auth/login', { data: { email: USER, password: PASSWORD } })).ok(),
+  ).toBeTruthy();
   for (const suffix of ['one', 'two']) {
     const created = await api.post('/rest/bug', {
-      data: { summary: `Invalid sort ${suffix}`, productId: 1, componentId: 1, versionId: 1, reporterEmail: USER },
+      data: {
+        summary: `Invalid sort ${suffix}`,
+        productId: 1,
+        componentId: 1,
+        versionId: 1,
+        reporterEmail: USER,
+      },
     });
     expect(created.status()).toBe(201);
   }
@@ -72,10 +87,18 @@ test('bug list ignores unsupported sort and its direction parameter', async ({ p
 
 test('bug list pagination preserves valid votes sorting', async ({ page, playwright }) => {
   const api = await playwright.request.newContext({ baseURL: API });
-  expect((await api.post('/auth/login', { data: { email: USER, password: PASSWORD } })).ok()).toBeTruthy();
+  expect(
+    (await api.post('/auth/login', { data: { email: USER, password: PASSWORD } })).ok(),
+  ).toBeTruthy();
   for (const suffix of ['one', 'two']) {
     const created = await api.post('/rest/bug', {
-      data: { summary: `Sorted pagination ${suffix}`, productId: 1, componentId: 1, versionId: 1, reporterEmail: USER },
+      data: {
+        summary: `Sorted pagination ${suffix}`,
+        productId: 1,
+        componentId: 1,
+        versionId: 1,
+        reporterEmail: USER,
+      },
     });
     expect(created.status()).toBe(201);
   }

@@ -1,14 +1,7 @@
 import { prisma } from '../db';
-import {
-  ForbiddenError,
-  ValidationError,
-  WorkflowError,
-} from '../errors';
+import { ForbiddenError, ValidationError, WorkflowError } from '../errors';
 import { applyBugUpdate, getBug, type BugPatch } from './bugRepository';
-import {
-  getProductControls,
-  getUserGroupIds,
-} from './permissionRepository';
+import { getProductControls, getUserGroupIds } from './permissionRepository';
 import { isTimeTrackingMember } from './timeTrackingRepository';
 import { sendBugMail } from '../notifications/bugmail';
 import { runBugAfterUpdateHooks } from '../extensions/registry';
@@ -86,20 +79,15 @@ export async function updateBugsMass(
   for (const { bug, activity, oldBug, duplicateTargetId } of results) {
     await runBugAfterUpdateHooks({ id: bug.id, bug, activity, oldBug, actorEmail });
     if (activity.length > 0) {
-      await sendBugMail(
-        bug.id,
-        actorEmail,
-        activity,
-        'FIELD_CHANGE',
-        undefined,
-        oldBug,
-      ).catch((err: unknown) => {
-        console.error(
-          '[bugmail] failed to send mass-change notification for bug %d: %s',
-          bug.id,
-          err,
-        );
-      });
+      await sendBugMail(bug.id, actorEmail, activity, 'FIELD_CHANGE', undefined, oldBug).catch(
+        (err: unknown) => {
+          console.error(
+            '[bugmail] failed to send mass-change notification for bug %d: %s',
+            bug.id,
+            err,
+          );
+        },
+      );
     }
   }
   return results.map((r) => ({ id: r.bug.id, deltaTs: r.bug.updatedAt.toISOString() }));

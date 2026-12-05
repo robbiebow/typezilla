@@ -116,7 +116,9 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
       // The target requires an owner; a NULL source creator is never replaced
       // by an invented one, so the series is skipped under its own code.
       report.warn({
-        code: 'SERIES_OWNER_MISSING', entity: 'series', sourceId,
+        code: 'SERIES_OWNER_MISSING',
+        entity: 'series',
+        sourceId,
         message: `series '${row.name}' has no creator; the target requires an owner, so it is not imported`,
       });
       report.skipped('series');
@@ -124,7 +126,9 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
     }
     if (ownerId === undefined || categoryId === undefined) {
       report.warn({
-        code: 'ORPHAN_ROW', entity: 'series', sourceId,
+        code: 'ORPHAN_ROW',
+        entity: 'series',
+        sourceId,
         message: `series '${row.name}' references a creator or category that was not imported`,
       });
       report.skipped('series');
@@ -133,7 +137,9 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
     const subcategoryName = categoryNamesById.get(Number(row.subcategory));
     if (subcategoryName === undefined) {
       report.warn({
-        code: 'ORPHAN_ROW', entity: 'series', sourceId,
+        code: 'ORPHAN_ROW',
+        entity: 'series',
+        sourceId,
         message: `series '${row.name}' references a subcategory that was not imported`,
       });
       report.skipped('series');
@@ -150,7 +156,9 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
     const quicksearch = converted.unconverted ? null : chartToQuicksearch(converted.chart);
     if (quicksearch === null) {
       report.warn({
-        code: 'SERIES_QUERY_UNCONVERTED', entity: 'series', sourceId,
+        code: 'SERIES_QUERY_UNCONVERTED',
+        entity: 'series',
+        sourceId,
         message: `series '${row.name}' query '${row.query}' cannot be converted to an executable quicksearch; not imported`,
       });
       report.skipped('series');
@@ -178,13 +186,20 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
     const seriesId = seriesMap.get(Number(row.series_id));
     if (seriesId === undefined) {
       report.warn({
-        code: 'ORPHAN_ROW', entity: 'seriesData', sourceId: Number(row.series_id),
+        code: 'ORPHAN_ROW',
+        entity: 'seriesData',
+        sourceId: Number(row.series_id),
         message: `series_data row references a series that was not imported`,
       });
       report.skipped('seriesData');
       continue;
     }
-    dataRows.push({ seriesId, date: seriesDate(row), value: Number(row.series_value), sourceId: Number(row.series_id) });
+    dataRows.push({
+      seriesId,
+      date: seriesDate(row),
+      value: Number(row.series_value),
+      sourceId: Number(row.series_id),
+    });
   }
   if (dataRows.length > 0) {
     // A same series/date value that differs from the target (e.g. collected
@@ -202,7 +217,9 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
       const kept = existingValue.get(`${d.seriesId}|${d.date}`);
       if (kept !== undefined && kept !== d.value)
         report.warn({
-          code: 'SERIES_VALUE_CONFLICT', entity: 'seriesData', sourceId: d.sourceId,
+          code: 'SERIES_VALUE_CONFLICT',
+          entity: 'seriesData',
+          sourceId: d.sourceId,
           message: `series ${d.sourceId} on ${d.date}: target value ${kept} differs from source value ${d.value}; the target value is kept`,
         });
     }
@@ -220,7 +237,9 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
     const userId = userMap.get(Number(row.user_id));
     if (seriesId === undefined || userId === undefined) {
       report.warn({
-        code: 'ORPHAN_ROW', entity: 'seriesSubscription', sourceId: Number(row.series_id),
+        code: 'ORPHAN_ROW',
+        entity: 'seriesSubscription',
+        sourceId: Number(row.series_id),
         message: `series_subscriptions row references a series or user that was not imported`,
       });
       report.skipped('seriesSubscription');
@@ -241,7 +260,9 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
     const groupId = groupMap.get(Number(row.group_id));
     if (categoryId === undefined || groupId === undefined) {
       report.warn({
-        code: 'ORPHAN_ROW', entity: 'categoryGroupMap', sourceId: Number(row.category_id),
+        code: 'ORPHAN_ROW',
+        entity: 'categoryGroupMap',
+        sourceId: Number(row.category_id),
         message: `category_group_map row references a category or group that was not imported`,
       });
       report.skipped('categoryGroupMap');
@@ -288,12 +309,15 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
   for (const e of await prisma.settingValue.findMany({
     where: { name: { in: input.settingValues.map((r) => r.name) } },
     select: { name: true, value: true, sortindex: true },
-  })) sortindexTaken.set(`${e.name}|${e.sortindex}`, e.value);
+  }))
+    sortindexTaken.set(`${e.name}|${e.sortindex}`, e.value);
   const freshValues: { name: string; value: string; sortindex: number }[] = [];
   for (const row of input.settingValues) {
     if (!settingNames.has(row.name)) {
       report.warn({
-        code: 'ORPHAN_ROW', entity: 'settingValue', sourceId: 0,
+        code: 'ORPHAN_ROW',
+        entity: 'settingValue',
+        sourceId: 0,
         message: `setting_value '${row.name}/${row.value}' references a setting that was not imported`,
       });
       report.skipped('settingValue');
@@ -302,7 +326,9 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
     const takenBy = sortindexTaken.get(`${row.name}|${Number(row.sortindex)}`);
     if (takenBy !== undefined && takenBy !== row.value) {
       report.warn({
-        code: 'SETTING_SORTINDEX_CONFLICT', entity: 'settingValue', sourceId: 0,
+        code: 'SETTING_SORTINDEX_CONFLICT',
+        entity: 'settingValue',
+        sourceId: 0,
         message: `setting_value '${row.name}/${row.value}' takes sortindex ${row.sortindex} already used by target value '${takenBy}'; not imported`,
       });
       report.skipped('settingValue');
@@ -311,7 +337,10 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
     freshValues.push({ name: row.name, value: row.value, sortindex: Number(row.sortindex) });
   }
   if (freshValues.length > 0) {
-    const { count } = await prisma.settingValue.createMany({ data: freshValues, skipDuplicates: true });
+    const { count } = await prisma.settingValue.createMany({
+      data: freshValues,
+      skipDuplicates: true,
+    });
     if (count > 0) report.written('settingValue', count);
     else report.skipped('settingValue', freshValues.length);
   }
@@ -321,7 +350,9 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
     const userId = userMap.get(Number(row.user_id));
     if (userId === undefined) {
       report.warn({
-        code: 'ORPHAN_ROW', entity: 'userSetting', sourceId: Number(row.user_id),
+        code: 'ORPHAN_ROW',
+        entity: 'userSetting',
+        sourceId: Number(row.user_id),
         message: `profile_setting references a user that was not imported`,
       });
       report.skipped('userSetting');
@@ -347,7 +378,9 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
   if (input.namedqueriesLinkInFooter.length > 0) {
     report.skipped('footerLink', input.namedqueriesLinkInFooter.length);
     report.warn({
-      code: 'FOOTER_LINK_DROPPED', entity: 'footerLink', sourceId: 0,
+      code: 'FOOTER_LINK_DROPPED',
+      entity: 'footerLink',
+      sourceId: 0,
       message: `${input.namedqueriesLinkInFooter.length} namedqueries_link_in_footer row(s) dropped: footer links have no target row and never grant sharing`,
     });
   }
@@ -361,7 +394,9 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
     const groupId = groupMap.get(Number(row.group_id));
     if (searchId === undefined || groupId === undefined) {
       report.warn({
-        code: 'ORPHAN_ROW', entity: 'savedSearchShare', sourceId: Number(row.namedquery_id),
+        code: 'ORPHAN_ROW',
+        entity: 'savedSearchShare',
+        sourceId: Number(row.namedquery_id),
         message: `namedquery_group_map row references a saved search or group that was not imported`,
       });
       report.skipped('savedSearchShare');
@@ -383,7 +418,9 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
     const bugId = bugMap.get(Number(row.bug_id));
     if (userId === undefined || bugId === undefined) {
       report.warn({
-        code: 'ORPHAN_ROW', entity: 'bugUserLastVisit', sourceId: Number(row.id),
+        code: 'ORPHAN_ROW',
+        entity: 'bugUserLastVisit',
+        sourceId: Number(row.id),
         message: `bug_user_last_visit row references a user or bug that was not imported`,
       });
       report.skipped('bugUserLastVisit');
@@ -395,17 +432,22 @@ export async function writeM4(ctx: WriterContext, input: M4Input): Promise<void>
     // Duplicates (re-run) are skipped by skipDuplicates; partition first so
     // written/skipped counts stay per-row without relying on error strings.
     const taken = new Set(
-      (await prisma.bugUserLastVisit.findMany({
-        where: {
-          userId: { in: [...new Set(visits.map((v) => v.userId))] },
-          bugId: { in: [...new Set(visits.map((v) => v.bugId))] },
-        },
-        select: { userId: true, bugId: true },
-      })).map((v) => `${v.userId}|${v.bugId}`),
+      (
+        await prisma.bugUserLastVisit.findMany({
+          where: {
+            userId: { in: [...new Set(visits.map((v) => v.userId))] },
+            bugId: { in: [...new Set(visits.map((v) => v.bugId))] },
+          },
+          select: { userId: true, bugId: true },
+        })
+      ).map((v) => `${v.userId}|${v.bugId}`),
     );
     const fresh = visits.filter((v) => !taken.has(`${v.userId}|${v.bugId}`));
     if (fresh.length > 0) {
-      const { count } = await prisma.bugUserLastVisit.createMany({ data: fresh, skipDuplicates: true });
+      const { count } = await prisma.bugUserLastVisit.createMany({
+        data: fresh,
+        skipDuplicates: true,
+      });
       report.written('bugUserLastVisit', count);
     }
     report.skipped('bugUserLastVisit', visits.length - fresh.length);

@@ -20,7 +20,13 @@ import { describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../src/errors';
 import { addComment, editComment, listComments } from '../../src/repositories/commentRepository';
-import { addToGroup, createGroupRow, createTaxonomy, createUser, insertBug } from '../helpers/fixtures';
+import {
+  addToGroup,
+  createGroupRow,
+  createTaxonomy,
+  createUser,
+  insertBug,
+} from '../helpers/fixtures';
 
 function makeBug(suffix: string) {
   return createTaxonomy(suffix).then(insertBug);
@@ -99,7 +105,10 @@ describe('listComments pagination (task 17)', () => {
 
   it('applies the defaults (limit 50, offset 0) when no query is given', async () => {
     const bug = await makeBug('1');
-    await addComments(bug.id, Array.from({ length: 51 }, (_, i) => `c${i + 1}`));
+    await addComments(
+      bug.id,
+      Array.from({ length: 51 }, (_, i) => `c${i + 1}`),
+    );
 
     const { comments, total } = await listComments(bug.id);
 
@@ -251,7 +260,12 @@ describe('addComment (M7 task 13)', () => {
 
     const c = await addComment(bug.id, 'me@x.io', 'hello');
 
-    expect(c).toMatchObject({ bugId: bug.id, authorEmail: 'me@x.io', text: 'hello', isPrivate: false });
+    expect(c).toMatchObject({
+      bugId: bug.id,
+      authorEmail: 'me@x.io',
+      text: 'hello',
+      isPrivate: false,
+    });
     expect(await prisma.bugComment.findUnique({ where: { id: c.id } })).not.toBeNull();
   });
 
@@ -270,7 +284,14 @@ describe('addComment (M7 task 13)', () => {
     const bug = await makeBug('1');
     const outsider = await createUser({ email: 'outsider-cf@x.io' });
 
-    const byOutsider = await addComment(bug.id, outsider.email, 'secret2', true, undefined, outsider.id);
+    const byOutsider = await addComment(
+      bug.id,
+      outsider.email,
+      'secret2',
+      true,
+      undefined,
+      outsider.id,
+    );
     expect(byOutsider.isPrivate).toBe(false);
 
     const byUnknown = await addComment(bug.id, 'ghost@x.io', 'secret3', true);

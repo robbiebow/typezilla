@@ -60,10 +60,7 @@ describe('resolveRecipients old-snapshot (reassignment)', () => {
   it('excludes EmailPreference opt-outs passed to the resolver', () => {
     const updated = { ...base, assigneeEmail: 'newAssignee@x.io' };
     const oldBug = { ...base, assigneeEmail: 'oldAssignee@x.io' };
-    const out = resolveRecipients(updated, 'a@x.io', [], oldBug, [
-      'oldAssignee@x.io',
-      'cc@x.io',
-    ]);
+    const out = resolveRecipients(updated, 'a@x.io', [], oldBug, ['oldAssignee@x.io', 'cc@x.io']);
     expect(out).not.toContain('oldAssignee@x.io');
     expect(out).not.toContain('cc@x.io');
     expect(out).toContain('rep@x.io');
@@ -71,7 +68,10 @@ describe('resolveRecipients old-snapshot (reassignment)', () => {
 
   it('keeps existing behavior when no old snapshot or opt-outs are given', () => {
     expect(resolveRecipients(base, 'a@x.io', ['w@x.io'])).toEqual([
-      'rep@x.io', 'own@x.io', 'cc@x.io', 'w@x.io',
+      'rep@x.io',
+      'own@x.io',
+      'cc@x.io',
+      'w@x.io',
     ]);
   });
 

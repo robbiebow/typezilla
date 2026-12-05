@@ -23,12 +23,18 @@ describe('migration 21 (ImportMap, scratch DB)', () => {
   let conn: Connection;
 
   const apply = async (names: string[]) => {
-    for (const d of names) await conn.query(readFileSync(`${MIGRATIONS_DIR}${d}/migration.sql`, 'utf8'));
+    for (const d of names)
+      await conn.query(readFileSync(`${MIGRATIONS_DIR}${d}/migration.sql`, 'utf8'));
   };
 
   beforeEach(async () => {
     const db = await startMysqlOnceForWorker();
-    const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+    const admin = await createConnection({
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+    });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.query(`CREATE DATABASE ${SCRATCH_DB}`);
     await admin.end();
@@ -45,7 +51,12 @@ describe('migration 21 (ImportMap, scratch DB)', () => {
   afterEach(async () => {
     await conn.end();
     const db = await startMysqlOnceForWorker();
-    const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+    const admin = await createConnection({
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+    });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.end();
   });
@@ -54,7 +65,10 @@ describe('migration 21 (ImportMap, scratch DB)', () => {
     const all = dirs();
     await apply(all.filter((d) => d < FIRST_NEW));
     const newer = all.filter((d) => d >= FIRST_NEW);
-    expect(newer.length, 'expected a migration directory starting with 20260101000021_').toBeGreaterThan(0);
+    expect(
+      newer.length,
+      'expected a migration directory starting with 20260101000021_',
+    ).toBeGreaterThan(0);
     await apply(newer);
   }
 
@@ -64,7 +78,13 @@ describe('migration 21 (ImportMap, scratch DB)', () => {
        FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = 'ImportMap' ORDER BY ORDINAL_POSITION`,
       [SCRATCH_DB],
     );
-    return rows as { name: string; type: string; len: number | null; nullable: string; key_: string }[];
+    return rows as {
+      name: string;
+      type: string;
+      len: number | null;
+      nullable: string;
+      key_: string;
+    }[];
   };
 
   it('applies cleanly on a populated database and keeps existing rows', async () => {
@@ -79,7 +99,10 @@ describe('migration 21 (ImportMap, scratch DB)', () => {
         VALUES (7, 1, 1, 1, 'kept', 'NEW', 'r@x.io');
     `);
     const newer = all.filter((d) => d >= FIRST_NEW);
-    expect(newer.length, 'expected a migration directory starting with 20260101000021_').toBeGreaterThan(0);
+    expect(
+      newer.length,
+      'expected a migration directory starting with 20260101000021_',
+    ).toBeGreaterThan(0);
 
     await apply(newer);
 
@@ -125,9 +148,9 @@ describe('migration 21 (ImportMap, scratch DB)', () => {
     await migrateAll();
     await conn.query("INSERT INTO ImportMap (entity, sourceId, targetId) VALUES ('user', 1, 10)");
 
-    await expect(conn.query("INSERT INTO ImportMap (entity, sourceId, targetId) VALUES ('user', 1, 11)")).rejects.toThrow(
-      /duplicate/i,
-    );
+    await expect(
+      conn.query("INSERT INTO ImportMap (entity, sourceId, targetId) VALUES ('user', 1, 11)"),
+    ).rejects.toThrow(/duplicate/i);
   });
 
   it('allows the same sourceId under a different entity', async () => {
@@ -146,7 +169,9 @@ describe('ImportMap Prisma model', () => {
 
     await prisma.importMap.create({ data: { entity: 'user', sourceId: 3, targetId: 30 } });
 
-    const row = await prisma.importMap.findUnique({ where: { entity_sourceId: { entity: 'user', sourceId: 3 } } });
+    const row = await prisma.importMap.findUnique({
+      where: { entity_sourceId: { entity: 'user', sourceId: 3 } },
+    });
     expect(row?.targetId).toBe(30);
   });
 });

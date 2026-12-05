@@ -24,7 +24,9 @@ const form = (entries: Record<string, string>) => {
 
 describe('whineFromForm', () => {
   it('builds the daily create payload with dayOfWeek null and the default hourUtc', () => {
-    expect(whineFromForm(form({ savedSearchId: '3', recipients: 'user@example.com', cadence: 'daily' }))).toEqual({
+    expect(
+      whineFromForm(form({ savedSearchId: '3', recipients: 'user@example.com', cadence: 'daily' })),
+    ).toEqual({
       savedSearchId: 3,
       recipients: ['user@example.com'],
       cadence: 'daily',
@@ -35,7 +37,15 @@ describe('whineFromForm', () => {
 
   it('builds the weekly create payload with dayOfWeek and hourUtc from the form', () => {
     expect(
-      whineFromForm(form({ savedSearchId: '5', recipients: 'user@example.com', cadence: 'weekly', dayOfWeek: '1', hourUtc: '17' })),
+      whineFromForm(
+        form({
+          savedSearchId: '5',
+          recipients: 'user@example.com',
+          cadence: 'weekly',
+          dayOfWeek: '1',
+          hourUtc: '17',
+        }),
+      ),
     ).toEqual({
       savedSearchId: 5,
       recipients: ['user@example.com'],
@@ -46,26 +56,42 @@ describe('whineFromForm', () => {
   });
 
   it('splits recipients on commas and whitespace and trims them', () => {
-    expect(whineFromForm(form({ savedSearchId: '1', recipients: 'a@example.com, b@example.com\nc@example.com\td@example.com', cadence: 'daily' })).recipients).toEqual([
-      'a@example.com',
-      'b@example.com',
-      'c@example.com',
-      'd@example.com',
-    ]);
+    expect(
+      whineFromForm(
+        form({
+          savedSearchId: '1',
+          recipients: 'a@example.com, b@example.com\nc@example.com\td@example.com',
+          cadence: 'daily',
+        }),
+      ).recipients,
+    ).toEqual(['a@example.com', 'b@example.com', 'c@example.com', 'd@example.com']);
   });
 
   it('drops empty recipient entries', () => {
-    expect(whineFromForm(form({ savedSearchId: '1', recipients: 'a@example.com,,  ,b@example.com', cadence: 'daily' })).recipients).toEqual([
-      'a@example.com',
-      'b@example.com',
-    ]);
+    expect(
+      whineFromForm(
+        form({
+          savedSearchId: '1',
+          recipients: 'a@example.com,,  ,b@example.com',
+          cadence: 'daily',
+        }),
+      ).recipients,
+    ).toEqual(['a@example.com', 'b@example.com']);
   });
 
   it('keeps hourUtc 0 as 0 rather than the default', () => {
-    expect(whineFromForm(form({ savedSearchId: '1', recipients: 'a@example.com', cadence: 'daily', hourUtc: '0' })).hourUtc).toBe(0);
+    expect(
+      whineFromForm(
+        form({ savedSearchId: '1', recipients: 'a@example.com', cadence: 'daily', hourUtc: '0' }),
+      ).hourUtc,
+    ).toBe(0);
   });
 
   it('ignores a dayOfWeek value when the cadence is daily', () => {
-    expect(whineFromForm(form({ savedSearchId: '1', recipients: 'a@example.com', cadence: 'daily', dayOfWeek: '3' })).dayOfWeek).toBeNull();
+    expect(
+      whineFromForm(
+        form({ savedSearchId: '1', recipients: 'a@example.com', cadence: 'daily', dayOfWeek: '3' }),
+      ).dayOfWeek,
+    ).toBeNull();
   });
 });

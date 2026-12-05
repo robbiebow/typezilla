@@ -38,7 +38,9 @@ export default async function NewBugPage({ searchParams }: { searchParams: Searc
   const initial: NewBugInitial = {};
   const clonedBugId = Number(await firstParam(searchParams, 'cloned_bug_id'));
   if (Number.isInteger(clonedBugId) && clonedBugId > 0) {
-    const cloneRes = await apiAuthed<{ clonedBugId: number; draft: CloneDraft }>(`/rest/bug/${clonedBugId}/clone`);
+    const cloneRes = await apiAuthed<{ clonedBugId: number; draft: CloneDraft }>(
+      `/rest/bug/${clonedBugId}/clone`,
+    );
     if (cloneRes.ok) {
       const d = cloneRes.body.draft;
       initial.productId = d.productId;
@@ -57,7 +59,8 @@ export default async function NewBugPage({ searchParams }: { searchParams: Searc
   for (const key of TEMPLATE_FIELDS) {
     const value = await firstParam(searchParams, key);
     if (value === undefined || value === '') continue;
-    if (key === 'productId' || key === 'componentId' || key === 'versionId') initial[key] = Number(value);
+    if (key === 'productId' || key === 'componentId' || key === 'versionId')
+      initial[key] = Number(value);
     else initial[key] = value;
   }
 
@@ -65,7 +68,13 @@ export default async function NewBugPage({ searchParams }: { searchParams: Searc
     <>
       <h1>{t('bugs.newHeading')}</h1>
       <ErrorAlert message={error} />
-      <BugForm products={products} fieldsByProduct={fieldsByProduct} action={createBugAction} locale={locale} initial={initial} />
+      <BugForm
+        products={products}
+        fieldsByProduct={fieldsByProduct}
+        action={createBugAction}
+        locale={locale}
+        initial={initial}
+      />
     </>
   );
 }

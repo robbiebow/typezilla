@@ -33,15 +33,20 @@ const table = (): Table => ({
   page: null,
   total: 3,
   capped: false,
-  pages: [{
-    value: null,
-    rows: ['NEW', 'RESOLVED'],
-    columns: ['', 'FIXED'],
-    cells: [[2, 0], [0, 1]],
-    rowTotals: [2, 1],
-    columnTotals: [2, 1],
-    total: 3,
-  }],
+  pages: [
+    {
+      value: null,
+      rows: ['NEW', 'RESOLVED'],
+      columns: ['', 'FIXED'],
+      cells: [
+        [2, 0],
+        [0, 1],
+      ],
+      rowTotals: [2, 1],
+      columnTotals: [2, 1],
+      total: 3,
+    },
+  ],
 });
 
 describe('tabularToCSV', () => {
@@ -49,25 +54,28 @@ describe('tabularToCSV', () => {
     const csv = tabularToCSV(table());
 
     expect(csv).toBe(
-      'status/resolution,,FIXED,Total\r\n' +
-      'NEW,2,0,2\r\n' +
-      'RESOLVED,0,1,1\r\n' +
-      'Total,2,1,3',
+      'status/resolution,,FIXED,Total\r\n' + 'NEW,2,0,2\r\n' + 'RESOLVED,0,1,1\r\n' + 'Total,2,1,3',
     );
   });
 
   it('quotes commas, quotes and newlines in dimension labels', () => {
     const input: Table = {
-      row: 'product', column: null, page: null, total: 1, capped: false,
-      pages: [{
-        value: null,
-        rows: ['say "hi",\nnow'],
-        columns: ['Total'],
-        cells: [[1]],
-        rowTotals: [1],
-        columnTotals: [1],
-        total: 1,
-      }],
+      row: 'product',
+      column: null,
+      page: null,
+      total: 1,
+      capped: false,
+      pages: [
+        {
+          value: null,
+          rows: ['say "hi",\nnow'],
+          columns: ['Total'],
+          cells: [[1]],
+          rowTotals: [1],
+          columnTotals: [1],
+          total: 1,
+        },
+      ],
     };
 
     const csv = tabularToCSV(input);
@@ -80,7 +88,17 @@ describe('tabularToCSV', () => {
     input.page = 'product';
     input.pages = [
       { ...input.pages[0], value: 'First' },
-      { ...input.pages[0], value: 'Second', cells: [[1, 0], [0, 0]], rowTotals: [1, 0], columnTotals: [1, 0], total: 1 },
+      {
+        ...input.pages[0],
+        value: 'Second',
+        cells: [
+          [1, 0],
+          [0, 0],
+        ],
+        rowTotals: [1, 0],
+        columnTotals: [1, 0],
+        total: 1,
+      },
     ];
 
     const csv = tabularToCSV(input);
@@ -133,7 +151,10 @@ describe('renderTabularPNG', () => {
 
   it('is byte-for-byte deterministic and changes when chart data changes', () => {
     const changed = table();
-    changed.pages[0].cells = [[3, 0], [0, 1]];
+    changed.pages[0].cells = [
+      [3, 0],
+      [0, 1],
+    ];
     changed.pages[0].rowTotals = [3, 1];
     changed.pages[0].columnTotals = [3, 1];
     changed.pages[0].total = 4;
@@ -151,15 +172,17 @@ describe('renderTabularPNG', () => {
 describe('pieSlicePath full circle', () => {
   it('renders a full circle for a single nonzero slice instead of a degenerate path', () => {
     const input = table();
-    input.pages = [{
-      ...input.pages[0],
-      rows: ['ONLY'],
-      columns: ['Total'],
-      cells: [[3]],
-      rowTotals: [3],
-      columnTotals: [3],
-      total: 3,
-    }];
+    input.pages = [
+      {
+        ...input.pages[0],
+        rows: ['ONLY'],
+        columns: ['Total'],
+        cells: [[3]],
+        rowTotals: [3],
+        columnTotals: [3],
+        total: 3,
+      },
+    ];
 
     const svg = renderTabularSVG(input, { plot: 'pie' });
     const path = svg.match(/<path d="([^"]+)"/)?.[1] ?? '';
@@ -172,16 +195,22 @@ describe('pieSlicePath full circle', () => {
 describe('tabularToCSV safety', () => {
   it('guards formula-injection in dimension labels', () => {
     const input: Table = {
-      row: '=PRODUCTS', column: '+col', page: null, total: 1, capped: false,
-      pages: [{
-        value: null,
-        rows: ['=HYPERLINK("http://evil")'],
-        columns: ['@x', '-y'],
-        cells: [[1, 0]],
-        rowTotals: [1],
-        columnTotals: [1, 0],
-        total: 1,
-      }],
+      row: '=PRODUCTS',
+      column: '+col',
+      page: null,
+      total: 1,
+      capped: false,
+      pages: [
+        {
+          value: null,
+          rows: ['=HYPERLINK("http://evil")'],
+          columns: ['@x', '-y'],
+          cells: [[1, 0]],
+          rowTotals: [1],
+          columnTotals: [1, 0],
+          total: 1,
+        },
+      ],
     };
     const csv = tabularToCSV(input);
     const lines = csv.split('\r\n');
@@ -228,10 +257,36 @@ describe('XML-invalid control characters', () => {
 
 describe('multi-page representation', () => {
   const twoPages = (): Table => ({
-    row: 'status', column: 'priority', page: 'product', total: 7, capped: false,
+    row: 'status',
+    column: 'priority',
+    page: 'product',
+    total: 7,
+    capped: false,
     pages: [
-      { value: 'P1', rows: ['NEW', 'FIXED'], columns: ['P1', 'P2'], cells: [[2, 0], [0, 1]], rowTotals: [2, 1], columnTotals: [2, 1], total: 3 },
-      { value: 'P2', rows: ['NEW', 'FIXED'], columns: ['P1', 'P2'], cells: [[1, 0], [0, 3]], rowTotals: [1, 3], columnTotals: [1, 3], total: 4 },
+      {
+        value: 'P1',
+        rows: ['NEW', 'FIXED'],
+        columns: ['P1', 'P2'],
+        cells: [
+          [2, 0],
+          [0, 1],
+        ],
+        rowTotals: [2, 1],
+        columnTotals: [2, 1],
+        total: 3,
+      },
+      {
+        value: 'P2',
+        rows: ['NEW', 'FIXED'],
+        columns: ['P1', 'P2'],
+        cells: [
+          [1, 0],
+          [0, 3],
+        ],
+        rowTotals: [1, 3],
+        columnTotals: [1, 3],
+        total: 4,
+      },
     ],
   });
 
@@ -241,7 +296,9 @@ describe('multi-page representation', () => {
     // FIXED = 1+3 = 4 (page-0-only totals would be 2 and 1).
     const bars = svg.match(/<rect x="180"[^>]*>/g) ?? [];
     expect(bars).toHaveLength(2);
-    const totals = [...svg.matchAll(/<text x="\d+" y="\d+" font-size="13" fill="#111">(\d+)<\/text>/g)].map((m) => Number(m[1]));
+    const totals = [
+      ...svg.matchAll(/<text x="\d+" y="\d+" font-size="13" fill="#111">(\d+)<\/text>/g),
+    ].map((m) => Number(m[1]));
     expect(totals).toEqual([3, 4]);
     expect(svg).toContain('>NEW</text>');
     expect(svg).toContain('>FIXED</text>');
@@ -250,10 +307,28 @@ describe('multi-page representation', () => {
   it('renders the same PNG bytes as the equivalent aggregated single-page table', () => {
     const multi = twoPages();
     const single: Table = {
-      row: 'status', column: 'priority', page: null, total: 7, capped: false,
-      pages: [{ value: null, rows: ['NEW', 'FIXED'], columns: ['Total'], cells: [[3], [4]], rowTotals: [3, 4], columnTotals: [7], total: 7 }],
+      row: 'status',
+      column: 'priority',
+      page: null,
+      total: 7,
+      capped: false,
+      pages: [
+        {
+          value: null,
+          rows: ['NEW', 'FIXED'],
+          columns: ['Total'],
+          cells: [[3], [4]],
+          rowTotals: [3, 4],
+          columnTotals: [7],
+          total: 7,
+        },
+      ],
     };
-    expect(Buffer.from(renderTabularPNG(multi, { plot: 'bar' })).equals(Buffer.from(renderTabularPNG(single, { plot: 'bar' })))).toBe(true);
+    expect(
+      Buffer.from(renderTabularPNG(multi, { plot: 'bar' })).equals(
+        Buffer.from(renderTabularPNG(single, { plot: 'bar' })),
+      ),
+    ).toBe(true);
   });
 
   it('encodes the row total in the title and uses no page-0-only slice', () => {
@@ -273,8 +348,22 @@ describe('dynamic dimensions', () => {
     const rows = Array.from({ length: n }, (_, i) => `row${i}`);
     const cells = rows.map(() => [1]);
     return {
-      row: 'status', column: null, page: null, total: n, capped: false,
-      pages: [{ value: null, rows, columns: ['Total'], cells, rowTotals: rows.map(() => 1), columnTotals: [n], total: n }],
+      row: 'status',
+      column: null,
+      page: null,
+      total: n,
+      capped: false,
+      pages: [
+        {
+          value: null,
+          rows,
+          columns: ['Total'],
+          cells,
+          rowTotals: rows.map(() => 1),
+          columnTotals: [n],
+          total: n,
+        },
+      ],
     };
   };
 

@@ -36,16 +36,26 @@ describe('update token issuance and verification', () => {
     const token = issueUpdateToken(version, NOW);
     const tampered = `${token.slice(0, -1)}${token.endsWith('a') ? 'b' : 'a'}`;
 
-    expect(verifyUpdateToken(tampered, { credential: version.credential, bugId: 42 }, LATER)).toBeNull();
-    expect(verifyUpdateToken(token, { credential: version.credential, bugId: 43 }, LATER)).toBeNull();
+    expect(
+      verifyUpdateToken(tampered, { credential: version.credential, bugId: 42 }, LATER),
+    ).toBeNull();
+    expect(
+      verifyUpdateToken(token, { credential: version.credential, bugId: 43 }, LATER),
+    ).toBeNull();
   });
 
   it('rejects cross-credential and expired tokens', () => {
     const token = issueUpdateToken(version, NOW);
 
-    expect(verifyUpdateToken(token, { credential: 'session-credential-b', bugId: 42 }, LATER)).toBeNull();
     expect(
-      verifyUpdateToken(token, { credential: version.credential, bugId: 42 }, new Date('2026-03-01T12:16:00.000Z')),
+      verifyUpdateToken(token, { credential: 'session-credential-b', bugId: 42 }, LATER),
+    ).toBeNull();
+    expect(
+      verifyUpdateToken(
+        token,
+        { credential: version.credential, bugId: 42 },
+        new Date('2026-03-01T12:16:00.000Z'),
+      ),
     ).toBeNull();
   });
 });
@@ -58,7 +68,9 @@ describe('mass token binding', () => {
       ids: [2, 4, 9],
     });
     expect(verifyMassToken(token, { credential: 'mass-session', ids: [2, 4] }, LATER)).toBeNull();
-    expect(verifyMassToken(token, { credential: 'other-session', ids: [2, 4, 9] }, LATER)).toBeNull();
+    expect(
+      verifyMassToken(token, { credential: 'other-session', ids: [2, 4, 9] }, LATER),
+    ).toBeNull();
   });
 });
 
@@ -80,8 +92,12 @@ describe('token secret resolution', () => {
 
   it('fails closed in production when BUG_TOKEN_SECRET is missing', () => {
     expect(() => resolveTokenSecret({ NODE_ENV: 'production' })).toThrow(/BUG_TOKEN_SECRET/);
-    expect(() => resolveTokenSecret({ NODE_ENV: 'production', BUG_TOKEN_SECRET: '' })).toThrow(/BUG_TOKEN_SECRET/);
-    expect(resolveTokenSecret({ NODE_ENV: 'production', BUG_TOKEN_SECRET: 'prod-secret' })).toBe('prod-secret');
+    expect(() => resolveTokenSecret({ NODE_ENV: 'production', BUG_TOKEN_SECRET: '' })).toThrow(
+      /BUG_TOKEN_SECRET/,
+    );
+    expect(resolveTokenSecret({ NODE_ENV: 'production', BUG_TOKEN_SECRET: 'prod-secret' })).toBe(
+      'prod-secret',
+    );
   });
 
   it('assertTokenSecretConfigured only throws for a production process without the secret', () => {

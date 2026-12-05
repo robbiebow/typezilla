@@ -56,11 +56,7 @@ export async function listComments(
     comments: comments.map(({ tags, ...comment }) => {
       // Comment work time is redacted for non-members of `timetrackinggroup`.
       const workTime = (comment as { workTime: unknown }).workTime;
-      const visible = canSeeTime
-        ? workTime == null
-          ? null
-          : Number(workTime)
-        : null;
+      const visible = canSeeTime ? (workTime == null ? null : Number(workTime)) : null;
       const shaped = { ...comment, workTime: visible };
       if (!taggingEnabled) return shaped;
       const names = tags.map((row) => row.tag);
@@ -156,7 +152,10 @@ async function replaceTagsInTx(
   actorEmail: string,
   data: { text?: string; isPrivate?: boolean; isMarkdown?: boolean } = {},
 ) {
-  const currentRows = await tx.bugCommentTag.findMany({ where: { commentId: comment.id }, select: { tag: true } });
+  const currentRows = await tx.bugCommentTag.findMany({
+    where: { commentId: comment.id },
+    select: { tag: true },
+  });
   const currentTags = new Set(currentRows.map((row) => row.tag));
   const added = nextTags.filter((tag) => !currentTags.has(tag));
   const removed = [...currentTags].filter((tag) => !nextTags.includes(tag));
@@ -168,10 +167,28 @@ async function replaceTagsInTx(
     });
   }
   for (const tag of added) {
-    await recordActivity(tx, comment.bugId, actorEmail, 'comment_tag', null, tag, undefined, comment.isPrivate);
+    await recordActivity(
+      tx,
+      comment.bugId,
+      actorEmail,
+      'comment_tag',
+      null,
+      tag,
+      undefined,
+      comment.isPrivate,
+    );
   }
   for (const tag of removed) {
-    await recordActivity(tx, comment.bugId, actorEmail, 'comment_tag', tag, null, undefined, comment.isPrivate);
+    await recordActivity(
+      tx,
+      comment.bugId,
+      actorEmail,
+      'comment_tag',
+      tag,
+      null,
+      undefined,
+      comment.isPrivate,
+    );
   }
   return updated;
 }
@@ -243,11 +260,12 @@ export async function searchCommentTags(
   if (!(await inGroupParam('comment_taggers_group', groupIds)))
     throw new ForbiddenError('only the configured group may tag comments');
   const pattern = `%${query.replace(/[\\%_!]/g, (ch) => `!${ch}`)}%`;
-  const rows = await prisma.$queryRaw<{ tag: string }[]>
-    `SELECT DISTINCT tag FROM BugCommentTag WHERE tag LIKE ${pattern} ESCAPE '!' ORDER BY tag LIMIT ${Math.min(
-      Math.max(limit, 0),
-      SEARCH_COMMENT_TAGS_LIMIT_CAP,
-    )}`;
+  const rows = await prisma.$queryRaw<
+    { tag: string }[]
+  >`SELECT DISTINCT tag FROM BugCommentTag WHERE tag LIKE ${pattern} ESCAPE '!' ORDER BY tag LIMIT ${Math.min(
+    Math.max(limit, 0),
+    SEARCH_COMMENT_TAGS_LIMIT_CAP,
+  )}`;
   return rows.map((row) => row.tag);
 }
 
@@ -270,12 +288,15 @@ export async function addComment(
   // Bugzilla 5.2 ignores the private flag for users who cannot see private
   // comments: the private action is never granted, so the comment is stored
   // public (and stays visible to its author). Unknown callers fail closed.
-  const effectivePrivate =
-    isPrivate && actorUserId !== undefined && (await isInsider(actorUserId));
+  const effectivePrivate = isPrivate && actorUserId !== undefined && (await isInsider(actorUserId));
   const comment = await prisma.$transaction(async (tx) => {
     const created = await tx.bugComment.create({
       data: {
-        bugId, authorEmail, text, isPrivate: effectivePrivate, isMarkdown,
+        bugId,
+        authorEmail,
+        text,
+        isPrivate: effectivePrivate,
+        isMarkdown,
         ...(workTime !== undefined && { workTime: toTimeStorage(workTime) }),
       },
     });
@@ -285,9 +306,10 @@ export async function addComment(
     }
     return created;
   });
-  if (!effectivePrivate) await sendBugMail(bugId, authorEmail, [], 'COMMENT', text).catch((err: unknown) => {
-    console.error('[bugmail] failed to send comment notification for bug %d: %s', bugId, err);
-  });
+  if (!effectivePrivate)
+    await sendBugMail(bugId, authorEmail, [], 'COMMENT', text).catch((err: unknown) => {
+      console.error('[bugmail] failed to send comment notification for bug %d: %s', bugId, err);
+    });
   return {
     ...comment,
     workTime: workTime === undefined ? null : workTime,

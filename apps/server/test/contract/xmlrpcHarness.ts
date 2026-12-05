@@ -38,13 +38,17 @@ export function loadXmlRpcFixtures(dir: string): XmlRpcFixture[] {
 }
 
 function escapeXml(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&apos;',
-  })[char]!);
+  return value.replace(
+    /[&<>"']/g,
+    (char) =>
+      ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&apos;',
+      })[char]!,
+  );
 }
 
 function encodeValue(value: unknown): string {
@@ -60,9 +64,11 @@ function encodeValue(value: unknown): string {
     return `<value><array><data>${value.map(encodeValue).join('')}</data></array></value>`;
   }
   if (typeof value === 'object') {
-    const members = Object.entries(value).map(([name, entry]) =>
-      `<member><name>${escapeXml(name)}</name>${encodeValue(entry)}</member>`,
-    ).join('');
+    const members = Object.entries(value)
+      .map(
+        ([name, entry]) => `<member><name>${escapeXml(name)}</name>${encodeValue(entry)}</member>`,
+      )
+      .join('');
     return `<value><struct>${members}</struct></value>`;
   }
   throw new TypeError(`Unsupported XML-RPC fixture value: ${typeof value}`);
@@ -101,11 +107,15 @@ function parseXml(xml: string): XmlNode {
     if (token.startsWith('<?') || token.startsWith('<!--')) continue;
     if (token.startsWith('</')) {
       const name = token.slice(2, -1).trim();
-      if (stack.length === 1 || parent.name !== name) throw new Error(`Mismatched XML closing tag: ${name}`);
+      if (stack.length === 1 || parent.name !== name)
+        throw new Error(`Mismatched XML closing tag: ${name}`);
       stack.pop();
     } else if (token.startsWith('<')) {
       const selfClosing = token.endsWith('/>');
-      const name = token.slice(1, selfClosing ? -2 : -1).trim().split(/\s/, 1)[0]!;
+      const name = token
+        .slice(1, selfClosing ? -2 : -1)
+        .trim()
+        .split(/\s/, 1)[0]!;
       const node: XmlNode = { name, children: [], text: '' };
       parent.children.push(node);
       if (!selfClosing) stack.push(node);
@@ -142,13 +152,15 @@ function decodeValue(node: XmlNode): unknown {
       return null;
     case 'array':
       return requiredChild(typed, 'data').children.map((entry) => {
-        if (entry.name !== 'value') throw new Error(`Expected <value> in array, got <${entry.name}>`);
+        if (entry.name !== 'value')
+          throw new Error(`Expected <value> in array, got <${entry.name}>`);
         return decodeValue(entry);
       });
     case 'struct': {
       const result: Record<string, unknown> = {};
       for (const member of typed.children) {
-        if (member.name !== 'member') throw new Error(`Expected <member> in struct, got <${member.name}>`);
+        if (member.name !== 'member')
+          throw new Error(`Expected <member> in struct, got <${member.name}>`);
         result[requiredChild(member, 'name').text] = decodeValue(requiredChild(member, 'value'));
       }
       return result;
@@ -192,9 +204,12 @@ export function normalizeXmlRpcVolatile(value: unknown, key?: string): unknown {
   if (typeof value === 'string' && XML_RPC_TIMESTAMP.test(value)) return '<volatile>';
   if (Array.isArray(value)) return value.map((entry) => normalizeXmlRpcVolatile(entry));
   if (value !== null && typeof value === 'object') {
-    return Object.fromEntries(Object.entries(value).map(([entryKey, entry]) =>
-      [entryKey, normalizeXmlRpcVolatile(entry, entryKey)],
-    ));
+    return Object.fromEntries(
+      Object.entries(value).map(([entryKey, entry]) => [
+        entryKey,
+        normalizeXmlRpcVolatile(entry, entryKey),
+      ]),
+    );
   }
   return value;
 }

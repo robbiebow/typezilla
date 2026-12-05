@@ -11,15 +11,10 @@ const recipientsFor = (
   eventType: 'FIELD_CHANGE' | 'COMMENT' | 100 | 101,
   componentWatchers: { email: string; flagRequestsOnly: boolean }[],
 ) =>
-  resolveRecipients(
-    bug,
-    'actor@x.io',
-    [],
-    undefined,
-    undefined,
-    true,
-    { eventType, componentWatchers },
-  );
+  resolveRecipients(bug, 'actor@x.io', [], undefined, undefined, true, {
+    eventType,
+    componentWatchers,
+  });
 
 describe('component watch recipients', () => {
   it('adds full component watchers to ordinary bugmail recipients', () => {
@@ -27,12 +22,7 @@ describe('component watch recipients', () => {
       { email: 'watcher@x.io', flagRequestsOnly: false },
     ]);
 
-    expect(recipients).toEqual([
-      'reporter@x.io',
-      'assignee@x.io',
-      'cc@x.io',
-      'watcher@x.io',
-    ]);
+    expect(recipients).toEqual(['reporter@x.io', 'assignee@x.io', 'cc@x.io', 'watcher@x.io']);
   });
 
   it('de-duplicates component watchers against bug roles case-insensitively', () => {
@@ -42,12 +32,7 @@ describe('component watch recipients', () => {
       { email: 'WATCHER@X.IO', flagRequestsOnly: false },
     ]);
 
-    expect(recipients).toEqual([
-      'reporter@x.io',
-      'assignee@x.io',
-      'cc@x.io',
-      'watcher@x.io',
-    ]);
+    expect(recipients).toEqual(['reporter@x.io', 'assignee@x.io', 'cc@x.io', 'watcher@x.io']);
   });
 });
 

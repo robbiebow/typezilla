@@ -42,7 +42,10 @@ async function seed() {
   return { bug, actor, watcher, optout };
 }
 
-const recipients = () => getSentMails().map((m) => String(m.to)).sort();
+const recipients = () =>
+  getSentMails()
+    .map((m) => String(m.to))
+    .sort();
 const EXPECTED = ['assignee@x.io', 'cc@x.io', 'reporter@x.io', 'watcher@x.io'];
 
 beforeEach(() => {

@@ -107,7 +107,7 @@ describe('durable digest queue (M5)', () => {
     expect(after.every((r) => r.deliveredAt !== null)).toBe(true);
   });
 
-  it('hands one user\'s pending entries to exactly one of two competing flushes', async () => {
+  it("hands one user's pending entries to exactly one of two competing flushes", async () => {
     const user = await makeDigestUser();
     await enqueue(2, user);
 

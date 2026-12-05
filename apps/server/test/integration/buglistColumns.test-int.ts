@@ -59,7 +59,11 @@ describe('/rest/user/buglist-preferences', () => {
 
     await app.close();
     app = buildApp();
-    const reloaded = await app.inject({ method: 'GET', url: '/rest/user/buglist-preferences', headers });
+    const reloaded = await app.inject({
+      method: 'GET',
+      url: '/rest/user/buglist-preferences',
+      headers,
+    });
 
     expect(reloaded.statusCode).toBe(200);
     expect(reloaded.json()).toEqual({ ...defaultPreferences, ...preferences });
@@ -75,7 +79,11 @@ describe('/rest/user/buglist-preferences', () => {
       payload: { selectedColumns: ['id', 'severity'] },
     });
 
-    const res = await app.inject({ method: 'GET', url: '/rest/user/buglist-preferences', headers: second.headers });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/user/buglist-preferences',
+      headers: second.headers,
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual(defaultPreferences);
@@ -99,7 +107,11 @@ describe('/rest/user/buglist-preferences', () => {
 
     expect(invalid.statusCode).toBe(400);
     expect(invalid.json()).toEqual(envelope(400));
-    const saved = await app.inject({ method: 'GET', url: '/rest/user/buglist-preferences', headers });
+    const saved = await app.inject({
+      method: 'GET',
+      url: '/rest/user/buglist-preferences',
+      headers,
+    });
     expect(saved.json().selectedColumns).toEqual(['id', 'severity']);
   });
   it('rejects mixed time and non-time saved sorts', async () => {
@@ -108,7 +120,12 @@ describe('/rest/user/buglist-preferences', () => {
       method: 'PUT',
       url: '/rest/user/buglist-preferences',
       headers,
-      payload: { sort: [{ column: 'estimatedTime', direction: 'asc' }, { column: 'status', direction: 'asc' }] },
+      payload: {
+        sort: [
+          { column: 'estimatedTime', direction: 'asc' },
+          { column: 'status', direction: 'asc' },
+        ],
+      },
     });
     expect(res.statusCode).toBe(400);
   });
@@ -132,7 +149,10 @@ describe('/rest/user/buglist-preferences', () => {
       headers,
       payload: {
         selectedColumns: ['id', 'id', 'summary'],
-        sort: [{ column: 'status', direction: 'asc' }, { column: 'status', direction: 'desc' }],
+        sort: [
+          { column: 'status', direction: 'asc' },
+          { column: 'status', direction: 'desc' },
+        ],
       },
     });
     expect(valid.statusCode).toBe(200);
@@ -153,10 +173,27 @@ describe('GET /rest/bug multi-column sorting', () => {
   it('applies each explicit direction in order and breaks all remaining ties by ascending id', async () => {
     const { headers } = await authed();
     const taxonomy = await createTaxonomy('multi-sort');
-    const p2 = await insertBug(taxonomy, { summary: 'multi-sort sentinel p2', priority: 'P2', status: 'NEW' });
-    const firstP1New = await insertBug(taxonomy, { summary: 'multi-sort sentinel first p1 new', priority: 'P1', status: 'NEW' });
-    const p1Resolved = await insertBug(taxonomy, { summary: 'multi-sort sentinel resolved', priority: 'P1', status: 'RESOLVED', resolution: 'FIXED' });
-    const secondP1New = await insertBug(taxonomy, { summary: 'multi-sort sentinel second p1 new', priority: 'P1', status: 'NEW' });
+    const p2 = await insertBug(taxonomy, {
+      summary: 'multi-sort sentinel p2',
+      priority: 'P2',
+      status: 'NEW',
+    });
+    const firstP1New = await insertBug(taxonomy, {
+      summary: 'multi-sort sentinel first p1 new',
+      priority: 'P1',
+      status: 'NEW',
+    });
+    const p1Resolved = await insertBug(taxonomy, {
+      summary: 'multi-sort sentinel resolved',
+      priority: 'P1',
+      status: 'RESOLVED',
+      resolution: 'FIXED',
+    });
+    const secondP1New = await insertBug(taxonomy, {
+      summary: 'multi-sort sentinel second p1 new',
+      priority: 'P1',
+      status: 'NEW',
+    });
 
     const res = await app.inject({
       method: 'GET',

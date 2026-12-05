@@ -61,11 +61,15 @@ describe('parseImportArgs', () => {
   });
 
   it('parses --insider-group', () => {
-    expect(parseImportArgs(['--source', SRC, '--insider-group', 'staff']).insiderGroup).toBe('staff');
+    expect(parseImportArgs(['--source', SRC, '--insider-group', 'staff']).insiderGroup).toBe(
+      'staff',
+    );
   });
 
   it('parses --allow-unmapped-bug-groups', () => {
-    expect(parseImportArgs(['--source', SRC, '--allow-unmapped-bug-groups']).allowUnmappedBugGroups).toBe(true);
+    expect(
+      parseImportArgs(['--source', SRC, '--allow-unmapped-bug-groups']).allowUnmappedBugGroups,
+    ).toBe(true);
   });
 
   it('parses --batch-size as a number', () => {
@@ -77,11 +81,15 @@ describe('parseImportArgs', () => {
   });
 
   it.each(['utf8mb4', 'latin1', 'latin1-utf8-bytes'])('accepts --source-charset %s', (charset) => {
-    expect(parseImportArgs(['--source', SRC, '--source-charset', charset]).sourceCharset).toBe(charset);
+    expect(parseImportArgs(['--source', SRC, '--source-charset', charset]).sourceCharset).toBe(
+      charset,
+    );
   });
 
   it('rejects an unknown --source-charset', () => {
-    expect(() => parseImportArgs(['--source', SRC, '--source-charset', 'koi8'])).toThrow(/source-charset/);
+    expect(() => parseImportArgs(['--source', SRC, '--source-charset', 'koi8'])).toThrow(
+      /source-charset/,
+    );
   });
 
   it.each(['0', '-1', 'abc'])('rejects --batch-size %s', (value) => {

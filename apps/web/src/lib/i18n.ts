@@ -1,12 +1,20 @@
 import { headers } from 'next/headers';
-import { t as translate, SUPPORTED_LOCALES, type Locale, type TranslateParams } from '@typezilla/shared';
+import {
+  t as translate,
+  SUPPORTED_LOCALES,
+  type Locale,
+  type TranslateParams,
+} from '@typezilla/shared';
 import { mergeFeatureCatalogs, type FeatureCatalog } from '../i18n';
 import buglistCatalog from '../i18n/buglist.json';
 import reportsCatalog from '../i18n/reports.json';
 import { currentUser } from './api';
 
 /** Static imports keep filesystem discovery out of the Next.js server bundle. */
-const featureCatalogs = mergeFeatureCatalogs([buglistCatalog as FeatureCatalog, reportsCatalog as FeatureCatalog]);
+const featureCatalogs = mergeFeatureCatalogs([
+  buglistCatalog as FeatureCatalog,
+  reportsCatalog as FeatureCatalog,
+]);
 
 /** A key's feature-catalog string for the locale, with per-key `en` fallback. */
 function featureString(key: string, locale: Locale): string | undefined {

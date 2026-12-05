@@ -2,7 +2,11 @@ import type { FastifyPluginAsync } from 'fastify';
 import { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { requireAuth } from '../../middleware/auth';
-import { authorizeAttachmentEdit, deleteAttachment, updateAttachment } from '../../repositories/attachmentRepository';
+import {
+  authorizeAttachmentEdit,
+  deleteAttachment,
+  updateAttachment,
+} from '../../repositories/attachmentRepository';
 
 /** Attachment metadata without content bytes. */
 const attachmentMetaSchema = z.object({
@@ -39,7 +43,14 @@ const attachmentFeatureRoutes: FastifyPluginAsync = async (fastify) => {
 
   app.patch(
     '/rest/attachment/:id',
-    { schema: { tags: ['attachments'], params: idParams, body: updatePatchSchema, response: { 200: attachmentMetaSchema } } },
+    {
+      schema: {
+        tags: ['attachments'],
+        params: idParams,
+        body: updatePatchSchema,
+        response: { 200: attachmentMetaSchema },
+      },
+    },
     async (request) => {
       await authorizeAttachmentEdit(request.params.id, request.user!.id, request.body);
       return updateAttachment(request.params.id, request.user!.id, request.body);

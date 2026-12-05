@@ -69,8 +69,17 @@ export const TIME_CHART_FIELDS = ['estimatedTime', 'remainingTime', 'actualTime'
 
 /** Chart fields that wrap a relation name (not a column) and never a null leaf. */
 const RELATION_FIELDS = new Set([
-  'version', 'cc', 'flag', 'requestee', 'setter', 'attachmentDescription',
-  'attachmentData', 'attachmentMimeType', 'blocked', 'dependson', 'see_also',
+  'version',
+  'cc',
+  'flag',
+  'requestee',
+  'setter',
+  'attachmentDescription',
+  'attachmentData',
+  'attachmentMimeType',
+  'blocked',
+  'dependson',
+  'see_also',
 ]);
 
 /** Time operators that take a value (no string matching, no empty forms). */
@@ -100,7 +109,13 @@ export const EXEC_FIELD_MAP: Record<string, string> = {
 };
 
 /** Chart fields carrying a date (absolute ISO or relative `-7d` style). */
-const DATE_CHART_FIELDS = ['deadline', 'creation_ts', 'delta_ts', 'createdAt', 'updatedAt'] as const;
+const DATE_CHART_FIELDS = [
+  'deadline',
+  'creation_ts',
+  'delta_ts',
+  'createdAt',
+  'updatedAt',
+] as const;
 
 /** Relative-date forms: optional sign, integer, unit (m/h/d/w). */
 const RELATIVE_DATE = /^[+-]?\d{1,6}(m|h|d|w)$/;
@@ -134,14 +149,15 @@ export type ChartField = (typeof CHART_FIELDS)[number];
 /** Structural stand-in for Prisma.BugWhereInput (shared has no Prisma dependency). */
 export type BugWhere = Record<string, unknown>;
 
-const conditionSchema = z.object({
-  field: z.union([z.enum(CHART_FIELDS), z.string().regex(/^cf_[a-z0-9_]{1,60}$/)]),
-  operator: z.enum(OPERATORS),
-  // Booleans are accepted alongside their '1'/'0' strings for BOOLEAN custom fields.
-  value: z.union([z.string(), z.boolean()]).optional(),
-  // Negation wraps the leaf in NOT (e.g. quicksearch's `-status:NEW` / NOT).
-  negated: z.boolean().optional(),
-})
+const conditionSchema = z
+  .object({
+    field: z.union([z.enum(CHART_FIELDS), z.string().regex(/^cf_[a-z0-9_]{1,60}$/)]),
+    operator: z.enum(OPERATORS),
+    // Booleans are accepted alongside their '1'/'0' strings for BOOLEAN custom fields.
+    value: z.union([z.string(), z.boolean()]).optional(),
+    // Negation wraps the leaf in NOT (e.g. quicksearch's `-status:NEW` / NOT).
+    negated: z.boolean().optional(),
+  })
   // One issue per invalid votes condition, in check order (operator, then value
   // shape, then range), so first-issue extraction downstream is deterministic.
   .superRefine(({ field, operator, value }, ctx) => {
@@ -272,7 +288,9 @@ function typed(field: string, value: string): unknown {
 export function resolveDateValue(value: string): Date {
   const m = /^([+-]?)(\d{1,6})(m|h|d|w)$/.exec(value);
   if (m) {
-    const unitMs = { m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 }[m[3] as 'm' | 'h' | 'd' | 'w'];
+    const unitMs = { m: 60_000, h: 3_600_000, d: 86_400_000, w: 604_800_000 }[
+      m[3] as 'm' | 'h' | 'd' | 'w'
+    ];
     const offset = Number(m[2]) * unitMs;
     const sign = m[1] === '-' ? -1 : 1;
     return new Date(Date.now() + sign * offset);
@@ -366,12 +384,20 @@ function compileCustomCondition(
   // rejected here (the repository maps it to ValidationError/400) instead of reaching
   // Prisma as an Invalid Date and failing with a 500.
   const v =
-    typeof value === 'boolean' ? (def.type === 'BOOLEAN' ? (value ? '1' : '0') : String(value)) : value;
+    typeof value === 'boolean'
+      ? def.type === 'BOOLEAN'
+        ? value
+          ? '1'
+          : '0'
+        : String(value)
+      : value;
   if (def.type === 'DATE' && operator !== 'isEmpty' && operator !== 'isNotEmpty') {
     if (typeof v !== 'string' || Number.isNaN(new Date(v).getTime()))
       throw new Error(`invalid date value for ${name} in chart: ${String(value)}`);
   }
-  const some = (leaf: Record<string, unknown>) => ({ customValues: { some: { fieldId: def.id, ...leaf } } });
+  const some = (leaf: Record<string, unknown>) => ({
+    customValues: { some: { fieldId: def.id, ...leaf } },
+  });
   switch (operator) {
     case 'isEmpty':
       return { customValues: { none: { fieldId: def.id } } };
@@ -394,7 +420,11 @@ function compileCustomCondition(
 }
 
 /** Range/prefix operators map to `lt`/`gt`/`contains`/`startsWith` on the type's column. */
-function customRangeLeaf(def: FieldDef, operator: Operator, value: string): Record<string, unknown> {
+function customRangeLeaf(
+  def: FieldDef,
+  operator: Operator,
+  value: string,
+): Record<string, unknown> {
   const wrapValue = (v: unknown) =>
     operator === 'lessThan'
       ? { lt: v }
@@ -431,6 +461,10 @@ export function compileChart(
 ): { where: BugWhere } {
   if (chart.length === 0) return { where: {} };
   return {
-    where: { AND: chart.map((group) => ({ OR: group.map((c) => compileCondition(c, opts?.customFields)) })) },
+    where: {
+      AND: chart.map((group) => ({
+        OR: group.map((c) => compileCondition(c, opts?.customFields)),
+      })),
+    },
   };
 }

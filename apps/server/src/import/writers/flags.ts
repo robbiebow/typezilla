@@ -35,10 +35,13 @@ export async function writeFlags(ctx: WriterContext, input: FlagsInput): Promise
     const f = mapFlag(row, input.lookups);
     const flagTypeId = await lookupMap(prisma, 'flagtype', row.type_id);
     const bugOk = (await lookupMap(prisma, 'bug', row.bug_id)) !== null;
-    const attOk = f.attachmentId === null || (await lookupMap(prisma, 'attachment', f.attachmentId)) !== null;
+    const attOk =
+      f.attachmentId === null || (await lookupMap(prisma, 'attachment', f.attachmentId)) !== null;
     if (flagTypeId === null || !bugOk || !attOk) {
       report.warn({
-        code: 'ORPHAN_ROW', entity: 'flag', sourceId: row.id,
+        code: 'ORPHAN_ROW',
+        entity: 'flag',
+        sourceId: row.id,
         message: `Flag ${row.id} references a flag type, bug or attachment that was not imported`,
       });
       continue;
@@ -46,9 +49,15 @@ export async function writeFlags(ctx: WriterContext, input: FlagsInput): Promise
     await prisma.$transaction(async (tx) => {
       await tx.flag.create({
         data: {
-          id: f.id, flagTypeId, bugId: f.bugId, attachmentId: f.attachmentId, status: f.status,
-          setterEmail: f.setterEmail as string, requesteeEmail: f.requesteeEmail,
-          createdAt: f.createdAt, updatedAt: f.updatedAt,
+          id: f.id,
+          flagTypeId,
+          bugId: f.bugId,
+          attachmentId: f.attachmentId,
+          status: f.status,
+          setterEmail: f.setterEmail as string,
+          requesteeEmail: f.requesteeEmail,
+          createdAt: f.createdAt,
+          updatedAt: f.updatedAt,
         },
       });
       await recordMap(tx, 'flag', f.id, f.id);
@@ -76,7 +85,9 @@ export async function writeFlagTargets(ctx: WriterContext, input: FlagTargetsInp
       const flagTypeId = await lookupMap(prisma, 'flagtype', row.flagTypeId);
       if (flagTypeId === null) {
         report.warn({
-          code: 'ORPHAN_ROW', entity, sourceId: row.flagTypeId,
+          code: 'ORPHAN_ROW',
+          entity,
+          sourceId: row.flagTypeId,
           message: `${entity} for flag type ${row.flagTypeId} references a flag type that was not imported`,
         });
         continue;

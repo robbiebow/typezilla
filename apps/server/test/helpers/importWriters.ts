@@ -72,7 +72,8 @@ export const FIXTURE_BLOBS: Record<number, Buffer> = {
   1: Buffer.from('hello'),
   2: Buffer.from('00FF80410A00C3A9FE', 'hex'),
 };
-export const fetchFixtureBlob = async (attachId: number): Promise<Buffer | null> => FIXTURE_BLOBS[attachId] ?? null;
+export const fetchFixtureBlob = async (attachId: number): Promise<Buffer | null> =>
+  FIXTURE_BLOBS[attachId] ?? null;
 
 // ---- Stage helpers: run earlier writers so a later writer has its prerequisites. ----
 
@@ -118,7 +119,11 @@ export const bugBatch = (s: Source, bugs: Row[]) => ({
 export async function importAttachments(ctx: Ctx, s: Source) {
   const { writeAttachment } = await writer('attachments');
   for (const row of s.attachments!)
-    await writeAttachment(ctx, { row, fetchBlob: fetchFixtureBlob, lookups: { userEmail: s.userEmail } });
+    await writeAttachment(ctx, {
+      row,
+      fetchBlob: fetchFixtureBlob,
+      lookups: { userEmail: s.userEmail },
+    });
 }
 
 /** Taxonomy, users and bugs: the prerequisites of everything after the bug stage. */

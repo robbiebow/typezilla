@@ -6,6 +6,10 @@ export interface ClassificationRow {
   sortkey?: number;
 }
 
-export function mapClassification(row: ClassificationRow): { name: string; description: string | null; sortkey: number } {
+export function mapClassification(row: ClassificationRow): {
+  name: string;
+  description: string | null;
+  sortkey: number;
+} {
   return { name: row.name, description: row.description ?? null, sortkey: row.sortkey ?? 0 };
 }

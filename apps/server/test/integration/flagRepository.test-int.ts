@@ -34,7 +34,13 @@ import {
   listFlags,
   setFlag,
 } from '../../src/repositories/flagRepository';
-import { addToGroup, createGroupRow, createTaxonomy, createUser, insertBug } from '../helpers/fixtures';
+import {
+  addToGroup,
+  createGroupRow,
+  createTaxonomy,
+  createUser,
+  insertBug,
+} from '../helpers/fixtures';
 
 const makeBug = (suffix = '1') => createTaxonomy(suffix).then(insertBug);
 
@@ -46,22 +52,33 @@ type TypeOver = Partial<{
   targetBugs: boolean;
   targetAttachments: boolean;
 }>;
-const makeType = (over: TypeOver = {}) => prisma.flagType.create({ data: { name: 'review', ...over } });
+const makeType = (over: TypeOver = {}) =>
+  prisma.flagType.create({ data: { name: 'review', ...over } });
 
 function makeAttachment(bugId: number) {
   return prisma.attachment.create({
-    data: { bugId, authorEmail: 'a@x.io', filename: 'f', mimeType: 'text/plain', size: 1, content: Buffer.from('x') },
+    data: {
+      bugId,
+      authorEmail: 'a@x.io',
+      filename: 'f',
+      mimeType: 'text/plain',
+      size: 1,
+      content: Buffer.from('x'),
+    },
   });
 }
 
 async function makeAdmin() {
   const admin = await createUser();
-  const g = (await prisma.group.findUnique({ where: { name: 'editbugs' } })) ?? (await createGroupRow('editbugs'));
+  const g =
+    (await prisma.group.findUnique({ where: { name: 'editbugs' } })) ??
+    (await createGroupRow('editbugs'));
   await addToGroup(admin.id, g.id);
   return admin;
 }
 
-const activities = (bugId: number) => prisma.bugActivity.findMany({ where: { bugId }, orderBy: { id: 'asc' } });
+const activities = (bugId: number) =>
+  prisma.bugActivity.findMany({ where: { bugId }, orderBy: { id: 'asc' } });
 
 /**
  * Interactive-transaction clients are separate objects from `prisma`, so spying on
@@ -69,7 +86,9 @@ const activities = (bugId: number) => prisma.bugActivity.findMany({ where: { bug
  * callback throws on `bugActivity.create` (the second write); the first write is real.
  */
 function failActivityInTransaction() {
-  const original = prisma.$transaction.bind(prisma) as (fn: (tx: any) => Promise<unknown>) => Promise<unknown>;
+  const original = prisma.$transaction.bind(prisma) as (
+    fn: (tx: any) => Promise<unknown>,
+  ) => Promise<unknown>;
   return vi.spyOn(prisma, '$transaction').mockImplementation(((fn: (tx: any) => Promise<unknown>) =>
     original((tx) =>
       fn(
@@ -87,9 +106,19 @@ describe('createFlagType (task 10)', () => {
   it('lets an editbugs member create a type with the given fields', async () => {
     const admin = await makeAdmin();
 
-    const t = await createFlagType(admin.id, { name: 'review', description: 'd', isRequestable: true });
+    const t = await createFlagType(admin.id, {
+      name: 'review',
+      description: 'd',
+      isRequestable: true,
+    });
 
-    expect(t).toMatchObject({ name: 'review', description: 'd', isRequestable: true, isActive: true, isMultiplicable: false });
+    expect(t).toMatchObject({
+      name: 'review',
+      description: 'd',
+      isRequestable: true,
+      isActive: true,
+      isMultiplicable: false,
+    });
     expect(await prisma.flagType.count()).toBe(1);
   });
 
@@ -97,7 +126,9 @@ describe('createFlagType (task 10)', () => {
     const user = await createUser();
     await createGroupRow('editbugs');
 
-    await expect(createFlagType(user.id, { name: 'review' })).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(createFlagType(user.id, { name: 'review' })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    );
     expect(await prisma.flagType.count()).toBe(0);
   });
 
@@ -109,13 +140,17 @@ describe('createFlagType (task 10)', () => {
     const admin = await makeAdmin();
     await createFlagType(admin.id, { name: 'review' });
 
-    await expect(createFlagType(admin.id, { name: 'review' })).rejects.toBeInstanceOf(ConflictError);
+    await expect(createFlagType(admin.id, { name: 'review' })).rejects.toBeInstanceOf(
+      ConflictError,
+    );
   });
 
   it('throws a Zod error for an empty name', async () => {
     const admin = await makeAdmin();
 
-    await expect(createFlagType(admin.id, { name: '' })).rejects.toMatchObject({ name: 'ZodError' });
+    await expect(createFlagType(admin.id, { name: '' })).rejects.toMatchObject({
+      name: 'ZodError',
+    });
   });
 });
 
@@ -124,7 +159,9 @@ describe('setFlag validation (task 11)', () => {
     const bug = await makeBug();
     const t = await makeType({ isRequestable: false });
 
-    await expect(setFlag(bug.id, null, t.id, '?', 's@x.io', 'r@x.io')).rejects.toBeInstanceOf(ValidationError);
+    await expect(setFlag(bug.id, null, t.id, '?', 's@x.io', 'r@x.io')).rejects.toBeInstanceOf(
+      ValidationError,
+    );
     expect(await prisma.flag.count()).toBe(0);
   });
 
@@ -132,7 +169,9 @@ describe('setFlag validation (task 11)', () => {
     const bug = await makeBug();
     const t = await makeType({ isRequestable: true });
 
-    await expect(setFlag(bug.id, null, t.id, '?', 's@x.io')).rejects.toBeInstanceOf(ValidationError);
+    await expect(setFlag(bug.id, null, t.id, '?', 's@x.io')).rejects.toBeInstanceOf(
+      ValidationError,
+    );
     expect(await prisma.flag.count()).toBe(0);
   });
 
@@ -140,7 +179,9 @@ describe('setFlag validation (task 11)', () => {
     const bug = await makeBug();
     const t = await makeType({ isRequestable: true });
 
-    await expect(setFlag(bug.id, null, t.id, status, 's@x.io', 'r@x.io')).rejects.toBeInstanceOf(ValidationError);
+    await expect(setFlag(bug.id, null, t.id, status, 's@x.io', 'r@x.io')).rejects.toBeInstanceOf(
+      ValidationError,
+    );
     expect(await prisma.flag.count()).toBe(0);
   });
 
@@ -148,7 +189,9 @@ describe('setFlag validation (task 11)', () => {
     const bug = await makeBug();
     const t = await makeType({ isRequestable: false });
 
-    await expect(setFlag(bug.id, null, t.id, '+', 's@x.io', 'r@x.io')).rejects.toBeInstanceOf(ValidationError);
+    await expect(setFlag(bug.id, null, t.id, '+', 's@x.io', 'r@x.io')).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 
   it('accepts a requestable type with a requestee', async () => {
@@ -169,14 +212,18 @@ describe('setFlag validation (task 11)', () => {
   it('throws NotFoundError for a missing flag type', async () => {
     const bug = await makeBug();
 
-    await expect(setFlag(bug.id, null, 999999, '+', 's@x.io')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(setFlag(bug.id, null, 999999, '+', 's@x.io')).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 
   it('throws NotFoundError for a missing attachment', async () => {
     const bug = await makeBug();
     const t = await makeType();
 
-    await expect(setFlag(bug.id, 999999, t.id, '+', 's@x.io')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(setFlag(bug.id, 999999, t.id, '+', 's@x.io')).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 
   it('throws ValidationError when the attachment belongs to a different bug', async () => {
@@ -185,7 +232,9 @@ describe('setFlag validation (task 11)', () => {
     const att = await makeAttachment(other.id);
     const t = await makeType();
 
-    await expect(setFlag(bug.id, att.id, t.id, '+', 's@x.io')).rejects.toBeInstanceOf(ValidationError);
+    await expect(setFlag(bug.id, att.id, t.id, '+', 's@x.io')).rejects.toBeInstanceOf(
+      ValidationError,
+    );
     expect(await prisma.flag.count()).toBe(0);
   });
 
@@ -193,14 +242,18 @@ describe('setFlag validation (task 11)', () => {
     const bug = await makeBug();
     const t = await makeType({ isActive: false });
 
-    await expect(setFlag(bug.id, null, t.id, '+', 's@x.io')).rejects.toBeInstanceOf(ValidationError);
+    await expect(setFlag(bug.id, null, t.id, '+', 's@x.io')).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 
   it('throws ValidationError when the type does not target bugs', async () => {
     const bug = await makeBug();
     const t = await makeType({ targetBugs: false });
 
-    await expect(setFlag(bug.id, null, t.id, '+', 's@x.io')).rejects.toBeInstanceOf(ValidationError);
+    await expect(setFlag(bug.id, null, t.id, '+', 's@x.io')).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 
   it('throws ValidationError when the type does not target attachments', async () => {
@@ -208,7 +261,9 @@ describe('setFlag validation (task 11)', () => {
     const att = await makeAttachment(bug.id);
     const t = await makeType({ targetAttachments: false });
 
-    await expect(setFlag(bug.id, att.id, t.id, '+', 's@x.io')).rejects.toBeInstanceOf(ValidationError);
+    await expect(setFlag(bug.id, att.id, t.id, '+', 's@x.io')).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 
   it('writes no activity when validation fails', async () => {
@@ -228,7 +283,14 @@ describe('setFlag create path (task 12)', () => {
 
     const flag = await setFlag(bug.id, null, t.id, '+', 's@x.io');
 
-    expect(flag).toMatchObject({ bugId: bug.id, flagTypeId: t.id, attachmentId: null, status: '+', setterEmail: 's@x.io', requesteeEmail: null });
+    expect(flag).toMatchObject({
+      bugId: bug.id,
+      flagTypeId: t.id,
+      attachmentId: null,
+      status: '+',
+      setterEmail: 's@x.io',
+      requesteeEmail: null,
+    });
     expect(await prisma.flag.count()).toBe(1);
   });
 
@@ -240,7 +302,12 @@ describe('setFlag create path (task 12)', () => {
 
     const rows = await activities(bug.id);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ field: 'flag:review', oldValue: null, newValue: '+', actorEmail: 's@x.io' });
+    expect(rows[0]).toMatchObject({
+      field: 'flag:review',
+      oldValue: null,
+      newValue: '+',
+      actorEmail: 's@x.io',
+    });
   });
 
   it('rolls back the flag when the activity write fails', async () => {
@@ -372,7 +439,8 @@ describe('setFlag multiplicable (task 14)', () => {
 
     const rows = await activities(bug.id);
     expect(rows).toHaveLength(2);
-    for (const row of rows) expect(row).toMatchObject({ field: 'flag:review', oldValue: null, newValue: '?' });
+    for (const row of rows)
+      expect(row).toMatchObject({ field: 'flag:review', oldValue: null, newValue: '?' });
   });
 });
 
@@ -402,7 +470,12 @@ describe('clearFlag (task 15)', () => {
     expect(await prisma.flag.count()).toBe(0);
     const rows = await activities(bug.id);
     expect(rows).toHaveLength(2);
-    expect(rows[1]).toMatchObject({ field: 'flag:review', oldValue: '+', newValue: null, actorEmail: 'actor@x.io' });
+    expect(rows[1]).toMatchObject({
+      field: 'flag:review',
+      oldValue: '+',
+      newValue: null,
+      actorEmail: 'actor@x.io',
+    });
   });
 
   it('throws NotFoundError for a missing id and writes no activity', async () => {
@@ -424,7 +497,10 @@ describe('listFlags (task 16)', () => {
     const rows = await listFlags(bug.id);
 
     expect(rows.map((r: { id: number }) => r.id)).toEqual([f1.id, f2.id]);
-    expect(rows.map((r: { flagType: { name: string } }) => r.flagType.name)).toEqual(['review', 'qa']);
+    expect(rows.map((r: { flagType: { name: string } }) => r.flagType.name)).toEqual([
+      'review',
+      'qa',
+    ]);
   });
 
   it('returns [] for a bug with no flags', async () => {

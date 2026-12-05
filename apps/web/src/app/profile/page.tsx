@@ -78,7 +78,9 @@ export default async function ProfilePage({
               disabled={!setting.isActive}
             >
               {setting.legalValues.map((value) => (
-                <option key={value} value={value}>{value}</option>
+                <option key={value} value={value}>
+                  {value}
+                </option>
               ))}
             </select>
           </div>
@@ -102,7 +104,12 @@ export default async function ProfilePage({
 
       <h2>{t('profile.notificationsHeading')}</h2>
       <table>
-        <thead><tr><th>{t('profile.colEvent')}</th><th>{t('profile.colEnabled')}</th></tr></thead>
+        <thead>
+          <tr>
+            <th>{t('profile.colEvent')}</th>
+            <th>{t('profile.colEnabled')}</th>
+          </tr>
+        </thead>
         <tbody>
           {NOTIFICATION_EVENTS.map((event) => {
             const enabled = prefs[event] ?? true;
@@ -111,7 +118,9 @@ export default async function ProfilePage({
                 <td>{event}</td>
                 <td>
                   <form action={savePreferenceAction.bind(null, event, !enabled)}>
-                    <button type="submit">{enabled ? t('profile.disable') : t('profile.enable')}</button>
+                    <button type="submit">
+                      {enabled ? t('profile.disable') : t('profile.enable')}
+                    </button>
                   </form>
                 </td>
               </tr>

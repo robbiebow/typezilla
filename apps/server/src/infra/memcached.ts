@@ -57,7 +57,11 @@ export async function cacheGet(config: CacheConfig, key: string): Promise<string
   const k = cacheKey(config.namespace, key);
   const server = pickServer(config.servers, k);
   if (!server) return null;
-  const reply = await exchange(server, Buffer.from(`get ${k}\r\n`), (r) => r.toString('latin1').endsWith('END\r\n') || r.toString('latin1').startsWith('ERROR'));
+  const reply = await exchange(
+    server,
+    Buffer.from(`get ${k}\r\n`),
+    (r) => r.toString('latin1').endsWith('END\r\n') || r.toString('latin1').startsWith('ERROR'),
+  );
   if (!reply) return null;
   const headerEnd = reply.indexOf('\r\n');
   const header = reply.subarray(0, headerEnd).toString('latin1').split(' ');
@@ -67,11 +71,20 @@ export async function cacheGet(config: CacheConfig, key: string): Promise<string
 }
 
 /** Best-effort cache write; failures are ignored. */
-export async function cacheSet(config: CacheConfig, key: string, value: string, ttlSeconds: number): Promise<void> {
+export async function cacheSet(
+  config: CacheConfig,
+  key: string,
+  value: string,
+  ttlSeconds: number,
+): Promise<void> {
   const k = cacheKey(config.namespace, key);
   const server = pickServer(config.servers, k);
   if (!server) return;
   const data = Buffer.from(value, 'utf8');
-  const payload = Buffer.concat([Buffer.from(`set ${k} 0 ${ttlSeconds} ${data.length}\r\n`), data, Buffer.from('\r\n')]);
+  const payload = Buffer.concat([
+    Buffer.from(`set ${k} 0 ${ttlSeconds} ${data.length}\r\n`),
+    data,
+    Buffer.from('\r\n'),
+  ]);
   await exchange(server, payload, (r) => r.includes('\r\n'));
 }

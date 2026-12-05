@@ -42,7 +42,11 @@ function fakeDb(opts: { rejectMapEntity?: string } = {}) {
   const importMap = {
     findMany: async ({ where }: { where: { entity: string } }) =>
       maps.filter((row) => row.entity === where.entity).map((row) => ({ ...row })),
-    findUnique: async ({ where }: { where: { entity_sourceId: { entity: string; sourceId: number } } }) => {
+    findUnique: async ({
+      where,
+    }: {
+      where: { entity_sourceId: { entity: string; sourceId: number } };
+    }) => {
       const { entity, sourceId } = where.entity_sourceId;
       return maps.find((row) => row.entity === entity && row.sourceId === sourceId) ?? null;
     },
@@ -75,10 +79,18 @@ function fakeDb(opts: { rejectMapEntity?: string } = {}) {
       return { count: fresh.length };
     },
   });
-  const prisma: Row & { $transaction: (fn: (tx: unknown) => Promise<unknown>) => Promise<unknown> } = {
+  const prisma: Row & {
+    $transaction: (fn: (tx: unknown) => Promise<unknown>) => Promise<unknown>;
+  } = {
     importMap,
-    emailPreference: createManyUnique(created.emailPreferences, (row) => `${row.userId}/${row.event}`),
-    componentWatch: createManyUnique(created.componentWatches, (row) => `${row.userId}/${row.componentId}`),
+    emailPreference: createManyUnique(
+      created.emailPreferences,
+      (row) => `${row.userId}/${row.event}`,
+    ),
+    componentWatch: createManyUnique(
+      created.componentWatches,
+      (row) => `${row.userId}/${row.componentId}`,
+    ),
     whineEvent: createMapped('whineEvent', created.whineEvents, 3000),
     whineQuery: createMapped('whineQuery', created.whineQueries, 4000),
     whineSchedule: createMapped('whineSchedule', created.whineSchedules, 5000),
@@ -117,19 +129,52 @@ const realInput = (): Row => ({
   ],
   componentWatches: [{ user_id: 5, component_id: 2 }],
   whineEvents: [
-    { id: 3, owner_userid: 4, subject: 'Seed weekly whine', body: 'Seed whine body', mailifnobugs: 0 },
+    {
+      id: 3,
+      owner_userid: 4,
+      subject: 'Seed weekly whine',
+      body: 'Seed whine body',
+      mailifnobugs: 0,
+    },
   ],
   namedQueries: [{ id: 1, userid: 4, name: 'Seed open bugs', query: 'bug_status=CONFIRMED' }],
   whineQueries: [
-    { id: 3, eventid: 3, query_name: 'Seed open bugs', sortkey: 0, onemailperbug: 0, title: 'Open seed bugs' },
+    {
+      id: 3,
+      eventid: 3,
+      query_name: 'Seed open bugs',
+      sortkey: 0,
+      onemailperbug: 0,
+      title: 'Open seed bugs',
+    },
   ],
   whineSchedules: [
-    { id: 5, eventid: 3, run_day: 'Sun', run_time: '02:00', run_next: NEXT_RUN, mailto: 5, mailto_type: 0 },
-    { id: 6, eventid: 3, run_day: 'Sun', run_time: '02:00', run_next: NEXT_RUN, mailto: 8, mailto_type: 1 },
+    {
+      id: 5,
+      eventid: 3,
+      run_day: 'Sun',
+      run_time: '02:00',
+      run_next: NEXT_RUN,
+      mailto: 5,
+      mailto_type: 0,
+    },
+    {
+      id: 6,
+      eventid: 3,
+      run_day: 'Sun',
+      run_time: '02:00',
+      run_next: NEXT_RUN,
+      mailto: 8,
+      mailto_type: 1,
+    },
   ],
 });
 const emptyInput = (): Row => ({
-  componentWatches: [], namedQueries: [], whineEvents: [], whineQueries: [], whineSchedules: [],
+  componentWatches: [],
+  namedQueries: [],
+  whineEvents: [],
+  whineQueries: [],
+  whineSchedules: [],
 });
 
 /**
@@ -141,8 +186,11 @@ const emptyInput = (): Row => ({
  */
 const materializedOptOuts = (targetId: number, sourceCells: Row[]) =>
   defaultEnabledCells()
-    .filter(({ relationship, event }) =>
-      !sourceCells.some((row) => Number(row.relationship) === relationship && Number(row.event) === event),
+    .filter(
+      ({ relationship, event }) =>
+        !sourceCells.some(
+          (row) => Number(row.relationship) === relationship && Number(row.event) === event,
+        ),
     )
     .map(({ relationship, event }) => ({
       userId: targetId,
@@ -214,23 +262,57 @@ describe('writeM5 email_setting fidelity', () => {
       // Full literal oracle for user 104, pinned independently of
       // defaultEnabledCells()/the materializedOptOuts() helper so a systematic
       // change to the opt-out formula cannot move the goalposts here.
-      { userId: 104, event: '0:0', enabled: false }, { userId: 104, event: '0:1', enabled: false }, { userId: 104, event: '0:2', enabled: false },
-      { userId: 104, event: '0:3', enabled: false }, { userId: 104, event: '0:4', enabled: false }, { userId: 104, event: '0:5', enabled: false },
-      { userId: 104, event: '0:6', enabled: false }, { userId: 104, event: '0:7', enabled: false }, { userId: 104, event: '0:9', enabled: false },
-      { userId: 104, event: '0:10', enabled: false }, { userId: 104, event: '0:11', enabled: false }, { userId: 104, event: '0:50', enabled: false },
-      { userId: 104, event: '1:0', enabled: false }, { userId: 104, event: '1:1', enabled: false }, { userId: 104, event: '1:2', enabled: false },
-      { userId: 104, event: '1:3', enabled: false }, { userId: 104, event: '1:4', enabled: false }, { userId: 104, event: '1:5', enabled: false },
-      { userId: 104, event: '1:6', enabled: false }, { userId: 104, event: '1:7', enabled: false }, { userId: 104, event: '1:9', enabled: false },
-      { userId: 104, event: '1:10', enabled: false }, { userId: 104, event: '1:11', enabled: false }, { userId: 104, event: '1:50', enabled: false },
-      { userId: 104, event: '2:0', enabled: false }, { userId: 104, event: '2:1', enabled: false }, { userId: 104, event: '2:2', enabled: false },
-      { userId: 104, event: '2:3', enabled: false }, { userId: 104, event: '2:4', enabled: false }, { userId: 104, event: '2:5', enabled: false },
-      { userId: 104, event: '2:6', enabled: false }, { userId: 104, event: '2:7', enabled: false }, { userId: 104, event: '2:8', enabled: false },
-      { userId: 104, event: '2:9', enabled: false }, { userId: 104, event: '2:10', enabled: false }, { userId: 104, event: '2:11', enabled: false },
-      { userId: 104, event: '2:50', enabled: false }, { userId: 104, event: '3:0', enabled: false }, { userId: 104, event: '3:1', enabled: false },
-      { userId: 104, event: '3:2', enabled: false }, { userId: 104, event: '3:3', enabled: false }, { userId: 104, event: '3:4', enabled: false },
-      { userId: 104, event: '3:5', enabled: false }, { userId: 104, event: '3:6', enabled: false }, { userId: 104, event: '3:7', enabled: false },
-      { userId: 104, event: '3:9', enabled: false }, { userId: 104, event: '3:10', enabled: false }, { userId: 104, event: '3:11', enabled: false },
-      { userId: 104, event: '3:50', enabled: false }, { userId: 104, event: '100:100', enabled: false }, { userId: 104, event: '100:101', enabled: false },
+      { userId: 104, event: '0:0', enabled: false },
+      { userId: 104, event: '0:1', enabled: false },
+      { userId: 104, event: '0:2', enabled: false },
+      { userId: 104, event: '0:3', enabled: false },
+      { userId: 104, event: '0:4', enabled: false },
+      { userId: 104, event: '0:5', enabled: false },
+      { userId: 104, event: '0:6', enabled: false },
+      { userId: 104, event: '0:7', enabled: false },
+      { userId: 104, event: '0:9', enabled: false },
+      { userId: 104, event: '0:10', enabled: false },
+      { userId: 104, event: '0:11', enabled: false },
+      { userId: 104, event: '0:50', enabled: false },
+      { userId: 104, event: '1:0', enabled: false },
+      { userId: 104, event: '1:1', enabled: false },
+      { userId: 104, event: '1:2', enabled: false },
+      { userId: 104, event: '1:3', enabled: false },
+      { userId: 104, event: '1:4', enabled: false },
+      { userId: 104, event: '1:5', enabled: false },
+      { userId: 104, event: '1:6', enabled: false },
+      { userId: 104, event: '1:7', enabled: false },
+      { userId: 104, event: '1:9', enabled: false },
+      { userId: 104, event: '1:10', enabled: false },
+      { userId: 104, event: '1:11', enabled: false },
+      { userId: 104, event: '1:50', enabled: false },
+      { userId: 104, event: '2:0', enabled: false },
+      { userId: 104, event: '2:1', enabled: false },
+      { userId: 104, event: '2:2', enabled: false },
+      { userId: 104, event: '2:3', enabled: false },
+      { userId: 104, event: '2:4', enabled: false },
+      { userId: 104, event: '2:5', enabled: false },
+      { userId: 104, event: '2:6', enabled: false },
+      { userId: 104, event: '2:7', enabled: false },
+      { userId: 104, event: '2:8', enabled: false },
+      { userId: 104, event: '2:9', enabled: false },
+      { userId: 104, event: '2:10', enabled: false },
+      { userId: 104, event: '2:11', enabled: false },
+      { userId: 104, event: '2:50', enabled: false },
+      { userId: 104, event: '3:0', enabled: false },
+      { userId: 104, event: '3:1', enabled: false },
+      { userId: 104, event: '3:2', enabled: false },
+      { userId: 104, event: '3:3', enabled: false },
+      { userId: 104, event: '3:4', enabled: false },
+      { userId: 104, event: '3:5', enabled: false },
+      { userId: 104, event: '3:6', enabled: false },
+      { userId: 104, event: '3:7', enabled: false },
+      { userId: 104, event: '3:9', enabled: false },
+      { userId: 104, event: '3:10', enabled: false },
+      { userId: 104, event: '3:11', enabled: false },
+      { userId: 104, event: '3:50', enabled: false },
+      { userId: 104, event: '100:100', enabled: false },
+      { userId: 104, event: '100:101', enabled: false },
       ...materializedOptOuts(105, []),
     ]);
   });
@@ -239,7 +321,10 @@ describe('writeM5 email_setting fidelity', () => {
 describe('writeM5 watch fidelity', () => {
   const watchInput = (): Row => ({
     ...emptyInput(),
-    watches: [{ watcher: 2, watched: 5 }, { watcher: 4, watched: 5 }],
+    watches: [
+      { watcher: 2, watched: 5 },
+      { watcher: 4, watched: 5 },
+    ],
   });
 
   it('creates watch rows through the user ImportMap', async () => {
@@ -286,7 +371,10 @@ describe('writeM5 component_watch fidelity', () => {
   it('resolves both ids and creates a full bugmail watch, not a flag-requests-only watch', async () => {
     const db = fakeDb();
 
-    const report = await write(db, { ...emptyInput(), componentWatches: realInput().componentWatches });
+    const report = await write(db, {
+      ...emptyInput(),
+      componentWatches: realInput().componentWatches,
+    });
 
     expect(db.created.componentWatches).toEqual([
       { userId: 105, componentId: 202, flagRequestsOnly: false },
@@ -400,7 +488,7 @@ describe('writeM5 group-shared search visibility', () => {
 });
 
 describe('writeM5 query-name collision', () => {
-  it('prefers the owner\'s own search over a group-shared search with the same name', async () => {
+  it("prefers the owner's own search over a group-shared search with the same name", async () => {
     const db = fakeDb();
     const input = realInput();
     input.namedQueries = [
@@ -469,29 +557,113 @@ describe('writeM5 transactional row + ImportMap pairs', () => {
 
 describe('writeM5 orphan recovery', () => {
   it.each([
-    ['email preference user', 'emailSettings', { user_id: 999, relationship: 2, event: 2 }, 'emailPreference', 999],
-    ['component watch user', 'componentWatches', { user_id: 999, component_id: 2 }, 'componentWatch', 999],
-    ['component watch component', 'componentWatches', { user_id: 5, component_id: 999 }, 'componentWatch', 999],
-    ['whine event owner', 'whineEvents', { id: 90, owner_userid: 999, subject: null, body: null, mailifnobugs: 1 }, 'whineEvent', 90],
-    ['whine query event', 'whineQueries', { id: 91, eventid: 999, query_name: 'Seed open bugs', sortkey: 0, onemailperbug: 0, title: '' }, 'whineQuery', 91],
-    ['whine schedule event', 'whineSchedules', { id: 92, eventid: 999, run_day: 'All', run_time: '02:00', run_next: null, mailto: 5, mailto_type: 0 }, 'whineSchedule', 92],
-    ['whine schedule user', 'whineSchedules', { id: 93, eventid: 3, run_day: 'All', run_time: '02:00', run_next: null, mailto: 999, mailto_type: 0 }, 'whineSchedule', 93],
-    ['whine schedule group', 'whineSchedules', { id: 94, eventid: 3, run_day: 'All', run_time: '02:00', run_next: null, mailto: 999, mailto_type: 1 }, 'whineSchedule', 94],
-  ])('skips an orphan %s with ORPHAN_ROW and continues other rows', async (_name, key, row, entity, sourceId) => {
-    const db = fakeDb();
-    const input = realInput();
-    input[key].push(row);
+    [
+      'email preference user',
+      'emailSettings',
+      { user_id: 999, relationship: 2, event: 2 },
+      'emailPreference',
+      999,
+    ],
+    [
+      'component watch user',
+      'componentWatches',
+      { user_id: 999, component_id: 2 },
+      'componentWatch',
+      999,
+    ],
+    [
+      'component watch component',
+      'componentWatches',
+      { user_id: 5, component_id: 999 },
+      'componentWatch',
+      999,
+    ],
+    [
+      'whine event owner',
+      'whineEvents',
+      { id: 90, owner_userid: 999, subject: null, body: null, mailifnobugs: 1 },
+      'whineEvent',
+      90,
+    ],
+    [
+      'whine query event',
+      'whineQueries',
+      {
+        id: 91,
+        eventid: 999,
+        query_name: 'Seed open bugs',
+        sortkey: 0,
+        onemailperbug: 0,
+        title: '',
+      },
+      'whineQuery',
+      91,
+    ],
+    [
+      'whine schedule event',
+      'whineSchedules',
+      {
+        id: 92,
+        eventid: 999,
+        run_day: 'All',
+        run_time: '02:00',
+        run_next: null,
+        mailto: 5,
+        mailto_type: 0,
+      },
+      'whineSchedule',
+      92,
+    ],
+    [
+      'whine schedule user',
+      'whineSchedules',
+      {
+        id: 93,
+        eventid: 3,
+        run_day: 'All',
+        run_time: '02:00',
+        run_next: null,
+        mailto: 999,
+        mailto_type: 0,
+      },
+      'whineSchedule',
+      93,
+    ],
+    [
+      'whine schedule group',
+      'whineSchedules',
+      {
+        id: 94,
+        eventid: 3,
+        run_day: 'All',
+        run_time: '02:00',
+        run_next: null,
+        mailto: 999,
+        mailto_type: 1,
+      },
+      'whineSchedule',
+      94,
+    ],
+  ])(
+    'skips an orphan %s with ORPHAN_ROW and continues other rows',
+    async (_name, key, row, entity, sourceId) => {
+      const db = fakeDb();
+      const input = realInput();
+      input[key].push(row);
 
-    const report = await write(db, input);
+      const report = await write(db, input);
 
-    expect(report.warnings).toContainEqual(expect.objectContaining({ code: 'ORPHAN_ROW', entity, sourceId }));
-    expect(report.entities[entity]).toMatchObject({ skipped: 1 });
-    expect(db.created.whineEvents).toHaveLength(1);
-    expect(db.created.whineQueries).toHaveLength(1);
-    expect(db.created.whineSchedules).toHaveLength(2);
-  });
+      expect(report.warnings).toContainEqual(
+        expect.objectContaining({ code: 'ORPHAN_ROW', entity, sourceId }),
+      );
+      expect(report.entities[entity]).toMatchObject({ skipped: 1 });
+      expect(db.created.whineEvents).toHaveLength(1);
+      expect(db.created.whineQueries).toHaveLength(1);
+      expect(db.created.whineSchedules).toHaveLength(2);
+    },
+  );
 
-  it('skips a query_name not owned by the event owner instead of attaching another user\'s search', async () => {
+  it("skips a query_name not owned by the event owner instead of attaching another user's search", async () => {
     const db = fakeDb();
     const input = realInput();
     input.namedQueries[0].userid = 5;
@@ -499,7 +671,9 @@ describe('writeM5 orphan recovery', () => {
     const report = await write(db, input);
 
     expect(db.created.whineQueries).toEqual([]);
-    expect(report.warnings).toContainEqual(expect.objectContaining({ code: 'ORPHAN_ROW', entity: 'whineQuery', sourceId: 3 }));
+    expect(report.warnings).toContainEqual(
+      expect.objectContaining({ code: 'ORPHAN_ROW', entity: 'whineQuery', sourceId: 3 }),
+    );
     expect(report.entities.whineQuery).toMatchObject({ written: 0, skipped: 1 });
   });
 });
@@ -511,7 +685,15 @@ describe('writeM5 Bugzilla 5.2 run spec (hour integer, day forms)', () => {
     whineEvents: realInput().whineEvents,
     whineQueries: realInput().whineQueries,
     whineSchedules: [
-      { id: 7, eventid: 3, run_day: runDay, run_time: runTime, run_next: null, mailto: 5, mailto_type: 0 },
+      {
+        id: 7,
+        eventid: 3,
+        run_day: runDay,
+        run_time: runTime,
+        run_next: null,
+        mailto: 5,
+        mailto_type: 0,
+      },
     ],
   });
 
@@ -520,7 +702,11 @@ describe('writeM5 Bugzilla 5.2 run spec (hour integer, day forms)', () => {
 
     await write(db, scheduleInput('All', '5'));
 
-    expect(db.created.whineSchedules[0]).toMatchObject({ hourUtc: 5, cadence: 'daily', dayOfWeek: null });
+    expect(db.created.whineSchedules[0]).toMatchObject({
+      hourUtc: 5,
+      cadence: 'daily',
+      dayOfWeek: null,
+    });
   });
 
   it.each([
@@ -532,7 +718,11 @@ describe('writeM5 Bugzilla 5.2 run spec (hour integer, day forms)', () => {
 
     const report = await write(db, scheduleInput(runDay, '2'));
 
-    expect(db.created.whineSchedules[0]).toMatchObject({ hourUtc: 2, cadence: 'weekly', dayOfWeek: isoDay });
+    expect(db.created.whineSchedules[0]).toMatchObject({
+      hourUtc: 2,
+      cadence: 'weekly',
+      dayOfWeek: isoDay,
+    });
     expect(report.warnings).toEqual([]);
   });
 
@@ -541,23 +731,38 @@ describe('writeM5 Bugzilla 5.2 run spec (hour integer, day forms)', () => {
     ['a day-of-month', '15'],
     ['a single-digit day-of-month', '8'],
     ['the last day of the month', 'Last'],
-  ])('warns %s run_day %s as UNSUPPORTED_CADENCE and falls back to daily', async (_label, runDay) => {
-    const db = fakeDb();
+  ])(
+    'warns %s run_day %s as UNSUPPORTED_CADENCE and falls back to daily',
+    async (_label, runDay) => {
+      const db = fakeDb();
 
-    const report = await write(db, scheduleInput(runDay, '2'));
+      const report = await write(db, scheduleInput(runDay, '2'));
 
-    expect(db.created.whineSchedules[0]).toMatchObject({ hourUtc: 2, cadence: 'daily', dayOfWeek: null });
-    expect(report.warnings).toContainEqual(
-      expect.objectContaining({ code: 'UNSUPPORTED_CADENCE', entity: 'whineSchedule', sourceId: 7 }),
-    );
-  });
+      expect(db.created.whineSchedules[0]).toMatchObject({
+        hourUtc: 2,
+        cadence: 'daily',
+        dayOfWeek: null,
+      });
+      expect(report.warnings).toContainEqual(
+        expect.objectContaining({
+          code: 'UNSUPPORTED_CADENCE',
+          entity: 'whineSchedule',
+          sourceId: 7,
+        }),
+      );
+    },
+  );
 
   it('keeps named weekday and All supported without warnings', async () => {
     const db = fakeDb();
 
     const report = await write(db, scheduleInput('Sun', '02:00'));
 
-    expect(db.created.whineSchedules[0]).toMatchObject({ hourUtc: 2, cadence: 'weekly', dayOfWeek: 7 });
+    expect(db.created.whineSchedules[0]).toMatchObject({
+      hourUtc: 2,
+      cadence: 'weekly',
+      dayOfWeek: 7,
+    });
     expect(report.warnings).toEqual([]);
   });
 });

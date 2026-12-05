@@ -16,7 +16,9 @@ export interface ComponentInput {
 const componentInclude = { ccs: { orderBy: { email: 'asc' } } } satisfies Prisma.ComponentInclude;
 
 /** Serializes a component row into the admin shape (`ccs` becomes `ccList`). */
-export function serializeComponent(component: Prisma.ComponentGetPayload<{ include: typeof componentInclude }>) {
+export function serializeComponent(
+  component: Prisma.ComponentGetPayload<{ include: typeof componentInclude }>,
+) {
   return { ...component, ccList: component.ccs.map((cc) => cc.email) };
 }
 

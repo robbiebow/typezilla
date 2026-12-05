@@ -29,25 +29,40 @@ describe('migration 29 (user locale, scratch DB)', () => {
   let conn: Connection;
 
   const apply = async (names: string[]) => {
-    for (const d of names) await conn.query(readFileSync(`${MIGRATIONS_DIR}${d}/migration.sql`, 'utf8'));
+    for (const d of names)
+      await conn.query(readFileSync(`${MIGRATIONS_DIR}${d}/migration.sql`, 'utf8'));
   };
 
   beforeEach(async () => {
     const db = await startMysqlOnceForWorker();
-    const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+    const admin = await createConnection({
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+    });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.query(`CREATE DATABASE ${SCRATCH_DB}`);
     await admin.end();
     conn = await createConnection({
-      host: '127.0.0.1', port: db.port, user: db.username, password: '',
-      database: SCRATCH_DB, multipleStatements: true,
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+      database: SCRATCH_DB,
+      multipleStatements: true,
     });
   });
 
   afterEach(async () => {
     await conn.end();
     const db = await startMysqlOnceForWorker();
-    const admin = await createConnection({ host: '127.0.0.1', port: db.port, user: db.username, password: '' });
+    const admin = await createConnection({
+      host: '127.0.0.1',
+      port: db.port,
+      user: db.username,
+      password: '',
+    });
     await admin.query(`DROP DATABASE IF EXISTS ${SCRATCH_DB}`);
     await admin.end();
   });
@@ -62,7 +77,10 @@ describe('migration 29 (user locale, scratch DB)', () => {
     await apply(all.filter((d) => d < FIRST_NEW));
     if (populate) await conn.query(POPULATE);
     const newer = all.filter((d) => d >= FIRST_NEW);
-    expect(newer.length, 'expected a migration directory starting with 20260101000029_').toBeGreaterThan(0);
+    expect(
+      newer.length,
+      'expected a migration directory starting with 20260101000029_',
+    ).toBeGreaterThan(0);
     await apply(newer);
   }
 
@@ -74,7 +92,12 @@ describe('migration 29 (user locale, scratch DB)', () => {
       [SCRATCH_DB, table],
     );
     return rows as {
-      name: string; type: string; columnType: string; len: number | null; nullable: string; default: unknown;
+      name: string;
+      type: string;
+      columnType: string;
+      len: number | null;
+      nullable: string;
+      default: unknown;
     }[];
   };
 
@@ -82,14 +105,22 @@ describe('migration 29 (user locale, scratch DB)', () => {
     await migrateAll(true);
 
     const [users] = await conn.query('SELECT email FROM User ORDER BY id');
-    expect((users as { email: string }[]).map((u) => u.email)).toEqual(['admin@x.io', 'target@x.io']);
+    expect((users as { email: string }[]).map((u) => u.email)).toEqual([
+      'admin@x.io',
+      'target@x.io',
+    ]);
   });
 
   it("adds a locale VARCHAR(191) NOT NULL DEFAULT 'en' column to User", async () => {
     await migrateAll();
 
     const col = (await columns('User')).find((c) => c.name === 'locale')!;
-    expect([col.type, Number(col.len), col.nullable, col.default]).toEqual(['varchar', 191, 'NO', 'en']);
+    expect([col.type, Number(col.len), col.nullable, col.default]).toEqual([
+      'varchar',
+      191,
+      'NO',
+      'en',
+    ]);
   });
 
   it("backfills pre-existing users to 'en'", async () => {
@@ -102,7 +133,9 @@ describe('migration 29 (user locale, scratch DB)', () => {
   it("defaults users created after the migration to 'en'", async () => {
     await migrateAll(true);
 
-    await conn.query("INSERT INTO User (id, email, passwordHash, isActive) VALUES (3, 'new@x.io', 'x', 1)");
+    await conn.query(
+      "INSERT INTO User (id, email, passwordHash, isActive) VALUES (3, 'new@x.io', 'x', 1)",
+    );
     const [users] = await conn.query("SELECT locale FROM User WHERE email = 'new@x.io'");
     expect((users as { locale: string }[])[0]!.locale).toBe('en');
   });

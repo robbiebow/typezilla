@@ -33,12 +33,26 @@ export const COLUMNS: string[] = [
 ];
 
 /** The default column selection. */
-export const DEFAULT_COLUMNS: string[] = ['id', 'summary', 'status', 'priority', 'assignee', 'product'];
+export const DEFAULT_COLUMNS: string[] = [
+  'id',
+  'summary',
+  'status',
+  'priority',
+  'assignee',
+  'product',
+];
 
 /** Legacy web bug-list defaults, including voting and time-tracking columns. */
 export const DEFAULT_BUGLIST_COLUMNS: string[] = [
-  'id', 'summary', 'status', 'priority', 'assignee', 'votes',
-  'estimatedTime', 'remainingTime', 'actualTime',
+  'id',
+  'summary',
+  'status',
+  'priority',
+  'assignee',
+  'votes',
+  'estimatedTime',
+  'remainingTime',
+  'actualTime',
 ];
 
 /**

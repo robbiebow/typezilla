@@ -11,9 +11,17 @@ interface MetaProduct {
   milestones: { id: number; name: string }[];
 }
 
-interface BugRow { id: number; summary: string; status: string; product: string }
+interface BugRow {
+  id: number;
+  summary: string;
+  status: string;
+  product: string;
+}
 
-interface Comment { id: number; text: string }
+interface Comment {
+  id: number;
+  text: string;
+}
 
 const OPEN_STATUSES = ['UNCONFIRMED', 'CONFIRMED', 'IN_PROGRESS', 'REOPENED'];
 const CLOSED_STATUSES = ['RESOLVED', 'VERIFIED', 'CLOSED'];
@@ -29,7 +37,11 @@ async function commentWordsMatch(bugId: number, words: string): Promise<boolean>
  * Specific bug search (`query.cgi`'s "specific bug search" mode): filter by
  * status (open/closed), product and words (summary or comment body).
  */
-export default async function SpecificBugSearchPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function SpecificBugSearchPage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
   const t = await getT();
   const locale = await getLocale();
 
@@ -41,7 +53,8 @@ export default async function SpecificBugSearchPage({ searchParams }: { searchPa
   const products = metaRes.ok ? metaRes.body.products : [];
 
   const wordsLower = words.trim().toLowerCase();
-  const statuses = statusFilter === 'closed' ? CLOSED_STATUSES : statusFilter === 'open' ? OPEN_STATUSES : null;
+  const statuses =
+    statusFilter === 'closed' ? CLOSED_STATUSES : statusFilter === 'open' ? OPEN_STATUSES : null;
 
   const chartConditions: { field: string; operator: string; value: string }[][] = [];
   if (statuses) {
@@ -65,7 +78,9 @@ export default async function SpecificBugSearchPage({ searchParams }: { searchPa
     else resultError = errorMessage(res, locale);
   } else if (hasCriteria) {
     // Words only: the chart path cannot match comment bodies, so list then filter.
-    const res = await apiAuthed<Page<BugRow>>('/rest/bug?columns=id,summary,status,product&limit=50');
+    const res = await apiAuthed<Page<BugRow>>(
+      '/rest/bug?columns=id,summary,status,product&limit=50',
+    );
     if (res.ok) results = res.body;
     else resultError = errorMessage(res, locale);
   }
@@ -102,13 +117,14 @@ export default async function SpecificBugSearchPage({ searchParams }: { searchPa
           <select name="product" defaultValue={productFilter}>
             <option value="">{t('search.specific.allProducts')}</option>
             {products.map((product) => (
-              <option key={product.id} value={product.name}>{product.name}</option>
+              <option key={product.id} value={product.name}>
+                {product.name}
+              </option>
             ))}
           </select>
         </label>
         <label>
-          {t('search.specific.words')}{' '}
-          <input name="words" defaultValue={words} />
+          {t('search.specific.words')} <input name="words" defaultValue={words} />
         </label>
         <button type="submit">{t('search.specific.search')}</button>
       </form>
@@ -120,12 +136,17 @@ export default async function SpecificBugSearchPage({ searchParams }: { searchPa
           ) : (
             <table>
               <thead>
-                <tr><th>{t('search.colId')}</th><th>{t('search.colSummary')}</th></tr>
+                <tr>
+                  <th>{t('search.colId')}</th>
+                  <th>{t('search.colSummary')}</th>
+                </tr>
               </thead>
               <tbody>
                 {results.data.map((bug) => (
                   <tr key={bug.id}>
-                    <td><Link href={`/bugs/${bug.id}`}>{bug.id}</Link></td>
+                    <td>
+                      <Link href={`/bugs/${bug.id}`}>{bug.id}</Link>
+                    </td>
                     <td>{bug.summary}</td>
                   </tr>
                 ))}

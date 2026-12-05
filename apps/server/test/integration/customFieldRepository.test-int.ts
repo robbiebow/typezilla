@@ -55,11 +55,18 @@ const select = (over: Record<string, unknown> = {}) => ({
   options: [{ value: 'A' }, { value: 'B', sortkey: 5 }],
   ...over,
 });
-const text = (over: Record<string, unknown> = {}) => ({ name: 'cf_note', label: 'Note', type: 'TEXT' as const, ...over });
+const text = (over: Record<string, unknown> = {}) => ({
+  name: 'cf_note',
+  label: 'Note',
+  type: 'TEXT' as const,
+  ...over,
+});
 
 async function useValue(fieldId: number, optionId?: number) {
   const bug = await insertBug(await createTaxonomy());
-  await prisma.bugCustomValue.create({ data: { bugId: bug.id, fieldId, optionId, valueText: optionId ? null : 'x' } });
+  await prisma.bugCustomValue.create({
+    data: { bugId: bug.id, fieldId, optionId, valueText: optionId ? null : 'x' },
+  });
 }
 
 describe('createCustomField', () => {
@@ -67,8 +74,15 @@ describe('createCustomField', () => {
     const f = await createCustomField(text());
 
     expect(f).toMatchObject({
-      name: 'cf_note', label: 'Note', type: 'TEXT', description: null, sortkey: 0,
-      isRequired: false, isActive: true, productIds: [], options: [],
+      name: 'cf_note',
+      label: 'Note',
+      type: 'TEXT',
+      description: null,
+      sortkey: 0,
+      isRequired: false,
+      isActive: true,
+      productIds: [],
+      options: [],
     });
     expect(await prisma.customFieldProduct.count({ where: { fieldId: f.id } })).toBe(0);
   });
@@ -86,7 +100,10 @@ describe('createCustomField', () => {
 
     const f = await createCustomField(text({ productIds: [p2.id, p1.id] }));
 
-    const rows = await prisma.customFieldProduct.findMany({ where: { fieldId: f.id }, orderBy: { productId: 'asc' } });
+    const rows = await prisma.customFieldProduct.findMany({
+      where: { fieldId: f.id },
+      orderBy: { productId: 'asc' },
+    });
     expect(rows.map((r) => r.productId)).toEqual([p1.id, p2.id]);
     expect(f.productIds).toEqual([p1.id, p2.id]);
   });
@@ -94,8 +111,14 @@ describe('createCustomField', () => {
   it('creates a select field with its options', async () => {
     const f = await createCustomField(select());
 
-    const rows = await prisma.customFieldOption.findMany({ where: { fieldId: f.id }, orderBy: { value: 'asc' } });
-    expect(rows.map((o) => [o.value, o.sortkey, o.isActive])).toEqual([['A', 0, true], ['B', 5, true]]);
+    const rows = await prisma.customFieldOption.findMany({
+      where: { fieldId: f.id },
+      orderBy: { value: 'asc' },
+    });
+    expect(rows.map((o) => [o.value, o.sortkey, o.isActive])).toEqual([
+      ['A', 0, true],
+      ['B', 5, true],
+    ]);
     expect(f.options.map((o) => o.value)).toEqual(['A', 'B']);
   });
 
@@ -126,9 +149,9 @@ describe('createCustomField', () => {
   });
 
   it('maps a Prisma P2034 deadlock to ConflictError with a retry hint, writing no row', async () => {
-    const spy = vi.spyOn(prisma, '$transaction').mockRejectedValueOnce(
-      Object.assign(new Error('deadlock'), { code: 'P2034' }),
-    );
+    const spy = vi
+      .spyOn(prisma, '$transaction')
+      .mockRejectedValueOnce(Object.assign(new Error('deadlock'), { code: 'P2034' }));
     try {
       await expect(createCustomField(text({ name: 'cf_deadlock' }))).rejects.toMatchObject({
         name: 'ConflictError',
@@ -141,22 +164,31 @@ describe('createCustomField', () => {
     expect(await prisma.customField.count({ where: { name: 'cf_deadlock' } })).toBe(0);
   });
 
-  it.each(['Team', 'cf_', 'note', 'cf_has space'])('rejects the bad name %j with ValidationError', async (name) => {
-    await expect(createCustomField(text({ name }))).rejects.toBeInstanceOf(ValidationError);
-  });
+  it.each(['Team', 'cf_', 'note', 'cf_has space'])(
+    'rejects the bad name %j with ValidationError',
+    async (name) => {
+      await expect(createCustomField(text({ name }))).rejects.toBeInstanceOf(ValidationError);
+    },
+  );
 
   it('rejects an unknown productId with ValidationError and creates nothing', async () => {
-    await expect(createCustomField(text({ productIds: [999999] }))).rejects.toBeInstanceOf(ValidationError);
+    await expect(createCustomField(text({ productIds: [999999] }))).rejects.toBeInstanceOf(
+      ValidationError,
+    );
 
     expect(await prisma.customField.count()).toBe(0);
   });
 
   it('rejects a select field without options with ValidationError', async () => {
-    await expect(createCustomField(select({ options: undefined }))).rejects.toBeInstanceOf(ValidationError);
+    await expect(createCustomField(select({ options: undefined }))).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 
   it('rejects options on a TEXT field with ValidationError', async () => {
-    await expect(createCustomField(text({ options: [{ value: 'A' }] }))).rejects.toBeInstanceOf(ValidationError);
+    await expect(createCustomField(text({ options: [{ value: 'A' }] }))).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 
   it('rejects duplicate option values in the input and creates nothing', async () => {
@@ -173,11 +205,21 @@ describe('updateCustomField', () => {
     const f = await createCustomField(text());
 
     const u = await updateCustomField(f.id, {
-      label: 'New', description: 'd', sortkey: 9, isRequired: true, isActive: false,
+      label: 'New',
+      description: 'd',
+      sortkey: 9,
+      isRequired: true,
+      isActive: false,
     });
 
     const row = await prisma.customField.findUniqueOrThrow({ where: { id: f.id } });
-    expect([row.label, row.description, row.sortkey, row.isRequired, row.isActive]).toEqual(['New', 'd', 9, true, false]);
+    expect([row.label, row.description, row.sortkey, row.isRequired, row.isActive]).toEqual([
+      'New',
+      'd',
+      9,
+      true,
+      false,
+    ]);
     expect([u.label, u.isActive]).toEqual(['New', false]);
   });
 
@@ -187,7 +229,12 @@ describe('updateCustomField', () => {
     await updateCustomField(f.id, { label: 'New' });
 
     const row = await prisma.customField.findUniqueOrThrow({ where: { id: f.id } });
-    expect([row.description, row.sortkey, row.isRequired, row.isActive]).toEqual(['keep', 4, false, true]);
+    expect([row.description, row.sortkey, row.isRequired, row.isActive]).toEqual([
+      'keep',
+      4,
+      false,
+      true,
+    ]);
   });
 
   it('clears the description when set to null', async () => {
@@ -206,7 +253,11 @@ describe('updateCustomField', () => {
     const u = await updateCustomField(f.id, { productIds: [p2.id] });
 
     expect(u.productIds).toEqual([p2.id]);
-    expect((await prisma.customFieldProduct.findMany({ where: { fieldId: f.id } })).map((r) => r.productId)).toEqual([p2.id]);
+    expect(
+      (await prisma.customFieldProduct.findMany({ where: { fieldId: f.id } })).map(
+        (r) => r.productId,
+      ),
+    ).toEqual([p2.id]);
   });
 
   it('makes a scoped field global with an empty productIds', async () => {
@@ -231,23 +282,35 @@ describe('updateCustomField', () => {
     const p1 = await createProduct('P1');
     const f = await createCustomField(text({ productIds: [p1.id] }));
 
-    await expect(updateCustomField(f.id, { productIds: [999999] })).rejects.toBeInstanceOf(ValidationError);
+    await expect(updateCustomField(f.id, { productIds: [999999] })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
 
-    expect((await prisma.customFieldProduct.findMany({ where: { fieldId: f.id } })).map((r) => r.productId)).toEqual([p1.id]);
+    expect(
+      (await prisma.customFieldProduct.findMany({ where: { fieldId: f.id } })).map(
+        (r) => r.productId,
+      ),
+    ).toEqual([p1.id]);
   });
 
   it('rejects a name change with ValidationError and keeps the name', async () => {
     const f = await createCustomField(text());
 
-    await expect(updateCustomField(f.id, { name: 'cf_other' } as never)).rejects.toBeInstanceOf(ValidationError);
+    await expect(updateCustomField(f.id, { name: 'cf_other' } as never)).rejects.toBeInstanceOf(
+      ValidationError,
+    );
 
-    expect((await prisma.customField.findUniqueOrThrow({ where: { id: f.id } })).name).toBe('cf_note');
+    expect((await prisma.customField.findUniqueOrThrow({ where: { id: f.id } })).name).toBe(
+      'cf_note',
+    );
   });
 
   it('rejects a type change with ValidationError and keeps the type', async () => {
     const f = await createCustomField(text());
 
-    await expect(updateCustomField(f.id, { type: 'DATE' } as never)).rejects.toBeInstanceOf(ValidationError);
+    await expect(updateCustomField(f.id, { type: 'DATE' } as never)).rejects.toBeInstanceOf(
+      ValidationError,
+    );
 
     expect((await prisma.customField.findUniqueOrThrow({ where: { id: f.id } })).type).toBe('TEXT');
   });
@@ -255,7 +318,9 @@ describe('updateCustomField', () => {
   it('rejects a label over 100 chars with ValidationError', async () => {
     const f = await createCustomField(text());
 
-    await expect(updateCustomField(f.id, { label: 'x'.repeat(101) })).rejects.toBeInstanceOf(ValidationError);
+    await expect(updateCustomField(f.id, { label: 'x'.repeat(101) })).rejects.toBeInstanceOf(
+      ValidationError,
+    );
   });
 
   it('throws NotFoundError for an unknown id', async () => {
@@ -291,15 +356,22 @@ describe('option management', () => {
     await expect(addCustomFieldOption(f.id, { value: '' })).rejects.toBeInstanceOf(ValidationError);
   });
 
-  it.each(['TEXT', 'DATE', 'BOOLEAN'] as const)('rejects adding an option to a %s field with ValidationError', async (type) => {
-    const f = await createCustomField(text({ type }));
+  it.each(['TEXT', 'DATE', 'BOOLEAN'] as const)(
+    'rejects adding an option to a %s field with ValidationError',
+    async (type) => {
+      const f = await createCustomField(text({ type }));
 
-    await expect(addCustomFieldOption(f.id, { value: 'A' })).rejects.toBeInstanceOf(ValidationError);
-    expect(await prisma.customFieldOption.count()).toBe(0);
-  });
+      await expect(addCustomFieldOption(f.id, { value: 'A' })).rejects.toBeInstanceOf(
+        ValidationError,
+      );
+      expect(await prisma.customFieldOption.count()).toBe(0);
+    },
+  );
 
   it('throws NotFoundError when adding an option to an unknown field', async () => {
-    await expect(addCustomFieldOption(999999, { value: 'A' })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(addCustomFieldOption(999999, { value: 'A' })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 
   it('deactivates an option without deleting it', async () => {
@@ -308,7 +380,10 @@ describe('option management', () => {
     const o = await updateCustomFieldOption(f.id, f.options[0]!.id, { isActive: false });
 
     expect(o.isActive).toBe(false);
-    expect((await prisma.customFieldOption.findUniqueOrThrow({ where: { id: f.options[0]!.id } })).isActive).toBe(false);
+    expect(
+      (await prisma.customFieldOption.findUniqueOrThrow({ where: { id: f.options[0]!.id } }))
+        .isActive,
+    ).toBe(false);
   });
 
   it('changes an option sortkey', async () => {
@@ -316,22 +391,31 @@ describe('option management', () => {
 
     await updateCustomFieldOption(f.id, f.options[0]!.id, { sortkey: 42 });
 
-    expect((await prisma.customFieldOption.findUniqueOrThrow({ where: { id: f.options[0]!.id } })).sortkey).toBe(42);
+    expect(
+      (await prisma.customFieldOption.findUniqueOrThrow({ where: { id: f.options[0]!.id } }))
+        .sortkey,
+    ).toBe(42);
   });
 
   it('rejects renaming an option value with ValidationError', async () => {
     const f = await createCustomField(select());
 
-    await expect(updateCustomFieldOption(f.id, f.options[0]!.id, { value: 'Z' })).rejects.toBeInstanceOf(ValidationError);
+    await expect(
+      updateCustomFieldOption(f.id, f.options[0]!.id, { value: 'Z' }),
+    ).rejects.toBeInstanceOf(ValidationError);
 
-    expect((await prisma.customFieldOption.findUniqueOrThrow({ where: { id: f.options[0]!.id } })).value).toBe('A');
+    expect(
+      (await prisma.customFieldOption.findUniqueOrThrow({ where: { id: f.options[0]!.id } })).value,
+    ).toBe('A');
   });
 
   it('throws NotFoundError when updating an option that belongs to another field', async () => {
     const f = await createCustomField(select());
     const g = await createCustomField(select({ name: 'cf_other' }));
 
-    await expect(updateCustomFieldOption(g.id, f.options[0]!.id, { isActive: false })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(
+      updateCustomFieldOption(g.id, f.options[0]!.id, { isActive: false }),
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('deletes an unused option', async () => {
@@ -346,7 +430,9 @@ describe('option management', () => {
     const f = await createCustomField(select());
     await useValue(f.id, f.options[0]!.id);
 
-    await expect(removeCustomFieldOption(f.id, f.options[0]!.id)).rejects.toBeInstanceOf(ConflictError);
+    await expect(removeCustomFieldOption(f.id, f.options[0]!.id)).rejects.toBeInstanceOf(
+      ConflictError,
+    );
 
     expect(await prisma.customFieldOption.count({ where: { fieldId: f.id } })).toBe(2);
   });
@@ -406,7 +492,9 @@ describe('listCustomFields and listApplicableCustomFields', () => {
     const f = await createCustomField(text({ name: 'cf_off' }));
     await updateCustomField(f.id, { isActive: false });
 
-    expect((await listCustomFields({ includeInactive: true })).map((x) => x.name)).toEqual(['cf_off']);
+    expect((await listCustomFields({ includeInactive: true })).map((x) => x.name)).toEqual([
+      'cf_off',
+    ]);
   });
 
   it('returns options and productIds on each listed field', async () => {
@@ -513,7 +601,9 @@ describe('definition cache', () => {
 
     await updateCustomFieldOption(f.id, f.options[0]!.id, { isActive: false });
 
-    expect((await loadDefinitions())[0]!.options.find((o) => o.value === 'A')!.isActive).toBe(false);
+    expect((await loadDefinitions())[0]!.options.find((o) => o.value === 'A')!.isActive).toBe(
+      false,
+    );
   });
 
   it('invalidates after removeCustomFieldOption', async () => {

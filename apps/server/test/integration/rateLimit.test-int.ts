@@ -75,10 +75,18 @@ describe('rate limiting', () => {
     expect(a.key).not.toBe(b.key);
     // user a sends more than RATE_LIMIT_MAX requests; user b must be unaffected
     for (let i = 0; i < 8; i++) {
-      await app.inject({ method: 'GET', url: '/rest/bug', headers: { authorization: `ApiKey ${a.key}` } });
+      await app.inject({
+        method: 'GET',
+        url: '/rest/bug',
+        headers: { authorization: `ApiKey ${a.key}` },
+      });
     }
 
-    const res = await app.inject({ method: 'GET', url: '/rest/bug', headers: { authorization: `ApiKey ${b.key}` } });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/rest/bug',
+      headers: { authorization: `ApiKey ${b.key}` },
+    });
 
     expect(res.statusCode).toBe(200);
   });

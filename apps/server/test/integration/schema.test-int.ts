@@ -207,8 +207,7 @@ describe('schema: bugActivity (task 8)', () => {
 
 describe('schema: identity tables (M2 task 1)', () => {
   const future = () => new Date(Date.now() + 3_600_000);
-  const newUser = (email = 'u@x.io') =>
-    prisma.user.create({ data: { email, passwordHash: 'h' } });
+  const newUser = (email = 'u@x.io') => prisma.user.create({ data: { email, passwordHash: 'h' } });
 
   it('persists a user that is inactive by default with a createdAt', async () => {
     const user = await newUser();
@@ -422,7 +421,13 @@ describe('schema: FlagType / Flag (task 9)', () => {
     const t = await prisma.flagType.create({ data: { name: 'review' } });
 
     const flag = await prisma.flag.create({
-      data: { bugId: bug.id, attachmentId: att.id, flagTypeId: t.id, status: '?', setterEmail: 's@x.io' },
+      data: {
+        bugId: bug.id,
+        attachmentId: att.id,
+        flagTypeId: t.id,
+        status: '?',
+        setterEmail: 's@x.io',
+      },
     });
 
     expect(flag.attachmentId).toBe(att.id);
@@ -440,7 +445,9 @@ describe('schema: FlagType / Flag (task 9)', () => {
 describe('schema: EmailPreference (M7 task 3)', () => {
   it('rejects a second row with the same (userId, event) with P2002', async () => {
     const u = await createUser();
-    await prisma.emailPreference.create({ data: { userId: u.id, event: 'COMMENT', enabled: false } });
+    await prisma.emailPreference.create({
+      data: { userId: u.id, event: 'COMMENT', enabled: false },
+    });
 
     await expect(
       prisma.emailPreference.create({ data: { userId: u.id, event: 'COMMENT' } }),
@@ -517,4 +524,3 @@ describe('schema: BugCc (M7 task 5)', () => {
     expect(await prisma.bugCc.count({ where: { bugId: bug.id } })).toBe(0);
   });
 });
-

@@ -14,9 +14,13 @@ async function db(): Promise<Connection> {
   });
 }
 
-async function apiLogin(playwright: { request: { newContext(o: object): Promise<APIRequestContext> } }) {
+async function apiLogin(playwright: {
+  request: { newContext(o: object): Promise<APIRequestContext> };
+}) {
   const api = await playwright.request.newContext({ baseURL: API });
-  expect((await api.post('/auth/login', { data: { email: USER, password: PASSWORD } })).ok()).toBeTruthy();
+  expect(
+    (await api.post('/auth/login', { data: { email: USER, password: PASSWORD } })).ok(),
+  ).toBeTruthy();
   return api;
 }
 
@@ -30,10 +34,19 @@ async function createBug(api: APIRequestContext, summary: string): Promise<numbe
   return id;
 }
 
-async function seedTimes(id: number, estimated: string, remaining: string, work: string[]): Promise<void> {
+async function seedTimes(
+  id: number,
+  estimated: string,
+  remaining: string,
+  work: string[],
+): Promise<void> {
   const conn = await db();
   try {
-    await conn.query('UPDATE Bug SET estimatedTime = ?, remainingTime = ? WHERE id = ?', [estimated, remaining, id]);
+    await conn.query('UPDATE Bug SET estimatedTime = ?, remainingTime = ? WHERE id = ?', [
+      estimated,
+      remaining,
+      id,
+    ]);
     for (const [index, amount] of work.entries()) {
       await conn.query(
         'INSERT INTO BugComment (bugId, authorEmail, text, workTime) VALUES (?, ?, ?, ?)',
@@ -48,7 +61,9 @@ async function seedTimes(id: number, estimated: string, remaining: string, work:
 test.beforeAll(async () => {
   const conn = await db();
   try {
-    await conn.query("INSERT INTO `Group` (name) VALUES ('e2e-time-trackers') ON DUPLICATE KEY UPDATE name = name");
+    await conn.query(
+      "INSERT INTO `Group` (name) VALUES ('e2e-time-trackers') ON DUPLICATE KEY UPDATE name = name",
+    );
     await conn.query(
       `INSERT INTO GroupMember (userId, groupId)
        SELECT u.id, g.id FROM User u, \`Group\` g
@@ -63,8 +78,13 @@ test.beforeAll(async () => {
        ON DUPLICATE KEY UPDATE userId = userId`,
       [USER],
     );
-    await conn.query('INSERT INTO ProductGroupControl (productId, groupId, editBugs) SELECT 1, id, 1 FROM `Group` WHERE name = ? ON DUPLICATE KEY UPDATE editBugs = 1', ['editbugs']);
-    await conn.query("INSERT INTO SystemParameter (name, value) VALUES ('timetrackinggroup', 'e2e-time-trackers') ON DUPLICATE KEY UPDATE value = 'e2e-time-trackers'");
+    await conn.query(
+      'INSERT INTO ProductGroupControl (productId, groupId, editBugs) SELECT 1, id, 1 FROM `Group` WHERE name = ? ON DUPLICATE KEY UPDATE editBugs = 1',
+      ['editbugs'],
+    );
+    await conn.query(
+      "INSERT INTO SystemParameter (name, value) VALUES ('timetrackinggroup', 'e2e-time-trackers') ON DUPLICATE KEY UPDATE value = 'e2e-time-trackers'",
+    );
   } finally {
     await conn.end();
   }
@@ -80,7 +100,9 @@ test.afterAll(async () => {
       await conn.query(`DELETE FROM Bug WHERE id IN (${placeholders})`, bugIds);
     }
     await conn.query("DELETE FROM SystemParameter WHERE name = 'timetrackinggroup'");
-    await conn.query("DELETE FROM ProductGroupControl WHERE productId = 1 AND groupId IN (SELECT id FROM `Group` WHERE name = 'editbugs')");
+    await conn.query(
+      "DELETE FROM ProductGroupControl WHERE productId = 1 AND groupId IN (SELECT id FROM `Group` WHERE name = 'editbugs')",
+    );
     await conn.query(
       "DELETE gm FROM GroupMember gm JOIN User u ON u.id = gm.userId JOIN `Group` g ON g.id = gm.groupId WHERE u.email = ? AND g.name IN ('editbugs', 'e2e-time-trackers')",
       [USER],
@@ -91,7 +113,10 @@ test.afterAll(async () => {
   }
 });
 
-test('a member edits estimates logs comment work and sees derived actual time', async ({ page, playwright }) => {
+test('a member edits estimates logs comment work and sees derived actual time', async ({
+  page,
+  playwright,
+}) => {
   const api = await apiLogin(playwright);
   const id = await createBug(api, `${NEEDLE} detail`);
   await api.dispose();
@@ -114,7 +139,10 @@ test('a member edits estimates logs comment work and sees derived actual time', 
   await expect(page.getByLabel('Actual time')).toHaveValue('4');
 });
 
-test('a member sees buglist values and grouped time-summary totals', async ({ page, playwright }) => {
+test('a member sees buglist values and grouped time-summary totals', async ({
+  page,
+  playwright,
+}) => {
   const api = await apiLogin(playwright);
   const id = await createBug(api, `${NEEDLE} reporting`);
   await api.dispose();
@@ -131,7 +159,9 @@ test('a member sees buglist values and grouped time-summary totals', async ({ pa
   await expect(bugRow).toContainText('4.5');
   await expect(bugRow).toContainText('2');
 
-  await page.goto(`/reports?mode=time&groupBy=status&quicksearch=${encodeURIComponent(`${NEEDLE} reporting`)}`);
+  await page.goto(
+    `/reports?mode=time&groupBy=status&quicksearch=${encodeURIComponent(`${NEEDLE} reporting`)}`,
+  );
   const summaryRow = page.getByRole('row', { name: /UNCONFIRMED/ });
   await expect(summaryRow).toContainText('1');
   await expect(summaryRow).toContainText('10.25');

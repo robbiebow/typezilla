@@ -41,7 +41,10 @@ async function seed() {
   await createUser({ email: ASSIGNEE });
   await createUser({ email: QA });
   await createCustomField({
-    name: 'cf_n_team', label: 'Team', type: 'SELECT', options: [{ value: 'A' }, { value: 'B' }],
+    name: 'cf_n_team',
+    label: 'Team',
+    type: 'SELECT',
+    options: [{ value: 'A' }, { value: 'B' }],
   });
   return bug;
 }

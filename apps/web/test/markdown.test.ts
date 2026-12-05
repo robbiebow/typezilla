@@ -87,7 +87,9 @@ describe('sanitized Markdown rendering', () => {
   );
 
   it('strips DOM-clobbering id and name attributes from generated links', () => {
-    const html = renderCommentMarkdown('<a id="location" name="location" href="https://example.com">safe</a>');
+    const html = renderCommentMarkdown(
+      '<a id="location" name="location" href="https://example.com">safe</a>',
+    );
 
     expect(html).not.toContain('id=');
     expect(html).not.toContain('name=');

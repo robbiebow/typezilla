@@ -6,7 +6,10 @@ import { exportCsvHref } from '../../lib/exportCsv';
 import { CHART_FIELDS, OPERATORS } from '@typezilla/shared';
 import { AdvancedSearchForm } from './AdvancedSearchForm';
 
-interface BugRow { id: number; summary: string }
+interface BugRow {
+  id: number;
+  summary: string;
+}
 
 interface MetaResponse {
   fields: { name: string; label: string; operators: string[] }[];
@@ -47,14 +50,24 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
       const res = await apiAuthed<Page<BugRow>>(
         `/rest/bug?columns=id,summary&chart=${encodeURIComponent(chartParam)}`,
       );
-      if (res.ok) { results = res.body; }
-      else { resultError = errorMessage(res, locale); }
+      if (res.ok) {
+        results = res.body;
+      } else {
+        resultError = errorMessage(res, locale);
+      }
     } else {
       // Legacy `chart=<field>` form (direct deep links).
-      const chart = JSON.stringify([[{ field: chartParam, operator: operatorParam, value: valueParam }]]);
-      const res = await apiAuthed<Page<BugRow>>(`/rest/bug?columns=id,summary&chart=${encodeURIComponent(chart)}`);
-      if (res.ok) { results = res.body; }
-      else { resultError = errorMessage(res, locale); }
+      const chart = JSON.stringify([
+        [{ field: chartParam, operator: operatorParam, value: valueParam }],
+      ]);
+      const res = await apiAuthed<Page<BugRow>>(
+        `/rest/bug?columns=id,summary&chart=${encodeURIComponent(chart)}`,
+      );
+      if (res.ok) {
+        results = res.body;
+      } else {
+        resultError = errorMessage(res, locale);
+      }
     }
   }
   if (quicksearch && !chartParam && !savedSearchId) {
@@ -86,7 +99,11 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
         ? { quicksearch }
         : chartParam && isChartJson(chartParam)
           ? { chart: chartParam }
-          : { chart: JSON.stringify([[{ field: chartParam ?? 'summary', operator: operatorParam, value: valueParam }]]) },
+          : {
+              chart: JSON.stringify([
+                [{ field: chartParam ?? 'summary', operator: operatorParam, value: valueParam }],
+              ]),
+            },
   );
 
   return (
@@ -125,12 +142,17 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
           ) : (
             <table>
               <thead>
-                <tr><th>{t('search.colId')}</th><th>{t('search.colSummary')}</th></tr>
+                <tr>
+                  <th>{t('search.colId')}</th>
+                  <th>{t('search.colSummary')}</th>
+                </tr>
               </thead>
               <tbody>
                 {results.data.map((bug) => (
                   <tr key={bug.id}>
-                    <td><Link href={`/bugs/${bug.id}`}>{bug.id}</Link></td>
+                    <td>
+                      <Link href={`/bugs/${bug.id}`}>{bug.id}</Link>
+                    </td>
                     <td>{bug.summary}</td>
                   </tr>
                 ))}

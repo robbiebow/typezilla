@@ -7,15 +7,29 @@ import {
   listClassifications,
   updateClassification,
 } from '../../repositories/classificationRepository';
-import { createComponent, deleteComponent, updateComponent } from '../../repositories/componentRepository';
-import { createMilestone, deleteMilestone, updateMilestone } from '../../repositories/milestoneRepository';
+import {
+  createComponent,
+  deleteComponent,
+  updateComponent,
+} from '../../repositories/componentRepository';
+import {
+  createMilestone,
+  deleteMilestone,
+  updateMilestone,
+} from '../../repositories/milestoneRepository';
 import { createVersion, deleteVersion, updateVersion } from '../../repositories/versionRepository';
 import { HIDDEN, requireAdmin } from '../adminGuard';
 
 const sortKey = z.number().int();
-const classificationBody = z.object({ name: z.string().min(1), sortKey: sortKey.optional() }).strict();
+const classificationBody = z
+  .object({ name: z.string().min(1), sortKey: sortKey.optional() })
+  .strict();
 const sortableBody = z
-  .object({ name: z.string().min(1), sortKey: sortKey.default(0), isActive: z.boolean().default(true) })
+  .object({
+    name: z.string().min(1),
+    sortKey: sortKey.default(0),
+    isActive: z.boolean().default(true),
+  })
   .strict();
 const componentBody = z
   .object({
@@ -64,7 +78,9 @@ const adminCrudRoutes: FastifyPluginAsync = async (app) => {
   app.post('/rest/product/:id/component', HIDDEN, async (request, reply) => {
     await admin(request.user!.id);
     const { id: productId } = productParams.parse(request.params);
-    return reply.code(201).send(await createComponent(productId, componentBody.parse(request.body)));
+    return reply
+      .code(201)
+      .send(await createComponent(productId, componentBody.parse(request.body)));
   });
   app.put('/rest/product/:id/component/:childId', HIDDEN, async (request) => {
     await admin(request.user!.id);

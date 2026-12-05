@@ -17,7 +17,12 @@ const LDAP_PARAMS = [
   'LDAPmailattribute',
   'LDAPfilter',
 ] as const;
-const RADIUS_PARAMS = ['RADIUS_server', 'RADIUS_secret', 'RADIUS_NAS_IP', 'RADIUS_email_suffix'] as const;
+const RADIUS_PARAMS = [
+  'RADIUS_server',
+  'RADIUS_secret',
+  'RADIUS_NAS_IP',
+  'RADIUS_email_suffix',
+] as const;
 
 /** LDAP settings from system parameters; unset parameters fall back to the env-derived config. */
 async function ldapOverrides(): Promise<LdapOverrides> {
@@ -51,8 +56,12 @@ export function withVerifyClasses(base: AuthProvider): AuthProvider {
       case 'DB':
         return localAuthProvider.authenticate(input) as Promise<Session>;
       case 'LDAP': {
-        const provider = base instanceof LdapAuthProvider ? base : new LdapAuthProvider(ldapEnvConfig());
-        return provider.authenticate(input as { email: string; password: string }, await ldapOverrides());
+        const provider =
+          base instanceof LdapAuthProvider ? base : new LdapAuthProvider(ldapEnvConfig());
+        return provider.authenticate(
+          input as { email: string; password: string },
+          await ldapOverrides(),
+        );
       }
       case 'RADIUS': {
         const p = await getStoredSystemParameters(RADIUS_PARAMS);
@@ -75,13 +84,18 @@ export function withVerifyClasses(base: AuthProvider): AuthProvider {
     logout: (sessionId) => base.logout(sessionId),
     resolveSessionUser: (sessionId) => base.resolveSessionUser(sessionId),
     async authenticate(input) {
-      const { user_verify_class: configured } = await getStoredSystemParameters(['user_verify_class']);
+      const { user_verify_class: configured } = await getStoredSystemParameters([
+        'user_verify_class',
+      ]);
       if (configured === undefined) {
         return base instanceof LdapAuthProvider
           ? base.authenticate(input as { email: string; password: string }, await ldapOverrides())
           : base.authenticate(input);
       }
-      const classes = configured.split(',').map((name) => name.trim()).filter(Boolean);
+      const classes = configured
+        .split(',')
+        .map((name) => name.trim())
+        .filter(Boolean);
       for (const verifyClass of classes) {
         try {
           return await runClass(verifyClass, input);

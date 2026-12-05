@@ -33,7 +33,8 @@ afterAll(async () => {
 });
 
 const fullImport = (over: Record<string, unknown> = {}) => runFixtureImport(fixture.config, over);
-const userId = async (email: string) => (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
+const userId = async (email: string) =>
+  (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
 
 describe('task 30: dry-run', () => {
   it('writes zero rows: every table has the same count before and after', async () => {
@@ -57,8 +58,11 @@ describe('task 30: dry-run', () => {
     const { entities } = await fullImport({ dryRun: true });
 
     expect(entities).toMatchObject({
-      bug: { read: 4, written: 0 }, comment: { read: 6, written: 0 }, attachment: { read: 2, written: 0 },
-      flag: { read: 2, written: 0 }, user: { read: 5, written: 0 },
+      bug: { read: 4, written: 0 },
+      comment: { read: 6, written: 0 },
+      attachment: { read: 2, written: 0 },
+      flag: { read: 2, written: 0 },
+      user: { read: 5, written: 0 },
     });
     expect(Object.values(entities).every((e: any) => e.written === 0)).toBe(true);
   });
@@ -78,21 +82,31 @@ describe('task 31: golden full import, row counts', () => {
       attachments: (await prisma.attachment.findMany({ orderBy: { id: 'asc' } })).map((a) => a.id),
       flags: (await prisma.flag.findMany({ orderBy: { id: 'asc' } })).map((f) => f.id),
       flagTypes: await prisma.flagType.count(),
-    }).toEqual({ bugs: [1, 2, 3, 4], comments: [1, 2, 3, 4, 5, 6], attachments: [1, 2], flags: [1, 2], flagTypes: 2 });
+    }).toEqual({
+      bugs: [1, 2, 3, 4],
+      comments: [1, 2, 3, 4, 5, 6],
+      attachments: [1, 2],
+      flags: [1, 2],
+      flagTypes: 2,
+    });
   });
 
   it('folds users 2 and 5 into one account: 4 users', async () => {
     await fullImport();
 
-    expect((await prisma.user.findMany({ orderBy: { email: 'asc' } })).map((u) => u.email)).toEqual([
-      'alice@example.com', 'bob@example.com', 'carol@example.com', 'dave@example.com',
-    ]);
+    expect((await prisma.user.findMany({ orderBy: { email: 'asc' } })).map((u) => u.email)).toEqual(
+      ['alice@example.com', 'bob@example.com', 'carol@example.com', 'dave@example.com'],
+    );
   });
 
   it('imports 3 CCs (users 2 and 5 on bug 1 fold to one), 3 bug keywords and 7 activity rows', async () => {
     await fullImport();
 
-    expect([await prisma.bugCc.count(), await prisma.bugKeyword.count(), await prisma.bugActivity.count()]).toEqual([3, 3, 7]);
+    expect([
+      await prisma.bugCc.count(),
+      await prisma.bugKeyword.count(),
+      await prisma.bugActivity.count(),
+    ]).toEqual([3, 3, 7]);
   });
 
   it('imports the one non-orphan dependency', async () => {
@@ -118,7 +132,11 @@ describe('task 31: golden full import, row counts', () => {
     const { entities } = await fullImport();
 
     expect(entities).toMatchObject({
-      bug: { written: 4 }, comment: { written: 6 }, attachment: { written: 2 }, flag: { written: 2 }, user: { written: 4 },
+      bug: { written: 4 },
+      comment: { written: 6 },
+      attachment: { written: 2 },
+      flag: { written: 2 },
+      user: { written: 4 },
     });
   });
 });
@@ -126,21 +144,42 @@ describe('task 31: golden full import, row counts', () => {
 describe('task 31: golden full import, spot checks', () => {
   it('bug 3: alias, whiteboard, deadline, milestone, everconfirmed, QA contact, status and resolution', async () => {
     await fullImport();
-    const bug = await prisma.bug.findUniqueOrThrow({ where: { id: 3 }, include: { targetMilestone: true } });
+    const bug = await prisma.bug.findUniqueOrThrow({
+      where: { id: 3 },
+      include: { targetMilestone: true },
+    });
 
     expect({
-      alias: bug.alias, whiteboard: bug.whiteboard, deadline: bug.deadline?.toISOString().slice(0, 10),
-      milestone: bug.targetMilestone?.name, everconfirmed: bug.everconfirmed, qa: bug.qaContactEmail,
-      assignee: bug.assigneeEmail, status: bug.status, resolution: bug.resolution, summary: bug.summary,
+      alias: bug.alias,
+      whiteboard: bug.whiteboard,
+      deadline: bug.deadline?.toISOString().slice(0, 10),
+      milestone: bug.targetMilestone?.name,
+      everconfirmed: bug.everconfirmed,
+      qa: bug.qaContactEmail,
+      assignee: bug.assigneeEmail,
+      status: bug.status,
+      resolution: bug.resolution,
+      summary: bug.summary,
     }).toEqual({
-      alias: 'bug-three', whiteboard: 'wb', deadline: '2020-06-30', milestone: 'M1', everconfirmed: true,
-      qa: 'dave@example.com', assignee: 'bob@example.com', status: 'RESOLVED', resolution: 'FIXED', summary: 'Frame cracks',
+      alias: 'bug-three',
+      whiteboard: 'wb',
+      deadline: '2020-06-30',
+      milestone: 'M1',
+      everconfirmed: true,
+      qa: 'dave@example.com',
+      assignee: 'bob@example.com',
+      status: 'RESOLVED',
+      resolution: 'FIXED',
+      summary: 'Frame cracks',
     });
   });
 
   it('bug 3 has the keywords regression and crash', async () => {
     await fullImport();
-    const rows = await prisma.bugKeyword.findMany({ where: { bugId: 3 }, include: { keyword: true } });
+    const rows = await prisma.bugKeyword.findMany({
+      where: { bugId: 3 },
+      include: { keyword: true },
+    });
 
     expect(rows.map((r) => r.keyword.name).sort()).toEqual(['crash', 'regression']);
   });
@@ -168,10 +207,19 @@ describe('task 31: golden full import, spot checks', () => {
 
   it('the dependency is readable from both sides: bug 1 blocks bug 2, bug 2 is blocked by bug 1', async () => {
     await fullImport();
-    const one = await prisma.bug.findUniqueOrThrow({ where: { id: 1 }, include: { blocks: true, blockedBy: true } });
-    const two = await prisma.bug.findUniqueOrThrow({ where: { id: 2 }, include: { blocks: true, blockedBy: true } });
+    const one = await prisma.bug.findUniqueOrThrow({
+      where: { id: 1 },
+      include: { blocks: true, blockedBy: true },
+    });
+    const two = await prisma.bug.findUniqueOrThrow({
+      where: { id: 2 },
+      include: { blocks: true, blockedBy: true },
+    });
 
-    expect([one.blocks.map((d) => d.blocksId), two.blockedBy.map((d) => d.blockerId)]).toEqual([[2], [1]]);
+    expect([one.blocks.map((d) => d.blocksId), two.blockedBy.map((d) => d.blockerId)]).toEqual([
+      [2],
+      [1],
+    ]);
   });
 
   it('only comment 2 is private', async () => {
@@ -185,7 +233,11 @@ describe('task 31: golden full import, spot checks', () => {
     await fullImport();
     const a = await prisma.attachment.findUniqueOrThrow({ where: { id: 2 } });
 
-    expect([Buffer.from(a.content).toString('hex'), a.size, a.isObsolete]).toEqual(['00ff80410a00c3a9fe', 9, true]);
+    expect([Buffer.from(a.content).toString('hex'), a.size, a.isObsolete]).toEqual([
+      '00ff80410a00c3a9fe',
+      9,
+      true,
+    ]);
   });
 
   it('imports users as inactive when disabled and with an unusable password hash', async () => {
@@ -193,7 +245,11 @@ describe('task 31: golden full import, spot checks', () => {
     const carol = await prisma.user.findUniqueOrThrow({ where: { email: 'carol@example.com' } });
     const alice = await prisma.user.findUniqueOrThrow({ where: { email: 'alice@example.com' } });
 
-    expect([carol.isActive, alice.isActive, alice.passwordHash]).toEqual([false, true, '!imported']);
+    expect([carol.isActive, alice.isActive, alice.passwordHash]).toEqual([
+      false,
+      true,
+      '!imported',
+    ]);
   });
 
   it('creates the core groups admin, editbugs and insider, and imports insidergroup as insider', async () => {
@@ -208,11 +264,17 @@ describe('task 31: golden full import, spot checks', () => {
     const one = await prisma.bug.findUniqueOrThrow({ where: { id: 1 } });
     const bug = await prisma.bug.create({
       data: {
-        productId: one.productId, componentId: one.componentId, versionId: one.versionId,
-        summary: 'new', status: 'UNCONFIRMED', reporterEmail: 'r@x.io',
+        productId: one.productId,
+        componentId: one.componentId,
+        versionId: one.versionId,
+        summary: 'new',
+        status: 'UNCONFIRMED',
+        reporterEmail: 'r@x.io',
       },
     });
-    const comment = await prisma.bugComment.create({ data: { bugId: bug.id, authorEmail: 'r@x.io', text: 't' } });
+    const comment = await prisma.bugComment.create({
+      data: { bugId: bug.id, authorEmail: 'r@x.io', text: 't' },
+    });
 
     expect([bug.id > 4, comment.id > 6]).toEqual([true, true]);
   });
@@ -227,7 +289,8 @@ describe('task 31: golden file', () => {
       writeFileSync(EXPECTED, `${JSON.stringify(actual, null, 2)}\n`);
       return;
     }
-    if (!existsSync(EXPECTED)) throw new Error('expected.json is missing: run with UPDATE_GOLDEN=1 and review the diff');
+    if (!existsSync(EXPECTED))
+      throw new Error('expected.json is missing: run with UPDATE_GOLDEN=1 and review the diff');
     expect(actual).toEqual(JSON.parse(readFileSync(EXPECTED, 'utf8')));
   });
 });
@@ -280,7 +343,12 @@ describe('task 32: idempotence and failure recovery', () => {
     const second = await fullImport();
 
     expect(Object.values(second.entities).every((e: any) => e.written === 0)).toBe(true);
-    expect(second.entities).toMatchObject({ bug: { skipped: 4 }, attachment: { skipped: 2 }, flag: { skipped: 2 }, user: { skipped: 5 } });
+    expect(second.entities).toMatchObject({
+      bug: { skipped: 4 },
+      attachment: { skipped: 2 },
+      flag: { skipped: 2 },
+      user: { skipped: 5 },
+    });
   });
 
   it('imports no votes: every bug has votesTotal 0 with no BugVote rows, preserving the SUM(count) invariant', async () => {
@@ -290,7 +358,10 @@ describe('task 32: idempotence and failure recovery', () => {
     const bugs = await prisma.bug.findMany({ select: { id: true, votesTotal: true } });
     expect(bugs).toHaveLength(4);
     for (const bug of bugs) {
-      const usage = await prisma.bugVote.aggregate({ where: { bugId: bug.id }, _sum: { count: true } });
+      const usage = await prisma.bugVote.aggregate({
+        where: { bugId: bug.id },
+        _sum: { count: true },
+      });
       expect(bug.votesTotal).toBe(usage._sum.count ?? 0);
       expect(bug.votesTotal).toBe(0);
     }
@@ -305,36 +376,60 @@ describe('task 32: idempotence and failure recovery', () => {
   });
 
   it('a run that fails while reading bug 3 rejects with an ImportStageError for stage "bugs" carrying the partial report', async () => {
-    const run = runFixtureImport(fixture.config, { batchSize: 2 }, (r) => failingSource(r, 'bugs', (row) => row.bug_id === 3));
+    const run = runFixtureImport(fixture.config, { batchSize: 2 }, (r) =>
+      failingSource(r, 'bugs', (row) => row.bug_id === 3),
+    );
 
     await expect(run).rejects.toMatchObject({
-      name: 'ImportStageError', stage: 'bugs', report: { entities: { user: { written: 4 }, bug: { written: 2 } } },
+      name: 'ImportStageError',
+      stage: 'bugs',
+      report: { entities: { user: { written: 4 }, bug: { written: 2 } } },
     });
   });
 
   it('keeps the committed batch (bugs 1 and 2) and writes nothing of bugs 3 and 4 or later stages', async () => {
-    await runFixtureImport(fixture.config, { batchSize: 2 }, (r) => failingSource(r, 'bugs', (row) => row.bug_id === 3)).catch(() => {});
+    await runFixtureImport(fixture.config, { batchSize: 2 }, (r) =>
+      failingSource(r, 'bugs', (row) => row.bug_id === 3),
+    ).catch(() => {});
 
-    expect((await prisma.bug.findMany({ orderBy: { id: 'asc' } })).map((b) => b.id)).toEqual([1, 2]);
-    expect([await prisma.attachment.count(), await prisma.flag.count(), await prisma.bugDependency.count()]).toEqual([0, 0, 0]);
+    expect((await prisma.bug.findMany({ orderBy: { id: 'asc' } })).map((b) => b.id)).toEqual([
+      1, 2,
+    ]);
+    expect([
+      await prisma.attachment.count(),
+      await prisma.flag.count(),
+      await prisma.bugDependency.count(),
+    ]).toEqual([0, 0, 0]);
   });
 
   it('keeps the comments of the committed batch together with its bugs', async () => {
-    await runFixtureImport(fixture.config, { batchSize: 2 }, (r) => failingSource(r, 'bugs', (row) => row.bug_id === 3)).catch(() => {});
+    await runFixtureImport(fixture.config, { batchSize: 2 }, (r) =>
+      failingSource(r, 'bugs', (row) => row.bug_id === 3),
+    ).catch(() => {});
 
-    expect((await prisma.bugComment.findMany({ orderBy: { id: 'asc' } })).map((c) => c.id)).toEqual([1, 2, 3]);
+    expect((await prisma.bugComment.findMany({ orderBy: { id: 'asc' } })).map((c) => c.id)).toEqual(
+      [1, 2, 3],
+    );
   });
 
   it('a re-run without the fault completes: all 4 bugs, 6 comments, 2 attachments, no duplicates', async () => {
-    await runFixtureImport(fixture.config, { batchSize: 2 }, (r) => failingSource(r, 'bugs', (row) => row.bug_id === 3)).catch(() => {});
+    await runFixtureImport(fixture.config, { batchSize: 2 }, (r) =>
+      failingSource(r, 'bugs', (row) => row.bug_id === 3),
+    ).catch(() => {});
     const rerun = await fullImport({ batchSize: 2 });
 
     expect(rerun.entities).toMatchObject({ bug: { written: 2, skipped: 2 } });
-    expect([await prisma.bug.count(), await prisma.bugComment.count(), await prisma.attachment.count()]).toEqual([4, 6, 2]);
+    expect([
+      await prisma.bug.count(),
+      await prisma.bugComment.count(),
+      await prisma.attachment.count(),
+    ]).toEqual([4, 6, 2]);
   });
 
   it('the recovered state equals the state of an uninterrupted run', async () => {
-    await runFixtureImport(fixture.config, { batchSize: 2 }, (r) => failingSource(r, 'bugs', (row) => row.bug_id === 3)).catch(() => {});
+    await runFixtureImport(fixture.config, { batchSize: 2 }, (r) =>
+      failingSource(r, 'bugs', (row) => row.bug_id === 3),
+    ).catch(() => {});
     await fullImport({ batchSize: 2 });
     const recovered = await snapshotTarget();
     const { truncateAll } = await import('../helpers/db');

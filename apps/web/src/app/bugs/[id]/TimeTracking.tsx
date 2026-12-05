@@ -22,15 +22,31 @@ export function TimeTrackingFields({ t, bug }: { t: Translate; bug: BugTimes }) 
     <>
       <label>
         {t('bug.estimatedTime')}{' '}
-        <input name="estimatedTime" type="number" step="0.25" min="0" defaultValue={stored(bug.estimatedTime)} />
+        <input
+          name="estimatedTime"
+          type="number"
+          step="0.25"
+          min="0"
+          defaultValue={stored(bug.estimatedTime)}
+        />
       </label>
       <label>
         {t('bug.remainingTime')}{' '}
-        <input name="remainingTime" type="number" step="0.25" min="0" defaultValue={stored(bug.remainingTime)} />
+        <input
+          name="remainingTime"
+          type="number"
+          step="0.25"
+          min="0"
+          defaultValue={stored(bug.remainingTime)}
+        />
       </label>
       <label>
         {t('bug.actualTime')}{' '}
-        <input name="actualTime" readOnly value={bug.actualTime == null ? '' : String(bug.actualTime)} />
+        <input
+          name="actualTime"
+          readOnly
+          value={bug.actualTime == null ? '' : String(bug.actualTime)}
+        />
       </label>
     </>
   );
@@ -40,8 +56,7 @@ export function TimeTrackingFields({ t, bug }: { t: Translate; bug: BugTimes }) 
 export function TimeTrackingWorkInput({ t }: { t: Translate }) {
   return (
     <label>
-      {t('bug.workTime')}{' '}
-      <input name="workTime" type="number" step="0.25" min="0" />
+      {t('bug.workTime')} <input name="workTime" type="number" step="0.25" min="0" />
     </label>
   );
 }

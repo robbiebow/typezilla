@@ -24,11 +24,16 @@ test.beforeAll(async ({ playwright }) => {
   await api.dispose();
 });
 
-test('choose table dimensions and output format, then render or download the report', async ({ page }) => {
+test('choose table dimensions and output format, then render or download the report', async ({
+  page,
+}) => {
   await loginAs(page, USER);
   await page.goto('/reports');
 
-  await page.getByRole('navigation', { name: 'Report type' }).getByRole('link', { name: 'Cross-tab' }).click();
+  await page
+    .getByRole('navigation', { name: 'Report type' })
+    .getByRole('link', { name: 'Cross-tab' })
+    .click();
   await expect(page).toHaveURL(/reportType=table/);
 
   await page.getByLabel('Row dimension').selectOption('status');

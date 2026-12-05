@@ -24,7 +24,11 @@ export async function createMilestone(productId: number, input: MilestoneInput) 
   }
 }
 
-export async function updateMilestone(productId: number, milestoneId: number, input: Partial<MilestoneInput>) {
+export async function updateMilestone(
+  productId: number,
+  milestoneId: number,
+  input: Partial<MilestoneInput>,
+) {
   if (!(await prisma.milestone.findUnique({ where: { id: milestoneId, productId } }))) {
     await assertProduct(productId);
     throw new NotFoundError('milestone not found');

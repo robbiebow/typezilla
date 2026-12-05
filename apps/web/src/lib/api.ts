@@ -76,7 +76,9 @@ export const currentUser = cache(async (): Promise<CurrentUser | null> => {
 
 /** Active custom-field definitions that apply to the product (for bug forms). */
 export async function applicableCustomFields(productId: number): Promise<CustomFieldDef[]> {
-  const res = await api<Page<CustomFieldDef>>(`/rest/field/custom/applicable?productId=${productId}`);
+  const res = await api<Page<CustomFieldDef>>(
+    `/rest/field/custom/applicable?productId=${productId}`,
+  );
   return res.ok ? res.body.data : [];
 }
 

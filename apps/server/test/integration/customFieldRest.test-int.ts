@@ -32,16 +32,27 @@ async function authHeaders() {
 
 async function mkFields() {
   await createCustomField({ name: 'cf_text', label: 'Text', type: 'TEXT' });
-  await createCustomField({ name: 'cf_team', label: 'Team', type: 'SELECT', options: [{ value: 'A' }, { value: 'B' }] });
+  await createCustomField({
+    name: 'cf_team',
+    label: 'Team',
+    type: 'SELECT',
+    options: [{ value: 'A' }, { value: 'B' }],
+  });
 }
 
 async function newBugBody(t: Awaited<ReturnType<typeof createTaxonomy>>) {
   return {
-    summary: 'custom fields bug', productId: t.product.id, componentId: t.component.id,
+    summary: 'custom fields bug',
+    productId: t.product.id,
+    componentId: t.component.id,
     // POST /rest/bug takes versionId + reporterEmail (see restApi.test-int.ts).
-    versionId: t.version.id, reporterEmail: 'reporter@example.com',
-    description: 'd', severity: 'minor', priority: 'P3',
-    op_sys: 'Linux', hardware: 'PC',
+    versionId: t.version.id,
+    reporterEmail: 'reporter@example.com',
+    description: 'd',
+    severity: 'minor',
+    priority: 'P3',
+    op_sys: 'Linux',
+    hardware: 'PC',
   };
 }
 
@@ -52,7 +63,9 @@ describe('POST /rest/bug with customFields', () => {
     const headers = await authHeaders();
 
     const create = await app.inject({
-      method: 'POST', url: '/rest/bug', headers,
+      method: 'POST',
+      url: '/rest/bug',
+      headers,
       payload: { ...(await newBugBody(t)), customFields: { cf_text: 'hello', cf_team: 'A' } },
     });
     expect(create.statusCode).toBe(201);
@@ -69,7 +82,9 @@ describe('POST /rest/bug with customFields', () => {
     const headers = await authHeaders();
 
     const res = await app.inject({
-      method: 'POST', url: '/rest/bug', headers,
+      method: 'POST',
+      url: '/rest/bug',
+      headers,
       payload: { ...(await newBugBody(t)), customFields: { cf_nope: 'x' } },
     });
     expect(res.statusCode).toBe(400);
@@ -84,7 +99,9 @@ describe('POST /rest/bug with customFields', () => {
     const headers = await authHeaders();
 
     const res = await app.inject({
-      method: 'POST', url: '/rest/bug', headers,
+      method: 'POST',
+      url: '/rest/bug',
+      headers,
       payload: { ...(await newBugBody(t)), customFields: { cf_team: 'NOPE' } },
     });
     expect(res.statusCode).toBe(400);
@@ -100,19 +117,28 @@ describe('PUT /rest/bug/:id with customFields', () => {
     const headers = await authHeaders();
 
     const put1 = await app.inject({
-      method: 'PUT', url: `/rest/bug/${bug.id}`, headers, payload: { customFields: { cf_text: 'v1' } },
+      method: 'PUT',
+      url: `/rest/bug/${bug.id}`,
+      headers,
+      payload: { customFields: { cf_text: 'v1' } },
     });
     expect(put1.statusCode).toBe(200);
     expect(put1.json().customFields.cf_text).toBe('v1');
 
     const put2 = await app.inject({
-      method: 'PUT', url: `/rest/bug/${bug.id}`, headers, payload: { customFields: { cf_team: 'B' } },
+      method: 'PUT',
+      url: `/rest/bug/${bug.id}`,
+      headers,
+      payload: { customFields: { cf_team: 'B' } },
     });
     expect(put2.statusCode).toBe(200);
     expect(put2.json().customFields).toMatchObject({ cf_text: 'v1', cf_team: 'B' });
 
     const put3 = await app.inject({
-      method: 'PUT', url: `/rest/bug/${bug.id}`, headers, payload: { customFields: { cf_text: null } },
+      method: 'PUT',
+      url: `/rest/bug/${bug.id}`,
+      headers,
+      payload: { customFields: { cf_text: null } },
     });
     expect(put3.statusCode).toBe(200);
     expect(put3.json().customFields.cf_text).toBeNull();
@@ -125,7 +151,9 @@ describe('PUT /rest/bug/:id with customFields', () => {
     const headers = await authHeaders();
 
     const res = await app.inject({
-      method: 'PUT', url: `/rest/bug/${bug.id}`, headers,
+      method: 'PUT',
+      url: `/rest/bug/${bug.id}`,
+      headers,
       payload: { customFields: { cf_text: 12345 } },
     });
     expect(res.statusCode).toBe(400);
@@ -139,7 +167,8 @@ describe('OpenAPI', () => {
   it('documents customFields on the bug response', async () => {
     const res = await app.inject({ method: 'GET', url: '/documentation/json' });
     const doc = res.json();
-    const bugGet = doc.paths['/rest/bug/{id}'].get.responses['200'].content['application/json'].schema;
+    const bugGet =
+      doc.paths['/rest/bug/{id}'].get.responses['200'].content['application/json'].schema;
     expect(bugGet.properties.customFields).toBeDefined();
     const bugPost = doc.paths['/rest/bug'].post.requestBody.content['application/json'].schema;
     expect(JSON.stringify(bugPost)).toContain('customFields');

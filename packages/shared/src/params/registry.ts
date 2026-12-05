@@ -80,8 +80,18 @@ const PARAMS: readonly ParamSpec[] = [
   { name: 'rememberlogin', panel: 'Auth', type: 's', default: 'on' },
   { name: 'requirelogin', panel: 'Auth', type: 'b', default: false },
   { name: 'webservice_email_filter', panel: 'Auth', type: 'b', default: false },
-  { name: 'emailregexp', panel: 'Auth', type: 't', default: "^[\\w\\.\\+\\-=']+@[\\w\\.\\-]+\\.[\\w\\-]+$" },
-  { name: 'emailregexpdesc', panel: 'Auth', type: 'l', default: "A legal address must contain exactly one '@', and at least one '.' after the @." },
+  {
+    name: 'emailregexp',
+    panel: 'Auth',
+    type: 't',
+    default: "^[\\w\\.\\+\\-=']+@[\\w\\.\\-]+\\.[\\w\\-]+$",
+  },
+  {
+    name: 'emailregexpdesc',
+    panel: 'Auth',
+    type: 'l',
+    default: "A legal address must contain exactly one '@', and at least one '.' after the @.",
+  },
   { name: 'emailsuffix', panel: 'Auth', type: 't', default: '' },
   { name: 'createemailregexp', panel: 'Auth', type: 't', default: '.*' },
   { name: 'password_complexity', panel: 'Auth', type: 's', default: 'no_constraints' },
@@ -103,8 +113,18 @@ const PARAMS: readonly ParamSpec[] = [
   { name: 'useqacontact', panel: 'BugFields', type: 'b', default: false },
   { name: 'usestatuswhiteboard', panel: 'BugFields', type: 'b', default: false },
   { name: 'use_see_also', panel: 'BugFields', type: 'b', default: true },
-  { name: 'defaultpriority', panel: 'BugFields', type: 's', default: '<computed: last legal priority>' },
-  { name: 'defaultseverity', panel: 'BugFields', type: 's', default: '<computed: last legal severity>' },
+  {
+    name: 'defaultpriority',
+    panel: 'BugFields',
+    type: 's',
+    default: '<computed: last legal priority>',
+  },
+  {
+    name: 'defaultseverity',
+    panel: 'BugFields',
+    type: 's',
+    default: '<computed: last legal severity>',
+  },
   { name: 'defaultplatform', panel: 'BugFields', type: 's', default: '' },
   { name: 'defaultopsys', panel: 'BugFields', type: 's', default: '' },
   { name: 'collapsed_comment_tags', panel: 'BugFields', type: 't', default: 'obsolete, spam' },
@@ -145,8 +165,20 @@ const PARAMS: readonly ParamSpec[] = [
   { name: 'whine_nag_retention_days', panel: 'MTA', type: 't', default: '7' },
   { name: 'globalwatchers', panel: 'MTA', type: 't', default: '' },
   { name: 'quip_list_entry_control', panel: 'Query', type: 's', default: 'open' },
-  { name: 'mybugstemplate', panel: 'Query', type: 't', default: 'buglist.cgi?resolution=---&emailassigned_to1=1&emailreporter1=1&emailtype1=exact&email1=%userid%' },
-  { name: 'defaultquery', panel: 'Query', type: 't', default: 'resolution=---&emailassigned_to1=1&emailassigned_to2=1&emailreporter2=1&emailcc2=1&emailqa_contact2=1&emaillongdesc3=1&order=Importance&long_desc_type=substring' },
+  {
+    name: 'mybugstemplate',
+    panel: 'Query',
+    type: 't',
+    default:
+      'buglist.cgi?resolution=---&emailassigned_to1=1&emailreporter1=1&emailtype1=exact&email1=%userid%',
+  },
+  {
+    name: 'defaultquery',
+    panel: 'Query',
+    type: 't',
+    default:
+      'resolution=---&emailassigned_to1=1&emailassigned_to2=1&emailreporter2=1&emailcc2=1&emailqa_contact2=1&emaillongdesc3=1&order=Importance&long_desc_type=substring',
+  },
   { name: 'search_allow_no_criteria', panel: 'Query', type: 'b', default: true },
   { name: 'default_search_limit', panel: 'Query', type: 't', default: '500' },
   { name: 'max_search_results', panel: 'Query', type: 't', default: '10000' },
@@ -200,9 +232,7 @@ export function isKnownParam(name: string): boolean {
   return Object.prototype.hasOwnProperty.call(PARAM_REGISTRY, name);
 }
 
-export type ValidatedParam =
-  | { ok: true; value: string | boolean }
-  | { ok: false; error: string };
+export type ValidatedParam = { ok: true; value: string | boolean } | { ok: false; error: string };
 
 /**
  * Validate a parameter value against its declared type, returning the
@@ -230,11 +260,17 @@ export function validateParameterValue(name: string, value: unknown): ValidatedP
             ? value
             : null;
       if (entries === null) {
-        return { ok: false, error: `Parameter ${name} expects a comma-separated string or string array` };
+        return {
+          ok: false,
+          error: `Parameter ${name} expects a comma-separated string or string array`,
+        };
       }
       const allowed = MULTI_CHOICES[name];
       if (allowed && !entries.every((entry) => allowed.includes(entry.trim()))) {
-        return { ok: false, error: `Parameter ${name} expects a comma-separated list of: ${allowed.join(', ')}` };
+        return {
+          ok: false,
+          error: `Parameter ${name} expects a comma-separated list of: ${allowed.join(', ')}`,
+        };
       }
       return { ok: true, value: typeof value === 'string' ? value : entries.join(',') };
     }

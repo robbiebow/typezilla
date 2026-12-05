@@ -10,5 +10,9 @@ export default async function ActivatePage({ searchParams }: { searchParams: Sea
   if (!token) return <p className="error">{t('activate.missingToken')}</p>;
   const res = await api('/auth/activate', { method: 'POST', json: { token } });
   if (res.ok) redirect('/login?activated=1');
-  return <p className="error" role="alert">{errorMessage(res, locale)}</p>;
+  return (
+    <p className="error" role="alert">
+      {errorMessage(res, locale)}
+    </p>
+  );
 }

@@ -31,10 +31,10 @@ Stand up the typezilla pnpm monorepo with CI-runnable tests, a Fastify app shell
 
 **Suite configuration:**
 
-| Suite | Config | Include | Execution |
-|---|---|---|---|
-| Unit | `vitest.config.ts` (root, projects: `packages/shared`, `apps/server`) | `src/**/*.test.ts`, `test/unit/**` | parallel, in-memory, no DB |
-| Integration | `apps/server/vitest.config.integration.ts` | `test/integration/**/*.test.ts` | single fork (`singleFork: true`, `isolate: false`) so the MySQL singleton and module state persist across test files |
+| Suite       | Config                                                                | Include                            | Execution                                                                                                            |
+| ----------- | --------------------------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Unit        | `vitest.config.ts` (root, projects: `packages/shared`, `apps/server`) | `src/**/*.test.ts`, `test/unit/**` | parallel, in-memory, no DB                                                                                           |
+| Integration | `apps/server/vitest.config.integration.ts`                            | `test/integration/**/*.test.ts`    | single fork (`singleFork: true`, `isolate: false`) so the MySQL singleton and module state persist across test files |
 
 **`DATABASE_URL` convention:** `mysql://USER:PASSWORD@HOST:PORT/DATABASE`.
 

@@ -21,7 +21,11 @@ const isoDate = z.string().refine((v) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})(?:T.*)?$/.exec(v);
   if (!m) return false;
   const d = new Date(`${m[1]}-${m[2]}-${m[3]}T00:00:00.000Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(`${m[1]}-${m[2]}-${m[3]}`) && !Number.isNaN(new Date(v).getTime());
+  return (
+    !Number.isNaN(d.getTime()) &&
+    d.toISOString().startsWith(`${m[1]}-${m[2]}-${m[3]}`) &&
+    !Number.isNaN(new Date(v).getTime())
+  );
 }, 'Deadline must be a valid ISO date');
 
 export const createBugSchema = z.object({

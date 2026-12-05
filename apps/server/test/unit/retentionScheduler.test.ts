@@ -82,7 +82,9 @@ describe('retentionEnabled', () => {
       if (enabled === undefined) delete process.env.RETENTION_ENABLED;
       else process.env.RETENTION_ENABLED = enabled;
 
-      expect(retentionEnabled(), `NODE_ENV=${nodeEnv}, RETENTION_ENABLED=${enabled}`).toBe(expected);
+      expect(retentionEnabled(), `NODE_ENV=${nodeEnv}, RETENTION_ENABLED=${enabled}`).toBe(
+        expected,
+      );
     }
   });
 });
@@ -97,12 +99,12 @@ describe('startRetentionScheduler', () => {
 
     let tick: (() => void) | undefined;
     const unref = vi.fn();
-    const setIntervalSpy = vi
-      .spyOn(globalThis, 'setInterval')
-      .mockImplementation(((callback: () => void) => {
-        tick = callback;
-        return { unref } as unknown as NodeJS.Timeout;
-      }) as typeof setInterval);
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval').mockImplementation(((
+      callback: () => void,
+    ) => {
+      tick = callback;
+      return { unref } as unknown as NodeJS.Timeout;
+    }) as typeof setInterval);
 
     const { startRetentionScheduler } = await load();
     startRetentionScheduler();
@@ -124,10 +126,14 @@ describe('startRetentionScheduler', () => {
 
     expect(getSystemParameterValues).toHaveBeenCalledTimes(1);
     expect(deleteMany).toHaveBeenCalledWith({
-      where: { OR: [{ deliveredAt: { lt: expect.any(Date) } }, { abandonedAt: { lt: expect.any(Date) } }] },
+      where: {
+        OR: [{ deliveredAt: { lt: expect.any(Date) } }, { abandonedAt: { lt: expect.any(Date) } }],
+      },
     });
     expect(digestDeleteMany).toHaveBeenCalledTimes(1);
-    expect(digestDeleteMany).toHaveBeenCalledWith({ where: { deliveredAt: { lt: expect.any(Date) } } });
+    expect(digestDeleteMany).toHaveBeenCalledWith({
+      where: { deliveredAt: { lt: expect.any(Date) } },
+    });
     expect(updateMany).toHaveBeenCalledTimes(1);
   });
 

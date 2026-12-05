@@ -30,8 +30,17 @@ async function readParam(name: string): Promise<string | null> {
 const isOn = (value: string | null) => value === '1' || value === 'true';
 
 function smtpLogger() {
-  const log = (...args: unknown[]) => console.log('[smtp]', ...args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))));
-  return { level: () => undefined, trace: () => undefined, debug: log, info: log, warn: log, error: log, fatal: log };
+  const log = (...args: unknown[]) =>
+    console.log('[smtp]', ...args.map((a) => (typeof a === 'string' ? a : JSON.stringify(a))));
+  return {
+    level: () => undefined,
+    trace: () => undefined,
+    debug: log,
+    info: log,
+    warn: log,
+    error: log,
+    fatal: log,
+  };
 }
 
 function createEnvTransport(): Transporter {
@@ -148,7 +157,10 @@ export async function flushMailQueue(): Promise<void> {
   }
 }
 
-async function send(mail: SendMailOptions, envTransport?: Transporter): Promise<{ messageId: string }> {
+async function send(
+  mail: SendMailOptions,
+  envTransport?: Transporter,
+): Promise<{ messageId: string }> {
   if (isOn(await readParam('use_mailer_queue'))) {
     // Persist the mail; this instance's timer or any other instance delivers it.
     await prisma.mailQueueEntry.create({ data: { mail: mail as Prisma.InputJsonValue } });
@@ -168,5 +180,7 @@ async function send(mail: SendMailOptions, envTransport?: Transporter): Promise<
 /** Transport whose delivery behavior is read from the MTA parameters on every send. */
 export function getTransport(): MailTransport {
   const envTransport = process.env.NODE_ENV === 'test' ? undefined : createEnvTransport();
-  return { sendMail: ((mail: SendMailOptions) => send(mail, envTransport)) as Transporter['sendMail'] };
+  return {
+    sendMail: ((mail: SendMailOptions) => send(mail, envTransport)) as Transporter['sendMail'],
+  };
 }

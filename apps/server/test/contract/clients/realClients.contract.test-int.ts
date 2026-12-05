@@ -104,7 +104,8 @@ beforeEach(async () => {
   app = buildApp();
   await app.listen({ host: '127.0.0.1', port: 0 });
   const address = app.server.address();
-  if (address === null || typeof address === 'string') throw new Error('expected a TCP test server');
+  if (address === null || typeof address === 'string')
+    throw new Error('expected a TCP test server');
   restUrl = `http://127.0.0.1:${address.port}/rest/v1`;
 });
 
@@ -181,7 +182,9 @@ describe('bugzilla-cli real REST client', () => {
 
     // python-bugzilla's `--json` query output is {bugs: [...]}.
     const parsed = JSON.parse(stdout) as { bugs: unknown[] };
-    expect(parsed.bugs).toEqual([expect.objectContaining({ id: 1, summary: 'first contract bug' })]);
+    expect(parsed.bugs).toEqual([
+      expect.objectContaining({ id: 1, summary: 'first contract bug' }),
+    ]);
   });
 
   it('creates a bug with the new command', async () => {
@@ -189,11 +192,16 @@ describe('bugzilla-cli real REST client', () => {
 
     await runCli([
       'new',
-      '--product', 'Pcontract',
-      '--component', 'Compcontract',
-      '--version', 'vcontract',
-      '--summary', 'created by bugzilla-cli',
-      '--comment', 'created through the real CLI',
+      '--product',
+      'Pcontract',
+      '--component',
+      'Compcontract',
+      '--version',
+      'vcontract',
+      '--summary',
+      'created by bugzilla-cli',
+      '--comment',
+      'created through the real CLI',
     ]);
 
     expect(await prisma.bug.findUniqueOrThrow({ where: { id: 1 } })).toMatchObject({
@@ -207,7 +215,9 @@ describe('bugzilla-cli real REST client', () => {
 
     await runCli(['modify', '--summary', 'updated by bugzilla-cli', '1']);
 
-    expect((await prisma.bug.findUniqueOrThrow({ where: { id: 1 } })).summary).toBe('updated by bugzilla-cli');
+    expect((await prisma.bug.findUniqueOrThrow({ where: { id: 1 } })).summary).toBe(
+      'updated by bugzilla-cli',
+    );
   });
 
   it('uploads a file with the attach command', async () => {
@@ -217,9 +227,12 @@ describe('bugzilla-cli real REST client', () => {
 
     await runCli([
       'attach',
-      '--file', upload,
-      '--description', 'CLI client attachment',
-      '--type', 'text/plain',
+      '--file',
+      upload,
+      '--description',
+      'CLI client attachment',
+      '--type',
+      'text/plain',
       '1',
     ]);
 

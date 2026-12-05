@@ -83,8 +83,12 @@ describe('LdapAuthProvider config schema validation', () => {
   });
 
   it('rejects a role map entry that is not a string-to-string mapping with ValidationError', () => {
-    expect(() =>
-      new LdapAuthProvider({ ...validConfig, roleMap: { 'cn=admins,ou=groups,dc=example,dc=com': 42 as never } }),
+    expect(
+      () =>
+        new LdapAuthProvider({
+          ...validConfig,
+          roleMap: { 'cn=admins,ou=groups,dc=example,dc=com': 42 as never },
+        }),
     ).toThrow(ValidationError);
   });
 });
@@ -93,11 +97,12 @@ describe('LdapAuthProvider.authenticate (bind via DN template)', () => {
   it('binds with the DN template filled with the submitted email', async () => {
     const provider = new LdapAuthProvider(validConfig);
     vi.mocked(bind).mockResolvedValue(undefined);
-    vi.mocked(search).mockResolvedValue([
-      { mail: 'jdoe@example.com', memberOf: [] },
-    ]);
+    vi.mocked(search).mockResolvedValue([{ mail: 'jdoe@example.com', memberOf: [] }]);
     vi.mocked(prisma.user.upsert).mockResolvedValue({ id: 11, email: 'jdoe@example.com' } as never);
-    vi.mocked(prisma.session.create).mockResolvedValue({ id: 'sess-1', expiresAt: new Date() } as never);
+    vi.mocked(prisma.session.create).mockResolvedValue({
+      id: 'sess-1',
+      expiresAt: new Date(),
+    } as never);
 
     await provider.authenticate({ email: 'jdoe@example.com', password: 'password123' });
 
@@ -111,11 +116,12 @@ describe('LdapAuthProvider.authenticate (bind via DN template)', () => {
   it('looks up the email attribute on the bound DN', async () => {
     const provider = new LdapAuthProvider(validConfig);
     vi.mocked(bind).mockResolvedValue(undefined);
-    vi.mocked(search).mockResolvedValue([
-      { mail: 'jdoe@example.com', memberOf: [] },
-    ]);
+    vi.mocked(search).mockResolvedValue([{ mail: 'jdoe@example.com', memberOf: [] }]);
     vi.mocked(prisma.user.upsert).mockResolvedValue({ id: 11, email: 'jdoe@example.com' } as never);
-    vi.mocked(prisma.session.create).mockResolvedValue({ id: 'sess-1', expiresAt: new Date() } as never);
+    vi.mocked(prisma.session.create).mockResolvedValue({
+      id: 'sess-1',
+      expiresAt: new Date(),
+    } as never);
 
     await provider.authenticate({ email: 'jdoe@example.com', password: 'password123' });
 
@@ -129,13 +135,17 @@ describe('LdapAuthProvider.authenticate (bind via DN template)', () => {
   it('uses the entry email attribute as the account email', async () => {
     const provider = new LdapAuthProvider(validConfig);
     vi.mocked(bind).mockResolvedValue(undefined);
-    vi.mocked(search).mockResolvedValue([
-      { mail: 'jdoe@example.com', memberOf: [] },
-    ]);
+    vi.mocked(search).mockResolvedValue([{ mail: 'jdoe@example.com', memberOf: [] }]);
     vi.mocked(prisma.user.upsert).mockResolvedValue({ id: 11, email: 'jdoe@example.com' } as never);
-    vi.mocked(prisma.session.create).mockResolvedValue({ id: 'sess-1', expiresAt: new Date() } as never);
+    vi.mocked(prisma.session.create).mockResolvedValue({
+      id: 'sess-1',
+      expiresAt: new Date(),
+    } as never);
 
-    const result = await provider.authenticate({ email: 'jdoe@example.com', password: 'password123' });
+    const result = await provider.authenticate({
+      email: 'jdoe@example.com',
+      password: 'password123',
+    });
 
     expect(prisma.user.upsert).toHaveBeenCalledWith(
       expect.objectContaining({ create: expect.objectContaining({ email: 'jdoe@example.com' }) }),
@@ -155,8 +165,14 @@ describe('LdapAuthProvider.authenticate (bind via DN template)', () => {
         ],
       },
     ]);
-    vi.mocked(prisma.user.upsert).mockResolvedValue({ id: 12, email: 'admin@example.com' } as never);
-    vi.mocked(prisma.session.create).mockResolvedValue({ id: 'sess-2', expiresAt: new Date() } as never);
+    vi.mocked(prisma.user.upsert).mockResolvedValue({
+      id: 12,
+      email: 'admin@example.com',
+    } as never);
+    vi.mocked(prisma.session.create).mockResolvedValue({
+      id: 'sess-2',
+      expiresAt: new Date(),
+    } as never);
 
     await provider.authenticate({ email: 'admin@example.com', password: 'password123' });
 
@@ -171,8 +187,14 @@ describe('LdapAuthProvider.authenticate (bind via DN template)', () => {
     vi.mocked(search).mockResolvedValue([
       { mail: 'plain@example.com', memberOf: ['cn=nobody,ou=groups,dc=example,dc=com'] },
     ]);
-    vi.mocked(prisma.user.upsert).mockResolvedValue({ id: 13, email: 'plain@example.com' } as never);
-    vi.mocked(prisma.session.create).mockResolvedValue({ id: 'sess-3', expiresAt: new Date() } as never);
+    vi.mocked(prisma.user.upsert).mockResolvedValue({
+      id: 13,
+      email: 'plain@example.com',
+    } as never);
+    vi.mocked(prisma.session.create).mockResolvedValue({
+      id: 'sess-3',
+      expiresAt: new Date(),
+    } as never);
 
     await provider.authenticate({ email: 'plain@example.com', password: 'password123' });
 
@@ -186,9 +208,15 @@ describe('LdapAuthProvider.authenticate (bind via DN template)', () => {
     vi.mocked(bind).mockResolvedValue(undefined);
     vi.mocked(search).mockResolvedValue([{ mail: 'jdoe@example.com', memberOf: [] }]);
     vi.mocked(prisma.user.upsert).mockResolvedValue({ id: 11, email: 'jdoe@example.com' } as never);
-    vi.mocked(prisma.session.create).mockResolvedValue({ id: 'sess-1', expiresAt: new Date() } as never);
+    vi.mocked(prisma.session.create).mockResolvedValue({
+      id: 'sess-1',
+      expiresAt: new Date(),
+    } as never);
 
-    const result = await provider.authenticate({ email: 'jdoe@example.com', password: 'password123' });
+    const result = await provider.authenticate({
+      email: 'jdoe@example.com',
+      password: 'password123',
+    });
 
     expect(prisma.session.create).toHaveBeenCalledTimes(1);
     expect(result.session).toEqual({ id: 'sess-1', expiresAt: expect.any(Date) });
@@ -357,9 +385,7 @@ describe('LdapAuthProvider directory account state', () => {
   it('rejects an existing inactive directory account with UnauthorizedError', async () => {
     const provider = new LdapAuthProvider(validConfig);
     vi.mocked(bind).mockResolvedValue(undefined);
-    vi.mocked(search).mockResolvedValue([
-      { mail: 'suspended@example.com', memberOf: [] },
-    ]);
+    vi.mocked(search).mockResolvedValue([{ mail: 'suspended@example.com', memberOf: [] }]);
     const inactiveDirectoryUser = {
       id: 3,
       email: 'suspended@example.com',

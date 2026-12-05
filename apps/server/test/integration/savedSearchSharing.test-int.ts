@@ -69,7 +69,11 @@ function read(searchId: number, cookie: string) {
 }
 
 function run(searchId: number, cookie: string) {
-  return app.inject({ method: 'GET', url: `/rest/saved-search/${searchId}/run`, headers: { cookie } });
+  return app.inject({
+    method: 'GET',
+    url: `/rest/saved-search/${searchId}/run`,
+    headers: { cookie },
+  });
 }
 
 describe('group-shared saved searches', () => {
@@ -88,7 +92,10 @@ describe('group-shared saved searches', () => {
 
     expect(shared.statusCode).toBe(204);
     expect((await read(search.id, memberCookie)).statusCode).toBe(200);
-    expect((await read(search.id, memberCookie)).json()).toMatchObject({ id: search.id, name: search.name });
+    expect((await read(search.id, memberCookie)).json()).toMatchObject({
+      id: search.id,
+      name: search.name,
+    });
     const result = await run(search.id, memberCookie);
     expect(result.statusCode).toBe(200);
     expect(result.json()).toMatchObject({ total: 1, data: [{ id: bug.id }] });
@@ -161,7 +168,11 @@ describe('group-shared saved searches', () => {
 
     expect((await read(search.id, memberCookie)).statusCode).toBe(404);
     expect((await run(search.id, memberCookie)).statusCode).toBe(404);
-    const footer = await app.inject({ method: 'GET', url: '/rest/saved-search', headers: { cookie: memberCookie } });
+    const footer = await app.inject({
+      method: 'GET',
+      url: '/rest/saved-search',
+      headers: { cookie: memberCookie },
+    });
     expect(footer.json().data).toEqual([]);
     expect((await read(search.id, ownerCookie)).statusCode).toBe(200);
   });
@@ -176,7 +187,7 @@ describe('group-shared saved searches', () => {
     expect(res.statusCode).toBe(403);
   });
 
-  it('does not let a group member change the owner\'s sharing settings', async () => {
+  it("does not let a group member change the owner's sharing settings", async () => {
     const owner = await createUser();
     const member = await createUser();
     const group = await createGroupRow('member-cannot-share');
@@ -192,7 +203,7 @@ describe('group-shared saved searches', () => {
     expect((await read(search.id, memberCookie)).statusCode).toBe(200);
   });
 
-  it('does not let a group member delete the owner\'s shared search', async () => {
+  it("does not let a group member delete the owner's shared search", async () => {
     const owner = await createUser();
     const member = await createUser();
     const group = await createGroupRow('member-cannot-delete');
@@ -237,8 +248,16 @@ describe('saved-search footer listing with group shares', () => {
     const memberCookie = await loginAs(app, member);
     const outsiderCookie = await loginAs(app, outsider);
 
-    const memberResult = await app.inject({ method: 'GET', url: '/rest/saved-search', headers: { cookie: memberCookie } });
-    const outsiderResult = await app.inject({ method: 'GET', url: '/rest/saved-search', headers: { cookie: outsiderCookie } });
+    const memberResult = await app.inject({
+      method: 'GET',
+      url: '/rest/saved-search',
+      headers: { cookie: memberCookie },
+    });
+    const outsiderResult = await app.inject({
+      method: 'GET',
+      url: '/rest/saved-search',
+      headers: { cookie: outsiderCookie },
+    });
 
     expect(memberResult.statusCode).toBe(200);
     expect(memberResult.json().data.map((s: { id: number }) => s.id)).toEqual([

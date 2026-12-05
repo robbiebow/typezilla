@@ -10,7 +10,10 @@ import { ErrorAlert } from '../ErrorAlert';
  * `whineFromForm` (the tested helper): `cadence`, `dayOfWeek`, `hourUtc`.
  */
 
-interface SavedSearch { id: number; name: string }
+interface SavedSearch {
+  id: number;
+  name: string;
+}
 
 interface Whine {
   id: number;
@@ -61,11 +64,22 @@ export default async function WhinesPage({ searchParams }: { searchParams: Searc
         <p>{t('whines.noWhines')}</p>
       ) : (
         <table>
-          <thead><tr><th>{t('whines.colSavedSearch')}</th><th>{t('whines.colRecipients')}</th><th>{t('whines.colCadence')}</th><th>{t('whines.colActions')}</th></tr></thead>
+          <thead>
+            <tr>
+              <th>{t('whines.colSavedSearch')}</th>
+              <th>{t('whines.colRecipients')}</th>
+              <th>{t('whines.colCadence')}</th>
+              <th>{t('whines.colActions')}</th>
+            </tr>
+          </thead>
           <tbody>
             {whines.body.data.map((w) => (
               <tr key={w.id}>
-                <td><a href={`/saved-searches/${w.savedSearchId}/run`}>{searchName(w.savedSearchId)}</a></td>
+                <td>
+                  <a href={`/saved-searches/${w.savedSearchId}/run`}>
+                    {searchName(w.savedSearchId)}
+                  </a>
+                </td>
                 <td>{w.recipients.join(', ')}</td>
                 <td>{cadenceLabel(t, w)}</td>
                 <td>
@@ -80,24 +94,40 @@ export default async function WhinesPage({ searchParams }: { searchParams: Searc
       )}
       <h2>{t('whines.createHeading')}</h2>
       <form className="stack" action={createWhineAction}>
-        <label>{t('whines.savedSearch')}{' '}
+        <label>
+          {t('whines.savedSearch')}{' '}
           <select name="savedSearchId" required>
-            {searches.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {searches.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
           </select>
         </label>
-        <label>{t('whines.recipients')} <textarea name="recipients" placeholder={t('whines.recipientsHint')} required /></label>
-        <label>{t('whines.cadence')}{' '}
+        <label>
+          {t('whines.recipients')}{' '}
+          <textarea name="recipients" placeholder={t('whines.recipientsHint')} required />
+        </label>
+        <label>
+          {t('whines.cadence')}{' '}
           <select name="cadence" defaultValue="daily">
             <option value="daily">{t('whines.cadenceDaily')}</option>
             <option value="weekly">{t('whines.cadenceWeekly')}</option>
           </select>
         </label>
-        <label>{t('whines.dayOfWeek')}{' '}
+        <label>
+          {t('whines.dayOfWeek')}{' '}
           <select name="dayOfWeek" defaultValue="1">
-            {DAY_KEYS.map((key, i) => <option key={key} value={i + 1}>{t(key)}</option>)}
+            {DAY_KEYS.map((key, i) => (
+              <option key={key} value={i + 1}>
+                {t(key)}
+              </option>
+            ))}
           </select>
         </label>
-        <label>{t('whines.hourUtc')} <input name="hourUtc" type="number" min={0} max={23} /></label>
+        <label>
+          {t('whines.hourUtc')} <input name="hourUtc" type="number" min={0} max={23} />
+        </label>
         <button type="submit">{t('whines.create')}</button>
       </form>
     </>

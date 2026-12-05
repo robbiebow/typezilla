@@ -36,7 +36,9 @@ async function insertFlagType(): Promise<number> {
 test.beforeAll(async ({ playwright }) => {
   const flagTypeId = await insertFlagType();
   const api = await playwright.request.newContext({ baseURL: API });
-  expect((await api.post('/auth/login', { data: { email: ADMIN, password: PASSWORD } })).ok()).toBeTruthy();
+  expect(
+    (await api.post('/auth/login', { data: { email: ADMIN, password: PASSWORD } })).ok(),
+  ).toBeTruthy();
   // Fresh e2e DB: the seeded product, component and version all have id 1.
   const bug = await api.post('/rest/bug', {
     data: { summary: SUMMARY, productId: 1, componentId: 1, versionId: 1, reporterEmail: USER },

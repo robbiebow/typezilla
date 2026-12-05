@@ -39,7 +39,8 @@ export function mapFieldType(bzType: number, ctx: Ctx, warn?: Warn): MappedField
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}([T ].*)?$/;
 
-const isDate = (v: unknown): boolean => v instanceof Date || (typeof v === 'string' && DATE_RE.test(v));
+const isDate = (v: unknown): boolean =>
+  v instanceof Date || (typeof v === 'string' && DATE_RE.test(v));
 const isBoolean = (v: unknown): boolean => v === 0 || v === 1 || v === '0' || v === '1';
 
 /**
@@ -73,7 +74,11 @@ export function mergeOptions(
   ctx: Ctx,
   warn?: Warn,
 ): MergedOption[] {
-  const options: MergedOption[] = valueTable.map((r) => ({ value: r.value, sortkey: r.sortkey, sourceId: r.id }));
+  const options: MergedOption[] = valueTable.map((r) => ({
+    value: r.value,
+    sortkey: r.sortkey,
+    sourceId: r.id,
+  }));
   const seen = new Set(valueTable.map((r) => r.value));
   let next = valueTable.reduce((max, r) => Math.max(max, r.sortkey), -1) + 1;
   for (const raw of bugValues) {

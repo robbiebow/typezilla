@@ -61,26 +61,30 @@ function mail({
   ];
   const text = [...fields, '', body].join('\r\n');
   if (!attachment) {
-    return Buffer.from(`${headers.join('\r\n')}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${text}`);
+    return Buffer.from(
+      `${headers.join('\r\n')}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${text}`,
+    );
   }
   const boundary = '----typezilla-email-in';
-  return Buffer.from([
-    ...headers,
-    `Content-Type: multipart/mixed; boundary="${boundary}"`,
-    '',
-    `--${boundary}`,
-    'Content-Type: text/plain; charset=utf-8',
-    '',
-    text,
-    `--${boundary}`,
-    `Content-Type: ${attachment.contentType}; name="${attachment.filename}"`,
-    'Content-Transfer-Encoding: base64',
-    `Content-Disposition: attachment; filename="${attachment.filename}"`,
-    '',
-    attachment.content.toString('base64'),
-    `--${boundary}--`,
-    '',
-  ].join('\r\n'));
+  return Buffer.from(
+    [
+      ...headers,
+      `Content-Type: multipart/mixed; boundary="${boundary}"`,
+      '',
+      `--${boundary}`,
+      'Content-Type: text/plain; charset=utf-8',
+      '',
+      text,
+      `--${boundary}`,
+      `Content-Type: ${attachment.contentType}; name="${attachment.filename}"`,
+      'Content-Transfer-Encoding: base64',
+      `Content-Disposition: attachment; filename="${attachment.filename}"`,
+      '',
+      attachment.content.toString('base64'),
+      `--${boundary}--`,
+      '',
+    ].join('\r\n'),
+  );
 }
 
 /**
@@ -293,9 +297,9 @@ describe('POST /email_in bug updates', () => {
       assigneeEmail: assignee.email,
       summary: 's',
     });
-    expect((await prisma.bugCc.findMany({ where: { bugId: bug.id } })).map((row) => row.email)).toEqual([
-      newCc.email,
-    ]);
+    expect(
+      (await prisma.bugCc.findMany({ where: { bugId: bug.id } })).map((row) => row.email),
+    ).toEqual([newCc.email]);
     expect(await prisma.bugComment.findMany({ where: { bugId: bug.id } })).toMatchObject([
       { authorEmail: user.email, text: 'Comment supplied by email.\n' },
     ]);
@@ -305,7 +309,11 @@ describe('POST /email_in bug updates', () => {
 describe('POST /email_in validation', () => {
   it.each([
     { name: 'an unknown field', id: 'unknown-field', field: '@not_a_bug_field = value' },
-    { name: 'an invalid field value', id: 'invalid-value', field: '@component = No Such Component' },
+    {
+      name: 'an invalid field value',
+      id: 'invalid-value',
+      field: '@component = No Such Component',
+    },
   ])('returns 400 and writes nothing for $name', async ({ id, field }) => {
     const taxonomy = await createTaxonomy('invalid');
     const { user, headers } = await apiUser('invalid@example.com');
@@ -320,7 +328,11 @@ describe('POST /email_in validation', () => {
         ...(field.startsWith('@component') ? [] : [`@component = ${taxonomy.component.name}`]),
       ],
       body: 'This comment must be rolled back.',
-      attachment: { filename: 'rollback.bin', contentType: 'application/octet-stream', content: BINARY },
+      attachment: {
+        filename: 'rollback.bin',
+        contentType: 'application/octet-stream',
+        content: BINARY,
+      },
     });
 
     const res = await postEmail(raw, headers);
@@ -350,13 +362,19 @@ describe('POST /email_in MIME attachments', () => {
         '@attachment_is_private = 1',
       ],
       body: 'See the attachment.',
-      attachment: { filename: 'payload.bin', contentType: 'application/octet-stream', content: BINARY },
+      attachment: {
+        filename: 'payload.bin',
+        contentType: 'application/octet-stream',
+        content: BINARY,
+      },
     });
 
     const res = await postEmail(raw, headers);
 
     expect(res.statusCode).toBe(201);
-    const attachment = await prisma.attachment.findFirstOrThrow({ where: { bugId: res.json().id } });
+    const attachment = await prisma.attachment.findFirstOrThrow({
+      where: { bugId: res.json().id },
+    });
     expect(attachment).toMatchObject({
       authorEmail: user.email,
       filename: 'payload.bin',
@@ -385,7 +403,11 @@ describe('POST /email_in MIME attachments', () => {
         '@attachment_is_private = 1',
       ],
       body: 'No partial bug or comment may survive.',
-      attachment: { filename: 'secret.bin', contentType: 'application/octet-stream', content: BINARY },
+      attachment: {
+        filename: 'secret.bin',
+        contentType: 'application/octet-stream',
+        content: BINARY,
+      },
     });
 
     const res = await postEmail(raw, headers);
@@ -412,7 +434,11 @@ describe('email-in Message-ID idempotency', () => {
         `@version = ${taxonomy.version.name}`,
       ],
       body: 'Only one copy.',
-      attachment: { filename: 'once.bin', contentType: 'application/octet-stream', content: BINARY },
+      attachment: {
+        filename: 'once.bin',
+        contentType: 'application/octet-stream',
+        content: BINARY,
+      },
     });
 
     const first = await postEmail(raw, headers);
@@ -429,7 +455,11 @@ describe('email-in Message-ID idempotency', () => {
 });
 
 describe('POST /email_in creation permissions', () => {
-  const creationFields = (t: { product: { name: string }; component: { name: string }; version: { name: string } }) => [
+  const creationFields = (t: {
+    product: { name: string };
+    component: { name: string };
+    version: { name: string };
+  }) => [
     `@product = ${t.product.name}`,
     `@component = ${t.component.name}`,
     `@version = ${t.version.name}`,
@@ -461,7 +491,11 @@ describe('POST /email_in creation permissions', () => {
         from: user.email,
         subject: 'No such product',
         messageId: 'no-product@example.com',
-        fields: [`@product = No Such Product`, `@component = ${taxonomy.component.name}`, `@version = ${taxonomy.version.name}`],
+        fields: [
+          `@product = No Such Product`,
+          `@component = ${taxonomy.component.name}`,
+          `@version = ${taxonomy.version.name}`,
+        ],
       }),
       headers,
     );
@@ -542,12 +576,14 @@ describe('POST /email_in update visibility', () => {
     expect(res.statusCode).toBe(403);
     expect(res.json()).toEqual(envelope(403));
     expect(await prisma.bugComment.count()).toBe(0);
-    expect((await prisma.bug.findUniqueOrThrow({ where: { id: bug.id } })).status).toBe('UNCONFIRMED');
+    expect((await prisma.bug.findUniqueOrThrow({ where: { id: bug.id } })).status).toBe(
+      'UNCONFIRMED',
+    );
   });
 });
 
 describe('email-in Message-ID dedup is actor-scoped', () => {
-  it('treats a cross-user Message-ID as a new message without leaking the first user\'s bug', async () => {
+  it("treats a cross-user Message-ID as a new message without leaking the first user's bug", async () => {
     const taxonomy = await createTaxonomy('scope');
     const a = await apiUser('scope-a@example.com');
     const b = await apiUser('scope-b@example.com');
@@ -650,7 +686,11 @@ describe('email-in resolution handling', () => {
   it('refuses to update or comment on a resolved bug without reopening it', async () => {
     const taxonomy = await createTaxonomy('res1');
     const { user, headers } = await apiUser('res1@example.com');
-    const bug = await insertBug(taxonomy, { status: 'RESOLVED', resolution: 'FIXED', reporterEmail: user.email });
+    const bug = await insertBug(taxonomy, {
+      status: 'RESOLVED',
+      resolution: 'FIXED',
+      reporterEmail: user.email,
+    });
     const raw = mail({
       from: user.email,
       subject: `[Bug ${bug.id}] ping`,
@@ -709,7 +749,9 @@ describe('email-in resolution handling', () => {
 
     expect(res.statusCode).toBe(409);
     expect(res.json()).toEqual(envelope(409));
-    expect((await prisma.bug.findUniqueOrThrow({ where: { id: bug.id } })).status).toBe('UNCONFIRMED');
+    expect((await prisma.bug.findUniqueOrThrow({ where: { id: bug.id } })).status).toBe(
+      'UNCONFIRMED',
+    );
     expect(await prisma.bugComment.count()).toBe(0);
   });
 });
@@ -729,7 +771,11 @@ describe('email-in size limits', () => {
         `@version = ${taxonomy.version.name}`,
       ],
       body: 'x',
-      attachment: { filename: 'big.bin', contentType: 'application/octet-stream', content: Buffer.alloc(1025, 7) },
+      attachment: {
+        filename: 'big.bin',
+        contentType: 'application/octet-stream',
+        content: Buffer.alloc(1025, 7),
+      },
     });
 
     const res = await postEmail(raw, headers);
@@ -755,7 +801,11 @@ describe('email-in size limits', () => {
         `@version = ${taxonomy.version.name}`,
       ],
       body: 'x',
-      attachment: { filename: 'limit.bin', contentType: 'application/octet-stream', content: Buffer.alloc(1024, 7) },
+      attachment: {
+        filename: 'limit.bin',
+        contentType: 'application/octet-stream',
+        content: Buffer.alloc(1024, 7),
+      },
     });
 
     const res = await postEmail(raw, headers);
@@ -1042,8 +1092,12 @@ describe('email_in CLI', () => {
     const updated = runEmailCli(updatedMessage);
 
     expect(updated.status, updated.stderr).toBe(0);
-    expect((await prisma.bug.findUniqueOrThrow({ where: { id: bug.id } })).assigneeEmail).toBe(sender.email);
-    expect(await prisma.bugComment.findMany({ where: { bugId: bug.id, text: 'CLI follow-up.\n' } })).toHaveLength(1);
+    expect((await prisma.bug.findUniqueOrThrow({ where: { id: bug.id } })).assigneeEmail).toBe(
+      sender.email,
+    );
+    expect(
+      await prisma.bugComment.findMany({ where: { bugId: bug.id, text: 'CLI follow-up.\n' } }),
+    ).toHaveLength(1);
   });
 
   it('shares Message-ID deduplication with the HTTP endpoint across channels', async () => {

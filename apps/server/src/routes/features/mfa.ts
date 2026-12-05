@@ -13,7 +13,10 @@ import {
 import { setSidCookie } from '../auth';
 
 const enrollSchema = z.object({ mfaToken: z.string().min(1).optional() });
-const activateSchema = z.object({ code: z.string().min(1), mfaToken: z.string().min(1).optional() });
+const activateSchema = z.object({
+  code: z.string().min(1),
+  mfaToken: z.string().min(1).optional(),
+});
 const verifySchema = z.object({ mfaToken: z.string().min(1), code: z.string().min(1) });
 
 /** Resolves the enrollment actor from the session cookie or a policy-guided mfaToken. */

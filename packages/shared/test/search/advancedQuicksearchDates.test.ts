@@ -10,11 +10,14 @@ describe('quicksearch date and relative-time values', () => {
     expect(parseQuickSearch(query)).toEqual([{ field, operator, value }]);
   });
 
-  it.each(['-7d', '-12h', '-30m', '+2w'])('preserves relative-time value %s for repository evaluation', (value) => {
-    expect(parseQuickSearch(`delta_ts>=${value}`)).toEqual([
-      { field: 'delta_ts', operator: 'greaterthaneq', value },
-    ]);
-  });
+  it.each(['-7d', '-12h', '-30m', '+2w'])(
+    'preserves relative-time value %s for repository evaluation',
+    (value) => {
+      expect(parseQuickSearch(`delta_ts>=${value}`)).toEqual([
+        { field: 'delta_ts', operator: 'greaterthaneq', value },
+      ]);
+    },
+  );
 
   it('does not split a quoted date-time containing spaces', () => {
     expect(parseQuickSearch('creation_ts>="2025-01-02 03:04:05"')).toEqual([

@@ -179,7 +179,11 @@ describe('GET /rest/bug.csv query sources', () => {
 
 describe('GET /rest/bug.csv row cap', () => {
   // Batch-insert helper: one createMany per call keeps the 10k fixture at seconds, not minutes.
-  async function createManyBugs(t: { product: { id: number }; component: { id: number }; version: { id: number } }, count: number, summary: string) {
+  async function createManyBugs(
+    t: { product: { id: number }; component: { id: number }; version: { id: number } },
+    count: number,
+    summary: string,
+  ) {
     cleanupProductIds.push(t.product.id);
     await prisma.bug.createMany({
       data: Array.from({ length: count }, (_, i) => ({

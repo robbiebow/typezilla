@@ -13,7 +13,15 @@ export interface CustomFieldDef {
   id: number;
   name: string;
   label: string;
-  type: 'TEXT' | 'LARGE_TEXT' | 'SELECT' | 'MULTI_SELECT' | 'DATE' | 'BOOLEAN' | 'BUG_ID' | 'BUG_URLS';
+  type:
+    | 'TEXT'
+    | 'LARGE_TEXT'
+    | 'SELECT'
+    | 'MULTI_SELECT'
+    | 'DATE'
+    | 'BOOLEAN'
+    | 'BUG_ID'
+    | 'BUG_URLS';
   isRequired: boolean;
   isActive: boolean;
   productIds: number[];
@@ -58,7 +66,10 @@ export function customFieldsFromForm(
     }
     out[f.name] =
       f.type === 'MULTI_SELECT'
-        ? raw.split(',').map((v) => v.trim()).filter(Boolean)
+        ? raw
+            .split(',')
+            .map((v) => v.trim())
+            .filter(Boolean)
         : f.type === 'BUG_URLS'
           ? raw.split(/\s+/).filter(Boolean)
           : f.type === 'BUG_ID'

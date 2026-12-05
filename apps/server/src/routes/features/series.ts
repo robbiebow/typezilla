@@ -29,10 +29,12 @@ const seriesBody = z.object({
   public: z.boolean().optional(),
 });
 
-const seriesPatchBody = z.object({
-  name: z.string().optional(),
-  frequency: z.number().int().optional(),
-}).refine((v) => v.name !== undefined || v.frequency !== undefined, { message: 'empty patch' });
+const seriesPatchBody = z
+  .object({
+    name: z.string().optional(),
+    frequency: z.number().int().optional(),
+  })
+  .refine((v) => v.name !== undefined || v.frequency !== undefined, { message: 'empty patch' });
 
 const collectBody = z.object({ date: z.string() });
 
@@ -105,12 +107,16 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
     return reply.code(result === 'created' ? 201 : 200).send({ subscribed: true });
   });
 
-  app.delete('/rest/series/:id/subscription', { schema: { hide: true } }, async (request, reply) => {
-    const viewer = (await getViewer(request.user!.id))!;
-    const id = parseId(request.params as { id: string });
-    await unsubscribe(id, viewer);
-    return reply.code(204).send();
-  });
+  app.delete(
+    '/rest/series/:id/subscription',
+    { schema: { hide: true } },
+    async (request, reply) => {
+      const viewer = (await getViewer(request.user!.id))!;
+      const id = parseId(request.params as { id: string });
+      await unsubscribe(id, viewer);
+      return reply.code(204).send();
+    },
+  );
 
   app.post('/rest/collectstats', { schema: { hide: true } }, async (request) => {
     await adminOnly(request);
@@ -122,7 +128,8 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
     const viewer = (await getViewer(request.user!.id))!;
     const query = chartDataQuery.parse(request.query);
     const lineIds = query.line.split(',').map((v) => Number(v.trim()));
-    if (lineIds.some((id) => !Number.isInteger(id))) throw new ValidationError('line must be comma-separated ids');
+    if (lineIds.some((id) => !Number.isInteger(id)))
+      throw new ValidationError('line must be comma-separated ids');
     return chartData(viewer, {
       lineIds,
       label: query.label ?? 'Chart',
@@ -135,7 +142,10 @@ const seriesRoutes: FastifyPluginAsync = async (app) => {
     const viewer = (await getViewer(request.user!.id))!;
     const query = chartOldQuery.parse(request.query);
     const datasets = query.datasets
-      ? query.datasets.split(',').map((d) => d.trim()).filter((d) => d.length > 0)
+      ? query.datasets
+          .split(',')
+          .map((d) => d.trim())
+          .filter((d) => d.length > 0)
       : ['UNCONFIRMED'];
     return oldChart(viewer, { productId: query.productId ?? 0, datasets });
   });

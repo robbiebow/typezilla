@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { clauseToConditions, parseQuickSearch, quickSearchToChart } from '../../src/search/quicksearch';
+import {
+  clauseToConditions,
+  parseQuickSearch,
+  quickSearchToChart,
+} from '../../src/search/quicksearch';
 import { booleanChartSchema } from '../../src/search/booleanChart';
 
 describe('status shorthands expand to real statuses', () => {
@@ -23,10 +27,10 @@ describe('inclusive comparison operators', () => {
     ['deadline<=2024-12-31', 'lessThanEq'],
   ])('parses %s and maps it to the inclusive chart operator %s', (query, operator) => {
     const clauses = parseQuickSearch(query);
-    expect(clauses[0]).toMatchObject({ operator: operator === 'greaterThanEq' ? 'greaterthaneq' : 'lessthaneq' });
-    expect(quickSearchToChart(clauses)).toEqual([
-      [expect.objectContaining({ operator })],
-    ]);
+    expect(clauses[0]).toMatchObject({
+      operator: operator === 'greaterThanEq' ? 'greaterthaneq' : 'lessthaneq',
+    });
+    expect(quickSearchToChart(clauses)).toEqual([[expect.objectContaining({ operator })]]);
   });
 });
 
@@ -97,13 +101,12 @@ describe('bug_id validation', () => {
 });
 
 describe('URL-like false positives', () => {
-  it.each([
-    ['file.txt'],
-    ['something.foo'],
-    ['1.5'],
-  ])('does not treat %s as a URL-like word', (word) => {
-    expect(parseQuickSearch(word)).toEqual([{ field: 'summary', value: word }]);
-  });
+  it.each([['file.txt'], ['something.foo'], ['1.5']])(
+    'does not treat %s as a URL-like word',
+    (word) => {
+      expect(parseQuickSearch(word)).toEqual([{ field: 'summary', value: word }]);
+    },
+  );
 
   it.each([
     ['https://example.com/path'],
@@ -113,22 +116,23 @@ describe('URL-like false positives', () => {
     ['mailto:dev@example.com'],
   ])('still treats %s as URL-like', (word) => {
     expect(parseQuickSearch(word)).toEqual([
-      { any: [
-        { field: 'summary', value: word },
-        { field: 'url', value: word },
-      ] },
+      {
+        any: [
+          { field: 'summary', value: word },
+          { field: 'url', value: word },
+        ],
+      },
     ]);
   });
 });
 
 describe('datetime validation', () => {
-  it.each([
-    'creation_ts>=2025-13-99',
-    'creation_ts>=garbage',
-    'deadline<=not-a-date',
-  ])('rejects invalid date value in %s', (query) => {
-    expect(() => parseQuickSearch(query)).toThrow(/invalid date/i);
-  });
+  it.each(['creation_ts>=2025-13-99', 'creation_ts>=garbage', 'deadline<=not-a-date'])(
+    'rejects invalid date value in %s',
+    (query) => {
+      expect(() => parseQuickSearch(query)).toThrow(/invalid date/i);
+    },
+  );
 
   it('accepts an ISO date-time', () => {
     expect(parseQuickSearch('creation_ts>=2025-01-02T03:04:05Z')).toEqual([
@@ -147,27 +151,52 @@ describe('operator translation preserves semantics', () => {
     ['changedto', 'changedto'],
     ['changedby', 'changedby'],
   ])('maps %s without substituting a different predicate', (quicksearch, chart) => {
-    expect(clauseToConditions({ field: 'summary', operator: quicksearch, value: '2024-01-01' }))
-      .toEqual([expect.objectContaining({ operator: chart })]);
+    expect(
+      clauseToConditions({ field: 'summary', operator: quicksearch, value: '2024-01-01' }),
+    ).toEqual([expect.objectContaining({ operator: chart })]);
   });
 
-  it.each<[
-    string,
-    Array<Array<{ field: string; operator: string; value: string }>>,
-  ]>([
+  it.each<[string, Array<Array<{ field: string; operator: string; value: string }>>]>([
     ['version:1.0', [[{ field: 'version', operator: 'equals', value: '1.0' }]]],
     ['cc:bob@example.com', [[{ field: 'cc', operator: 'equals', value: 'bob@example.com' }]]],
-    ['reporter:a@example.com', [[{ field: 'reporter', operator: 'equals', value: 'a@example.com' }]]],
+    [
+      'reporter:a@example.com',
+      [[{ field: 'reporter', operator: 'equals', value: 'a@example.com' }]],
+    ],
     ['platform:linux', [[{ field: 'hardware', operator: 'equals', value: 'linux' }]]],
-    ['flag:review?', [[{ field: 'flag', operator: 'equals', value: 'review?' }], [{ field: 'requestee', operator: 'equals', value: '' }]]],
-    ['requestee:bob@example.com', [[{ field: 'requestee', operator: 'equals', value: 'bob@example.com' }]]],
-    ['setter:bob@example.com', [[{ field: 'setter', operator: 'equals', value: 'bob@example.com' }]]],
+    [
+      'flag:review?',
+      [
+        [{ field: 'flag', operator: 'equals', value: 'review?' }],
+        [{ field: 'requestee', operator: 'equals', value: '' }],
+      ],
+    ],
+    [
+      'requestee:bob@example.com',
+      [[{ field: 'requestee', operator: 'equals', value: 'bob@example.com' }]],
+    ],
+    [
+      'setter:bob@example.com',
+      [[{ field: 'setter', operator: 'equals', value: 'bob@example.com' }]],
+    ],
     ['blocked:1', [[{ field: 'blocked', operator: 'equals', value: '1' }]]],
     ['dependson:2', [[{ field: 'dependson', operator: 'equals', value: '2' }]]],
-    ['see_also:https://example.com/1', [[{ field: 'see_also', operator: 'equals', value: 'https://example.com/1' }]]],
-    ['attachdesc:patch', [[{ field: 'attachmentDescription', operator: 'equals', value: 'patch' }]]],
-    ['attachdata:patch.txt', [[{ field: 'attachmentData', operator: 'equals', value: 'patch.txt' }]]],
-    ['attachmimetype:text/plain', [[{ field: 'attachmentMimeType', operator: 'equals', value: 'text/plain' }]]],
+    [
+      'see_also:https://example.com/1',
+      [[{ field: 'see_also', operator: 'equals', value: 'https://example.com/1' }]],
+    ],
+    [
+      'attachdesc:patch',
+      [[{ field: 'attachmentDescription', operator: 'equals', value: 'patch' }]],
+    ],
+    [
+      'attachdata:patch.txt',
+      [[{ field: 'attachmentData', operator: 'equals', value: 'patch.txt' }]],
+    ],
+    [
+      'attachmimetype:text/plain',
+      [[{ field: 'attachmentMimeType', operator: 'equals', value: 'text/plain' }]],
+    ],
   ])('translates advertised field query %s', (query, expected) => {
     expect(quickSearchToChart(parseQuickSearch(query))).toEqual(expected);
   });
@@ -175,42 +204,70 @@ describe('operator translation preserves semantics', () => {
 
 describe('chart schema acceptance and compile contract', () => {
   it.each([
-    'version', 'os', 'platform', 'reporter', 'cc', 'flag', 'requestee', 'setter',
-    'blocked', 'dependson', 'see_also', 'attachmentDescription', 'attachmentData',
-    'attachmentMimeType', 'bug_id',
+    'version',
+    'os',
+    'platform',
+    'reporter',
+    'cc',
+    'flag',
+    'requestee',
+    'setter',
+    'blocked',
+    'dependson',
+    'see_also',
+    'attachmentDescription',
+    'attachmentData',
+    'attachmentMimeType',
+    'bug_id',
   ])('accepts the advertised field %s', (field) => {
     const result = booleanChartSchema.safeParse([[{ field, operator: 'equals', value: 'x' }]]);
     expect(result.success).toBe(true);
   });
 
   it.each(['creation_ts', 'delta_ts'])('accepts the date field %s', (field) => {
-    const result = booleanChartSchema.safeParse([[{ field, operator: 'equals', value: '2024-06-01' }]]);
+    const result = booleanChartSchema.safeParse([
+      [{ field, operator: 'equals', value: '2024-06-01' }],
+    ]);
     expect(result.success).toBe(true);
   });
 
   it('accepts the inclusive operators', () => {
     for (const operator of ['greaterThanEq', 'lessThanEq']) {
-      const result = booleanChartSchema.safeParse([[{ field: 'deadline', operator, value: '2024-06-01' }]]);
+      const result = booleanChartSchema.safeParse([
+        [{ field: 'deadline', operator, value: '2024-06-01' }],
+      ]);
       expect(result.success).toBe(true);
     }
   });
 
   it('accepts regexp/notregexp and the history-date operators', () => {
-    for (const operator of ['regexp', 'notregexp', 'changedbefore', 'changedafter', 'changedfrom', 'changedto', 'changedby']) {
+    for (const operator of [
+      'regexp',
+      'notregexp',
+      'changedbefore',
+      'changedafter',
+      'changedfrom',
+      'changedto',
+      'changedby',
+    ]) {
       const result = booleanChartSchema.safeParse([[{ field: 'summary', operator, value: 'x' }]]);
       expect(result.success).toBe(true);
     }
   });
 
   it('rejects an invalid date on deadline with a named error', () => {
-    const result = booleanChartSchema.safeParse([[{ field: 'deadline', operator: 'equals', value: 'garbage-not-a-date' }]]);
+    const result = booleanChartSchema.safeParse([
+      [{ field: 'deadline', operator: 'equals', value: 'garbage-not-a-date' }],
+    ]);
     expect(result.success).toBe(false);
     if (result.success) return;
     expect(result.error.issues[0]?.message).toMatch(/invalid date/i);
   });
 
   it('rejects a malformed relative date expression', () => {
-    const result = booleanChartSchema.safeParse([[{ field: 'deadline', operator: 'greaterThanEq', value: '-7x' }]]);
+    const result = booleanChartSchema.safeParse([
+      [{ field: 'deadline', operator: 'greaterThanEq', value: '-7x' }],
+    ]);
     expect(result.success).toBe(false);
   });
 });

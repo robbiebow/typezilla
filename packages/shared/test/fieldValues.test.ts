@@ -18,9 +18,14 @@ import {
 
 describe('EDITABLE_FIELD_NAMES', () => {
   it('contains exactly the six administered fields', () => {
-    expect([...EDITABLE_FIELD_NAMES].sort()).toEqual(
-      ['os', 'platform', 'priority', 'resolution', 'severity', 'status'],
-    );
+    expect([...EDITABLE_FIELD_NAMES].sort()).toEqual([
+      'os',
+      'platform',
+      'priority',
+      'resolution',
+      'severity',
+      'status',
+    ]);
   });
 });
 

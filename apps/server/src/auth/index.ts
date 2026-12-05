@@ -5,7 +5,10 @@ import { localAuthProvider } from './providers/local';
 
 export interface AuthProvider {
   /** `passwordChecked`: the caller already enforced the configured password policy. */
-  register(input: unknown, options?: { passwordChecked?: boolean }): Promise<{ userId: number; activationToken: string }>;
+  register(
+    input: unknown,
+    options?: { passwordChecked?: boolean },
+  ): Promise<{ userId: number; activationToken: string }>;
   authenticate(input: unknown): Promise<{
     user: AuthUser;
     session: { id: string; expiresAt: Date };

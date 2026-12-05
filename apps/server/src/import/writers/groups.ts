@@ -12,7 +12,9 @@ export async function writeGroupInheritance(
     const memberGroupId = await lookupMap(prisma, 'group', row.memberGroupId);
     if (groupId === null || memberGroupId === null) {
       report.warn({
-        code: 'ORPHAN_ROW', entity: 'groupInheritance', sourceId: row.memberGroupId,
+        code: 'ORPHAN_ROW',
+        entity: 'groupInheritance',
+        sourceId: row.memberGroupId,
         message: `Group inheritance ${row.memberGroupId} -> ${row.groupId} references a group that was not imported`,
       });
       continue;

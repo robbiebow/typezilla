@@ -11,5 +11,7 @@ test('profile shows account and toggles a notification preference', async ({ pag
   }
   const row = page.getByRole('row', { name: /^COMMENT\b/ });
   await row.getByRole('button', { name: 'Disable' }).click();
-  await expect(page.getByRole('row', { name: /^COMMENT\b/ }).getByRole('button', { name: 'Enable' })).toBeVisible();
+  await expect(
+    page.getByRole('row', { name: /^COMMENT\b/ }).getByRole('button', { name: 'Enable' }),
+  ).toBeVisible();
 });

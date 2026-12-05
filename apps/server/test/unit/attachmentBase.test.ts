@@ -9,15 +9,23 @@ const config = {
 
 describe('attachment-base redirect construction', () => {
   it('substitutes %bugid% and preserves the request path, query, and base path', () => {
-    expect(buildAttachmentBaseRedirect(config, {
-      bugId: 42, host: 'bugs.example.test', path: '/rest/attachment/7/diff?format=html',
-    })).toBe('https://cdn.example.test/bugs/42/rest/attachment/7/diff?format=html');
+    expect(
+      buildAttachmentBaseRedirect(config, {
+        bugId: 42,
+        host: 'bugs.example.test',
+        path: '/rest/attachment/7/diff?format=html',
+      }),
+    ).toBe('https://cdn.example.test/bugs/42/rest/attachment/7/diff?format=html');
   });
 
   it('never redirects a request already addressed to the base host', () => {
-    expect(buildAttachmentBaseRedirect(config, {
-      bugId: 42, host: 'cdn.example.test', path: '/rest/attachment/7',
-    })).toBeNull();
+    expect(
+      buildAttachmentBaseRedirect(config, {
+        bugId: 42,
+        host: 'cdn.example.test',
+        path: '/rest/attachment/7',
+      }),
+    ).toBeNull();
     expect(isAttachmentBaseHost(config, 'cdn.example.test')).toBe(true);
   });
 
@@ -29,19 +37,34 @@ describe('attachment-base redirect construction', () => {
     // A base without an explicit port matches only its scheme's default port.
     expect(isAttachmentBaseHost(config, 'cdn.example.test:8443')).toBe(false);
     // Loop prevention follows the same host:port rule.
-    expect(buildAttachmentBaseRedirect(portConfig, {
-      bugId: 42, host: 'cdn.example.test', path: '/rest/attachment/7',
-    })).toBe('https://cdn.example.test:8443/bugs/42/rest/attachment/7');
-    expect(buildAttachmentBaseRedirect(portConfig, {
-      bugId: 42, host: 'cdn.example.test:8443', path: '/rest/attachment/7',
-    })).toBeNull();
+    expect(
+      buildAttachmentBaseRedirect(portConfig, {
+        bugId: 42,
+        host: 'cdn.example.test',
+        path: '/rest/attachment/7',
+      }),
+    ).toBe('https://cdn.example.test:8443/bugs/42/rest/attachment/7');
+    expect(
+      buildAttachmentBaseRedirect(portConfig, {
+        bugId: 42,
+        host: 'cdn.example.test:8443',
+        path: '/rest/attachment/7',
+      }),
+    ).toBeNull();
   });
 
   it('disables redirection for empty bases and bases equal to urlbase or sslbase', () => {
     for (const attachmentBase of ['', config.urlbase, config.sslbase]) {
-      expect(buildAttachmentBaseRedirect({ ...config, attachmentBase }, {
-        bugId: 42, host: 'bugs.example.test', path: '/rest/attachment/7',
-      })).toBeNull();
+      expect(
+        buildAttachmentBaseRedirect(
+          { ...config, attachmentBase },
+          {
+            bugId: 42,
+            host: 'bugs.example.test',
+            path: '/rest/attachment/7',
+          },
+        ),
+      ).toBeNull();
     }
   });
 });

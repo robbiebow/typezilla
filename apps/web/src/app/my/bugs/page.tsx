@@ -34,9 +34,12 @@ export default async function MyBugsPage({ searchParams }: { searchParams: Searc
   const roleParam = await firstParam(searchParams, 'role');
   const role = (ROLES as readonly string[]).includes(roleParam ?? '') ? roleParam! : 'reporter';
 
-  const res = await apiAuthed<{ data: PersonalBug[]; total: number; limit: number; offset: number }>(
-    `/rest/user/bugs?role=${role}`,
-  );
+  const res = await apiAuthed<{
+    data: PersonalBug[];
+    total: number;
+    limit: number;
+    offset: number;
+  }>(`/rest/user/bugs?role=${role}`);
   const bugs = res.ok ? res.body.data : [];
   const error = res.ok ? undefined : errorMessage(res, locale);
 
@@ -49,7 +52,9 @@ export default async function MyBugsPage({ searchParams }: { searchParams: Searc
           {t('my.role')}{' '}
           <select name="role" defaultValue={role}>
             {ROLES.map((r) => (
-              <option key={r} value={r}>{t(roleLabelKeys[r])}</option>
+              <option key={r} value={r}>
+                {t(roleLabelKeys[r])}
+              </option>
             ))}
           </select>
         </label>

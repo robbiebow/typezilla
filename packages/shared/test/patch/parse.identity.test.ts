@@ -9,7 +9,9 @@ describe('unified-diff parsing: file identity and metadata', () => {
   });
 
   it('records a no-newline marker on the preceding hunk line', () => {
-    const result = parsePatch('--- a/a\n+++ b/a\n@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n\\ No newline at end of file\n');
+    const result = parsePatch(
+      '--- a/a\n+++ b/a\n@@ -1 +1 @@\n-old\n\\ No newline at end of file\n+new\n\\ No newline at end of file\n',
+    );
 
     expect(result.files[0]?.hunks[0]?.lines).toEqual([
       { type: 'delete', text: 'old', noNewline: true },

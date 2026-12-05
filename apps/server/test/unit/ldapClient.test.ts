@@ -118,7 +118,11 @@ function startStubLdap(): Promise<StubLdap> {
           socket.write(ldapMessage(echoId, ldapResult(0x61, 0)));
         } else if (operation!.tag === 0x63) {
           // SearchRequest: baseObject first; refuse unbound searches like real servers.
-          searches.push({ connection, dn: parseChildren(operation!.content)[0]!.content.toString('utf8'), boundAs });
+          searches.push({
+            connection,
+            dn: parseChildren(operation!.content)[0]!.content.toString('utf8'),
+            boundAs,
+          });
           if (boundAs === null) {
             socket.write(ldapMessage(echoId, ldapResult(0x65, 4)));
           } else {
@@ -196,7 +200,10 @@ describe('ldapClient bind/search pairing (stub LDAP server)', () => {
     // The vulnerable interleaving: both binds finish before either search
     // consumes its connection. Every search must still run as the bound user,
     // never on an anonymous fallback connection.
-    await Promise.all([bind(ldap.url, ENTRY_DN, 'password123'), bind(ldap.url, ENTRY_DN, 'password123')]);
+    await Promise.all([
+      bind(ldap.url, ENTRY_DN, 'password123'),
+      bind(ldap.url, ENTRY_DN, 'password123'),
+    ]);
     const [first, second] = await Promise.all([
       search(ldap.url, ENTRY_DN, ['mail']),
       search(ldap.url, ENTRY_DN, ['mail']),

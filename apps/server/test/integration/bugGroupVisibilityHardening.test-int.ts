@@ -100,7 +100,10 @@ const csvRows = async (marker: string, cookie: string) => {
     headers: { cookie },
   });
   expect(res.statusCode).toBe(200);
-  return res.body.split('\r\n').slice(1).filter((l: string) => l !== '');
+  return res.body
+    .split('\r\n')
+    .slice(1)
+    .filter((l: string) => l !== '');
 };
 
 const detailStatus = async (bugId: number, cookie: string) =>

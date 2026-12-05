@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ValidationError } from '../../src/errors';
-import { MAX_TREE_BUGS, type DependencyTree, type DependencyTreeNode } from '../../src/repositories/dependencyRepository';
+import {
+  MAX_TREE_BUGS,
+  type DependencyTree,
+  type DependencyTreeNode,
+} from '../../src/repositories/dependencyRepository';
 import { buildDependencyGraphDot } from '../../src/routes/features/dependencyGraph';
 
 function node(id: number, children: DependencyTreeNode[] = []): DependencyTreeNode {

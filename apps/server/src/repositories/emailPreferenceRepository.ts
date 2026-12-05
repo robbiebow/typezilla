@@ -83,10 +83,10 @@ export async function getPreferencesForUsers(
     // Any enabled event in the set mails the user (5.2 wants_bug_mail).
     const allDisabled = events.every((event) => {
       const composite = userRows.find((r) => r.event === `${relationship}:${event}`);
-      const legacyDisabled = userRows.some(
-        (r) => r.event === legacyEventName(event) && !r.enabled,
+      const legacyDisabled = userRows.some((r) => r.event === legacyEventName(event) && !r.enabled);
+      return (
+        legacyDisabled || (composite ? !composite.enabled : !isDefaultEnabled(relationship, event))
       );
-      return legacyDisabled || (composite ? !composite.enabled : !isDefaultEnabled(relationship, event));
     });
     if (allDisabled) out.add(userId);
   }
@@ -114,8 +114,7 @@ const MATRIX_CELLS: readonly { relationship: number; event: number }[] = [
   ...GLOBAL_EVENTS.map((event) => ({ relationship: EMAIL_RELATIONSHIP.ANY, event })),
 ];
 
-const matrixCellKey = (relationship: number, event: number) =>
-  `${relationship}:${event}`;
+const matrixCellKey = (relationship: number, event: number) => `${relationship}:${event}`;
 
 const CELL_KEY = /^(\d+):(\d+)$/;
 const isMatrixEvent = (event: number) => (MATRIX_EVENTS as readonly number[]).includes(event);
@@ -127,7 +126,8 @@ function assertMatrixCellKey(cellKey: string): void {
   if (!match) throw new ValidationError(`unknown matrix cell ${cellKey}`);
   const relationship = Number(match[1]);
   const event = Number(match[2]);
-  const roleCell = (MATRIX_RELATIONSHIPS as readonly number[]).includes(relationship) && isMatrixEvent(event);
+  const roleCell =
+    (MATRIX_RELATIONSHIPS as readonly number[]).includes(relationship) && isMatrixEvent(event);
   const globalCell = relationship === EMAIL_RELATIONSHIP.ANY && isGlobalEvent(event);
   if (!roleCell && !globalCell) throw new ValidationError(`unknown matrix cell ${cellKey}`);
 }
@@ -145,16 +145,19 @@ export async function getMatrixPreference(userId: number): Promise<Record<string
   const composite = new Map(
     rows.filter((r) => r.event.includes(':')).map((r) => [r.event, r.enabled]),
   );
-  const named = new Map(rows.filter((r) => !r.event.includes(':')).map((r) => [r.event, r.enabled]));
+  const named = new Map(
+    rows.filter((r) => !r.event.includes(':')).map((r) => [r.event, r.enabled]),
+  );
   const out: Record<string, boolean> = {};
   for (const { relationship, event } of MATRIX_CELLS) {
     const cellKey = matrixCellKey(relationship, event);
     const explicit = composite.get(cellKey);
-    out[cellKey] = explicit !== undefined
-      ? explicit
-      : named.get(legacyEventName(event)) === false
-        ? false
-        : isDefaultEnabled(relationship, event);
+    out[cellKey] =
+      explicit !== undefined
+        ? explicit
+        : named.get(legacyEventName(event)) === false
+          ? false
+          : isDefaultEnabled(relationship, event);
   }
   return out;
 }

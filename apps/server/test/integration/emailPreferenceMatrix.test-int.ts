@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { getPreferencesForUsers, setPreference } from '../../src/repositories/emailPreferenceRepository';
+import {
+  getPreferencesForUsers,
+  setPreference,
+} from '../../src/repositories/emailPreferenceRepository';
 import { isDefaultEnabled } from '@typezilla/shared';
 import { prisma } from '../../src/db';
 import { createUser } from '../helpers/fixtures';
 
-async function userWithPreference(event: 'FIELD_CHANGE' | 'COMMENT' | 'ATTACHMENT' | 'FLAG' | string) {
+async function userWithPreference(
+  event: 'FIELD_CHANGE' | 'COMMENT' | 'ATTACHMENT' | 'FLAG' | string,
+) {
   const user = await createUser();
   await setPreference(user.id, event as 'FIELD_CHANGE', false);
   return user;

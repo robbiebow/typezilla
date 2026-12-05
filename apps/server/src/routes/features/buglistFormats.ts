@@ -1,6 +1,13 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { booleanChartSchema, DEFAULT_COLUMNS, MAX_PAGE_SIZE, sortColumnsQuerySchema, sortDirectionsQuerySchema, type BooleanChart } from '@typezilla/shared';
+import {
+  booleanChartSchema,
+  DEFAULT_COLUMNS,
+  MAX_PAGE_SIZE,
+  sortColumnsQuerySchema,
+  sortDirectionsQuerySchema,
+  type BooleanChart,
+} from '@typezilla/shared';
 import { ValidationError } from '../../errors';
 import { resolveUser } from '../../middleware/auth';
 import { listBugs } from '../../repositories/bugRepository';
@@ -29,10 +36,31 @@ const formatQuery = z.object({
 /** Columns each feed needs even when the caller selected a narrower list. */
 const REQUIRED_COLUMNS: Record<Format, string[]> = {
   atom: [
-    'id', 'summary', 'status', 'resolution', 'priority', 'severity', 'assignee',
-    'assigneeEmail', 'product', 'component', 'createdAt', 'updatedAt',
+    'id',
+    'summary',
+    'status',
+    'resolution',
+    'priority',
+    'severity',
+    'assignee',
+    'assigneeEmail',
+    'product',
+    'component',
+    'createdAt',
+    'updatedAt',
   ],
-  ics: ['id', 'summary', 'status', 'priority', 'product', 'component', 'keywords', 'createdAt', 'updatedAt', 'deadline'],
+  ics: [
+    'id',
+    'summary',
+    'status',
+    'priority',
+    'product',
+    'component',
+    'keywords',
+    'createdAt',
+    'updatedAt',
+    'deadline',
+  ],
   rdf: [],
 };
 
@@ -45,12 +73,16 @@ function parseChart(raw: string | undefined): BooleanChart | undefined {
     throw new ValidationError('chart must be valid JSON');
   }
   const result = booleanChartSchema.safeParse(parsed);
-  if (!result.success) throw new ValidationError(result.error.issues[0]?.message ?? 'invalid chart');
+  if (!result.success)
+    throw new ValidationError(result.error.issues[0]?.message ?? 'invalid chart');
   return result.data;
 }
 
 /** Absolute site root for feed links: `urlbase` when configured, else the request host. */
-async function baseUrlFor(request: { protocol: string; headers: { host?: string } }): Promise<string> {
+async function baseUrlFor(request: {
+  protocol: string;
+  headers: { host?: string };
+}): Promise<string> {
   const configured = await getSystemParameterValue('urlbase').catch(() => '');
   if (configured) return configured.replace(/\/$/, '');
   return `${request.protocol}://${request.headers.host ?? 'localhost'}`;

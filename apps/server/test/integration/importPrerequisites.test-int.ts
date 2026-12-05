@@ -8,7 +8,8 @@ import { getInsiderGroupId } from '../../src/repositories/permissionRepository';
 import { createTaxonomy, insertBug } from '../helpers/fixtures';
 
 const CORE = ['admin', 'editbugs', 'insider'];
-const groupNames = async () => (await prisma.group.findMany({ orderBy: { name: 'asc' } })).map((g) => g.name);
+const groupNames = async () =>
+  (await prisma.group.findMany({ orderBy: { name: 'asc' } })).map((g) => g.name);
 
 describe('ensureCoreGroups', () => {
   it('creates insider, editbugs and admin when none exist', async () => {
@@ -65,11 +66,17 @@ describe('runSeed core groups', () => {
   it('lets an insider member see a private comment that a non-member cannot', async () => {
     await runSeed();
     const insiderId = (await getInsiderGroupId())!;
-    const insider = await prisma.user.create({ data: { email: 'in@x.io', passwordHash: 'x', isActive: true } });
-    const outsider = await prisma.user.create({ data: { email: 'out@x.io', passwordHash: 'x', isActive: true } });
+    const insider = await prisma.user.create({
+      data: { email: 'in@x.io', passwordHash: 'x', isActive: true },
+    });
+    const outsider = await prisma.user.create({
+      data: { email: 'out@x.io', passwordHash: 'x', isActive: true },
+    });
     await prisma.groupMember.create({ data: { userId: insider.id, groupId: insiderId } });
     const bug = await insertBug(await createTaxonomy());
-    await prisma.bugComment.create({ data: { bugId: bug.id, authorEmail: 'r@x.io', text: 'secret', isPrivate: true } });
+    await prisma.bugComment.create({
+      data: { bugId: bug.id, authorEmail: 'r@x.io', text: 'secret', isPrivate: true },
+    });
 
     const asInsider = await listComments(bug.id, {}, insider.id);
     const asOutsider = await listComments(bug.id, {}, outsider.id);

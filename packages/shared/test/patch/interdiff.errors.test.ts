@@ -17,6 +17,8 @@ describe('interdiff safe failure behavior', () => {
   });
 
   it('never falls back to a textual diff of patch files on malformed input', () => {
-    expect(() => interdiffPatches('not a patch', 'also not a patch')).toThrow(/patch|malformed|invalid/i);
+    expect(() => interdiffPatches('not a patch', 'also not a patch')).toThrow(
+      /patch|malformed|invalid/i,
+    );
   });
 });

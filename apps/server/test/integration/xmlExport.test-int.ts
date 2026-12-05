@@ -168,7 +168,10 @@ describe('GET /bug/:idOrAlias/export.xml Bugzilla DTD fidelity', () => {
     await app.close();
   });
 
-  async function exportBody(bugId: number, user?: { email: string; password: string }): Promise<string> {
+  async function exportBody(
+    bugId: number,
+    user?: { email: string; password: string },
+  ): Promise<string> {
     const headers = user ? { cookie: await loginAs(app, user) } : {};
     const res = await app.inject({ method: 'GET', url: `/bug/${bugId}/export.xml`, headers });
     expect(res.statusCode).toBe(200);
@@ -233,7 +236,16 @@ describe('GET /bug/:idOrAlias/export.xml Bugzilla DTD fidelity', () => {
         setterEmail: 'bug-flag-setter@x.io',
       },
     });
-    return { bug, publicAttachment, privateAttachment, publicType, privateType, publicFlag, privateFlag, bugFlag };
+    return {
+      bug,
+      publicAttachment,
+      privateAttachment,
+      publicType,
+      privateType,
+      publicFlag,
+      privateFlag,
+      bugFlag,
+    };
   }
 
   it('exports bug accessibility flags and the product classification', async () => {
@@ -262,7 +274,12 @@ describe('GET /bug/:idOrAlias/export.xml Bugzilla DTD fidelity', () => {
       data: { bugId: bug.id, authorEmail: 'a@x.io', text: 'ordinal public first' },
     });
     await prisma.bugComment.create({
-      data: { bugId: bug.id, authorEmail: 'a@x.io', text: 'ordinal private second', isPrivate: true },
+      data: {
+        bugId: bug.id,
+        authorEmail: 'a@x.io',
+        text: 'ordinal private second',
+        isPrivate: true,
+      },
     });
     await prisma.bugComment.create({
       data: { bugId: bug.id, authorEmail: 'a@x.io', text: 'ordinal public third' },
@@ -272,7 +289,9 @@ describe('GET /bug/:idOrAlias/export.xml Bugzilla DTD fidelity', () => {
 
     const body = await exportBody(bug.id, insider);
 
-    const counts = [...body.matchAll(/<comment_count>(\d+)<\/comment_count>/g)].map((match) => Number(match[1]));
+    const counts = [...body.matchAll(/<comment_count>(\d+)<\/comment_count>/g)].map((match) =>
+      Number(match[1]),
+    );
     expect(counts).toEqual([0, 1, 2]);
     expect(body).toContain('ordinal private second');
   });
@@ -284,7 +303,12 @@ describe('GET /bug/:idOrAlias/export.xml Bugzilla DTD fidelity', () => {
       data: { bugId: bug.id, authorEmail: 'a@x.io', text: 'ordinal public first' },
     });
     await prisma.bugComment.create({
-      data: { bugId: bug.id, authorEmail: 'a@x.io', text: 'ordinal private second', isPrivate: true },
+      data: {
+        bugId: bug.id,
+        authorEmail: 'a@x.io',
+        text: 'ordinal private second',
+        isPrivate: true,
+      },
     });
     await prisma.bugComment.create({
       data: { bugId: bug.id, authorEmail: 'a@x.io', text: 'ordinal public third' },
@@ -293,7 +317,9 @@ describe('GET /bug/:idOrAlias/export.xml Bugzilla DTD fidelity', () => {
 
     const body = await exportBody(bug.id, outsider);
 
-    const counts = [...body.matchAll(/<comment_count>(\d+)<\/comment_count>/g)].map((match) => Number(match[1]));
+    const counts = [...body.matchAll(/<comment_count>(\d+)<\/comment_count>/g)].map((match) =>
+      Number(match[1]),
+    );
     expect(counts).toEqual([0, 2]);
     expect(body).not.toContain('ordinal private second');
     expect(body).not.toContain('<long_desc isprivate="1">');
@@ -313,10 +339,20 @@ describe('GET /bug/:idOrAlias/export.xml Bugzilla DTD fidelity', () => {
       },
     });
     await prisma.bugComment.create({
-      data: { bugId: bug.id, authorEmail: 'timer@x.io', text: 'first timed work', workTime: '1.50' },
+      data: {
+        bugId: bug.id,
+        authorEmail: 'timer@x.io',
+        text: 'first timed work',
+        workTime: '1.50',
+      },
     });
     await prisma.bugComment.create({
-      data: { bugId: bug.id, authorEmail: 'timer@x.io', text: 'second timed work', workTime: '0.50' },
+      data: {
+        bugId: bug.id,
+        authorEmail: 'timer@x.io',
+        text: 'second timed work',
+        workTime: '0.50',
+      },
     });
     return { bug, timers };
   }
@@ -362,8 +398,16 @@ describe('GET /bug/:idOrAlias/export.xml Bugzilla DTD fidelity', () => {
   });
 
   it('omits private attachment flags and does not duplicate visible flags for a non-insider', async () => {
-    const { bug, publicAttachment, privateAttachment, publicType, privateType, publicFlag, privateFlag, bugFlag } =
-      await flaggedAttachmentsSetup('xmlflagoutsider');
+    const {
+      bug,
+      publicAttachment,
+      privateAttachment,
+      publicType,
+      privateType,
+      publicFlag,
+      privateFlag,
+      bugFlag,
+    } = await flaggedAttachmentsSetup('xmlflagoutsider');
     const outsider = await createUser();
 
     const body = await exportBody(bug.id, outsider);
@@ -374,7 +418,9 @@ describe('GET /bug/:idOrAlias/export.xml Bugzilla DTD fidelity', () => {
     expect(body).not.toContain(privateFlag.requesteeEmail!);
     expect(body).not.toContain('status="?"');
     expect(body.match(/<flag\b/g) ?? []).toHaveLength(2);
-    expect(body.match(new RegExp(`<flag\\b[^>]*\\bid="${publicFlag.id}"`, 'g')) ?? []).toHaveLength(1);
+    expect(body.match(new RegExp(`<flag\\b[^>]*\\bid="${publicFlag.id}"`, 'g')) ?? []).toHaveLength(
+      1,
+    );
     expect(body.match(new RegExp(`<flag\\b[^>]*\\bid="${bugFlag.id}"`, 'g')) ?? []).toHaveLength(1);
     const attachments = body.match(/<attachment\b[\s\S]*?<\/attachment>/g) ?? [];
     expect(attachments).toHaveLength(1);
@@ -383,8 +429,16 @@ describe('GET /bug/:idOrAlias/export.xml Bugzilla DTD fidelity', () => {
   });
 
   it('places each visible attachment flag exactly once inside its own attachment for an insider', async () => {
-    const { bug, publicAttachment, privateAttachment, publicType, privateType, publicFlag, privateFlag, bugFlag } =
-      await flaggedAttachmentsSetup('xmlflaginsider');
+    const {
+      bug,
+      publicAttachment,
+      privateAttachment,
+      publicType,
+      privateType,
+      publicFlag,
+      privateFlag,
+      bugFlag,
+    } = await flaggedAttachmentsSetup('xmlflaginsider');
     const insider = await createUser();
     await addToGroup(insider.id, await insiderGroupId());
 
@@ -396,8 +450,12 @@ describe('GET /bug/:idOrAlias/export.xml Bugzilla DTD fidelity', () => {
     }
     const attachments = body.match(/<attachment\b[\s\S]*?<\/attachment>/g) ?? [];
     expect(attachments).toHaveLength(2);
-    const publicBlock = attachments.find((block) => block.includes(`<filename>${publicAttachment.filename}</filename>`));
-    const privateBlock = attachments.find((block) => block.includes(`<filename>${privateAttachment.filename}</filename>`));
+    const publicBlock = attachments.find((block) =>
+      block.includes(`<filename>${publicAttachment.filename}</filename>`),
+    );
+    const privateBlock = attachments.find((block) =>
+      block.includes(`<filename>${privateAttachment.filename}</filename>`),
+    );
     expect(publicBlock).toContain(`<flag name="${publicType.name}" id="${publicFlag.id}"`);
     expect(privateBlock).toContain(`<flag name="${privateType.name}" id="${privateFlag.id}"`);
     // Scope to the <flag> id attribute: an attachment's own type_id may share
@@ -480,17 +538,50 @@ describe('GET /bug/:idOrAlias/export.xml activity omission', () => {
     const bug = await insertBug(taxonomy, { summary: 'timexml bug' });
     await prisma.bugActivity.createMany({
       data: [
-        { bugId: bug.id, actorEmail: 'a@x.io', field: 'status', oldValue: 'UNCONFIRMED', newValue: 'CONFIRMED' },
-        { bugId: bug.id, actorEmail: 'a@x.io', field: 'estimatedTime', oldValue: null, newValue: '10.25' },
-        { bugId: bug.id, actorEmail: 'a@x.io', field: 'remainingTime', oldValue: '5.00', newValue: null },
-        { bugId: bug.id, actorEmail: 'a@x.io', field: 'workTime', oldValue: null, newValue: '1.50' },
-        { bugId: bug.id, actorEmail: 'a@x.io', field: 'estimated_time', oldValue: null, newValue: '7.77' },
+        {
+          bugId: bug.id,
+          actorEmail: 'a@x.io',
+          field: 'status',
+          oldValue: 'UNCONFIRMED',
+          newValue: 'CONFIRMED',
+        },
+        {
+          bugId: bug.id,
+          actorEmail: 'a@x.io',
+          field: 'estimatedTime',
+          oldValue: null,
+          newValue: '10.25',
+        },
+        {
+          bugId: bug.id,
+          actorEmail: 'a@x.io',
+          field: 'remainingTime',
+          oldValue: '5.00',
+          newValue: null,
+        },
+        {
+          bugId: bug.id,
+          actorEmail: 'a@x.io',
+          field: 'workTime',
+          oldValue: null,
+          newValue: '1.50',
+        },
+        {
+          bugId: bug.id,
+          actorEmail: 'a@x.io',
+          field: 'estimated_time',
+          oldValue: null,
+          newValue: '7.77',
+        },
       ],
     });
     return { timers, bug };
   }
 
-  async function exportBody(bugId: number, user?: { email: string; password: string }): Promise<string> {
+  async function exportBody(
+    bugId: number,
+    user?: { email: string; password: string },
+  ): Promise<string> {
     let headers: Record<string, string> = {};
     if (user) {
       const login = await app.inject({

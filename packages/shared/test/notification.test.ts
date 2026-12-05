@@ -11,6 +11,12 @@ describe('notificationEventSchema', () => {
   });
 
   it('lists exactly the five events in NOTIFICATION_EVENTS', () => {
-    expect([...NOTIFICATION_EVENTS].sort()).toEqual(['ATTACHMENT', 'COMMENT', 'FIELD_CHANGE', 'FLAG', 'WHINE']);
+    expect([...NOTIFICATION_EVENTS].sort()).toEqual([
+      'ATTACHMENT',
+      'COMMENT',
+      'FIELD_CHANGE',
+      'FLAG',
+      'WHINE',
+    ]);
   });
 });

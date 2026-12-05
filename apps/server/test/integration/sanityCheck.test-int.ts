@@ -89,7 +89,8 @@ async function authed(admin: boolean) {
   const user = await createUser();
   if (admin) {
     const group =
-      (await prisma.group.findUnique({ where: { name: 'admin' } })) ?? (await createGroupRow('admin'));
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
     await addToGroup(user.id, group.id);
   }
   const { key } = await createApiKeyFor(user);
@@ -99,12 +100,14 @@ async function authed(admin: boolean) {
 /** Seeds the value list the healthy-path tests rely on (Bugzilla's seeded statuses). */
 function seedStatusValues() {
   return Promise.all(
-    ([
-      ['UNCONFIRMED', false],
-      ['NEW', false],
-      ['ASSIGNED', false],
-      ['RESOLVED', true],
-    ] as const).map(([value, isTerminal]) =>
+    (
+      [
+        ['UNCONFIRMED', false],
+        ['NEW', false],
+        ['ASSIGNED', false],
+        ['RESOLVED', true],
+      ] as const
+    ).map(([value, isTerminal]) =>
       prisma.fieldValue.create({ data: { field: 'status', value, isTerminal } }),
     ),
   );
@@ -173,7 +176,11 @@ describe('sanity check: checks and reporting (task 39)', () => {
     const problems = await runSanityChecks();
 
     const problem = problems.find((p: { check: string }) => p.check === 'bug_reference_integrity');
-    expect(problem).toMatchObject({ check: 'bug_reference_integrity', count: 4, repair: 'remove_invalid_bug_references' });
+    expect(problem).toMatchObject({
+      check: 'bug_reference_integrity',
+      count: 4,
+      repair: 'remove_invalid_bug_references',
+    });
     expect(problem?.bugIds).toContain(bug.id);
   });
 
@@ -203,7 +210,9 @@ describe('sanity check: checks and reporting (task 39)', () => {
     const { runSanityChecks } = await loadChecker();
     const problems = await runSanityChecks();
 
-    expect(problems.find((p: { check: string }) => p.check === 'duplicate_resolution_mismatch')).toMatchObject({
+    expect(
+      problems.find((p: { check: string }) => p.check === 'duplicate_resolution_mismatch'),
+    ).toMatchObject({
       check: 'duplicate_resolution_mismatch',
       bugIds: [dupWithoutTarget.id, linkedWithoutDup.id],
     });
@@ -219,7 +228,9 @@ describe('sanity check: checks and reporting (task 39)', () => {
     const { runSanityChecks } = await loadChecker();
     const problems = await runSanityChecks();
 
-    expect(problems.find((p: { check: string }) => p.check === 'missing_group_control_map')).toMatchObject({
+    expect(
+      problems.find((p: { check: string }) => p.check === 'missing_group_control_map'),
+    ).toMatchObject({
       check: 'missing_group_control_map',
       bugIds: [bug.id],
       repair: 'createmissinggroupcontrolmapentries',
@@ -230,13 +241,21 @@ describe('sanity check: checks and reporting (task 39)', () => {
     await seedStatusValues();
     await makeBug({ status: 'NOT_A_REAL_STATUS' });
 
-    const ok = await app.inject({ method: 'GET', url: '/rest/sanity-check', headers: await authed(true) });
+    const ok = await app.inject({
+      method: 'GET',
+      url: '/rest/sanity-check',
+      headers: await authed(true),
+    });
     expect(ok.statusCode).toBe(200);
     const body = ok.json();
     expect(body.total).toBe(body.data.length);
     expect(body.data.map((p: { check: string }) => p.check)).toContain('invalid_status');
 
-    const forbidden = await app.inject({ method: 'GET', url: '/rest/sanity-check', headers: await authed(false) });
+    const forbidden = await app.inject({
+      method: 'GET',
+      url: '/rest/sanity-check',
+      headers: await authed(false),
+    });
     expect(forbidden.statusCode).toBe(403);
     expect(forbidden.json()).toEqual(envelope(403));
 

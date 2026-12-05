@@ -25,7 +25,9 @@ export async function writeSeeAlso(ctx: WriterContext, input: SeeAlsoInput): Pro
     const bugId = map.get(r.bugId);
     if (bugId === undefined) {
       report.warn({
-        code: 'ORPHAN_ROW', entity: 'seeAlso', sourceId: r.bugId,
+        code: 'ORPHAN_ROW',
+        entity: 'seeAlso',
+        sourceId: r.bugId,
         message: `see-also row references a bug that was not imported`,
       });
       report.skipped('seeAlso');
@@ -43,7 +45,12 @@ export async function writeRelations(ctx: WriterContext, input: RelationsInput):
   const { prisma, report } = ctx;
   const imported = async (id: number) => (await lookupMap(prisma, 'bug', id)) !== null;
   const orphan = (entity: string, sourceId: number) =>
-    report.warn({ code: 'ORPHAN_ROW', entity, sourceId, message: `${entity} row references a bug that was not imported` });
+    report.warn({
+      code: 'ORPHAN_ROW',
+      entity,
+      sourceId,
+      message: `${entity} row references a bug that was not imported`,
+    });
 
   for (const d of input.dependencies) {
     if (!(await imported(d.blocked)) || !(await imported(d.dependson))) {

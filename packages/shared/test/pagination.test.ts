@@ -7,7 +7,10 @@ describe('paginationSchema', () => {
   });
 
   it('coerces query-string values to numbers', () => {
-    expect(paginationSchema.parse({ limit: '10', offset: '20' })).toEqual({ limit: 10, offset: 20 });
+    expect(paginationSchema.parse({ limit: '10', offset: '20' })).toEqual({
+      limit: 10,
+      offset: 20,
+    });
   });
 
   it('accepts limit 250 (upper boundary)', () => {
@@ -46,6 +49,11 @@ describe('paginated', () => {
   });
 
   it('returns an empty page with total 0', () => {
-    expect(paginated([], 0, { limit: 50, offset: 0 })).toEqual({ data: [], total: 0, limit: 50, offset: 0 });
+    expect(paginated([], 0, { limit: 50, offset: 0 })).toEqual({
+      data: [],
+      total: 0,
+      limit: 50,
+      offset: 0,
+    });
   });
 });

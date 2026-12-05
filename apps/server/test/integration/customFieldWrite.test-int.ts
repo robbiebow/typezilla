@@ -31,7 +31,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { prisma } from '../../src/db';
 import { ForbiddenError, ValidationError } from '../../src/errors';
 import { createBug, listActivity, updateBug } from '../../src/repositories/bugRepository';
-import { createCustomField, invalidate, updateCustomFieldOption } from '../../src/repositories/customFieldRepository';
+import {
+  createCustomField,
+  invalidate,
+  updateCustomFieldOption,
+} from '../../src/repositories/customFieldRepository';
 import {
   addToGroup,
   createGroupRow,
@@ -63,7 +67,12 @@ const mkText = (name = 'cf_text') => createCustomField({ name, label: 'Text', ty
 const mkDate = (name = 'cf_due') => createCustomField({ name, label: 'Due', type: 'DATE' });
 const mkBool = (name = 'cf_flag') => createCustomField({ name, label: 'Flag', type: 'BOOLEAN' });
 const mkSelect = (name = 'cf_team') =>
-  createCustomField({ name, label: 'Team', type: 'SELECT', options: [{ value: 'A' }, { value: 'B' }] });
+  createCustomField({
+    name,
+    label: 'Team',
+    type: 'SELECT',
+    options: [{ value: 'A' }, { value: 'B' }],
+  });
 const mkMulti = (name = 'cf_tags') =>
   createCustomField({
     name,
@@ -90,19 +99,38 @@ describe('task 10: createBug stores typed custom field rows', () => {
     const due = await mkDate();
     const flag = await mkBool();
 
-    const bug = await createBug(input(t, {
-      customFields: { cf_text: 'hello', cf_team: 'B', cf_tags: ['X', 'Z'], cf_due: '2024-06-15', cf_flag: true },
-    }));
+    const bug = await createBug(
+      input(t, {
+        customFields: {
+          cf_text: 'hello',
+          cf_team: 'B',
+          cf_tags: ['X', 'Z'],
+          cf_due: '2024-06-15',
+          cf_flag: true,
+        },
+      }),
+    );
 
     expect(await rowsFor(bug.id, text.id)).toEqual([
-      expect.objectContaining({ fieldId: text.id, valueText: 'hello', value: null, optionId: null, valueDate: null }),
+      expect.objectContaining({
+        fieldId: text.id,
+        valueText: 'hello',
+        value: null,
+        optionId: null,
+        valueDate: null,
+      }),
     ]);
     expect(await rowsFor(bug.id, team.id)).toEqual([
-      expect.objectContaining({ fieldId: team.id, optionId: optionId(team, 'B'), value: null, valueText: null }),
+      expect.objectContaining({
+        fieldId: team.id,
+        optionId: optionId(team, 'B'),
+        value: null,
+        valueText: null,
+      }),
     ]);
-    expect((await rowsFor(bug.id, multi.id)).map((r) => r.optionId).sort((a, b) => a! - b!)).toEqual(
-      [optionId(multi, 'X'), optionId(multi, 'Z')].sort((a, b) => a - b),
-    );
+    expect(
+      (await rowsFor(bug.id, multi.id)).map((r) => r.optionId).sort((a, b) => a! - b!),
+    ).toEqual([optionId(multi, 'X'), optionId(multi, 'Z')].sort((a, b) => a - b));
     expect(await rowsFor(bug.id, due.id)).toEqual([
       expect.objectContaining({ fieldId: due.id, valueDate: new Date('2024-06-15') }),
     ]);
@@ -133,7 +161,10 @@ describe('task 10: createBug stores typed custom field rows', () => {
     const t = await createTaxonomy();
     const other = await createTaxonomy('other');
     await createCustomField({
-      name: 'cf_away', label: 'Away', type: 'TEXT', productIds: [other.product.id],
+      name: 'cf_away',
+      label: 'Away',
+      type: 'TEXT',
+      productIds: [other.product.id],
     });
 
     await expect(createBug(input(t, { customFields: { cf_away: 'x' } }))).rejects.toBeInstanceOf(
@@ -184,9 +215,19 @@ describe('task 11: updateBug sets, changes and clears custom fields', () => {
     await mkBool();
     const bug = await insertBug(t);
 
-    await updateBug(bug.id, {
-      customFields: { cf_text: 'hello', cf_team: 'B', cf_tags: ['Z', 'X'], cf_due: '2024-06-15', cf_flag: false },
-    }, ACTOR);
+    await updateBug(
+      bug.id,
+      {
+        customFields: {
+          cf_text: 'hello',
+          cf_team: 'B',
+          cf_tags: ['Z', 'X'],
+          cf_due: '2024-06-15',
+          cf_flag: false,
+        },
+      },
+      ACTOR,
+    );
 
     const rows = await cfActivity(bug.id);
     expect(rows).toHaveLength(5);
@@ -279,7 +320,9 @@ describe('task 11: updateBug sets, changes and clears custom fields', () => {
 
     await updateBug(bug.id, { customFields: { cf_text: 'hello' } }, ACTOR, actor.id);
 
-    expect(await rowsFor(bug.id, text.id)).toEqual([expect.objectContaining({ valueText: 'hello' })]);
+    expect(await rowsFor(bug.id, text.id)).toEqual([
+      expect.objectContaining({ valueText: 'hello' }),
+    ]);
   });
 
   it('allows clearing a stored value on an inactive field', async () => {
@@ -304,21 +347,28 @@ describe('task 11: updateBug sets, changes and clears custom fields', () => {
     await prisma.customField.update({ where: { id: off.id }, data: { isActive: false } });
     invalidate();
 
-    await expect(updateBug(bug.id, { customFields: { cf_off: 'new' } }, ACTOR)).rejects.toBeInstanceOf(
-      ValidationError,
-    );
-    expect(await rowsFor(bug.id, off.id)).toEqual([expect.objectContaining({ valueText: 'stored' })]);
+    await expect(
+      updateBug(bug.id, { customFields: { cf_off: 'new' } }, ACTOR),
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(await rowsFor(bug.id, off.id)).toEqual([
+      expect.objectContaining({ valueText: 'stored' }),
+    ]);
   });
 
   it('rejects a field scoped away from the bug product', async () => {
     const t = await createTaxonomy();
     const other = await createTaxonomy('other');
-    await createCustomField({ name: 'cf_away', label: 'Away', type: 'TEXT', productIds: [other.product.id] });
+    await createCustomField({
+      name: 'cf_away',
+      label: 'Away',
+      type: 'TEXT',
+      productIds: [other.product.id],
+    });
     const bug = await insertBug(t);
 
-    await expect(updateBug(bug.id, { customFields: { cf_away: 'x' } }, ACTOR)).rejects.toBeInstanceOf(
-      ValidationError,
-    );
+    await expect(
+      updateBug(bug.id, { customFields: { cf_away: 'x' } }, ACTOR),
+    ).rejects.toBeInstanceOf(ValidationError);
     expect(await prisma.bugCustomValue.count()).toBe(0);
   });
 
@@ -326,9 +376,9 @@ describe('task 11: updateBug sets, changes and clears custom fields', () => {
     const t = await createTaxonomy();
     const bug = await insertBug(t);
 
-    await expect(updateBug(bug.id, { customFields: { cf_nope: 'x' } }, ACTOR)).rejects.toBeInstanceOf(
-      ValidationError,
-    );
+    await expect(
+      updateBug(bug.id, { customFields: { cf_nope: 'x' } }, ACTOR),
+    ).rejects.toBeInstanceOf(ValidationError);
     expect(await prisma.bugCustomValue.count()).toBe(0);
     expect(await cfActivity(bug.id)).toHaveLength(0);
   });
@@ -382,7 +432,9 @@ describe('task 12: duplicate-row safety', () => {
 
     await updateBug(bug.id, { customFields: { cf_tags: ['X'] } }, ACTOR);
 
-    expect((await rowsFor(bug.id, multi.id)).map((r) => r.optionId)).toEqual([optionId(multi, 'X')]);
+    expect((await rowsFor(bug.id, multi.id)).map((r) => r.optionId)).toEqual([
+      optionId(multi, 'X'),
+    ]);
   });
 
   it('is idempotent when the same multi-select is set twice', async () => {
@@ -426,11 +478,18 @@ describe('task 12: duplicate-row safety', () => {
 describe('required fields cannot be cleared on update (enforced-on-update rule)', () => {
   it('rejects clearing a required field and names the field in the error', async () => {
     const t = await createTaxonomy();
-    const req = await createCustomField({ name: 'cf_req', label: 'Req', type: 'TEXT', isRequired: true });
+    const req = await createCustomField({
+      name: 'cf_req',
+      label: 'Req',
+      type: 'TEXT',
+      isRequired: true,
+    });
     const bug = await insertBug(t);
     await updateBug(bug.id, { customFields: { cf_req: 'set' } }, ACTOR);
 
-    const err = await updateBug(bug.id, { customFields: { cf_req: null } }, ACTOR).catch((e: unknown) => e);
+    const err = await updateBug(bug.id, { customFields: { cf_req: null } }, ACTOR).catch(
+      (e: unknown) => e,
+    );
 
     expect(err).toBeInstanceOf(ValidationError);
     expect((err as Error).message).toContain('cf_req');
@@ -439,14 +498,21 @@ describe('required fields cannot be cleared on update (enforced-on-update rule)'
 
   it('accepts an update that omits the required field', async () => {
     const t = await createTaxonomy();
-    const req = await createCustomField({ name: 'cf_req', label: 'Req', type: 'TEXT', isRequired: true });
+    const req = await createCustomField({
+      name: 'cf_req',
+      label: 'Req',
+      type: 'TEXT',
+      isRequired: true,
+    });
     const bug = await insertBug(t);
     await updateBug(bug.id, { customFields: { cf_req: 'set' } }, ACTOR);
 
     await updateBug(bug.id, { whiteboard: 'unrelated' }, ACTOR);
 
     // The unrelated edit landed despite omitting the required field.
-    expect((await prisma.bug.findUniqueOrThrow({ where: { id: bug.id } })).whiteboard).toBe('unrelated');
+    expect((await prisma.bug.findUniqueOrThrow({ where: { id: bug.id } })).whiteboard).toBe(
+      'unrelated',
+    );
     // The stored required-field value survived the update untouched.
     expect(await rowsFor(bug.id, req.id)).toEqual([expect.objectContaining({ valueText: 'set' })]);
   });

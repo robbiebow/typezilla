@@ -1,10 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { flattenGroups, mapControlValue, mapGroup, mapGroupName } from '../../../../src/import/transform/groups';
+import {
+  flattenGroups,
+  mapControlValue,
+  mapGroup,
+  mapGroupName,
+} from '../../../../src/import/transform/groups';
 import { collectWarnings } from './helpers';
 
-const ug = (user_id: number, group_id: number, isbless = 0, grant_type = 0) => ({ user_id, group_id, isbless, grant_type });
-const gg = (member_id: number, grantor_id: number, grant_type = 0) => ({ member_id, grantor_id, grant_type });
-const groupsOf = (m: Map<number, number[]>, user: number) => [...(m.get(user) ?? [])].sort((a, b) => a - b);
+const ug = (user_id: number, group_id: number, isbless = 0, grant_type = 0) => ({
+  user_id,
+  group_id,
+  isbless,
+  grant_type,
+});
+const gg = (member_id: number, grantor_id: number, grant_type = 0) => ({
+  member_id,
+  grantor_id,
+  grant_type,
+});
+const groupsOf = (m: Map<number, number[]>, user: number) =>
+  [...(m.get(user) ?? [])].sort((a, b) => a - b);
 
 describe('flattenGroups (returns Map<userId, sorted groupIds>)', () => {
   it('returns direct memberships', () => {
@@ -82,7 +97,11 @@ describe('mapGroup', () => {
     mapGroup({ ...row, userregexp: '@example\\.com$' }, 'insidergroup', warn);
 
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatchObject({ code: 'GROUP_REGEX_IGNORED', entity: 'group', sourceId: 3 });
+    expect(warnings[0]).toMatchObject({
+      code: 'GROUP_REGEX_IGNORED',
+      entity: 'group',
+      sourceId: 3,
+    });
   });
 
   it('does not warn when userregexp is empty', () => {
@@ -110,6 +129,10 @@ describe('mapControlValue (VisibilityControl has Open, not Default)', () => {
 
     expect(out).toBe('Open');
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatchObject({ code: 'CONTROL_VALUE_UNKNOWN', entity: 'group_control', sourceId: 5 });
+    expect(warnings[0]).toMatchObject({
+      code: 'CONTROL_VALUE_UNKNOWN',
+      entity: 'group_control',
+      sourceId: 5,
+    });
   });
 });

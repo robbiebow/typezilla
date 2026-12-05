@@ -47,7 +47,9 @@ export function mapComment(row: CommentRow, lookups: { userEmail(id: number): st
  * value, and an absent source column stays undefined so the target field is
  * not fabricated.
  */
-export function mapCommentWorkTime(row: { work_time?: string | null }): { workTime?: string | null } {
+export function mapCommentWorkTime(row: { work_time?: string | null }): {
+  workTime?: string | null;
+} {
   return { workTime: row.work_time };
 }
 
@@ -62,12 +64,17 @@ export interface CommentTagRow {
  * (no trimming) and in source order; an empty tag is dropped with
  * COMMENT_TAG_EMPTY.
  */
-export function mapCommentTags(rows: CommentTagRow[], warn?: Warn): { commentId: number; tag: string }[] {
+export function mapCommentTags(
+  rows: CommentTagRow[],
+  warn?: Warn,
+): { commentId: number; tag: string }[] {
   const out: { commentId: number; tag: string }[] = [];
   for (const r of rows) {
     if (r.tag === '') {
       warn?.({
-        code: 'COMMENT_TAG_EMPTY', entity: 'commentTag', sourceId: r.comment_id,
+        code: 'COMMENT_TAG_EMPTY',
+        entity: 'commentTag',
+        sourceId: r.comment_id,
         message: `empty tag on comment ${r.comment_id}; not imported`,
       });
       continue;

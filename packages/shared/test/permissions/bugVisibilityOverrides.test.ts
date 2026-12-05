@@ -40,9 +40,7 @@ const ctx = (over: Partial<Ctx> = {}): Ctx => ({
   ...over,
 });
 
-const control = (
-  over: Partial<ProductGroupControlRecord> = {},
-): ProductGroupControlRecord => ({
+const control = (over: Partial<ProductGroupControlRecord> = {}): ProductGroupControlRecord => ({
   groupId: 100,
   memberControl: 'NA',
   otherControl: 'NA',
@@ -69,35 +67,33 @@ const reporterAndCc = (flags: { reporterAccessible: boolean; cclistAccessible: b
 
 describe('canSeeBug: reporter and CC overrides OR together for the same user', () => {
   it('a user who is both reporter and CC sees the bug when both flags are true', () => {
-    expect(
-      canSeeBug(reporterAndCc({ reporterAccessible: true, cclistAccessible: true })),
-    ).toBe(true);
+    expect(canSeeBug(reporterAndCc({ reporterAccessible: true, cclistAccessible: true }))).toBe(
+      true,
+    );
   });
 
   it('a user who is both reporter and CC sees the bug when only reporter_accessible is true', () => {
-    expect(
-      canSeeBug(reporterAndCc({ reporterAccessible: true, cclistAccessible: false })),
-    ).toBe(true);
+    expect(canSeeBug(reporterAndCc({ reporterAccessible: true, cclistAccessible: false }))).toBe(
+      true,
+    );
   });
 
   it('a user who is both reporter and CC sees the bug when only cclist_accessible is true', () => {
-    expect(
-      canSeeBug(reporterAndCc({ reporterAccessible: false, cclistAccessible: true })),
-    ).toBe(true);
+    expect(canSeeBug(reporterAndCc({ reporterAccessible: false, cclistAccessible: true }))).toBe(
+      true,
+    );
   });
 
   it('a user who is both reporter and CC cannot see the bug when both flags are false', () => {
-    expect(
-      canSeeBug(reporterAndCc({ reporterAccessible: false, cclistAccessible: false })),
-    ).toBe(false);
+    expect(canSeeBug(reporterAndCc({ reporterAccessible: false, cclistAccessible: false }))).toBe(
+      false,
+    );
   });
 
   it('a member of every mandatory bug group sees the bug regardless of both override flags', () => {
-    expect(
-      canSeeBug(
-        reporterAndCc({ reporterAccessible: false, cclistAccessible: false }),
-      ),
-    ).toBe(false);
+    expect(canSeeBug(reporterAndCc({ reporterAccessible: false, cclistAccessible: false }))).toBe(
+      false,
+    );
     expect(
       canSeeBug(
         ctx({
@@ -118,13 +114,25 @@ describe('canSeeBug: reporter and CC overrides OR together for the same user', (
     // Reporter only: the CC flag must not rescue them.
     expect(
       canSeeBug(
-        ctx({ ...base, reporterId: 7, ccUserIds: [], reporterAccessible: false, cclistAccessible: true }),
+        ctx({
+          ...base,
+          reporterId: 7,
+          ccUserIds: [],
+          reporterAccessible: false,
+          cclistAccessible: true,
+        }),
       ),
     ).toBe(false);
     // CC only: the reporter flag must not rescue them.
     expect(
       canSeeBug(
-        ctx({ ...base, reporterId: null, ccUserIds: [7], reporterAccessible: true, cclistAccessible: false }),
+        ctx({
+          ...base,
+          reporterId: null,
+          ccUserIds: [7],
+          reporterAccessible: true,
+          cclistAccessible: false,
+        }),
       ),
     ).toBe(false);
   });
@@ -147,15 +155,25 @@ describe('canSeeBug: reporter and CC overrides OR together for the same user', (
 describe('canSeeBug: per-bug flags are evaluated per bug with no cross-bug state', () => {
   it('gives independent results for two bugs whose flags differ', () => {
     const viewer = { userId: 7, bugGroupIds: [9], userGroupIds: [], reporterId: 7, ccUserIds: [7] };
-    const locked = canSeeBug(ctx({ ...viewer, reporterAccessible: false, cclistAccessible: false }));
-    const unlocked = canSeeBug(ctx({ ...viewer, reporterAccessible: true, cclistAccessible: false }));
+    const locked = canSeeBug(
+      ctx({ ...viewer, reporterAccessible: false, cclistAccessible: false }),
+    );
+    const unlocked = canSeeBug(
+      ctx({ ...viewer, reporterAccessible: true, cclistAccessible: false }),
+    );
 
     expect(locked).toBe(false);
     expect(unlocked).toBe(true);
   });
 
   it('a different viewer of the same bug gets an independent answer', () => {
-    const bug = { bugGroupIds: [9], reporterId: 7, ccUserIds: [7], reporterAccessible: true, cclistAccessible: false };
+    const bug = {
+      bugGroupIds: [9],
+      reporterId: 7,
+      ccUserIds: [7],
+      reporterAccessible: true,
+      cclistAccessible: false,
+    };
 
     expect(canSeeBug(ctx({ ...bug, userId: 7, userGroupIds: [] }))).toBe(true);
     expect(canSeeBug(ctx({ ...bug, userId: 8, userGroupIds: [] }))).toBe(false);

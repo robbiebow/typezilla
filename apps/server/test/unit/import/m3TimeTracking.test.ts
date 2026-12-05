@@ -48,7 +48,9 @@ describe('time tracking source column declarations (optional-only)', () => {
   it('declares estimated_time and remaining_time on bugs as optional, not in SOURCE_COLUMNS', async () => {
     const { OPTIONAL_SOURCE_COLUMNS, SOURCE_COLUMNS } = await loadColumns();
 
-    expect(OPTIONAL_SOURCE_COLUMNS.bugs).toEqual(expect.arrayContaining(['estimated_time', 'remaining_time']));
+    expect(OPTIONAL_SOURCE_COLUMNS.bugs).toEqual(
+      expect.arrayContaining(['estimated_time', 'remaining_time']),
+    );
     expect(SOURCE_COLUMNS.bugs).not.toContain('estimated_time');
     expect(SOURCE_COLUMNS.bugs).not.toContain('remaining_time');
   });
@@ -178,17 +180,20 @@ describe('writeBugBatch time tracking fields', () => {
 
   const write = async (db: ReturnType<typeof fakeDb>, bugRow: Row, commentRow: Row) => {
     const { writeBugBatch } = await loadBugWriter();
-    await writeBugBatch({ prisma: db.prisma, report: new ReportBuilder({ dryRun: false }) } as never, {
-      bugs: [bugRow],
-      comments: [commentRow],
-      cc: [],
-      keywords: [],
-      activity: [],
-      lookups: {
-        userEmail: (id: number) => `user${id}@example.com`,
-        fieldName: (id: number) => `field${id}`,
-      },
-    } as never);
+    await writeBugBatch(
+      { prisma: db.prisma, report: new ReportBuilder({ dryRun: false }) } as never,
+      {
+        bugs: [bugRow],
+        comments: [commentRow],
+        cc: [],
+        keywords: [],
+        activity: [],
+        lookups: {
+          userEmail: (id: number) => `user${id}@example.com`,
+          fieldName: (id: number) => `field${id}`,
+        },
+      } as never,
+    );
   };
 
   it('writes source estimated/remaining time on the bug and work time on its comment', async () => {

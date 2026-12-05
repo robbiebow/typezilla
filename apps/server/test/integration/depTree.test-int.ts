@@ -78,7 +78,11 @@ function makeFakeDot(exitCode = 0) {
   fs.chmodSync(dotPath, 0o755);
   const calls = (): Array<{ argv: string[]; source: string }> => {
     if (!fs.existsSync(stdinFile)) return [];
-    return fs.readFileSync(stdinFile, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+    return fs
+      .readFileSync(stdinFile, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
   };
   return { dotPath, stdinFile, calls };
 }
@@ -113,23 +117,27 @@ describe('getDependencyTree direct nodes', () => {
       hideResolved: false,
       dependsOn: {
         id: root!.id,
-        children: [{
-          id: blocker!.id,
-          summary: 'Blocker metadata',
-          status: 'CONFIRMED',
-          resolution: null,
-          children: [],
-        }],
+        children: [
+          {
+            id: blocker!.id,
+            summary: 'Blocker metadata',
+            status: 'CONFIRMED',
+            resolution: null,
+            children: [],
+          },
+        ],
       },
       blocked: {
         id: root!.id,
-        children: [{
-          id: blocked!.id,
-          summary: 'Blocked metadata',
-          status: 'RESOLVED',
-          resolution: 'FIXED',
-          children: [],
-        }],
+        children: [
+          {
+            id: blocked!.id,
+            summary: 'Blocked metadata',
+            status: 'RESOLVED',
+            resolution: 'FIXED',
+            children: [],
+          },
+        ],
       },
     });
   });
@@ -250,11 +258,7 @@ describe('getDependencyTree hideResolved', () => {
     const tree = await getDependencyTree(root!.id, { hideResolved: true });
 
     expect(tree!.hideResolved).toBe(true);
-    expect(ids(tree!.dependsOn.children)).toEqual([
-      unconfirmed!.id,
-      confirmed!.id,
-      reopened!.id,
-    ]);
+    expect(ids(tree!.dependsOn.children)).toEqual([unconfirmed!.id, confirmed!.id, reopened!.id]);
   });
 
   it('keeps a resolved root visible', async () => {
@@ -266,7 +270,11 @@ describe('getDependencyTree hideResolved', () => {
 
     const tree = await getDependencyTree(bugs[0]!.id, { hideResolved: true });
 
-    expect(tree!.dependsOn).toMatchObject({ id: bugs[0]!.id, status: 'RESOLVED', resolution: 'FIXED' });
+    expect(tree!.dependsOn).toMatchObject({
+      id: bugs[0]!.id,
+      status: 'RESOLVED',
+      resolution: 'FIXED',
+    });
     expect(tree!.blocked.id).toBe(bugs[0]!.id);
   });
 
@@ -323,7 +331,10 @@ describe('getDependencyTree visibility and cycles', () => {
     const [root, hidden, visibleGrandchild] = bugs;
     const group = await createGroupRow('dependency-tree-secret');
     await prisma.bugGroup.create({ data: { bugId: hidden!.id, groupId: group.id } });
-    await prisma.bug.update({ where: { id: hidden!.id }, data: { summary: 'SECRET dependency summary' } });
+    await prisma.bug.update({
+      where: { id: hidden!.id },
+      data: { summary: 'SECRET dependency summary' },
+    });
     await link(hidden!.id, root!.id);
     await link(visibleGrandchild!.id, hidden!.id);
     return { taxonomy, group, root: root!, hidden: hidden!, visibleGrandchild: visibleGrandchild! };
@@ -361,10 +372,12 @@ describe('getDependencyTree visibility and cycles', () => {
     const outsider = await createUser();
 
     expect(await getDependencyTree(root.id)).toBeNull();
-    expect(await getDependencyTree(root.id, {
-      viewerUserId: outsider.id,
-      viewerEmail: outsider.email,
-    })).toBeNull();
+    expect(
+      await getDependencyTree(root.id, {
+        viewerUserId: outsider.id,
+        viewerEmail: outsider.email,
+      }),
+    ).toBeNull();
   });
 
   it('returns the restricted dependency to a group member', async () => {
@@ -403,10 +416,12 @@ describe('getDependencyTree visibility and cycles', () => {
 
     const tree = await getDependencyTree(root!.id);
 
-    expect(tree!.dependsOn.children.map((node) => ({
-      id: node.id,
-      children: ids(node.children),
-    }))).toEqual([
+    expect(
+      tree!.dependsOn.children.map((node) => ({
+        id: node.id,
+        children: ids(node.children),
+      })),
+    ).toEqual([
       { id: left!.id, children: [shared!.id] },
       { id: right!.id, children: [] },
     ]);
@@ -437,19 +452,22 @@ describe('GET /rest/bug/:id/dependencytree', () => {
     });
   });
 
-  it.each(['invalid', '-1', '1.5'])('normalizes invalid maxdepth %s to unlimited', async (maxdepth) => {
-    const { bugs } = await makeBugs(3, 'invalid-depth');
-    await link(bugs[1]!.id, bugs[0]!.id);
-    await link(bugs[2]!.id, bugs[1]!.id);
+  it.each(['invalid', '-1', '1.5'])(
+    'normalizes invalid maxdepth %s to unlimited',
+    async (maxdepth) => {
+      const { bugs } = await makeBugs(3, 'invalid-depth');
+      await link(bugs[1]!.id, bugs[0]!.id);
+      await link(bugs[2]!.id, bugs[1]!.id);
 
-    const res = await app.inject({
-      method: 'GET',
-      url: `/rest/bug/${bugs[0]!.id}/dependencytree?maxdepth=${maxdepth}`,
-    });
+      const res = await app.inject({
+        method: 'GET',
+        url: `/rest/bug/${bugs[0]!.id}/dependencytree?maxdepth=${maxdepth}`,
+      });
 
-    expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ maxdepth: 0, realdepth: 3 });
-  });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ maxdepth: 0, realdepth: 3 });
+    },
+  );
 
   it.each([
     ['absent', '', false],
@@ -490,12 +508,15 @@ describe('GET /rest/bug/:id/dependencytree', () => {
     expect(JSON.stringify(res.json())).not.toContain(resolved!.summary);
   });
 
-  it.each(['not-a-number', '0', '-2'])('returns a 400 envelope for invalid bug ID %s', async (id) => {
-    const res = await app.inject({ method: 'GET', url: `/rest/bug/${id}/dependencytree` });
+  it.each(['not-a-number', '0', '-2'])(
+    'returns a 400 envelope for invalid bug ID %s',
+    async (id) => {
+      const res = await app.inject({ method: 'GET', url: `/rest/bug/${id}/dependencytree` });
 
-    expect(res.statusCode).toBe(400);
-    expect(res.json()).toEqual(envelope(400));
-  });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual(envelope(400));
+    },
+  );
 
   it('returns indistinguishable 404 envelopes for missing and invisible roots', async () => {
     const { taxonomy, bugs } = await makeBugs(1, 'tree-hidden-root');
@@ -510,7 +531,10 @@ describe('GET /rest/bug/:id/dependencytree', () => {
       url: `/rest/bug/${bugs[0]!.id}/dependencytree`,
     });
     const missing = await app.inject({ method: 'GET', url: '/rest/bug/999999/dependencytree' });
-    const anonymousInvisible = await app.inject({ method: 'GET', url: `/rest/bug/${hidden.id}/dependencytree` });
+    const anonymousInvisible = await app.inject({
+      method: 'GET',
+      url: `/rest/bug/${hidden.id}/dependencytree`,
+    });
     const authenticatedInvisible = await app.inject({
       method: 'GET',
       url: `/rest/bug/${hidden.id}/dependencytree`,
@@ -554,7 +578,10 @@ describe('dependency graph format and renderer configuration', () => {
     const fake = await configureDot();
     const { bugs } = await makeBugs(1, 'png-default');
 
-    const res = await app.inject({ method: 'GET', url: `/rest/bug/${bugs[0]!.id}/dependencygraph` });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/rest/bug/${bugs[0]!.id}/dependencygraph`,
+    });
 
     expect(res.statusCode).toBe(200);
     expect(res.headers['content-type']).toContain('image/png');
@@ -579,7 +606,10 @@ describe('dependency graph format and renderer configuration', () => {
     await setSystemParameter('webdotbase', webdotbase);
     const { bugs } = await makeBugs(1, 'bad-webdot');
 
-    const res = await app.inject({ method: 'GET', url: `/rest/bug/${bugs[0]!.id}/dependencygraph` });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/rest/bug/${bugs[0]!.id}/dependencygraph`,
+    });
 
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual(envelope(404));
@@ -589,7 +619,10 @@ describe('dependency graph format and renderer configuration', () => {
     const fake = await configureDot(23);
     const { bugs } = await makeBugs(1, 'failed-dot');
 
-    const res = await app.inject({ method: 'GET', url: `/rest/bug/${bugs[0]!.id}/dependencygraph` });
+    const res = await app.inject({
+      method: 'GET',
+      url: `/rest/bug/${bugs[0]!.id}/dependencygraph`,
+    });
 
     expect(res.statusCode).toBe(500);
     expect(res.json()).toEqual(envelope(500));

@@ -73,12 +73,17 @@ export function buglistLongHtml(bugs: LongBug[], truncatedTotal?: number): strin
         .join('');
       const attachments = bug.attachments
         .map((attachment) => {
-          const flags = [attachment.isPatch ? 'patch' : null, attachment.isObsolete ? 'obsolete' : null]
+          const flags = [
+            attachment.isPatch ? 'patch' : null,
+            attachment.isObsolete ? 'obsolete' : null,
+          ]
             .filter((flag): flag is string => flag !== null)
             .map((flag) => `<span class="flag">${htmlEscape(flag)}</span>`)
             .join(' ');
           const description =
-            attachment.description === '' ? '' : ` <span class="description">${htmlEscape(attachment.description)}</span>`;
+            attachment.description === ''
+              ? ''
+              : ` <span class="description">${htmlEscape(attachment.description)}</span>`;
           return (
             `<li><span class="filename">${htmlEscape(attachment.filename)}</span> ` +
             `<span class="meta">${htmlEscape(attachment.mimeType)}, ${attachment.size}</span> ` +

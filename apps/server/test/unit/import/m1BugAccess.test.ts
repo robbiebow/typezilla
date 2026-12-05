@@ -96,7 +96,11 @@ describe('mapBug: per-bug accessibility flags (Bugzilla 5.2)', () => {
   });
 
   it('defaults both flags to true when the source values are null', () => {
-    const row: LooseRow = { ...baseRow(), reporter_accessible: null as never, cclist_accessible: null as never };
+    const row: LooseRow = {
+      ...baseRow(),
+      reporter_accessible: null as never,
+      cclist_accessible: null as never,
+    };
 
     const mapped = mapBug(row as never, lookups);
 
@@ -236,7 +240,8 @@ vi.mock('../../../src/db', () => {
       systemParameter: { findUnique: vi.fn(async () => null) },
       user: {
         findUnique: vi.fn(async ({ where }: any) =>
-          where.email !== undefined ? find(where.email) : findById(where.id)),
+          where.email !== undefined ? find(where.email) : findById(where.id),
+        ),
         findFirst: vi.fn(async ({ where }: any) => find(where.email)),
         findMany: vi.fn(async ({ where }: any) =>
           state.users.filter((u) =>
@@ -279,7 +284,12 @@ beforeEach(() => {
 describe('sendBugMail: group-restricted bugs drop unknown/unregistered addresses', () => {
   it('drops a recipient address with no User record instead of treating it as authorized', async () => {
     // No User rows at all: every candidate is unknown/unregistered.
-    await sendBugMail(5, 'actor@x.io', [{ field: 'status', oldValue: 'A', newValue: 'B' }], 'FIELD_CHANGE');
+    await sendBugMail(
+      5,
+      'actor@x.io',
+      [{ field: 'status', oldValue: 'A', newValue: 'B' }],
+      'FIELD_CHANGE',
+    );
 
     expect(sendMail).not.toHaveBeenCalled();
   });
@@ -288,7 +298,12 @@ describe('sendBugMail: group-restricted bugs drop unknown/unregistered addresses
     state.users = [{ id: 1, email: 'reporter@x.io' }];
     state.bug = restrictedBug({ reporterAccessible: false, cclistAccessible: false });
 
-    await sendBugMail(5, 'actor@x.io', [{ field: 'status', oldValue: 'A', newValue: 'B' }], 'FIELD_CHANGE');
+    await sendBugMail(
+      5,
+      'actor@x.io',
+      [{ field: 'status', oldValue: 'A', newValue: 'B' }],
+      'FIELD_CHANGE',
+    );
 
     // Gate-2 correction of a contradictory expectation: the unregistered
     // default assignee must receive NO restricted bugmail either — EVERY
@@ -302,7 +317,12 @@ describe('sendBugMail: group-restricted bugs drop unknown/unregistered addresses
     state.users = [{ id: 1, email: 'reporter@x.io' }];
     state.bug = restrictedBug({ reporterAccessible: true, cclistAccessible: false });
 
-    await sendBugMail(5, 'actor@x.io', [{ field: 'status', oldValue: 'A', newValue: 'B' }], 'FIELD_CHANGE');
+    await sendBugMail(
+      5,
+      'actor@x.io',
+      [{ field: 'status', oldValue: 'A', newValue: 'B' }],
+      'FIELD_CHANGE',
+    );
 
     expect(sentTo()).toContain('reporter@x.io');
   });
@@ -315,7 +335,12 @@ describe('sendBugMail: group-restricted bugs drop unknown/unregistered addresses
       ccs: [{ email: 'reporter@x.io' }],
     });
 
-    await sendBugMail(5, 'actor@x.io', [{ field: 'status', oldValue: 'A', newValue: 'B' }], 'FIELD_CHANGE');
+    await sendBugMail(
+      5,
+      'actor@x.io',
+      [{ field: 'status', oldValue: 'A', newValue: 'B' }],
+      'FIELD_CHANGE',
+    );
 
     expect(sentTo()).toContain('reporter@x.io');
   });
@@ -325,7 +350,12 @@ describe('sendBugMail: group-restricted bugs drop unknown/unregistered addresses
     state.users = [{ id: 1, email: 'assignee@x.io' }];
     state.groupMembers = [{ userId: 1, groupId: 1 }];
 
-    await sendBugMail(5, 'actor@x.io', [{ field: 'status', oldValue: 'A', newValue: 'B' }], 'FIELD_CHANGE');
+    await sendBugMail(
+      5,
+      'actor@x.io',
+      [{ field: 'status', oldValue: 'A', newValue: 'B' }],
+      'FIELD_CHANGE',
+    );
 
     expect(sentTo()).toEqual(['assignee@x.io']);
   });
@@ -335,7 +365,12 @@ describe('sendBugMail: unrestricted bugs mail every registered recipient', () =>
   it('suppresses unregistered addresses even for a bug without groups', async () => {
     state.bug = restrictedBug({ groups: [] });
 
-    await sendBugMail(5, 'actor@x.io', [{ field: 'status', oldValue: 'A', newValue: 'B' }], 'FIELD_CHANGE');
+    await sendBugMail(
+      5,
+      'actor@x.io',
+      [{ field: 'status', oldValue: 'A', newValue: 'B' }],
+      'FIELD_CHANGE',
+    );
 
     expect(sendMail).not.toHaveBeenCalled();
   });
@@ -347,7 +382,12 @@ describe('sendBugMail: unrestricted bugs mail every registered recipient', () =>
       { id: 2, email: 'assignee@x.io' },
     ];
 
-    await sendBugMail(5, 'actor@x.io', [{ field: 'status', oldValue: 'A', newValue: 'B' }], 'FIELD_CHANGE');
+    await sendBugMail(
+      5,
+      'actor@x.io',
+      [{ field: 'status', oldValue: 'A', newValue: 'B' }],
+      'FIELD_CHANGE',
+    );
 
     expect(sentTo()).toEqual(['assignee@x.io', 'reporter@x.io']);
   });

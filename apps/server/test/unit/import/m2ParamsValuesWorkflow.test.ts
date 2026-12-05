@@ -121,7 +121,13 @@ describe('writeParameters', () => {
     const stored = new Map<string, string>();
     const prisma = {
       systemParameter: {
-        upsert: async ({ where, create }: { where: { name: string }; create: { name: string; value: string } }) => {
+        upsert: async ({
+          where,
+          create,
+        }: {
+          where: { name: string };
+          create: { name: string; value: string };
+        }) => {
           upserts.push(create);
           stored.set(where.name, create.value);
           return create;
@@ -131,7 +137,10 @@ describe('writeParameters', () => {
     return { prisma, upserts, stored };
   }
 
-  const write = async (db: ReturnType<typeof fakeDb>, parameters: { name: string; value: string }[]) => {
+  const write = async (
+    db: ReturnType<typeof fakeDb>,
+    parameters: { name: string; value: string }[],
+  ) => {
     const { writeParameters } = await loadParamsWriter();
     const report = new ReportBuilder({ dryRun: false });
     await writeParameters({ prisma: db.prisma, report } as never, { parameters });
@@ -194,8 +203,12 @@ describe('mapValueListRow', () => {
     const mapped = mapValueListRow('status', statusRows[1], () => null);
 
     expect(mapped).toEqual({
-      field: 'status', value: 'RESOLVED', sortkey: 400, isActive: true,
-      visibilityValue: null, isTerminal: true,
+      field: 'status',
+      value: 'RESOLVED',
+      sortkey: 400,
+      isActive: true,
+      visibilityValue: null,
+      isTerminal: true,
     });
   });
 
@@ -214,8 +227,12 @@ describe('mapValueListRow', () => {
     );
 
     expect(mapped).toEqual({
-      field: 'severity', value: 'major', sortkey: 300, isActive: true,
-      visibilityValue: null, isTerminal: false,
+      field: 'severity',
+      value: 'major',
+      sortkey: 300,
+      isActive: true,
+      visibilityValue: null,
+      isTerminal: false,
     });
   });
 
@@ -252,8 +269,11 @@ describe('writeFieldValues', () => {
     const existing = new Set<string>();
     const key = (r: { field: string; value: string }) => `${r.field}\u0000${r.value}`;
     const fieldValue = {
-      findUnique: async ({ where }: { where: { field_value: { field: string; value: string } } }) =>
-        existing.has(key(where.field_value)) ? { ...where.field_value } : null,
+      findUnique: async ({
+        where,
+      }: {
+        where: { field_value: { field: string; value: string } };
+      }) => (existing.has(key(where.field_value)) ? { ...where.field_value } : null),
       create: async ({ data }: { data: { field: string; value: string } }) => {
         existing.add(key(data));
         created.push(data);
@@ -271,15 +291,26 @@ describe('writeFieldValues', () => {
   };
 
   const row = (over: Record<string, unknown> = {}) => ({
-    field: 'status', value: 'RESOLVED', sortkey: 400, isActive: true,
-    visibilityValue: null, isTerminal: true, ...over,
+    field: 'status',
+    value: 'RESOLVED',
+    sortkey: 400,
+    isActive: true,
+    visibilityValue: null,
+    isTerminal: true,
+    ...over,
   });
 
   it('creates new values with their natural key and counts them written', async () => {
     const db = fakeDb();
-    const report = await write(db, [row(), row({ field: 'severity', value: 'major', sortkey: 300, isTerminal: false })]);
+    const report = await write(db, [
+      row(),
+      row({ field: 'severity', value: 'major', sortkey: 300, isTerminal: false }),
+    ]);
 
-    expect(db.created).toEqual([row(), row({ field: 'severity', value: 'major', sortkey: 300, isTerminal: false })]);
+    expect(db.created).toEqual([
+      row(),
+      row({ field: 'severity', value: 'major', sortkey: 300, isTerminal: false }),
+    ]);
     expect(report.entities).toMatchObject({ fieldValue: { written: 2 } });
   });
 
@@ -301,18 +332,26 @@ describe('mapStatusWorkflow (status_workflow -> WorkflowTransition)', () => {
     [2, 'CONFIRMED'],
     [4, 'RESOLVED'],
   ]);
-  const resolve = (id: number | null) => (id === null ? '' : statusById.get(id) ?? null);
+  const resolve = (id: number | null) => (id === null ? '' : (statusById.get(id) ?? null));
 
   it('maps a legal transition pair with require_comment', async () => {
     const { mapStatusWorkflow } = await loadValuesTransform();
-    const mapped = mapStatusWorkflow([{ old_status: 2, new_status: 4, require_comment: 1 }], resolve);
+    const mapped = mapStatusWorkflow(
+      [{ old_status: 2, new_status: 4, require_comment: 1 }],
+      resolve,
+    );
 
-    expect(mapped).toEqual([{ fromStatus: 'CONFIRMED', toStatus: 'RESOLVED', commentRequired: true }]);
+    expect(mapped).toEqual([
+      { fromStatus: 'CONFIRMED', toStatus: 'RESOLVED', commentRequired: true },
+    ]);
   });
 
   it('maps a NULL old_status to the empty initial fromStatus', async () => {
     const { mapStatusWorkflow } = await loadValuesTransform();
-    const mapped = mapStatusWorkflow([{ old_status: null, new_status: 1, require_comment: 0 }], resolve);
+    const mapped = mapStatusWorkflow(
+      [{ old_status: null, new_status: 1, require_comment: 0 }],
+      resolve,
+    );
 
     expect(mapped).toEqual([{ fromStatus: '', toStatus: 'UNCONFIRMED', commentRequired: false }]);
   });
@@ -329,7 +368,9 @@ describe('mapStatusWorkflow (status_workflow -> WorkflowTransition)', () => {
       warn,
     );
 
-    expect(mapped).toEqual([{ fromStatus: 'CONFIRMED', toStatus: 'RESOLVED', commentRequired: false }]);
+    expect(mapped).toEqual([
+      { fromStatus: 'CONFIRMED', toStatus: 'RESOLVED', commentRequired: false },
+    ]);
     expect(list.map((w) => w.code)).toContain('WORKFLOW_STATUS_UNRESOLVED');
   });
 });
@@ -338,9 +379,14 @@ describe('writeWorkflowTransitions', () => {
   function fakeDb() {
     const created: Record<string, unknown>[] = [];
     const existing = new Set<string>();
-    const key = (r: { fromStatus: string; toStatus: string }) => `${r.fromStatus}\u0000${r.toStatus}`;
+    const key = (r: { fromStatus: string; toStatus: string }) =>
+      `${r.fromStatus}\u0000${r.toStatus}`;
     const workflowTransition = {
-      findUnique: async ({ where }: { where: { fromStatus_toStatus: { fromStatus: string; toStatus: string } } }) =>
+      findUnique: async ({
+        where,
+      }: {
+        where: { fromStatus_toStatus: { fromStatus: string; toStatus: string } };
+      }) =>
         existing.has(key(where.fromStatus_toStatus)) ? { ...where.fromStatus_toStatus } : null,
       create: async ({ data }: { data: { fromStatus: string; toStatus: string } }) => {
         existing.add(key(data));

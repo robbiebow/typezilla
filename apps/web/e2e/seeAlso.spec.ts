@@ -7,7 +7,9 @@ async function apiLogin(
   email: string,
 ): Promise<APIRequestContext> {
   const api = await playwright.request.newContext({ baseURL: API });
-  expect((await api.post('/auth/login', { data: { email, password: PASSWORD } })).ok()).toBeTruthy();
+  expect(
+    (await api.post('/auth/login', { data: { email, password: PASSWORD } })).ok(),
+  ).toBeTruthy();
   return api;
 }
 
@@ -60,13 +62,17 @@ test('add a see also link, see its tracker, and remove it', async ({ page, playw
   // A non-tracker URL is stored as-is and classified Generic.
   await page.getByLabel('See also URL').fill('https://example.com/issue/42');
   await page.getByRole('button', { name: 'Add link' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: 'https://example.com/issue/42' })).toBeVisible();
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'https://example.com/issue/42' }),
+  ).toBeVisible();
   await expect(page.getByText('(Generic)')).toBeVisible();
 
   // A known-tracker URL is canonicalized and classified.
   await page.getByLabel('See also URL').fill('launchpad.net/bugs/1234');
   await page.getByRole('button', { name: 'Add link' }).click();
-  await expect(page.getByRole('listitem').filter({ hasText: 'https://launchpad.net/bugs/1234' })).toBeVisible();
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'https://launchpad.net/bugs/1234' }),
+  ).toBeVisible();
   await expect(page.getByText('(Launchpad)')).toBeVisible();
 
   await page
@@ -75,11 +81,18 @@ test('add a see also link, see its tracker, and remove it', async ({ page, playw
     .getByRole('button', { name: 'Remove' })
     .click();
   // Scope to the see-also list: the history table legitimately keeps the URL.
-  await expect(page.getByRole('listitem').filter({ hasText: 'https://example.com/issue/42' })).toHaveCount(0);
-  await expect(page.getByRole('listitem').filter({ hasText: 'https://launchpad.net/bugs/1234' })).toBeVisible();
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'https://example.com/issue/42' }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'https://launchpad.net/bugs/1234' }),
+  ).toBeVisible();
 });
 
-test('an invalid URL shows the server error and keeps the entered value', async ({ page, playwright }) => {
+test('an invalid URL shows the server error and keeps the entered value', async ({
+  page,
+  playwright,
+}) => {
   const api = await apiLogin(playwright, USER);
   const bug = await createBug(api, 'See also invalid URL bug');
   await api.dispose();
@@ -88,12 +101,17 @@ test('an invalid URL shows the server error and keeps the entered value', async 
   const input = page.getByLabel('See also URL');
   await input.fill('ftp://example.com/1');
   await page.getByRole('button', { name: 'Add link' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'see also URL must be absolute HTTP(S)' })).toBeVisible();
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'see also URL must be absolute HTTP(S)' }),
+  ).toBeVisible();
   await expect(input).toHaveValue('ftp://example.com/1');
   await expect(page.getByText('No links')).toBeVisible();
 });
 
-test('a permission error shows the message and keeps the entered value', async ({ page, playwright }) => {
+test('a permission error shows the message and keeps the entered value', async ({
+  page,
+  playwright,
+}) => {
   const api = await apiLogin(playwright, USER);
   const bug = await createBug(api, 'See also permission bug');
   await api.dispose();
@@ -121,7 +139,10 @@ test('a permission error shows the message and keeps the entered value', async (
   }
 });
 
-test('a local link places the reciprocal row on the target, surfaced on refresh', async ({ page, playwright }) => {
+test('a local link places the reciprocal row on the target, surfaced on refresh', async ({
+  page,
+  playwright,
+}) => {
   const api = await apiLogin(playwright, USER);
   const adminApi = await apiLogin(playwright, ADMIN);
   try {
@@ -134,12 +155,16 @@ test('a local link places the reciprocal row on the target, surfaced on refresh'
     await page.getByLabel('See also URL').fill(`${API}/show_bug.cgi?id=${b}`);
     await page.getByRole('button', { name: 'Add link' }).click();
     // A local show_bug.cgi URL classifies as Bugzilla.
-    await expect(page.getByRole('listitem').filter({ hasText: `${API}/show_bug.cgi?id=${b}` })).toBeVisible();
+    await expect(
+      page.getByRole('listitem').filter({ hasText: `${API}/show_bug.cgi?id=${b}` }),
+    ).toBeVisible();
     await expect(page.getByText('(Bugzilla)')).toBeVisible();
 
     // Refreshing the target bug surfaces the reciprocal row.
     await page.goto(`/bugs/${b}`);
-    await expect(page.getByRole('listitem').filter({ hasText: `${API}/show_bug.cgi?id=${a}` })).toBeVisible();
+    await expect(
+      page.getByRole('listitem').filter({ hasText: `${API}/show_bug.cgi?id=${a}` }),
+    ).toBeVisible();
 
     // Removing the local link also clears the reciprocal row on the target.
     await page.goto(`/bugs/${a}`);
@@ -150,7 +175,9 @@ test('a local link places the reciprocal row on the target, surfaced on refresh'
       .click();
     // Scope to the see-also list: the history table legitimately keeps the URL.
     await page.goto(`/bugs/${b}`);
-    await expect(page.getByRole('listitem').filter({ hasText: `${API}/show_bug.cgi?id=${a}` })).toHaveCount(0);
+    await expect(
+      page.getByRole('listitem').filter({ hasText: `${API}/show_bug.cgi?id=${a}` }),
+    ).toHaveCount(0);
     await expect(page.getByText('No links')).toBeVisible();
   } finally {
     expect((await adminApi.put('/rest/param/urlbase', { data: { value: '' } })).ok()).toBeTruthy();
@@ -159,15 +186,22 @@ test('a local link places the reciprocal row on the target, surfaced on refresh'
   }
 });
 
-test('use_see_also=0 keeps the list but hides the forms behind a disabled notice', async ({ page, playwright }) => {
+test('use_see_also=0 keeps the list but hides the forms behind a disabled notice', async ({
+  page,
+  playwright,
+}) => {
   const api = await apiLogin(playwright, USER);
   const adminApi = await apiLogin(playwright, ADMIN);
   try {
     const bug = await createBug(api, 'See also disabled bug');
-    const added = await api.post(`/rest/bug/${bug}/see_also`, { data: { url: 'https://example.com/disabled-check' } });
+    const added = await api.post(`/rest/bug/${bug}/see_also`, {
+      data: { url: 'https://example.com/disabled-check' },
+    });
     expect([200, 201]).toContain(added.status());
 
-    expect((await adminApi.put('/rest/param/use_see_also', { data: { value: '0' } })).ok()).toBeTruthy();
+    expect(
+      (await adminApi.put('/rest/param/use_see_also', { data: { value: '0' } })).ok(),
+    ).toBeTruthy();
 
     await loginAs(page, USER);
     await page.goto(`/bugs/${bug}`);
@@ -178,9 +212,13 @@ test('use_see_also=0 keeps the list but hides the forms behind a disabled notice
     await expect(page.getByRole('button', { name: 'Remove' })).toHaveCount(0);
     // Reads still work: the stored link is listed (the history table also
     // keeps it, so scope to the list's anchor).
-    await expect(page.getByRole('link', { name: 'https://example.com/disabled-check' })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'https://example.com/disabled-check' }),
+    ).toBeVisible();
   } finally {
-    expect((await adminApi.put('/rest/param/use_see_also', { data: { value: '1' } })).ok()).toBeTruthy();
+    expect(
+      (await adminApi.put('/rest/param/use_see_also', { data: { value: '1' } })).ok(),
+    ).toBeTruthy();
     await api.dispose();
     await adminApi.dispose();
   }
