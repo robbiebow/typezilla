@@ -432,7 +432,7 @@ describe('M4 settings writer', () => {
 
     await prisma.settingDefinition.update({
       where: { name: row.name },
-      data: { defaultValue: 'seeded-different', isActive: !Boolean(row.is_enabled) },
+      data: { defaultValue: 'seeded-different', isActive: !row.is_enabled },
     });
 
     const report = await runFixtureImport(config, { allowUnmappedBugGroups: true });

@@ -25,7 +25,11 @@ export class ReportBuilder {
   constructor(private readonly opts: { dryRun: boolean }) {}
 
   private bump(entity: string, key: keyof EntityCounts, n: number): void {
-    const counts = (this.entities[entity] ??= { read: 0, written: 0, skipped: 0 });
+    let counts = this.entities[entity];
+    if (!counts) {
+      counts = { read: 0, written: 0, skipped: 0 };
+      this.entities[entity] = counts;
+    }
     counts[key] += n;
   }
 

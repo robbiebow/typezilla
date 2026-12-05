@@ -998,7 +998,7 @@ export async function updateBug(
   actorUserId?: number,
   expectedVersion?: Pick<BugVersion, 'deltaTs' | 'activityId' | 'commentId'>,
 ) {
-  let result;
+  let result: Awaited<ReturnType<typeof applyBugUpdate>>;
   try {
     result = await prisma.$transaction((tx) =>
       applyBugUpdate(tx, { id, patch, actorEmail, actorUserId, expectedVersion }),
@@ -1561,7 +1561,7 @@ export async function compileBugWhere(
   ) {
     throw new ForbiddenError('not allowed to search time fields');
   }
-  let compiled;
+  let compiled: ReturnType<typeof compileChart>;
   try {
     // Definitions reach the pure compiler as plain data; unknown cf_ names throw there.
     compiled = compileChart(

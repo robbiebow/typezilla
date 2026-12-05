@@ -116,12 +116,14 @@ export function AdvancedSearchForm({
 
   let rowNumber = 0;
   const rows = groups.map((group, gi) => (
+    // biome-ignore lint/suspicious/noArrayIndexKey: groups are index-addressed by design; keys are only stable within render
     <fieldset key={`group-${gi}`} className="condition-group">
       {group.map((row, ri) => {
         rowNumber += 1;
         const n = rowNumber;
         return (
-          <span key={ri} className="condition-row">
+          // biome-ignore lint/suspicious/noArrayIndexKey: row index is stable within render
+          <span key={`row-${gi}-${ri}`} className="condition-row">
             <label>
               {fieldLabel(n)}{' '}
               <select

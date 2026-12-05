@@ -5,7 +5,7 @@ import { ErrorAlert } from '../ErrorAlert';
 
 export default async function RegisterPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
-  const locale = await getLocale();
+  await getLocale();
   const error = await firstParam(searchParams, 'error');
   if (await firstParam(searchParams, 'sent')) {
     return (

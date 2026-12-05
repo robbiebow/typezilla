@@ -25,6 +25,7 @@ export function CustomFieldInputs({
       {fields.map((f) => {
         const current = values[f.name];
         return (
+          // biome-ignore lint/a11y/noLabelWithoutControl: label wraps the field's control(s); hidden input marks presence for booleans
           <label key={f.id}>
             {f.label}{' '}
             {f.type === 'TEXT' && (

@@ -251,6 +251,7 @@ describe('XML-invalid control characters', () => {
     expect(svg).not.toContain('\x1f');
     expect(svg).toContain('badlabel');
     // attribute (title) must additionally not contain raw tabs/newlines
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: asserting absence of tabs in SVG title text
     expect(svg).not.toMatch(/<title[^>]*>[^<]*\x09/);
   });
 });

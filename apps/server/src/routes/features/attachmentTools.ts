@@ -1,11 +1,12 @@
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
-import { ZodTypeProvider } from 'fastify-type-provider-zod';
+import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
   interdiffPatches,
   PatchBudgetError,
   renderPatchHtml,
   type InterdiffResult,
+  type RenderedPatch,
 } from '@typezilla/shared/patch';
 import { CodedHttpError, NotFoundError, UnauthorizedError } from '../../errors';
 import { resolveUser } from '../../middleware/auth';
@@ -180,7 +181,7 @@ const attachmentToolsRoutes: FastifyPluginAsync = async (fastify) => {
           `patch exceeds the limit of ${MAX_PATCH_LINES} lines`,
         );
       }
-      let rendered;
+      let rendered: RenderedPatch;
       try {
         rendered = renderPatchHtml(text, {
           description: attachment.description,

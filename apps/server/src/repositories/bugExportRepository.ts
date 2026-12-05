@@ -185,7 +185,7 @@ export async function loadBugExport(
   // Bugzilla numbers comments by their position in the full (unfiltered) list;
   // non-insiders see gaps after private comments are dropped.
   const commentCountById = new Map<number, number>();
-  orderedComments.forEach((c, i) => commentCountById.set(c.id, i));
+  for (const [i, c] of orderedComments.entries()) commentCountById.set(c.id, i);
   const visibleComments = orderedComments.filter((c) => insider || !c.isPrivate);
   const visibleAttachmentRows = (attachments as AttachmentRow[]).filter(
     (a) => insider || !a.isPrivate,

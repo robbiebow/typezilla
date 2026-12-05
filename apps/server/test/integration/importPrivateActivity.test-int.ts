@@ -58,10 +58,13 @@ const otherRows = () => prisma.bugActivity.findMany({ where: { attachId: null } 
 
 describe('import: private attachment privacy lands on its BugActivity rows', () => {
   let fixture: Fixture;
+  let app: ReturnType<typeof buildApp>;
   beforeEach(async () => {
     fixture = await loadBugzillaFixture();
+    app = buildApp();
   });
   afterEach(async () => {
+    await app.close();
     await fixture.drop();
   });
 
@@ -88,14 +91,6 @@ describe('import: private attachment privacy lands on its BugActivity rows', () 
   });
 
   /* --------- 3. REST and XML history are insider-only afterwards --------- */
-
-  let app: ReturnType<typeof buildApp>;
-  beforeEach(() => {
-    app = buildApp();
-  });
-  afterEach(async () => {
-    await app.close();
-  });
 
   /** A full import of the mutated fixture, plus an insider and an outsider session. */
   async function importedFixture() {

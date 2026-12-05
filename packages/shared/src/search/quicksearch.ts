@@ -327,7 +327,7 @@ const SYMBOL_TO_OPERATOR: Record<string, string> = {
 
 function fieldSyntax(
   term: string,
-  negated: boolean,
+  _negated: boolean,
 ): { symbolicOperator: string; fields: string[]; values: string[] } | null {
   const split = splitOperator(term);
   if (!split) return null;
@@ -515,7 +515,7 @@ export function parseQuickSearch(input: string): SearchClause[] {
       }
       if (next === 'AND' || next === 'OR') throw new Error('invalid query');
       if (next === undefined) throw new Error('invalid query');
-      processed.push('-' + next);
+      processed.push(`-${next}`);
       i++;
       continue;
     }

@@ -1,4 +1,4 @@
-import { buildApp } from '../../src/app';
+import type { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
 import {
   createGroupRow,

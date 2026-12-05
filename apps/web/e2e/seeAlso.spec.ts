@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext } from '@playwright/test';
 import { createConnection, type Connection } from 'mysql2/promise';
 import { API, ADMIN, loginAs, PASSWORD, USER } from './helpers';
 

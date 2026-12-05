@@ -195,7 +195,7 @@ describe('M5 migration contract (schema/migration reconciliation)', () => {
     expect(watch![1]).toMatch(/@@index\(\[componentId\]\)/);
     const query = /model WhineQuery \{([\s\S]*?)\n\}/.exec(schema);
     expect(query, 'model WhineQuery not found in schema.prisma').toBeTruthy();
-    expect(query![1]).toMatch(/title\s+String\s+@default\(\"\"\)\s+@db\.VarChar\(128\)/);
+    expect(query![1]).toMatch(/title\s+String\s+@default\(""\)\s+@db\.VarChar\(128\)/);
   });
 
   it('sets the imported schedule recipient to NULL, not CASCADE, when the recipient user is deleted', async () => {

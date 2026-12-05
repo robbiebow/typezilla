@@ -210,7 +210,7 @@ describe('getDependencyTree depth', () => {
     expect(tree!.maxdepth).toBe(1);
     expect(tree!.realdepth).toBe(2);
     expect(tree!.dependsOn.children[0]).toMatchObject({ id: direct.id, children: [] });
-    expect(JSON.stringify(tree)).not.toContain(`\"id\":${grandchild.id}`);
+    expect(JSON.stringify(tree)).not.toContain(`"id":${grandchild.id}`);
   });
 
   it('includes grandchildren at maxdepth two', async () => {

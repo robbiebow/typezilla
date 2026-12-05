@@ -229,7 +229,7 @@ export const PARAM_REGISTRY: Readonly<Record<string, ParamSpec>> = Object.freeze
 
 /** True when `name` is one of the 103 registry parameters. */
 export function isKnownParam(name: string): boolean {
-  return Object.prototype.hasOwnProperty.call(PARAM_REGISTRY, name);
+  return Object.hasOwn(PARAM_REGISTRY, name);
 }
 
 export type ValidatedParam = { ok: true; value: string | boolean } | { ok: false; error: string };

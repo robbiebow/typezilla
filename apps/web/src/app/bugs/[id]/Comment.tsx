@@ -18,6 +18,7 @@ export function CommentBody({ text, isMarkdown }: { text: string; isMarkdown: bo
   return (
     <div
       className="comment-markdown"
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: renderCommentMarkdown escapes/sanitizes (stripDangerousMarkup + escapeHtml)
       dangerouslySetInnerHTML={{ __html: renderCommentMarkdown(text) }}
     />
   );
