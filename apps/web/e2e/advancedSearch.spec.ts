@@ -55,7 +55,7 @@ test('advanced page exposes quicksearch, custom charts, history and saved-search
   await page.goto('/search');
 
   await expect(page.getByRole('heading', { name: 'Advanced search' })).toBeVisible();
-  await expect(page.getByLabel('Quick search')).toBeVisible();
+  await expect(page.locator('main').getByLabel('Quick search')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add OR condition' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add AND group' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'History' })).toBeVisible();
@@ -91,7 +91,10 @@ test('runs quicksearch from the advanced page without converting it to a chart',
   page,
 }) => {
   await page.goto('/search');
-  await page.getByLabel('Quick search').fill('summary:"Advanced alpha" OR summary:"Advanced beta"');
+  await page
+    .locator('main')
+    .getByLabel('Quick search')
+    .fill('summary:"Advanced alpha" OR summary:"Advanced beta"');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
 
   await expect(page).toHaveURL(/quicksearch=/);
@@ -146,7 +149,7 @@ test('specific-bug search filters open/closed status and matches comment words',
 
 test('runs a resolved-status shorthand through the quicksearch input', async ({ page }) => {
   await page.goto('/search');
-  await page.getByLabel('Quick search').fill('RESOLVED');
+  await page.locator('main').getByLabel('Quick search').fill('RESOLVED');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
 
   await expect(page).toHaveURL(/quicksearch=/);

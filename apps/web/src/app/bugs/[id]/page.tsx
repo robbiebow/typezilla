@@ -165,63 +165,83 @@ export default async function BugPage({
     <>
       <h1>{t('bug.heading', { id: bug.id })}</h1>
       <h2>{bug.summary}</h2>
-      <dl>
-        <dt>{t('bug.status')}</dt>
-        <dd>
-          {bug.status}
-          {bug.resolution ? ` ${bug.resolution}` : ''}
-        </dd>
-        <dt>{t('bug.votes')}</dt>
-        <dd>{bug.votesTotal}</dd>
-        <dt>{t('bug.severity')}</dt>
-        <dd>{bug.severity}</dd>
-        <dt>{t('bug.priority')}</dt>
-        <dd>{bug.priority}</dd>
-        <dt>{t('bug.reporter')}</dt>
-        <dd>{bug.reporterEmail}</dd>
-        {bug.alias && (
-          <>
-            <dt>{t('bug.alias')}</dt>
-            <dd>{bug.alias}</dd>
-          </>
-        )}
-        {bug.keywords.length > 0 && (
-          <>
-            <dt>{t('bug.keywords')}</dt>
-            <dd>{bug.keywords.join(', ')}</dd>
-          </>
-        )}
-        {setCustomFields.map(([name, value]) => (
-          <Fragment key={name}>
-            <dt>{customFieldLabels[name] ?? name}</dt>
-            <dd>{customFieldDisplay(value)}</dd>
-          </Fragment>
-        ))}
-        {bug.assigneeEmail && (
-          <>
-            <dt>{t('bug.assignee')}</dt>
-            <dd>{bug.assigneeEmail}</dd>
-          </>
-        )}
-        {bug.qaContactEmail && (
-          <>
-            <dt>{t('bug.qaContact')}</dt>
-            <dd>{bug.qaContactEmail}</dd>
-          </>
-        )}
-        {bug.whiteboard && (
-          <>
-            <dt>{t('bug.whiteboard')}</dt>
-            <dd>{bug.whiteboard}</dd>
-          </>
-        )}
-        {milestone && (
-          <>
-            <dt>{t('bug.targetMilestone')}</dt>
-            <dd>{milestone.name}</dd>
-          </>
-        )}
-      </dl>
+      <div className="bug-metadata">
+        <section className="meta-group" aria-label={t('bug.meta.status')}>
+          <h2 className="meta-group-title">{t('bug.meta.status')}</h2>
+          <dl>
+            <dt>{t('bug.status')}</dt>
+            <dd>
+              {bug.status}
+              {bug.resolution ? ` ${bug.resolution}` : ''}
+            </dd>
+          </dl>
+        </section>
+        <section className="meta-group" aria-label={t('bug.meta.people')}>
+          <h2 className="meta-group-title">{t('bug.meta.people')}</h2>
+          <dl>
+            <dt>{t('bug.reporter')}</dt>
+            <dd>{bug.reporterEmail}</dd>
+            {bug.assigneeEmail && (
+              <>
+                <dt>{t('bug.assignee')}</dt>
+                <dd>{bug.assigneeEmail}</dd>
+              </>
+            )}
+            {bug.qaContactEmail && (
+              <>
+                <dt>{t('bug.qaContact')}</dt>
+                <dd>{bug.qaContactEmail}</dd>
+              </>
+            )}
+          </dl>
+        </section>
+        <section className="meta-group" aria-label={t('bug.meta.tracking')}>
+          <h2 className="meta-group-title">{t('bug.meta.tracking')}</h2>
+          <dl>
+            <dt>{t('bug.votes')}</dt>
+            <dd>{bug.votesTotal}</dd>
+            {milestone && (
+              <>
+                <dt>{t('bug.targetMilestone')}</dt>
+                <dd>{milestone.name}</dd>
+              </>
+            )}
+          </dl>
+        </section>
+        <section className="meta-group" aria-label={t('bug.meta.attributes')}>
+          <h2 className="meta-group-title">{t('bug.meta.attributes')}</h2>
+          <dl>
+            <dt>{t('bug.severity')}</dt>
+            <dd>{bug.severity}</dd>
+            <dt>{t('bug.priority')}</dt>
+            <dd>{bug.priority}</dd>
+            {bug.alias && (
+              <>
+                <dt>{t('bug.alias')}</dt>
+                <dd>{bug.alias}</dd>
+              </>
+            )}
+            {bug.keywords.length > 0 && (
+              <>
+                <dt>{t('bug.keywords')}</dt>
+                <dd>{bug.keywords.join(', ')}</dd>
+              </>
+            )}
+            {setCustomFields.map(([name, value]) => (
+              <Fragment key={name}>
+                <dt>{customFieldLabels[name] ?? name}</dt>
+                <dd>{customFieldDisplay(value)}</dd>
+              </Fragment>
+            ))}
+            {bug.whiteboard && (
+              <>
+                <dt>{t('bug.whiteboard')}</dt>
+                <dd>{bug.whiteboard}</dd>
+              </>
+            )}
+          </dl>
+        </section>
+      </div>
 
       <h3>{t('bug.voteHeading')}</h3>
       <VoteControls

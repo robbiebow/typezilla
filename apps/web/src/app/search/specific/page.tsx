@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getLocale, getT } from '../../../lib/i18n';
 import { apiAuthed, errorMessage, type Page } from '../../../lib/api';
 import { firstParam, type SearchParams } from '../../../lib/search';
+import { OPEN_STATUSES, CLOSED_STATUSES, statusChart } from '../../../lib/bugListState';
 
 interface MetaProduct {
   id: number;
@@ -22,9 +23,6 @@ interface Comment {
   id: number;
   text: string;
 }
-
-const OPEN_STATUSES = ['UNCONFIRMED', 'CONFIRMED', 'IN_PROGRESS', 'REOPENED'];
-const CLOSED_STATUSES = ['RESOLVED', 'VERIFIED', 'CLOSED'];
 
 async function commentWordsMatch(bugId: number, words: string): Promise<boolean> {
   const res = await apiAuthed<Page<Comment>>(`/rest/bug/${bugId}/comment`);
@@ -56,12 +54,7 @@ export default async function SpecificBugSearchPage({
   const statuses =
     statusFilter === 'closed' ? CLOSED_STATUSES : statusFilter === 'open' ? OPEN_STATUSES : null;
 
-  const chartConditions: { field: string; operator: string; value: string }[][] = [];
-  if (statuses) {
-    chartConditions.push([
-      ...statuses.map((status) => ({ field: 'status', operator: 'equals', value: status })),
-    ]);
-  }
+  const chartConditions = statuses ? statusChart(statuses) : [];
   if (productFilter) {
     chartConditions.push([{ field: 'product', operator: 'equals', value: productFilter }]);
   }

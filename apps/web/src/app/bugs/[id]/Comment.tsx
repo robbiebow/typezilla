@@ -38,14 +38,16 @@ export function Comment({
   t: (key: string, params?: Record<string, string | number>) => string;
 }) {
   const tags = comment.tags ?? [];
+  const anchor = `comment-${index + 1}`;
+  const createdAt = comment.createdAt;
   return (
-    <article className="comment">
-      <header>
-        {t('bug.commentMeta', {
-          index: index + 1,
-          author: comment.authorEmail,
-          date: new Date(comment.createdAt).toISOString(),
-        })}{' '}
+    <article className="comment" id={anchor}>
+      <header className="comment-header">
+        <span className="comment-author">{comment.authorEmail}</span>
+        <time dateTime={createdAt}>{new Date(createdAt).toISOString()}</time>
+        <a className="comment-permalink" href={`#${anchor}`}>
+          {t('bug.commentPermalink')}
+        </a>
         <a className="comment-reply" href={`?reply=${index + 1}`}>
           {t('bug.reply')}
         </a>

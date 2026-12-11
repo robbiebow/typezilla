@@ -135,7 +135,7 @@ test('closes as duplicate with comments and reporter CC, omits MOVED, and reopen
   await expect(page.getByRole('listitem').filter({ hasText: USER })).toHaveCount(1);
 
   await page.goto(`/bugs/${sourceId}`);
-  await page.getByLabel('Status', { exact: true }).selectOption('REOPENED');
+  await page.locator('#edit-status').selectOption('REOPENED');
   await page.getByRole('button', { name: 'Save changes' }).click();
   await expect(
     page

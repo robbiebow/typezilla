@@ -3,9 +3,22 @@ import { COLUMNS, DEFAULT_BUGLIST_COLUMNS, SORTABLE_COLUMNS } from '@typezilla/s
 import { apiAuthed, errorMessage, type Page } from '../../lib/api';
 import { getLocale, getT } from '../../lib/i18n';
 import { firstParam, type SearchParams } from '../../lib/search';
+import { sortHeaderHref, statusLinkHref } from '../../lib/bugListState';
 import { MassChangeTable, type BugRow } from './MassChangeTable';
 
 const DEFAULT_LIMIT = 50;
+const SORTABLE_HEADER_COLUMNS = [
+  'id',
+  'summary',
+  'status',
+  'priority',
+  'assignee',
+  'votes',
+  'estimatedTime',
+  'remainingTime',
+  'actualTime',
+] as const;
+
 const toInt = (v: string | undefined, fallback: number) =>
   v && /^\d+$/.test(v) ? Number(v) : fallback;
 
@@ -51,6 +64,7 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
   const t = await getT();
   const locale = await getLocale();
   const q = (await firstParam(searchParams, 'q')) ?? '';
+  const chart = await firstParam(searchParams, 'chart');
   const limit = Math.max(1, toInt(await firstParam(searchParams, 'limit'), DEFAULT_LIMIT));
   const offset = toInt(await firstParam(searchParams, 'offset'), 0);
 
@@ -63,12 +77,17 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
   const requestedSort = await firstParam(searchParams, 'sort');
   const sort = resolveSort(requestedSort, await firstParam(searchParams, 'dir'), prefs?.sort ?? []);
 
+  // A chart filter drives the list; quicksearch text is dropped in favor of it.
+  const filterChart = chart && chart.trim() !== '' ? chart : undefined;
+  const quickSearch = filterChart ? '' : q;
+
   const listQuery = new URLSearchParams({
     limit: String(limit),
     offset: String(offset),
     columns: columns.join(','),
   });
-  if (q) listQuery.set('quicksearch', q);
+  if (filterChart) listQuery.set('chart', filterChart);
+  else if (quickSearch) listQuery.set('quicksearch', quickSearch);
   if (sort.length > 0) {
     listQuery.set('sort', sort.map((s) => s.column).join(','));
     listQuery.set('dir', sort.map((s) => s.direction).join(','));
@@ -84,13 +103,28 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
   if (!res.ok) return <p className="error">{errorMessage(res, locale)}</p>;
   const { data: bugs, total } = res.body;
 
-  /** Carries the list state (search, selected columns, multi-column sort) into a link. */
+  const columnsParamString = columns.join(',');
+  const sortParam = sort.map((s) => s.column).join(',');
+  const dirParam = sort.map((s) => s.direction).join(',');
+  const state = {
+    q: quickSearch || undefined,
+    chart: filterChart,
+    columns: columnsParamString,
+    limit,
+    sort: sortParam || undefined,
+    dir: sortParam ? dirParam : undefined,
+    activeColumn: sort[0]?.column,
+    activeDirection: sort[0]?.direction,
+  };
+
+  // Carries the list state (search, status filter, columns, multi-column sort) into a link.
   const withState = (p: URLSearchParams) => {
-    if (q) p.set('q', q);
-    p.set('columns', columns.join(','));
-    if (sort.length > 0) {
-      p.set('sort', sort.map((s) => s.column).join(','));
-      p.set('dir', sort.map((s) => s.direction).join(','));
+    if (filterChart) p.set('chart', filterChart);
+    else if (quickSearch) p.set('q', quickSearch);
+    p.set('columns', columnsParamString);
+    if (sortParam) {
+      p.set('sort', sortParam);
+      p.set('dir', dirParam);
     }
   };
 
@@ -99,33 +133,32 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
     withState(p);
     return `/bugs?${p}`;
   };
-  // The Votes header link toggles votes-descending / votes-ascending (M5).
-  const votesSortHref = (() => {
-    const votesKey = sort.find((s) => s.column === 'votes');
-    const p = new URLSearchParams({ limit: String(limit) });
-    withState(p);
-    p.set('sort', 'votes');
-    p.set('dir', votesKey?.direction === 'desc' ? 'asc' : 'desc');
-    return `/bugs?${p}`;
-  })();
+
+  // Header sort links (precomputed for the client table).
+  const headers = SORTABLE_HEADER_COLUMNS.map((column) => ({
+    column,
+    label: t(`bugs.list.${column}`),
+    href: sortHeaderHref(column, state),
+  }));
 
   // Feed links carry the same list state so the list and the feed agree.
   const feedParams = new URLSearchParams();
-  if (q) feedParams.set('quicksearch', q);
-  feedParams.set('columns', columns.join(','));
-  if (sort.length > 0) {
-    feedParams.set('sort', sort.map((s) => s.column).join(','));
-    feedParams.set('dir', sort.map((s) => s.direction).join(','));
+  if (filterChart) feedParams.set('chart', filterChart);
+  else if (quickSearch) feedParams.set('quicksearch', quickSearch);
+  feedParams.set('columns', columnsParamString);
+  if (sortParam) {
+    feedParams.set('sort', sortParam);
+    feedParams.set('dir', dirParam);
   }
 
   return (
     <>
       <h1>{t('bugs.list.heading')}</h1>
-      <form action="/bugs" method="get">
+      <form className="bug-list-controls" action="/bugs" method="get">
         <input
           type="search"
           name="q"
-          defaultValue={q}
+          defaultValue={quickSearch}
           placeholder={t('bugs.list.quickSearch')}
           aria-label={t('bugs.list.quickSearch')}
         />
@@ -138,14 +171,19 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
         </select>
         <button type="submit">{t('bugs.list.search')}</button>
       </form>
+      <nav aria-label={t('bugs.list.status.title')} className="status-filter">
+        <Link href={statusLinkHref('open', state)}>{t('bugs.list.status.open')}</Link>
+        <Link href={statusLinkHref('closed', state)}>{t('bugs.list.status.closed')}</Link>
+        <Link href={statusLinkHref('all', state)}>{t('bugs.list.status.all')}</Link>
+      </nav>
       <p>
         {t('bugs.list.feeds')}:{' '}
         <a href={`/api/buglist/atom?${feedParams.toString()}`}>{t('bugs.list.feed.atom')}</a>{' '}
         <a href={`/api/buglist/ics?${feedParams.toString()}`}>{t('bugs.list.feed.ics')}</a>{' '}
         <a href={`/api/buglist/rdf?${feedParams.toString()}`}>{t('bugs.list.feed.rdf')}</a>
       </p>
-      <MassChangeTable bugs={bugs} votesSortHref={votesSortHref} locale={locale} />
-      <p>
+      <MassChangeTable bugs={bugs} headers={headers} locale={locale} />
+      <p className="bug-list-summary">
         {total === 0
           ? t('bugs.list.empty')
           : t('bugs.list.showing', {

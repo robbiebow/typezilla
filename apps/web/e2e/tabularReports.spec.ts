@@ -39,7 +39,7 @@ test('choose table dimensions and output format, then render or download the rep
   await page.getByLabel('Row dimension').selectOption('status');
   await page.getByLabel('Column dimension').selectOption('priority');
   await page.getByLabel('Page dimension').selectOption('');
-  await page.getByLabel('Quick search').fill(NEEDLE);
+  await page.locator('main').getByLabel('Quick search').fill(NEEDLE);
   await page.getByLabel('Output format').selectOption('table');
   await page.getByRole('button', { name: 'Run report' }).click();
 

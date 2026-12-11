@@ -24,13 +24,19 @@ const PRIORITIES = ['P1', 'P2', 'P3', 'P4', 'P5'] as const;
  * single server-side transaction; on success the page reloads in place so the
  * buglist query state (q/sort/dir/offset) is preserved.
  */
+interface SortHeader {
+  column: string;
+  label: string;
+  href: string;
+}
+
 export function MassChangeTable({
   bugs,
-  votesSortHref,
+  headers,
   locale,
 }: {
   bugs: BugRow[];
-  votesSortHref: string;
+  headers: SortHeader[];
   locale: Locale;
 }) {
   const tr = (key: string, params?: Record<string, string | number>) => t(key, params, locale);
@@ -130,50 +136,46 @@ export function MassChangeTable({
 
   return (
     <>
-      <table>
-        <thead>
-          <tr>
-            <th aria-label={tr('bugs.list.select')}>{tr('bugs.list.select')}</th>
-            <th>{tr('bugs.list.id')}</th>
-            <th>{tr('bugs.list.summary')}</th>
-            <th>{tr('bugs.list.status')}</th>
-            <th>{tr('bugs.list.priority')}</th>
-            <th>{tr('bugs.list.assignee')}</th>
-            <th>
-              <Link href={votesSortHref}>{tr('bugs.list.votes')}</Link>
-            </th>
-            <th>{tr('bugs.list.estimatedTime')}</th>
-            <th>{tr('bugs.list.remainingTime')}</th>
-            <th>{tr('bugs.list.actualTime')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {bugs.map((bug) => (
-            <tr key={bug.id}>
-              <td>
-                <input
-                  type="checkbox"
-                  aria-label={tr('bugs.list.selectBug', { id: bug.id })}
-                  checked={selected.has(bug.id)}
-                  onChange={(e) => toggle(bug.id, e.target.checked)}
-                />
-              </td>
-              <td>
-                <Link href={`/bugs/${bug.id}`}>{bug.id}</Link>
-              </td>
-              <td>{bug.summary}</td>
-              <td>{bug.status}</td>
-              <td>{bug.priority}</td>
-              <td>{bug.assignee}</td>
-              <td>{bug.votes}</td>
-              <td>{bug.estimatedTime ?? ''}</td>
-              <td>{bug.remainingTime ?? ''}</td>
-              <td>{bug.actualTime ?? ''}</td>
+      <div className="table-scroll">
+        <table className="bug-list">
+          <thead>
+            <tr>
+              <th aria-label={tr('bugs.list.select')}>{tr('bugs.list.select')}</th>
+              {headers.map((header) => (
+                <th key={header.column}>
+                  <Link href={header.href}>{header.label}</Link>
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="stack">
+          </thead>
+          <tbody>
+            {bugs.map((bug) => (
+              <tr key={bug.id}>
+                <td>
+                  <input
+                    type="checkbox"
+                    aria-label={tr('bugs.list.selectBug', { id: bug.id })}
+                    checked={selected.has(bug.id)}
+                    onChange={(e) => toggle(bug.id, e.target.checked)}
+                  />
+                </td>
+                <td>
+                  <Link href={`/bugs/${bug.id}`}>{bug.id}</Link>
+                </td>
+                <td>{bug.summary}</td>
+                <td>{bug.status}</td>
+                <td>{bug.priority}</td>
+                <td>{bug.assignee}</td>
+                <td>{bug.votes}</td>
+                <td>{bug.estimatedTime ?? ''}</td>
+                <td>{bug.remainingTime ?? ''}</td>
+                <td>{bug.actualTime ?? ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div className="mass-change-controls">
         <label htmlFor="mass-priority">{tr('bugs.list.priority')}</label>
         <select id="mass-priority" value={priority} onChange={(e) => setPriority(e.target.value)}>
           <option value="">{tr('bugs.list.massPriorityUnchanged')}</option>

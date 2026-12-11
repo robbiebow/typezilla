@@ -28,6 +28,14 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             </Link>
           ))}
           <span className="spacer" />
+          <form className="quick-search" action="/bugs" method="get">
+            <input
+              type="search"
+              name="q"
+              placeholder={t('bugs.list.quickSearch')}
+              aria-label={t('bugs.list.quickSearch')}
+            />
+          </form>
           {user ? (
             <>
               <span>{user.email}</span>

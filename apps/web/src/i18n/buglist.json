@@ -1,8 +1,16 @@
 {
   "en": {
-    "bugs.list.columns": "Columns"
+    "bugs.list.columns": "Columns",
+    "bugs.list.status.title": "Filter by status",
+    "bugs.list.status.open": "Open",
+    "bugs.list.status.closed": "Closed",
+    "bugs.list.status.all": "All"
   },
   "no": {
-    "bugs.list.columns": "Kolonner"
+    "bugs.list.columns": "Kolonner",
+    "bugs.list.status.title": "Filtrer etter status",
+    "bugs.list.status.open": "Åpne",
+    "bugs.list.status.closed": "Lukkede",
+    "bugs.list.status.all": "Alle"
   }
 }

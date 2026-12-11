@@ -20,8 +20,9 @@ test.beforeAll(async ({ playwright }) => {
 
 test('quicksearch shows only the matching bug', async ({ page }) => {
   await loginAs(page, USER);
-  await page.getByRole('searchbox').fill('zebracrossing');
-  await page.getByRole('searchbox').press('Enter');
+  const quickSearch = page.locator('main').getByRole('searchbox');
+  await quickSearch.fill('zebracrossing');
+  await quickSearch.press('Enter');
   await expect(page).toHaveURL(/q=zebracrossing/);
   await expect(page.getByRole('cell', { name: 'zebracrossing needle' })).toBeVisible();
   await expect(page.getByText('Pagination filler')).toHaveCount(0);
