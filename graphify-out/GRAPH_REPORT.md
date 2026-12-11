@@ -6,12 +6,12 @@
 - Unclassified: 12 file(s) not represented in the graph (top: (none) 6, .example 2, .toml 1)
 
 ## Summary
-- 5010 nodes · 15018 edges · 208 communities (189 shown, 19 thin omitted)
+- 5010 nodes · 15019 edges · 208 communities (189 shown, 19 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 345 edges (avg confidence: 0.9)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `4584899a`
+- Built from commit: `3b6e64ad`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -241,8 +241,8 @@
   docs/plans/pv3-019-execution.md → apps/server/src/sanity/queries.ts
 - `Wave 4 (depends on 3)` --references--> `LdapAuthProvider`  [INFERRED]
   docs/plans/pv2-018-parallel-plan.md → apps/server/src/auth/providers/ldap.ts
-- `Verified controls` --references--> `requireAdmin()`  [INFERRED]
-  docs/security-audit.md → apps/server/src/routes/adminGuard.ts
+- `M3 hardening wave and milestone gate (2026-11-25)` --references--> `activityEntry()`  [INFERRED]
+  docs/plans/pv3-019-execution.md → apps/server/src/repositories/activity.ts
 - `Wave 1 (parallel)` --references--> `validateTransition()`  [INFERRED]
   docs/plans/pv3-019-parallel-plan.md → packages/shared/src/workflow/index.ts
 
@@ -250,8 +250,8 @@
 - 2-file cycle: `apps/server/src/repositories/bugRepository.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/bugRepository.ts`
 - 2-file cycle: `packages/shared/src/permissions/bugVisibility.ts -> packages/shared/src/permissions/index.ts -> packages/shared/src/permissions/bugVisibility.ts`
 - 3-file cycle: `apps/server/src/repositories/bugRepository.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/reportRepository.ts -> apps/server/src/repositories/bugRepository.ts`
-- 3-file cycle: `apps/server/src/notifications/bugmail.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/bugRepository.ts -> apps/server/src/notifications/bugmail.ts`
 - 3-file cycle: `apps/server/src/repositories/bugRepository.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/savedSearchRepository.ts -> apps/server/src/repositories/bugRepository.ts`
+- 3-file cycle: `apps/server/src/notifications/bugmail.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/bugRepository.ts -> apps/server/src/notifications/bugmail.ts`
 - 4-file cycle: `apps/server/src/notifications/bugmail.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/reportRepository.ts -> apps/server/src/repositories/bugRepository.ts -> apps/server/src/notifications/bugmail.ts`
 - 4-file cycle: `apps/server/src/repositories/bugRepository.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/reportRepository.ts -> apps/server/src/repositories/savedSearchRepository.ts -> apps/server/src/repositories/bugRepository.ts`
 - 4-file cycle: `apps/server/src/notifications/bugmail.ts -> apps/server/src/repositories/timeTrackingRepository.ts -> apps/server/src/repositories/savedSearchRepository.ts -> apps/server/src/repositories/bugRepository.ts -> apps/server/src/notifications/bugmail.ts`
@@ -294,7 +294,7 @@ Nodes (17): assertAttachmentVisible(), authorizeAttachmentEdit(), deleteAttachme
 
 ### Community 7 - "firstParam"
 Cohesion: 0.07
-Nodes (79): ActivatePage(), Classification, ClassificationsPage(), CustomFieldsPage(), Named, FlagTypesPage(), KeywordsPage(), ParamRow (+71 more)
+Nodes (81): ActivatePage(), Classification, ClassificationsPage(), CustomFieldsPage(), Named, FlagTypesPage(), KeywordsPage(), ParamRow (+73 more)
 
 ### Community 8 - "actions.ts"
 Cohesion: 0.05
@@ -334,7 +334,7 @@ Nodes (25): aggregateRows(), chartHeight(), crc32(), CRC_TABLE, csvEscape(), enc
 
 ### Community 17 - "src/index.ts"
 Cohesion: 0.07
-Nodes (44): CustomFieldInputs(), EDITABLE_RESOLUTIONS, EditBug, EditForm(), EditProductOption, Activity, BugPage(), CommentRow (+36 more)
+Nodes (42): CustomFieldInputs(), EDITABLE_RESOLUTIONS, EditBug, EditForm(), EditProductOption, Activity, BugPage(), CommentRow (+34 more)
 
 ### Community 18 - "biome.json"
 Cohesion: 0.08
@@ -1021,7 +1021,7 @@ Cohesion: 0.50
 Nodes (3): Chrome DevTools UX review — 2026-12-11, Findings and adjustments, Walkthrough
 
 ## Knowledge Gaps
-- **63 isolated node(s):** `RFC-2865`, `RFC-4180`, `RFC-4180`, `RFC-4180`, `RFC-2822` (+58 more)
+- **63 isolated node(s):** `RFC-2865`, `RFC-2822`, `RFC-822`, `RFC-6238`, `../../tsconfig.base.json` (+58 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1846 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **19 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -1029,16 +1029,16 @@ Nodes (3): Chrome DevTools UX review — 2026-12-11, Findings and adjustments, W
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `prisma` connect `ref_vitest` to `ConflictError`, `rpc/xmlrpc.ts`, `process.ts`, `fidelity.test-int.ts`, `importxml.ts`, `m1GroupsUsers.test.ts`, `ForbiddenError`, `ref_vitest`, `authSecurityHardening.test-int.ts`, `mfaPolicy.test-int.ts`, `NotFoundError`, `helpers/db.ts`, `createApiKeyFor`, `services.test-int.ts`, `whineParity.test-int.ts`, `repairs.ts`, `createTaxonomy`, `rest.ts`, `importWriters.ts`, `jsonrpc.contract.test-int.ts`, `bugzillaFixture.ts`, `accountRecovery.test-int.ts`, `migration20-parity-fields.test-int.ts`, `bugService.ts`, `scheduler.ts`, `bugRepository.ts`, `importRun.ts`, `mfaRepository.ts`, `seeAlsoRepository.ts`, `ldapClient.ts`, `ValidationError`, `seriesRepository.ts`, `depTree.test-int.ts`, `routes/auth.ts`, `extensions/registry.ts`, `dependencyRepository.ts`, `requireAdmin`, `m5ImportWriters.test-int.ts`, `customFieldRepository.ts`, `timeTrackingRepository.ts`, `requireAuth`, `timeTracking.test-int.ts`, `buglistPreferencesRepository.ts`, `permissionRepository.ts`, `import/cli.ts`, `infra/params.ts`, `commentRepository.ts`, `resourceService.ts`, `ldapClient.test.ts`, `mfaPersistence.test-int.ts`, `flagRepository.ts`, `bugmail.ts`, `standardReportRepository.ts`, `commentRepository.test-int.ts`, `bugExportRepository.ts`, `emailPreferenceRepository.ts`, `bugUserLastVisitRepository.ts`, `parse.ts`, `createUser`, `restRoutes`, `requestQueueRepository.ts`, `listBugs`, `collectstats.ts`, `mailQueueRetention.test-int.ts`, `siteParams.ts`, `workflowRepository.ts`, `userPreferenceRepository.ts`, `flagTypeAdmin.test-int.ts`, `mfaLockEnforcement.test-int.ts`, `repositories/activity.ts`, `importPrerequisites.test-int.ts`?**
-  _High betweenness centrality (0.078) - this node is a cross-community bridge._
+  _High betweenness centrality (0.071) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `insertBug()` (e.g. with `makeBug()` and `makeBug()`) actually correct?**
   _`insertBug()` has 11 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `RFC-2865`, `RFC-4180`, `RFC-4180` to the rest of the system?**
+- **What connects `RFC-2865`, `RFC-2822`, `RFC-822` to the rest of the system?**
   _63 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `ConflictError` be split into smaller, more focused modules?**
   _Cohesion score 0.07886904761904762 - nodes in this community are weakly interconnected._
 - **Why does `ValidationError` connect `ValidationError` to `ConflictError`, `process.ts`, `ForbiddenError`, `ref_vitest`, `NotFoundError`, `createApiKeyFor`, `whineParity.test-int.ts`, `repairs.ts`, `createTaxonomy`, `rest.ts`, `bugService.ts`, `bugRepository.ts`, `mfaRepository.ts`, `seeAlsoRepository.ts`, `ldapClient.ts`, `seriesRepository.ts`, `depTree.test-int.ts`, `routes/auth.ts`, `dependencyRepository.ts`, `requireAdmin`, `customFieldRepository.ts`, `timeTrackingRepository.ts`, `requireAuth`, `buglistPreferencesRepository.ts`, `permissionRepository.ts`, `commentRepository.ts`, `resourceService.ts`, `flagRepository.ts`, `commentRepository.test-int.ts`, `emailPreferenceRepository.ts`, `bugUserLastVisitRepository.ts`, `parse.ts`, `createUser`, `restRoutes`, `listBugs`, `collectstats.ts`, `workflowRepository.ts`, `userPreferenceRepository.ts`, `flagTypeAdmin.test-int.ts`?**
-  _High betweenness centrality (0.037) - this node is a cross-community bridge._
+  _High betweenness centrality (0.041) - this node is a cross-community bridge._
 - **Should `rpc/xmlrpc.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.10241820768136557 - nodes in this community are weakly interconnected._
-- **Why does `NotFoundError` connect `ConflictError` to `attachmentTools.ts`, `rpc/xmlrpc.ts`, `process.ts`, `ForbiddenError`, `ref_vitest`, `NotFoundError`, `whineParity.test-int.ts`, `createTaxonomy`, `rest.ts`, `bugService.ts`, `bugRepository.ts`, `mfaRepository.ts`, `seeAlsoRepository.ts`, `ValidationError`, `seriesRepository.ts`, `routes/auth.ts`, `dependencyRepository.ts`, `requireAdmin`, `customFieldRepository.ts`, `timeTrackingRepository.ts`, `requireAuth`, `permissionRepository.ts`, `commentRepository.ts`, `resourceService.ts`, `flagRepository.ts`, `commentRepository.test-int.ts`, `standardReportRepository.ts`, `bugExportRepository.ts`, `bugUserLastVisitRepository.ts`, `createUser`, `restRoutes`, `userPreferenceRepository.ts`, `flagTypeAdmin.test-int.ts`?**
-  _High betweenness centrality (0.023) - this node is a cross-community bridge._
+- **Why does `mysql2` connect `mysql2` to `fidelity.test-int.ts`, `ref_vitest`, `createApiKeyFor`, `e2e/helpers.ts`, `services.test-int.ts`, `bugzillaFixture.ts`, `migration20-parity-fields.test-int.ts`, `importRun.ts`, `dependencies`, `migration31-auth-provider.test-int.ts`, `m5ImportWriters.test-int.ts`, `migration30-whine-claim.test-int.ts`, `migration26-impersonation.test-int.ts`, `migration27-user-role-stop.test-int.ts`, `whineSchema.test-int.ts`, `source/columns.ts`, `openapi.test-int.ts`, `collectstats.ts`, `helpers/db.ts`?**
+  _High betweenness centrality (0.034) - this node is a cross-community bridge._
