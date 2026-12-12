@@ -54,16 +54,27 @@ beforeEach(() => {
 });
 
 describe('/bugs column chooser', () => {
-  it('offers every available column and marks the default columns as selected', async () => {
+  it('offers every available column in an accessible disclosure and marks defaults selected', async () => {
     const html = await renderPage();
 
-    const select = html.match(/<select[^>]*name="columns"[^>]*>[\s\S]*?<\/select>/)?.[0];
-    expect(select).toBeDefined();
-    for (const column of COLUMNS) expect(select).toContain(`value="${column}"`);
+    expect(html).toMatch(/<details[^>]*class="column-picker"/);
+    expect(html).toContain('<summary');
+    expect(html).toContain('bugs.list.columns');
+    expect(html).toContain('bugs.list.columnsHint');
+    expect(html).toMatch(
+      new RegExp(
+        `<input(?=[^>]*name="columns")(?=[^>]*value="${DEFAULT_BUGLIST_COLUMNS.join(',')}")[^>]*>`,
+      ),
+    );
+    for (const column of COLUMNS) {
+      expect(html).toMatch(
+        new RegExp(`<input(?=[^>]*type="checkbox")(?=[^>]*value="${column}")[^>]*>`),
+      );
+    }
     for (const column of DEFAULT_BUGLIST_COLUMNS) {
-      expect(select).toMatch(
+      expect(html).toMatch(
         new RegExp(
-          `<option[^>]*selected[^>]*value="${column}"|<option[^>]*value="${column}"[^>]*selected`,
+          `<input(?=[^>]*type="checkbox")(?=[^>]*value="${column}")(?=[^>]*checked)[^>]*>`,
         ),
       );
     }
@@ -74,12 +85,11 @@ describe('/bugs column chooser', () => {
     const html = await renderPage({ columns: 'id,severity,summary' });
 
     expect(listQuery().get('columns')).toBe('id,severity,summary');
-    const select = html.match(/<select[^>]*name="columns"[^>]*>[\s\S]*?<\/select>/)?.[0] ?? '';
-    expect(select).toMatch(
-      /<option[^>]*selected[^>]*value="severity"|<option[^>]*value="severity"[^>]*selected/,
+    expect(html).toMatch(
+      /<input(?=[^>]*type="checkbox")(?=[^>]*value="severity")(?=[^>]*checked)[^>]*>/,
     );
-    expect(select).not.toMatch(
-      /<option[^>]*selected[^>]*value="priority"|<option[^>]*value="priority"[^>]*selected/,
+    expect(html).not.toMatch(
+      /<input(?=[^>]*type="checkbox")(?=[^>]*value="priority")(?=[^>]*checked)[^>]*>/,
     );
   });
 

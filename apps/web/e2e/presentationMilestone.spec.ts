@@ -49,6 +49,27 @@ test('presents a prominent result count and a dense, keyboard-accessible bug tab
   await expect(votes).toBeFocused();
 });
 
+test('applies visible columns from a collapsible column picker', async ({ page }) => {
+  await loginAs(page, USER);
+
+  const picker = page.locator('details.column-picker');
+  await picker.locator('summary').click();
+  await expect(picker.getByRole('checkbox')).toHaveCount(23);
+  const priority = picker.getByRole('checkbox', { name: 'Priority, Columns', exact: true });
+  await expect(priority).toBeChecked();
+  await priority.uncheck();
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+
+  await expect(page).toHaveURL(/columns=/);
+  const columns = new URL(page.url()).searchParams.get('columns')?.split(',') ?? [];
+  expect(columns).toContain('summary');
+  expect(columns).not.toContain('priority');
+  await picker.locator('summary').click();
+  await expect(
+    picker.getByRole('checkbox', { name: 'Priority, Columns', exact: true }),
+  ).not.toBeChecked();
+});
+
 test('organizes list actions into responsive toolbars', async ({ page }) => {
   await loginAs(page, USER);
 

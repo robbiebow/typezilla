@@ -4,6 +4,7 @@ import { apiAuthed, errorMessage, type Page } from '../../lib/api';
 import { getLocale, getT } from '../../lib/i18n';
 import { firstParam, type SearchParams } from '../../lib/search';
 import { sortHeaderHref, statusLinkHref } from '../../lib/bugListState';
+import { ColumnPicker } from './ColumnPicker';
 import { MassChangeTable, type BugRow } from './MassChangeTable';
 
 const DEFAULT_LIMIT = 50;
@@ -162,13 +163,12 @@ export default async function BugListPage({ searchParams }: { searchParams: Sear
           placeholder={t('bugs.list.quickSearch')}
           aria-label={t('bugs.list.quickSearch')}
         />
-        <select name="columns" multiple aria-label={t('bugs.list.columns')} defaultValue={columns}>
-          {COLUMNS.map((column) => (
-            <option key={column} value={column}>
-              {column}
-            </option>
-          ))}
-        </select>
+        <ColumnPicker
+          selected={columns}
+          labels={Object.fromEntries(COLUMNS.map((column) => [column, t(`bugs.list.${column}`)]))}
+          title={t('bugs.list.columns')}
+          hint={t('bugs.list.columnsHint')}
+        />
         <button type="submit">{t('bugs.list.search')}</button>
       </form>
       <nav aria-label={t('bugs.list.status.title')} className="status-filter">
