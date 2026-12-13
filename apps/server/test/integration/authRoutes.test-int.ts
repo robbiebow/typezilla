@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../../src/app';
 import { prisma } from '../../src/db';
-import { createApiKeyFor, createUser, loginAs } from '../helpers/fixtures';
+import {
+  addToGroup,
+  createApiKeyFor,
+  createGroupRow,
+  createUser,
+  loginAs,
+} from '../helpers/fixtures';
 
 let app: ReturnType<typeof buildApp>;
 beforeEach(() => {
@@ -194,6 +200,32 @@ describe('POST /auth/login', () => {
     const res = await post('/auth/login', { email: 'a@x.io' });
 
     expect(res.statusCode).toBe(400);
+  });
+});
+
+describe('GET /auth/me', () => {
+  it('reports isAdmin true for a member of the admin group', async () => {
+    const user = await createUser();
+    const group =
+      (await prisma.group.findUnique({ where: { name: 'admin' } })) ??
+      (await createGroupRow('admin'));
+    await addToGroup(user.id, group.id);
+    const cookie = await loginAs(app, user);
+
+    const res = await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie } });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id: user.id, email: user.email, isAdmin: true });
+  });
+
+  it('reports isAdmin false for a user outside the admin group', async () => {
+    const user = await createUser();
+    const cookie = await loginAs(app, user);
+
+    const res = await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie } });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id: user.id, email: user.email, isAdmin: false });
   });
 });
 

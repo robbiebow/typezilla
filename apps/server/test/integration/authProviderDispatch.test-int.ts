@@ -225,6 +225,7 @@ describe('auth provider dispatch through getAuthProvider (boot-selected)', () =>
         id: expect.any(Number),
         email: 'ldap-user@x.io',
         realName: null,
+        isAdmin: false,
       });
 
       const logout = await app.inject({ method: 'POST', url: '/auth/logout', cookies: { sid } });

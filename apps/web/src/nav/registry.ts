@@ -33,8 +33,12 @@ export async function loadNavItems(directory?: URL): Promise<NavItem[]> {
 }
 
 /** All nav items visible for the given session state, in render order. */
-export async function navItemsFor(signedIn: boolean): Promise<NavItem[]> {
+export async function navItemsFor(signedIn: boolean, isAdmin = false): Promise<NavItem[]> {
   return (await loadNavItems()).filter(
-    (item) => item.audience === 'all' || (signedIn ? 'signed-in' : 'signed-out') === item.audience,
+    (item) =>
+      item.audience === 'all' ||
+      (item.audience === 'admin'
+        ? signedIn && isAdmin
+        : signedIn === (item.audience === 'signed-in')),
   );
 }

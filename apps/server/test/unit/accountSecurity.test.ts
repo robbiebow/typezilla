@@ -22,8 +22,13 @@ const db = vi.hoisted(() => ({
     },
     session: { findUnique: vi.fn(), create: vi.fn() },
     apiKey: { findUnique: vi.fn() },
-    // Group MFA policy is checked on every successful password login.
-    group: { findFirst: vi.fn(async () => null), findMany: vi.fn(async () => []) },
+    // Group MFA policy is checked on every successful password login; the
+    // admin-group probe backs /auth/me's isAdmin flag.
+    group: {
+      findFirst: vi.fn(async () => null),
+      findMany: vi.fn(async () => []),
+      findUnique: vi.fn(async () => null),
+    },
     groupInheritance: { findMany: vi.fn(async () => []) },
     groupMember: { findMany: vi.fn(async () => []) },
     // Retired-email reservations are checked on self-registration.

@@ -22,7 +22,7 @@ import {
   unlockAccount,
 } from '../repositories/authRepository';
 import { getSystemParameterValues, isParamOn } from '../repositories/systemParameterRepository';
-import { HIDDEN } from './adminGuard';
+import { HIDDEN, isAdminUser } from './adminGuard';
 
 export function parseId(value: string): number {
   if (!/^\d+$/.test(value)) throw new ValidationError('id must be a positive integer');
@@ -132,7 +132,10 @@ export async function authRoutes(app: FastifyInstance) {
     return reply.code(204).send();
   });
 
-  app.get('/auth/me', { preHandler: requireAuth }, async (request) => request.user);
+  app.get('/auth/me', { preHandler: requireAuth }, async (request) => ({
+    ...request.user,
+    isAdmin: await isAdminUser(request.user!.id),
+  }));
 
   app.get('/auth/api-keys', { preHandler: requireAuth }, async (request) =>
     listApiKeys(request.user!.id),

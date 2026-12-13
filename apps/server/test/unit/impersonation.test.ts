@@ -270,6 +270,7 @@ describe('GET /auth/me while impersonating (unit)', () => {
       id: TARGET.id,
       email: TARGET.email,
       impersonatedBy: ADMIN.email,
+      isAdmin: false,
     });
   });
 

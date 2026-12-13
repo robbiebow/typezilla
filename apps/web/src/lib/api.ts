@@ -67,6 +67,8 @@ export interface CurrentUser {
   locale?: unknown;
   /** Acting admin's email while this session impersonates a user; absent otherwise. */
   impersonatedBy?: string;
+  /** True when the account belongs to the server's `admin` group. */
+  isAdmin?: boolean;
 }
 
 export const currentUser = cache(async (): Promise<CurrentUser | null> => {

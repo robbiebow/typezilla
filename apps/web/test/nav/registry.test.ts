@@ -45,12 +45,25 @@ describe('loadNavItems', () => {
 });
 
 describe('navItemsFor', () => {
-  it('signed-in users see core and admin links, not login/register', async () => {
+  it('signed-in non-admins see core links but no admin links', async () => {
     const hrefs = (await navItemsFor(true)).map((item) => item.href);
     expect(hrefs).not.toContain('/login');
     expect(hrefs).not.toContain('/register');
-    expect(hrefs).toContain('/admin/products');
+    expect(hrefs).not.toContain('/admin/products');
+    expect(hrefs).not.toContain('/admin/users');
     expect(hrefs).toContain('/bugs');
+    expect(hrefs).toContain('/profile');
+  });
+
+  it('signed-in admins additionally see admin links', async () => {
+    const hrefs = (await navItemsFor(true, true)).map((item) => item.href);
+    expect(hrefs).toContain('/admin/products');
+    expect(hrefs).toContain('/admin/classifications');
+    expect(hrefs).toContain('/admin/flag-types');
+    expect(hrefs).toContain('/admin/keywords');
+    expect(hrefs).toContain('/admin/params');
+    expect(hrefs).toContain('/admin/custom-fields');
+    expect(hrefs).toContain('/admin/users');
   });
 
   it('signed-out users see only public and auth links, right-aligned', async () => {

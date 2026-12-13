@@ -14,7 +14,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const [locale, t, navItems] = await Promise.all([
     getLocale(),
     getT(),
-    navItemsFor(Boolean(user)),
+    navItemsFor(Boolean(user), user?.isAdmin === true),
   ]);
   const startItems = navItems.filter((item) => item.align !== 'end');
   const endItems = navItems.filter((item) => item.align === 'end');
