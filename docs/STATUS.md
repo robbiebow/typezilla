@@ -10,6 +10,31 @@ The UI milestone added global quick search, Open/Closed/All filters, sortable he
 
 Final gates: **181 unit files / 2276 passed**, **90 e2e passed**, typecheck/lint/format/production build green; production search/filter/sort/detail/permalink/mobile checks passed. Lint retains the existing repository warnings.
 
+## Admin params page fix and admin nav gating (2026-12-12)
+
+Two changes landed on top of the 2026-12-11 demo deployment:
+
+- **`/admin/params` 500 fixed.** The Next.js page read its rows off
+  `res.body.params`, but the documented `GET /rest/param` contract (see
+  `apps/server/test/integration/params.test-int.ts`) wraps them as
+  `{ data: { params, total } }`, so `res.body.params` was `undefined` and the
+  server component crashed with a `TypeError` (`Cannot read properties of
+  undefined (reading 'map')`), rendering the Next.js error shell. The page now
+  consumes the documented envelope through a typed `ParamListBody`; a rendering
+  regression test (`apps/web/test/adminParamsPage.test.ts`) pins the contract
+  and failed red-first with the exact production error. The demo web service
+  was rebuilt (`next build`) and restarted; the page returns 200 with all 17
+  panels and stored values.
+- **Admin nav links gated on `admin` group membership.** `GET /auth/me` now
+  reports an `isAdmin` flag (membership of the server's `admin` group), and the
+  root navigation renders `/admin/*` links only for signed-in admins (new
+  `audience: 'admin'` in the nav registry). Non-admins no longer see admin
+  links; the routes themselves were already 403-gated server-side.
+
+Gate re-run from the repository root after both changes: **unit 182 files /
+2278 passed**, **integration 174 files / 2639 passed**, **e2e 91 passed**,
+**typecheck clean**.
+
 ## Where we are
 
 Post-v1 M5 (voting), pv2 (`pv2-018`), pv3 M1, **pv3 M2** and **pv3 M3** are **done**, approved, and committed. M2's blocker (the `fielddefs.value_field_id` fidelity correction) and all review findings were resolved red-first before approval, including the carried MTA follow-up: the mail queue and the `whinedays` nag guard are now database-backed (`MailQueueEntry`, `WhineNagState`). M0's reference harnesses and 294-row inventory are assembled, with remaining row assessments scheduled by milestone. All pv3 M3 feature slices are implemented: time tracking, See Also, comment features, moves/closes/dupes, mass change and templates, the dependency tree/graph, the patch viewer/interdiff, and the M3 schema/importer. The final M3 hardening wave also landed: compat update diffs are correlated per request, and the database-backed MTA state has retention. M3 passed its milestone gate and is signed off. **pv3 M4 is done, approved, and committed** (`docs/plans/pv3-020-m4.md`): search/lists/reports/charts, request queues, user pages/preferences and importer M4 all passed the final gate. **pv3 M5 is done, approved, and committed**: mail parity, component watching/digests, email-in, whines and importer M5 passed final review. **pv3 M6 is done, approved, and committed**: REST bug/other-resource contracts, XML-RPC, JSON-RPC, auth parity, the shared service layer and both real clients (`python-bugzilla` and its `bugzilla` CLI) pass the contract gate. A post-M6 **test-suite quality pass** then consolidated duplicated coverage, replaced source-text/self-fulfilling assertions with behavior or exported values, relocated mis-scoped tests, and made flaky order/concurrency assertions deterministic; all four required gates are green (see below). **pv3 M7 is done, approved, and committed**: importer fidelity is 18/18 against the 5.2 reference dump (including watch rows, profile settings and last visits), the full 5.2 DTD XML export carries attachment data, flags, accessibility/classification, per-comment ordinals and timetracking redaction, and `--from-xml` imports real 5.2 DTD documents by resolving names/emails against the target. **pv3 M8 is done, approved, and committed**: the 294-row Bugzilla 5.2 parity matrix is closed with every row assessed and residual gaps explicitly justified, a permission-path security audit was completed (one critical write-side visibility gap fixed red-first), a 100k-bug performance benchmark was added and its one measured bottleneck fixed (long bug-list format 66.9 s → 8.8 s), and documentation is current. All release gates are green.
@@ -231,11 +256,15 @@ The final M5 review warnings and actionable suggestions are resolved, including 
 ## How to run the gates
 
 ```sh
-corepack pnpm test           # unit (fast)
-corepack pnpm typecheck      # tsc --noEmit, all packages
-corepack pnpm test:integration# real MySQL via mysql-memory-server
-corepack pnpm e2e            # Playwright, boots both apps + temp DB
+corepack pnpm test            # unit (fast)
+corepack pnpm typecheck       # tsc --noEmit, all packages
+corepack pnpm test:integration # real MySQL via mysql-memory-server
+corepack pnpm e2e             # Playwright, boots both apps + temp DB
 ```
+
+`pnpm e2e` needs ports 3001 and 3100 free; stop the persistent demo services
+first (`systemctl --user stop typezilla-demo-web typezilla-demo-api`) and
+restart them afterwards.
 
 Inside a wave, run only the test files a task touches (`corepack pnpm vitest run <paths>`); full suites run at wave and milestone gates.
 

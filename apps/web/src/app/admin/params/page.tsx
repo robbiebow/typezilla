@@ -1,6 +1,6 @@
 import { PARAM_NAMES, PARAM_PANELS, PARAM_REGISTRY } from '@typezilla/shared/params';
 import { setParamAction } from '../../../lib/actions';
-import { apiAuthed, errorMessage, type Page } from '../../../lib/api';
+import { apiAuthed, errorMessage } from '../../../lib/api';
 import { getLocale, getT } from '../../../lib/i18n';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { ErrorAlert } from '../../ErrorAlert';
@@ -10,14 +10,19 @@ interface ParamRow {
   value: string;
 }
 
+/** Documented GET /rest/param response (see params.test-int.ts). */
+interface ParamListBody {
+  data: { params: ParamRow[]; total: number };
+}
+
 export default async function ParamsPage({ searchParams }: { searchParams: SearchParams }) {
-  const res = await apiAuthed<Page<ParamRow> & { params: ParamRow[] }>('/rest/param');
+  const res = await apiAuthed<ParamListBody>('/rest/param');
   const t = await getT();
   const locale = await getLocale();
   const error = await firstParam(searchParams, 'error');
   if (!res.ok) return <p className="error">{errorMessage(res, locale)}</p>;
 
-  const byName = new Map(res.body.params.map((p) => [p.name, p.value]));
+  const byName = new Map(res.body.data.params.map((p) => [p.name, p.value]));
   return (
     <>
       <h1>{t('admin.params.heading')}</h1>
