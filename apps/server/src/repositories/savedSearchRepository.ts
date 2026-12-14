@@ -101,6 +101,18 @@ export async function runSavedSearch(
 }
 
 /**
+ * Visibility clause shared by saved-search listings: a search is visible when
+ * it is the user's own (private), shared with everyone (global), or shared
+ * with one of the user's groups (group). Exported so documentation invariants
+ * can enumerate the visibility modes from the real runtime structure.
+ */
+export function savedSearchVisibilityWhere(userId: number, groupIds: number[]) {
+  return {
+    OR: [{ userId }, { isShared: true }, { shares: { some: { groupId: { in: groupIds } } } }],
+  };
+}
+
+/**
  * Footer listing: the user's own searches plus globally shared searches and
  * searches shared with any of the user's groups (direct or inherited),
  * deduplicated and ordered by id.
@@ -108,9 +120,7 @@ export async function runSavedSearch(
 export async function listSavedSearches(userId: number) {
   const groupIds = await getUserGroupIds(userId);
   const searches = await prisma.savedSearch.findMany({
-    where: {
-      OR: [{ userId }, { isShared: true }, { shares: { some: { groupId: { in: groupIds } } } }],
-    },
+    where: savedSearchVisibilityWhere(userId, groupIds),
     orderBy: { id: 'asc' },
   });
   const visible = await Promise.all(

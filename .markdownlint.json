@@ -1,0 +1,10 @@
+{
+  "default": false,
+  "MD013": true,
+  "MD025": true,
+  "MD040": true,
+  "MD041": true,
+  "TZ001": {
+    "allowlist": ["MFA", "API", "Typezilla", "CSV", "UI", "ID"]
+  }
+}
