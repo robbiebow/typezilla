@@ -14,7 +14,10 @@ mechanism: an authenticator app generates a 6-digit code that you enter.
    the secret to your authenticator app.
 5. Enter the 6-digit code from the app and click "Activate".
 
-The page then returns you to the profile page, which shows MFA as enabled.
+Once activation succeeds, the page shows your recovery codes exactly once.
+Typezilla never displays them again, so save them somewhere safe: each code is
+single-use and is your way back in if you lose access to your authenticator app.
+Click "Continue" to return to the profile page, which shows MFA as enabled.
 
 ## Sign in with MFA
 
@@ -28,7 +31,5 @@ complete the sign-in. Typezilla directs you to the
 
 The login completes and you land on the bug list.
 
-Recovery codes are single-use. The current web enrollment flow does not display
-your recovery codes; they are returned only by the API activation response. If
-you have no recovery codes left, contact an administrator with your account
-email.
+Recovery codes are single-use. If you have no recovery codes left, contact an
+administrator with your account email.

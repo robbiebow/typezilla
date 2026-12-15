@@ -949,6 +949,26 @@ describe('collection hardening', () => {
     expect(await prisma.seriesCategory.findUnique({ where: { name: 'CatB' } })).not.toBeNull();
   });
 
+  it('returns ONE aggregated line summing comma-separated series', async () => {
+    const owner = await authed(['editbugs']);
+    const first = await createSeries(owner, { name: 'First' });
+    const second = await createSeries(owner, { name: 'Second' });
+    await prisma.seriesData.createMany({
+      data: [
+        { seriesId: first.id, date: '2026-01-08', value: 3 },
+        { seriesId: second.id, date: '2026-01-08', value: 4 },
+        { seriesId: first.id, date: '2026-01-15', value: 5 },
+      ],
+    });
+
+    const res = await chartData(owner, `line=${first.id},${second.id}&label=Combined`);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      dates: ['2026-01-08', '2026-01-15'],
+      lines: [{ label: 'Combined', values: [7, 5] }],
+    });
+  });
+
   it('dedupes repeated chart line ids instead of summing a series twice', async () => {
     const owner = await authed(['editbugs']);
     const admin = await authed(['admin']);

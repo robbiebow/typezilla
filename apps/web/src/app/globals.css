@@ -414,3 +414,47 @@ tbody tr:hover {
     width: 100%;
   }
 }
+
+.docs {
+  display: grid;
+  grid-template-columns: 12rem 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+.docs-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  position: sticky;
+  top: 1rem;
+  padding: 1rem;
+  background: #fff;
+  border: 1px solid #d7e0ec;
+  border-radius: 0.5rem;
+}
+.docs-sidebar a {
+  color: #172033;
+  text-decoration: none;
+  font-weight: 600;
+}
+.docs-sidebar a:hover {
+  color: #1d4ed8;
+}
+.docs-content {
+  background: #fff;
+  border: 1px solid #d7e0ec;
+  border-radius: 0.5rem;
+  padding: 1.5rem 2rem;
+  min-width: 0;
+}
+.docs-body img {
+  max-width: 100%;
+}
+@media (max-width: 40rem) {
+  .docs {
+    grid-template-columns: 1fr;
+  }
+  .docs-sidebar {
+    position: static;
+  }
+}

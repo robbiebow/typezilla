@@ -76,7 +76,7 @@ test('provides a light-surface focus outline with adequate contrast', async ({ p
     const lum = ([r, g, b]: number[]) => {
       const f = (v: number) => {
         v /= 255;
-        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
       };
       return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
     };

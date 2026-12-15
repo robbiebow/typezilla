@@ -36,6 +36,11 @@ export const en: Catalog = {
   'login.mfaActivate': 'Activate',
   'login.mfaInvalid': 'Invalid code or token. Try again.',
   'login.mfaActivated': 'Two-factor authentication is enabled. Log in again.',
+  'login.mfaRecoveryCodesTitle': 'Save your recovery codes',
+  'login.mfaRecoveryCodesPrompt':
+    'Store these codes somewhere safe. Each code can be used once if you lose access to your authenticator app.',
+  'login.mfaRecoveryCodesOnce': 'These codes will not be shown again.',
+  'login.mfaContinue': 'Continue',
 
   // apps/web — bug view page
   'bug.heading': 'Bug {id}',
@@ -196,6 +201,7 @@ export const en: Catalog = {
 
   // apps/web — root layout navigation
   'nav.bugs': 'Bugs',
+  'nav.documentation': 'Documentation',
   'nav.newBug': 'New bug',
   'nav.requests': 'Requests',
   'nav.profile': 'Profile',
@@ -652,6 +658,11 @@ export const catalog: Record<Locale, Catalog> = {
     'login.mfaActivate': 'Aktiver',
     'login.mfaInvalid': 'Ugyldig kode eller token. Prøv igjen.',
     'login.mfaActivated': 'Totfaktorautentisering er aktivert. Logg inn igjen.',
+    'login.mfaRecoveryCodesTitle': 'Lagre gjenopprettingskoder',
+    'login.mfaRecoveryCodesPrompt':
+      'Lagre disse kodene på et trygt sted. Hver kode kan brukes én gang hvis du mister tilgangen til autentiseringsappen.',
+    'login.mfaRecoveryCodesOnce': 'Disse kodene vises ikke igjen.',
+    'login.mfaContinue': 'Fortsett',
 
     // apps/web — bug view page
     'bug.heading': 'Feil {id}',
@@ -817,6 +828,7 @@ export const catalog: Record<Locale, Catalog> = {
 
     // apps/web — root layout navigation
     'nav.bugs': 'Feil',
+    'nav.documentation': 'Dokumentasjon',
     'nav.newBug': 'Ny feil',
     'nav.requests': 'Forespørsler',
     'nav.profile': 'Profil',

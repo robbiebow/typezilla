@@ -1,10 +1,6 @@
-import {
-  mfaActivateAction,
-  mfaEnrollAction,
-  mfaRecoveryAction,
-  mfaVerifyAction,
-} from '../../../lib/actions';
-import { getT } from '../../../lib/i18n';
+import { mfaEnrollAction, mfaRecoveryAction, mfaVerifyAction } from '../../../lib/actions';
+import { getLocale, getT } from '../../../lib/i18n';
+import { ActivateForm } from './ActivateForm';
 import { firstParam, type SearchParams } from '../../../lib/search';
 import { ErrorAlert } from '../../ErrorAlert';
 
@@ -15,6 +11,7 @@ import { ErrorAlert } from '../../ErrorAlert';
  */
 export default async function MfaLoginPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
+  const locale = await getLocale();
   const token = (await firstParam(searchParams, 'token')) ?? '';
   const enroll = (await firstParam(searchParams, 'enroll')) === '1';
   const secret = await firstParam(searchParams, 'secret');
@@ -37,15 +34,7 @@ export default async function MfaLoginPage({ searchParams }: { searchParams: Sea
               </>
             )}
           </p>
-          <form action={mfaActivateAction} className="stack">
-            <input type="hidden" name="mfaToken" value={token} />
-            <input type="hidden" name="from" value={from ?? ''} />
-            <label>
-              {t('login.mfaCode')}{' '}
-              <input name="code" inputMode="numeric" pattern="[0-9]*" required />
-            </label>
-            <button type="submit">{t('login.mfaActivate')}</button>
-          </form>
+          <ActivateForm token={token} from={from} locale={locale} />
         </>
       ) : enroll ? (
         <>

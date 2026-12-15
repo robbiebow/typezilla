@@ -101,12 +101,12 @@ export async function mfaActivateAction(form: FormData) {
     json: { code: field(form, 'code'), mfaToken },
   });
   if (!res.ok) {
-    const params = new URLSearchParams({ token: mfaToken ?? '', error: 'login.mfaInvalid' });
+    const params = new URLSearchParams({ token: mfaToken ?? '' });
     if (from) params.set('from', from);
     fail(`/login/mfa?${params.toString()}`, 'login.mfaInvalid');
   }
-  // Policy-guided users must log in again with their new second factor; session users stay logged in.
-  redirect(from === 'profile' ? '/profile' : '/login?mfa=activated');
+  const { recoveryCodes } = res.body as { recoveryCodes: string[] };
+  return { recoveryCodes };
 }
 
 /** Completes an MFA login with a TOTP code. */

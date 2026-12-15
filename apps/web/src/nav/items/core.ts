@@ -3,6 +3,7 @@ import type { NavItem } from '../types';
 /** The core navigation items, mirroring the previous inline root-layout nav. */
 export const navItems: NavItem[] = [
   { href: '/bugs', labelKey: 'nav.bugs', audience: 'all' },
+  { href: '/docs', labelKey: 'nav.documentation', audience: 'all' },
   { href: '/bugs/new', labelKey: 'nav.newBug', audience: 'signed-in' },
   { href: '/requests', labelKey: 'nav.requests', audience: 'signed-in' },
   { href: '/profile', labelKey: 'nav.profile', audience: 'signed-in' },

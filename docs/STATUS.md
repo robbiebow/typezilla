@@ -2,6 +2,18 @@
 
 One-glance project state. Update at every wave and milestone gate.
 
+## Session close-out verification (2026-12-15)
+
+End-of-day gates for the product-gap and docs-site session: unit 193 files / 2345 passed, integration 174 files / 2640 passed, e2e 96 passed (91 prior + 5 new docs specs), typecheck clean (exit 0), `docs:check` 5 files / 44 tests, biome format/lint tests green (lint retains the pre-existing repository warnings, including the pre-existing `biome.json` `recommended`-field deprecation notice). The future-parity `test:contract`/`test:fidelity` suites are intentionally separate and were not run as end-of-day gates.
+
+## Product gaps and rendered docs site (2026-12-15)
+
+This session closed the last three open items in `docs/plans/current.md`, each TDD red-first and reviewer-gated:
+
+- **MFA recovery codes (product gap).** The web enrollment flow no longer discards the recovery codes generated at activation: `mfaActivateAction` returns `{ recoveryCodes }` from `POST /auth/mfa/activate` (error path unchanged, with a duplicated `error` query parameter removed), and the new `apps/web/src/app/login/mfa/ActivateForm.tsx` client component (`useActionState`) renders the codes exactly once with a continue link to `/profile` or `/login?mfa=activated`. `login.mfaRecoveryCodes*` i18n keys added in en and no. `docs/user/account/mfa.md` updated; the API-only caveat is gone.
+- **Charts multi-series (product gap).** The charts page now fetches each selected series separately and renders one polyline plus table per series. This matches the real API contract — `GET /rest/chart/data` aggregates comma-joined ids into a single summing line (now pinned by an integration test in `apps/server/test/integration/charts.test-int.ts` so web mocks cannot drift). An initial implementation with a self-fulfilling test (mocking a multi-line response the server never produces) was caught by the reviewer and redone. `docs/user/reports/charts.md` updated; the single-series caveat is gone.
+- **Rendered docs site (deferred scope item).** `docs/user/` is now served as a rendered site at `/docs` in apps/web — a Next.js optional catch-all server component rendering the markdown with `marked` (the only new dependency; the shared comment renderer covers only a comment-subset grammar). Relative `.md` links are rewritten to `/docs/...` routes (anchors, queries, and `../` back-links handled; links resolving outside `docs/user` render as plain text). Containment is filesystem-canonical (`realpathSync`, regular files only, symlink escapes 404) — `docs/user/api/rpc.md`'s out-of-tree parity references motivated the plain-text rule. Every page renders a section sidebar; the site nav gained a `Documentation` entry (audience all, en + no) after `/bugs`; the ordered-href expectations in `apps/web/test/nav/registry.test.ts` were extended additively. Five new e2e specs cover index render, deep pages, rewritten links, signed-out nav, and 404s.
+
 ## Session close-out verification (2026-12-22)
 
 Full end-of-day gates for the documentation session: unit 187 files / 2322 passed, integration 174 files / 2639 passed, e2e 91 passed, typecheck clean (exit 0), format/lint clean (pre-existing warnings only), `docs:check` 5 files / 44 tests. The e2e run followed the documented demo procedure (stop `typezilla-demo-web`/`typezilla-demo-api`, run, restart); both demo services were restored and are listening on 127.0.0.1:3100/3001. The future-parity `test:contract`/`test:fidelity` suites are intentionally separate and were not run as end-of-day gates.

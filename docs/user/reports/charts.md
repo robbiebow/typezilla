@@ -1,8 +1,8 @@
 # Charts
 
 The charts page at `/charts` assembles a chart from saved series.
-It renders one line chart (SVG polyline) plus a matching data table,
-and lets you toggle a per-user subscription on the first selected series.
+It renders one line chart (SVG polyline) plus a matching data table per selected
+series, and lets you toggle a per-user subscription on the first selected series.
 
 ## Add series to a chart
 
@@ -10,19 +10,18 @@ and lets you toggle a per-user subscription on the first selected series.
 2. Tick a series checkbox (only series you can see are listed).
 3. Submit with "Add to chart".
 
-The form processes the first selected series only: ticking more than one series
-does not add the others to the chart.
+Ticking more than one series adds all of them to the chart. Each selected series
+renders its own line and data table.
 
-The page loads the chart data for the selected series and renders with the label
-taken from the `label` query parameter or the first selected series' name
+The page loads the chart data for every selected series. Each series' chart uses the
+label taken from the `label` query parameter or that series' name
 ("Chart" when neither exists).
 
 ## Read the chart
 
-The chart shows one SVG line whose values are summed across the selected series,
-one value per date, in chronological order.
-A date with no point for any selected series contributes zero.
-Below the chart is a table with the label, the date, and the open value for each date.
+Each selected series renders its own SVG line plus a table with the label, the
+date, and the open value for each date, in chronological order.
+Dates come from the points the series was collected on.
 
 ## Subscribe to a series
 

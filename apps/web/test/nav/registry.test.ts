@@ -14,6 +14,7 @@ describe('loadNavItems', () => {
     const items = await loadNavItems();
     expect(items.map((item) => item.href)).toEqual([
       '/bugs',
+      '/docs',
       '/bugs/new',
       '/requests',
       '/profile',
@@ -68,7 +69,7 @@ describe('navItemsFor', () => {
 
   it('signed-out users see only public and auth links, right-aligned', async () => {
     const items = await navItemsFor(false);
-    expect(items.map((item) => item.href)).toEqual(['/bugs', '/login', '/register']);
+    expect(items.map((item) => item.href)).toEqual(['/bugs', '/docs', '/login', '/register']);
     expect(items.filter((item) => item.align === 'end').map((item) => item.href)).toEqual([
       '/login',
       '/register',
