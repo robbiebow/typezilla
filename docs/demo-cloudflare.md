@@ -1,6 +1,6 @@
 # Private Cloudflare demo
 
-Last updated: 2026-12-11
+Last updated: 2026-12-15
 
 ## Running deployment
 
@@ -16,13 +16,18 @@ Systemd user units:
 
 - `/home/robbie/.config/systemd/user/typezilla-demo-api.service`
 - `/home/robbie/.config/systemd/user/typezilla-demo-web.service`
+- `/home/robbie/.config/systemd/user/typezilla-demo-watch.service`
+
+The API runs under `tsx watch`, and the watch unit rebuilds the web app on source
+changes (see below), so the demo reflects code changes by default. The web unit
+wants the watch unit, so starting the demo also starts the watcher.
 
 Useful commands:
 
 ```sh
-systemctl --user status typezilla-demo-api typezilla-demo-web
+systemctl --user status typezilla-demo-api typezilla-demo-web typezilla-demo-watch
 systemctl --user restart typezilla-demo-api typezilla-demo-web
-journalctl --user -u typezilla-demo-api -u typezilla-demo-web -n 100
+journalctl --user -u typezilla-demo-api -u typezilla-demo-web -u typezilla-demo-watch -n 100
 ```
 
 The API's private environment is `/home/robbie/.config/typezilla-demo/api.env` (database URL and token secret). Nginx configuration is `/home/robbie/.config/typezilla-demo/nginx.conf`; the proxy container uses restart policy `unless-stopped`.
@@ -36,12 +41,28 @@ corepack pnpm exec next build
 systemctl --user start typezilla-demo-web
 ```
 
-Playwright owns ports 3001/3100. Before running it, stop both demo services and restart them afterward:
+To update the demo while developing, nothing is required: the watch unit runs
+`corepack pnpm demo:watch` (see `scripts/demo-watch.mjs`), which watches
+`apps/web` and `packages`, rebuilds the web app after changes settle, and
+restarts `typezilla-demo-web`. API changes are picked up by `tsx watch` in the
+API unit. If a web build fails, the demo keeps serving the previous build.
+To run the watcher in the foreground instead, use `corepack pnpm demo:watch`
+from the repository root. Playwright still requires stopping all demo services
+and the watcher, and restarting them afterward:
 
 ```sh
-systemctl --user stop typezilla-demo-web typezilla-demo-api
+systemctl --user stop typezilla-demo-watch typezilla-demo-web typezilla-demo-api
 corepack pnpm e2e
-systemctl --user start typezilla-demo-api typezilla-demo-web
+systemctl --user start typezilla-demo-api typezilla-demo-web typezilla-demo-watch
+```
+
+Playwright owns ports 3001/3100. Before running it, stop the demo services and
+the watcher, and restart them afterward:
+
+```sh
+systemctl --user stop typezilla-demo-watch typezilla-demo-web typezilla-demo-api
+corepack pnpm e2e
+systemctl --user start typezilla-demo-api typezilla-demo-web typezilla-demo-watch
 ```
 
 ## Data and accounts

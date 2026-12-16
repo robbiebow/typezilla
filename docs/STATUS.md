@@ -2,6 +2,37 @@
 
 One-glance project state. Update at every wave and milestone gate.
 
+## Demo auto-update and session close-out (2026-12-15)
+
+The private demo now reflects code changes automatically while developing, and
+this is the default behavior whenever the demo is running:
+
+- `scripts/demo-watch.mjs` (new, run via `corepack pnpm demo:watch`) watches
+  `apps/web` and `packages`, rebuilds the web app after changes settle (1 s
+  debounce), and restarts `typezilla-demo-web` when the unit is active; failed
+  builds leave the previous build serving. Debounce and ignore rules are pinned
+  by `test/tooling/demoWatch.test.ts` (10 tests).
+- New systemd user unit `typezilla-demo-watch.service` runs the watcher
+  persistently (enabled at login), and `typezilla-demo-web.service` gained
+  `Wants=typezilla-demo-watch.service` so starting the demo starts the watcher.
+- `typezilla-demo-api.service` now runs `tsx watch src/server.ts`, so API and
+  shared-package changes reload the server without a rebuild.
+- All three paths were verified live: touching a server source restarted the
+  API, touching a web source rebuilt and restarted the web demo (~5 s), and the
+  watcher rebuilt the demo automatically when an unrelated change was reverted.
+
+End-of-day gates: unit 194 files / 2355 passed, integration 174 files / 2640
+passed (481 s), e2e 96 passed (2.7 m), typecheck clean (exit 0), `docs:check`
+5 files / 44 tests, biome format/lint clean on changed files (pre-existing
+repository warnings retained). The e2e run followed the documented procedure
+(stop demo services + watcher, run, restart); all three units are active again.
+The future-parity `test:contract`/`test:fidelity` suites are intentionally
+separate and were not run as end-of-day gates.
+
+Note on working-tree state: uncommitted site-footer work (component, layout
+wiring, CSS, and test) from an earlier session was present in the tree and was
+reverted at the owner's request before these gates ran; it was never committed.
+
 ## Session close-out verification (2026-12-15)
 
 End-of-day gates for the product-gap and docs-site session: unit 193 files / 2345 passed, integration 174 files / 2640 passed, e2e 96 passed (91 prior + 5 new docs specs), typecheck clean (exit 0), `docs:check` 5 files / 44 tests, biome format/lint tests green (lint retains the pre-existing repository warnings, including the pre-existing `biome.json` `recommended`-field deprecation notice). The future-parity `test:contract`/`test:fidelity` suites are intentionally separate and were not run as end-of-day gates.
