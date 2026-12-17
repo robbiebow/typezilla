@@ -4,7 +4,7 @@ Last updated: 2026-12-15
 
 ## Running deployment
 
-- URL: private; the owner keeps it outside the repository.
+- URL: the private demo hostname (kept outside the repository).
 - Public entry point: an existing Cloudflare Tunnel.
 - Privacy: Nginx HTTP Basic Auth on `127.0.0.1:3200`; unauthenticated requests return 401. Credentials are not stored in the repository. The owner keeps them outside the repository.
 - Routing: Cloudflare → Nginx container `typezilla-demo-proxy` → Next on `127.0.0.1:3100` → Fastify on `127.0.0.1:3001` → MySQL database `typezilla_demo`.

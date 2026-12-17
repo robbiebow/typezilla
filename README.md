@@ -1,6 +1,6 @@
 # Typezilla
 
-A TypeScript reimplementation of Bugzilla 5.2, built as a testbed for [pi-tdd-agents](https://github.com/robbiebow/pi-tdd-agents), my test-driven agent harness. Most of the code was written by agents running on open-weight models served by Neuralwatt, working inside a red-green TDD loop with milestone gates and a separate reviewer agent.
+A TypeScript reimplementation of Bugzilla 5.2, built as a testbed for [pi-tdd-agents](https://github.com/robbiebow/pi-tdd-agents), my test-driven agent harness. Most of the code was written by agents running on open-weight models served by Neuralwatt (DeepSeek 4.1, GLM 5.3, Qwen 3.8 and Inkling 2 Mini), working inside a red-green TDD loop with milestone gates and a separate reviewer agent.
 
 Bugzilla was chosen because it is large, old and precisely specified, so "does it behave like Bugzilla?" has a checkable answer.
 
