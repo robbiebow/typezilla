@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 const readme = readFileSync(
-  fileURLToPath(new URL('../../../../../README.md', import.meta.url)),
+  fileURLToPath(new URL('../../../../../docs/reference.md', import.meta.url)),
   'utf8',
 );
 

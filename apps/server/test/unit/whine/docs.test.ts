@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const README = fileURLToPath(new URL('../../../../../README.md', import.meta.url));
+const README = fileURLToPath(new URL('../../../../../docs/reference.md', import.meta.url));
 
 const text = (): string => readFileSync(README, 'utf8');
 
