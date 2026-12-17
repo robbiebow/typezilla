@@ -92,7 +92,7 @@ All suites green with exact counts against the recorded baseline; the perf caps 
 
 Gate result: PASS after fixes. Final counts: 935 unit / 1147 integration / 25 e2e, typecheck clean. All 20 tasks done.
 
-Caught by the wave review and the gate (all fixed red-first, in commits 28f2f4c, b8c84de, 5d09bae):
+Caught by the wave review and the gate (all fixed red-first, in commits f1672ab, eedf579, 9fb115c):
 
 - **`assignee` grouping and column used the component's `defaultAssignee`** (stale from v1, before PV1 M1 added `assigneeEmail`). Reassigned bugs counted under the wrong person in reports, the bug list, and CSV export. Reports now group by `assigneeEmail` with null → `""`; the list/CSV column uses `assigneeEmail` but keeps its pinned fallback to the component default when the assignee is unset (two existing tests pin that behavior). The asymmetry is deliberate, but has a cost: a deliberately unassigned bug (assigneeEmail set to null via REST) shows the component default in the list and CSV while the report groups it under "". Follow-up: show "" in the column too, updating the two tests that pin the fixture-shortcut fallback. Related: notifications/recipients.ts also reads component.defaultAssignee alongside the actual assignee — same follow-up.
 - **`dayOfWeek` had no 1–7 range check.** Out-of-range values created never-sending schedules or, for huge values, a 500. Now a 400 envelope before any write.

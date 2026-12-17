@@ -168,11 +168,11 @@ Two carried review items were closed red-first, then the milestone gate ran over
 - **Registry/fixtures**: the two MTA extension params take the inventory to 105 (documented as Typezilla extensions, not 5.2 params); the importer golden only adds `requestId: null`.
 - **Docs**: README now lists See Also and the MTA retention behavior; `docs/STATUS.md` and `docs/plans/current.md` record the sign-off.
 
-Milestone gate over `7c07dec..HEAD` plus the hardening wave: unit **150 files / 1,800 passed**, integration **144 files / 2,175 passed**, e2e **59 passed**, typecheck clean. No test was deleted or skipped; removed assertions were the documented private-comment/insider and real-5.2-column corrections. **M3: PASS** — the only finding was README coverage (fixed). M4 is unblocked.
+Milestone gate over `a23b7b9..HEAD` plus the hardening wave: unit **150 files / 1,800 passed**, integration **144 files / 2,175 passed**, e2e **59 passed**, typecheck clean. No test was deleted or skipped; removed assertions were the documented private-comment/insider and real-5.2-column corrections. **M3: PASS** — the only finding was README coverage (fixed). M4 is unblocked.
 
 ### pv3 M4 — wave 1 (2026-11-25)
 
-Slice brief: `docs/plans/pv3-020-m4.md`. M3 was signed off and pushed (`8b309db`) before M4 started.
+Slice brief: `docs/plans/pv3-020-m4.md`. M3 was signed off and pushed (`b121b9b`) before M4 started.
 
 - **Request queue** (`requestQueueRepository.ts`, `GET /rest/request`): pending flags by default; `status`, `group`, exact requester/requestee (`-` = none), product/component/type filters and `do_union`; private attachments hidden from non-insiders (request.cgi), every row gated by `canViewBugRow`. Flag request mail: requestees hear about `?`, requesters hear when someone else resolves it, through the existing FLAG bugmail (so FLAG prefs and visibility apply). Web `/requests` page, nav + en/no catalog, Playwright journey.
 - **Most-frequently-reported** (`standardReportRepository.ts`, `GET /rest/report/duplicates`): duplicate chains aggregate under the ultimate target, `count`/`delta` (resolution → DUPLICATE inside `changedsince`), 2-duplicate threshold, Bugzilla's default status exclusions, `openonly`, product filter, `sortby`, `maxrows`, visibility-gated. Web `/reports/duplicates` page.
@@ -223,7 +223,7 @@ Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed
 
 ### pv3 M4 gate — PASS (2026-11-27)
 
-- Strict review over `8b309db..d7cb913` passed after red-first fixes for group-share escalation, series CGI conversion/repeated values, all-group category visibility, negated ranges, output caps, weekly windows, lock isolation and word operators. README and parity rows are current.
+- Strict review over `b121b9b..69f73c7` passed after red-first fixes for group-share escalation, series CGI conversion/repeated values, all-group category visibility, negated ranges, output caps, weekly windows, lock isolation and word operators. README and parity rows are current.
 - Final gate: unit **163 files / 2,012 passed**, integration **160 files / 2,409 passed**, e2e **75 passed**, typecheck clean. No tests skipped or deleted. Non-blocking deferrals recorded in the M4 brief. **M5 is unblocked.**
 
 ### pv3 M5 feature slices (2026-11-27/28)
@@ -238,7 +238,7 @@ Gate after wave 1: unit **1,800 passed** (150 files), integration **2,197 passed
 ### pv3 M5 gate — PASS (2026-11-28)
 
 - Gate findings fixed red-first: canonical enabled-cell preference import (including negative events and legacy compatibility), live component watchers and `/profile/watch`, executable imported whine events/cadences, production header relations, email-in bugmail and `/profile/email`.
-- Digest retention and flush-time timetracking re-checks are covered. Imported whines filter disabled recipients on every path. `8837126` final reviewer PASS, no critical findings; strict gate model unavailable due OpenRouter limit.
+- Digest retention and flush-time timetracking re-checks are covered. Imported whines filter disabled recipients on every path. `99bf937` final reviewer PASS, no critical findings; strict gate model unavailable due OpenRouter limit.
 - Final gate: unit **173 files / 2,359 passed**, integration **172 files / 2,618 passed**, e2e **77 passed**, typecheck clean. Non-blocking component-watch product-name check, post-commit mail crash documentation and combined email-in mail remain. **M6 is unblocked.**
 
 ### pv3 M6 checkpoint (2026-11-28)

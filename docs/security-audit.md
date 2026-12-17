@@ -1,7 +1,7 @@
 # Typezilla security audit (pv3 M8 task 114)
 
 Read-only review of every permission path and `canSeeBug` call site, performed
-2026-12-01 against commit `45741e3` plus the M8 matrix-closure changes. TDD was
+2026-12-01 against commit `4ad633f` plus the M8 matrix-closure changes. TDD was
 used for the one code change: a failing integration test was added first, then
 the fix, then the test went green.
 

@@ -261,15 +261,15 @@ The M6 gate ran on 2026-11-29 with every suite green: unit **174 files / 2372 pa
 
 ## pv3 M5 final gate review
 
-`8837126` passed on 2026-11-28. The strict gate model was unavailable (OpenRouter token limit), so the standard reviewer performed the final pass and found no critical issues. Imported opt-outs, component watches, imported whines and production headers all execute correctly; email-in and profile email/watch UIs are complete. Non-blocking follow-ups: hide restricted product names from component-watch writes, document post-commit mail crash windows, and consider combined email-in messages.
+`99bf937` passed on 2026-11-28. The strict gate model was unavailable (OpenRouter token limit), so the standard reviewer performed the final pass and found no critical issues. Imported opt-outs, component watches, imported whines and production headers all execute correctly; email-in and profile email/watch UIs are complete. Non-blocking follow-ups: hide restricted product names from component-watch writes, document post-commit mail crash windows, and consider combined email-in messages.
 
 ## pv3 M4 final gate review
 
-`8b309db..d7cb913` passed on 2026-11-27 with no critical findings and all suites green. Final fixes covered group-only sharing, CGI series conversion, all-group category visibility, negated ranges, output truncation, weekly windows, deterministic collection locks and word semantics. Deliberate deferrals: `remaction`, API-key/permissions web tabs, file-mined old-chart migration, negated `anyexact`/word clauses inside OR groups, large-ID subqueries and long-format batching.
+`b121b9b..69f73c7` passed on 2026-11-27 with no critical findings and all suites green. Final fixes covered group-only sharing, CGI series conversion, all-group category visibility, negated ranges, output truncation, weekly windows, deterministic collection locks and word semantics. Deliberate deferrals: `remaction`, API-key/permissions web tabs, file-mined old-chart migration, negated `anyexact`/word clauses inside OR groups, large-ID subqueries and long-format batching.
 
 ## pv3 M3 final gate review
 
-The gate ran locally over `7c07dec..HEAD` (173 files, +21,979/−1,163) plus the hardening wave left uncommitted on top. All four suites were green before sign-off: **150 files / 1,800 unit**, **144 files / 2,175 integration**, **59 e2e**, typecheck clean. TDD discipline held: no test file was deleted or skipped, and the only removed assertions were documented contract corrections (private comments are insider-only, non-insiders get `not found` rather than `forbidden` on private-comment edits, and the fidelity fixtures now use the real 5.2 `BugSeeAlso.url` / `BugCommentTag.commentId` column names).
+The gate ran locally over `a23b7b9..HEAD` (173 files, +21,979/−1,163) plus the hardening wave left uncommitted on top. All four suites were green before sign-off: **150 files / 1,800 unit**, **144 files / 2,175 integration**, **59 e2e**, typecheck clean. TDD discipline held: no test file was deleted or skipped, and the only removed assertions were documented contract corrections (private comments are insider-only, non-insiders get `not found` rather than `forbidden` on private-comment edits, and the fidelity fixtures now use the real 5.2 `BugSeeAlso.url` / `BugCommentTag.commentId` column names).
 
 The hardening wave itself was reviewed before the gate and approved with no critical findings; its two warnings were fixed red-first:
 
@@ -280,7 +280,7 @@ The only gate suggestion was documentation: README's feature table did not list 
 
 ## pv3 M2 final gate review
 
-The delegated reviewer was unavailable (OpenRouter rejected the prompt against its key limit), so the review ran locally over `c763b12..102db97`. The gate was green and TDD discipline held — no tests were deleted, and the only removed assertions were renames, envelope-shape additions or documented contract changes. Three critical and two warning findings were fixed red-first:
+The delegated reviewer was unavailable (OpenRouter rejected the prompt against its key limit), so the review ran locally over `21d64cc..636a11b`. The gate was green and TDD discipline held — no tests were deleted, and the only removed assertions were renames, envelope-shape additions or documented contract changes. Three critical and two warning findings were fixed red-first:
 
 - **Critical — bless privilege escalation.** A non-admin bless-holder could grant bless to any user and clear its own. Bless grants are now admin-only, matching 5.2's `editusers`/`can_bless` model; plain membership changes stay available to holders. The earlier "delegation" spec had encoded the escalation and was corrected.
 - **Critical — `search_allow_no_criteria` bypass.** The gate lived in the `/rest/bug` handler, so `/rest/v1/bug` and `/rest/bug.csv` returned the full list for criteria-less searches. Moved into `listBugs`.
