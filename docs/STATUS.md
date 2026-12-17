@@ -63,7 +63,7 @@ End-user documentation started under `docs/user/` following the Google Developer
 
 ## Cloudflare demo and Mozilla-inspired UI (2026-12-11)
 
-A private working demo is deployed at **https://typezilla-demo.robbiebow.com** through the existing Cloudflare Tunnel and Nginx Basic Auth, with persistent local Next/Fastify services and a separate `typezilla_demo` database. Operations, privacy, mail limitations, rebuild commands, and public-launch prerequisites are in `docs/demo-cloudflare.md`.
+A private working demo is deployed through the existing Cloudflare Tunnel and Nginx Basic Auth, with persistent local Next/Fastify services and a separate `typezilla_demo` database. Operations, privacy, mail limitations, rebuild commands, and public-launch prerequisites are in `docs/demo-cloudflare.md`.
 
 The UI milestone added global quick search, Open/Closed/All filters, sortable headers, compact responsive bug lists, grouped Status/People/Tracking/Attributes metadata, structured comment headers, en/no strings, and accessible focus states. A Chrome DevTools MCP UX walkthrough then improved list toolbars and changed metadata to a responsive two-column layout; before/after screenshots and findings are in `docs/ux-review-2026-12-11.md`. The implementation plan is `docs/plans/mozilla-inspired-ui.md`.
 

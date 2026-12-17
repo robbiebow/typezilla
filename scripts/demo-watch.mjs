@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Watch first-party sources, rebuild the web app, and restart the demo web
-// service so https://typezilla-demo.robbiebow.com reflects each change.
+// service so the demo reflects each change.
 //
 // Usage: corepack pnpm demo:watch
 // Assumes the demo systemd units from docs/demo-cloudflare.md are installed.
