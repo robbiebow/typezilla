@@ -4,9 +4,9 @@ Last updated: 2026-12-15
 
 ## Running deployment
 
-- URL: **https://typezilla-demo.robbiebow.com**
-- Public entry point: existing Cloudflare Tunnel `Dev Local` (`b06eff8a-5252-485f-a6be-01fdb9cf7224`).
-- Privacy: Nginx HTTP Basic Auth on `127.0.0.1:3200`; unauthenticated requests return 401. Credentials are not stored in the repository. The owner can read them locally from `/home/robbie/.config/typezilla-demo/basic-auth-credentials.txt`.
+- URL: the private demo hostname (kept outside the repository).
+- Public entry point: an existing Cloudflare Tunnel.
+- Privacy: Nginx HTTP Basic Auth on `127.0.0.1:3200`; unauthenticated requests return 401. Credentials are not stored in the repository. The owner keeps them outside the repository.
 - Routing: Cloudflare → Nginx container `typezilla-demo-proxy` → Next on `127.0.0.1:3100` → Fastify on `127.0.0.1:3001` → MySQL database `typezilla_demo`.
 - This demo depends on the workstation and Docker staying online. It is not a Pages/Workers-native deployment.
 
@@ -14,9 +14,9 @@ Last updated: 2026-12-15
 
 Systemd user units:
 
-- `/home/robbie/.config/systemd/user/typezilla-demo-api.service`
-- `/home/robbie/.config/systemd/user/typezilla-demo-web.service`
-- `/home/robbie/.config/systemd/user/typezilla-demo-watch.service`
+- `~/.config/systemd/user/typezilla-demo-api.service`
+- `~/.config/systemd/user/typezilla-demo-web.service`
+- `~/.config/systemd/user/typezilla-demo-watch.service`
 
 The API runs under `tsx watch`, and the watch unit rebuilds the web app on source
 changes (see below), so the demo reflects code changes by default. The web unit
@@ -30,12 +30,12 @@ systemctl --user restart typezilla-demo-api typezilla-demo-web
 journalctl --user -u typezilla-demo-api -u typezilla-demo-web -u typezilla-demo-watch -n 100
 ```
 
-The API's private environment is `/home/robbie/.config/typezilla-demo/api.env` (database URL and token secret). Nginx configuration is `/home/robbie/.config/typezilla-demo/nginx.conf`; the proxy container uses restart policy `unless-stopped`.
+The API's private environment is `~/.config/typezilla-demo/api.env` (database URL and token secret). Nginx configuration is `~/.config/typezilla-demo/nginx.conf`; the proxy container uses restart policy `unless-stopped`.
 
 To rebuild and redeploy the UI:
 
 ```sh
-cd /home/robbie/apps/typezilla/apps/web
+cd <repo>/apps/web
 systemctl --user stop typezilla-demo-web
 corepack pnpm exec next build
 systemctl --user start typezilla-demo-web
@@ -69,7 +69,7 @@ systemctl --user start typezilla-demo-api typezilla-demo-web typezilla-demo-watc
 
 The demo has its own migrated database and seeded taxonomy. Three `Demo:` bugs with comments were added for UI review. Seeded test users are documented in `apps/server/src/db/seedUsers.ts`; do not expose the demo publicly without replacing test credentials and reviewing registration policy.
 
-The owner's `me@robbiebow.com` account was manually activated. Real outbound SMTP is not configured. Future account mail is routed to the workstation's Mailpit catcher on port 1026, with activation links based at the demo URL; this does not deliver email to real inboxes.
+The owner's account was manually activated. Real outbound SMTP is not configured. Future account mail is routed to the workstation's Mailpit catcher on port 1026, with activation links based at the demo URL; this does not deliver email to real inboxes.
 
 ## Making it public later
 

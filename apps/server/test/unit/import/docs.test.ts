@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-const README = fileURLToPath(new URL('../../../../../README.md', import.meta.url));
+const README = fileURLToPath(new URL('../../../../../docs/reference.md', import.meta.url));
 const FIXTURE_README = fileURLToPath(
   new URL('../../fixtures/bugzilla5/README.md', import.meta.url),
 );

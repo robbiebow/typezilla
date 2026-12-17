@@ -100,6 +100,10 @@ info "Installing dependencies…"
 corepack pnpm install
 success "Dependencies installed."
 
+info "Generating the Prisma client…"
+corepack pnpm --filter @typezilla/server exec prisma generate
+success "Prisma client generated."
+
 # ── load DATABASE_URL from root .env into the environment ────────────────────
 # Prisma runs from apps/server/ and does not walk up to the repo root, so we
 # export the variable explicitly here before any prisma/seed commands.
