@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { logoutAction } from '../lib/actions';
 import { currentUser } from '../lib/api';
 import { getLocale, getT } from '../lib/i18n';
-import { navItemsFor } from '../nav/registry';
+import { groupNavItems, navItemsFor } from '../nav/registry';
 import { ImpersonationBanner } from './ImpersonationBanner';
 import './globals.css';
 
@@ -22,11 +22,26 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang={locale}>
       <body>
         <nav className="nav">
-          {startItems.map((item) => (
-            <Link key={item.href} href={item.href}>
-              {t(item.labelKey)}
-            </Link>
-          ))}
+          {groupNavItems(startItems).map((bucket) =>
+            bucket.group ? (
+              <details key={bucket.group} className="nav-group">
+                <summary>{t(`nav.group.${bucket.group}`)}</summary>
+                <ul className="nav-group-menu">
+                  {bucket.items.map((item) => (
+                    <li key={item.href}>
+                      <Link href={item.href}>{t(item.labelKey)}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : (
+              bucket.items.map((item) => (
+                <Link key={item.href} href={item.href}>
+                  {t(item.labelKey)}
+                </Link>
+              ))
+            ),
+          )}
           <span className="spacer" />
           <form className="quick-search" action="/bugs" method="get">
             <input

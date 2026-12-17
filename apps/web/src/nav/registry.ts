@@ -32,6 +32,29 @@ export async function loadNavItems(directory?: URL): Promise<NavItem[]> {
   return modules.flat();
 }
 
+/**
+ * Collapses nav items into ordered buckets: items sharing `group` ('admin' or
+ * 'account') collapse into a single bucket per group; ungrouped items each stay
+ * as their own top-level bucket (`group: null`). Bucket order follows first
+ * appearance; item order within a bucket is preserved.
+ */
+export function groupNavItems(items: NavItem[]): Array<{ group: string | null; items: NavItem[] }> {
+  const buckets: Array<{ group: string | null; items: NavItem[] }> = [];
+  for (const item of items) {
+    if (item.group) {
+      const existing = buckets.find((b) => b.group === item.group);
+      if (existing) {
+        existing.items.push(item);
+        continue;
+      }
+      buckets.push({ group: item.group, items: [item] });
+    } else {
+      buckets.push({ group: null, items: [item] });
+    }
+  }
+  return buckets;
+}
+
 /** All nav items visible for the given session state, in render order. */
 export async function navItemsFor(signedIn: boolean, isAdmin = false): Promise<NavItem[]> {
   return (await loadNavItems()).filter(

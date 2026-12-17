@@ -15,4 +15,6 @@ export interface NavItem {
    * Defaults to `'start'`.
    */
   align?: 'start' | 'end';
+  /** Optional nav group; items sharing a group collapse into one disclosure. */
+  group?: 'admin' | 'account';
 }

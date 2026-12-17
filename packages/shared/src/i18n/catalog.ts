@@ -210,6 +210,8 @@ export const en: Catalog = {
   'nav.login': 'Log in',
   'nav.logout': 'Log out',
   'nav.register': 'Register',
+  'nav.group.admin': 'Admin',
+  'nav.group.account': 'My account',
 
   // apps/web — root layout impersonation banner
   'impersonation.banner': 'Impersonating {email}',
@@ -837,6 +839,8 @@ export const catalog: Record<Locale, Catalog> = {
     'nav.login': 'Logg inn',
     'nav.logout': 'Logg ut',
     'nav.register': 'Registrer',
+    'nav.group.admin': 'Admin',
+    'nav.group.account': 'Min konto',
 
     // apps/web — root layout impersonation banner
     'impersonation.banner': 'Opptre som {email}',
