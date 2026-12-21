@@ -29,7 +29,7 @@ beforeAll(async () => {
 });
 
 describe('CI quality and parity gates', () => {
-  it('runs format and lint in a quality job after checkout, Node 22 setup, corepack, and frozen-lockfile install', () => {
+  it('runs format and lint in a quality job after checkout, Node 26 setup, corepack, and frozen-lockfile install', () => {
     // Arrange
     const quality = workflow.jobs.quality;
 
@@ -38,10 +38,10 @@ describe('CI quality and parity gates', () => {
 
     // Assert
     expect(quality).toBeDefined();
-    expect(Number(quality?.steps[1]?.with?.['node-version'])).toBe(22);
+    expect(Number(quality?.steps[1]?.with?.['node-version'])).toBe(26);
     expect(steps).toEqual([
-      'actions/checkout@v4',
-      'actions/setup-node@v4',
+      'actions/checkout@v7',
+      'actions/setup-node@v7',
       'corepack enable',
       'corepack pnpm install --frozen-lockfile',
       'corepack pnpm format:check',
