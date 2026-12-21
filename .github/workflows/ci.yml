@@ -11,10 +11,10 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
       - run: corepack enable
       - run: corepack pnpm install --frozen-lockfile
       - run: corepack pnpm format:check
@@ -23,7 +23,7 @@ jobs:
   security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Mirrors the local pre-push hook (~/apps/git-hooks/bin/pre-push-trivy):
       # the hook is advisory (git push --no-verify skips it), this job is not.
       - name: Scan for secrets and misconfigurations
@@ -40,10 +40,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
       - name: Install MySQL test binary dependencies
         run: sudo apt-get update && (sudo apt-get install -y libaio1 libnuma1 || sudo apt-get install -y libaio1t64 libnuma1)
       - run: corepack enable
@@ -58,10 +58,10 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
       - name: Install MySQL test binary dependencies
         run: sudo apt-get update && (sudo apt-get install -y libaio1 libnuma1 || sudo apt-get install -y libaio1t64 libnuma1)
       - run: corepack enable
